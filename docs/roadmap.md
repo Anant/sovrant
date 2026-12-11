@@ -4425,7 +4425,7 @@ What we take from it (ideas only — no layout or branding copied):
 - A top-level **Chat | Agents** switch (Sovrant's Agents group could become this; decide in design).
 - The signed-in person and settings at the bottom of the sidebar.
 
-Where Sovrant deliberately differs: Team/Private projects and workspaces (OvertChat is single-household), and per-person folders inside projects. **Open question for design:** OvertChat shows projects are enough without folders; confirm whether folders-inside-projects are worth keeping or whether projects plus date-grouped recents and search are simpler.
+Where Sovrant deliberately differs: Team/Private projects and workspaces (OvertChat is single-household), and per-person folders inside projects. **Decided 2026-12-11: keep folders inside projects** (OvertChat gets by without them, but Sovrant already ships per-person folders from Phase 133 and people use them). Keep the folder UI light: folders are optional, collapsed by default inside a project, and a project with no folders looks like OvertChat's flat list.
 
 ### Decisions (2026-12-11, items 2–5)
 
@@ -4457,7 +4457,7 @@ Where Sovrant deliberately differs: Team/Private projects and workspaces (OvertC
 - **Reference risk:** do not copy another product's layout or branding; take ideas only, after step 1.
 
 ### Acceptance criteria
-- [x] Reference (OvertChat) reviewed and decisions recorded — 2026-12-11; folders-inside-projects question still open
+- [x] Reference (OvertChat) reviewed and decisions recorded — 2026-12-11; folders stay inside projects
 - [ ] One container model documented; existing folders migrate with no data loss
 - [ ] Project page, single switcher and reduced nav shipped on Web and Desktop
 - [ ] Moving a conversation never changes its privacy without confirmation
