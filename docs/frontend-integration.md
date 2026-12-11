@@ -903,7 +903,7 @@ messages
 
 ## TypeScript Types
 
-The SDK exports all types for full type safety. 75+ interfaces covering every server endpoint:
+The SDK exports all types for full type safety. 120+ interfaces covering every server endpoint:
 
 ```ts
 import type {
