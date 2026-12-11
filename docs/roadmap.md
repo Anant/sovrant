@@ -53,6 +53,8 @@ What we are actively working on and shipping next, in priority order.
 | **2.1.0 — next** | Phase 148 | Technical debt and improvements — flaky tests, stuck workflow status, settings precedence, compaction, port mismatch, dead code, stale debt table, README numbers, no personal data in tests/mocks/docs |
 | **Next — after 145** | Phase 146 | Web in front of Server for enterprise — each Web user signs in to Server as themselves (per-browser cookie on Web, their own Server token, one SignalR connection per tab); end-to-end tests of the headless setup; audit and fix what it finds (was Phase 145 Part C) |
 | **Later** | Phase 147 | Sandboxed code execution for hosted Web — when hosted users need Bash or file tools, they run in an isolated container per workspace or conversation (never on the server), like Claude Code's cloud sandboxes and claude.ai's code execution |
+| **Proposed** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), one switcher, a real project page, fewer nav groups; Overchat-inspired ideas to be verified first |
+| **Proposed** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; React island in Web first, C# port of the language later |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
@@ -4383,3 +4385,95 @@ Agents generate documents (DocumentGenerate, templates, packages) as PDFs, Word 
 - [x] Workspaces and Add provider list team workspaces plus one "Personal workspaces" entry (grid by person; default-set option unticked) — done 2026-10-07 on Web and Desktop (Integrations followed in item 11)
 - [x] MCP servers have a default set for personal workspaces (additive), set from Workspaces and Integrations on Web and Desktop — done 2026-10-08
 - [ ] Final UAT on `development`, then the 2.1.0 release
+
+---
+
+## Phase 149 — Projects, folders and navigation consolidation
+
+**Status:** Proposed (2026-12-11), awaiting design approval (plan → mock → code). Prompted by a review of the Web UI. Overchat (https://overchat.ai) was named as an inspiration, **but its site could not be reached during the review, so none of its layout is verified** — step 1 below closes that gap before any design is fixed.
+
+### Why
+
+Three overlapping "containers" exist today and they don't line up:
+
+- **Workspace** and **Project** are two dropdowns in `TopContextBar.razor`.
+- **Conversation folders** (Phase 133) are a separate tree in `Sidebar.razor`.
+- `Projects.razor` is a flat list (name, slug, date; Archive and Delete) with no view of what's inside a project. Projects is its own nav group, and workspaces appear on three pages (`Workspaces.razor`, `WorkspacesAdmin.razor`, the top-bar dropdown).
+
+### What ships (to be designed)
+
+1. **Verify the reference** — review Overchat's real UI (sidebar organisation, projects/folders, in-chat visuals) from screenshots or an open session; record what we adopt and what we don't. No design is final until this is done.
+2. **One container model** — a Project holds its conversations, artifacts, documents, memory and instructions, with optional project defaults (model, agents). Folders become optional sub-grouping *inside* a project instead of a parallel tree.
+3. **A real project page** — tabs for conversations, artifacts, documents, memory and settings; counts, last activity, pin/archive filters, rename; destructive actions behind a menu.
+4. **One switcher** — replace the two top-bar dropdowns with a single workspace/project switcher; hide the workspace level when a person has only one.
+5. **Fewer nav groups** — drop the standalone Projects group; projects become the primary sidebar section, with "all conversations" as a filter. Merge the three workspace pages into one (admin controls as a tab).
+6. **Same gestures everywhere** — "Move to project" in the existing move dialog and drag-and-drop; bulk select for move/delete; pinned/favourite conversations and projects; command-palette entries for every container.
+7. **Both frontends** — Web and Desktop move together; the CLI and API keep working with the existing session/folder routes.
+
+### Cautions to attend to
+
+- **Data migration:** existing folders must map into projects without loss. Migrations are additive and backwards-compatible (never edit existing V0XX files); noted in CHANGELOG. Postgres parity is tracked under Phase 134.
+- **Privacy and permissions:** per-record privacy (Phase 98/123), workspace membership and admin-only items must carry over; moving a conversation into a shared project must not widen who can read it — require an explicit confirm.
+- **API and SDK:** session-folder routes and SDK types are public; keep them working (deprecate, don't remove) and update the SDK counts and docs.
+- **Reference risk:** do not copy another product's layout or branding; take ideas only, after step 1.
+
+### Acceptance criteria
+- [ ] Overchat (or the chosen reference) reviewed and decisions recorded
+- [ ] One container model documented; existing folders migrate with no data loss
+- [ ] Project page, single switcher and reduced nav shipped on Web and Desktop
+- [ ] Moving a conversation never changes its privacy without confirmation
+- [ ] Tests for migration, move rules and permissions; docs, CHANGELOG, mocks updated
+
+### Relationship to other phases
+- **Phase 133** (conversation folders), **Phase 145** (multi-user Web), **Phase 89** (Command Center), **Phase 134** (Postgres parity), **Phase 124** (file access controls).
+- Chat composer picker (planned, unscheduled) belongs with this work's chat changes.
+
+---
+
+## Phase 150 — Generative UI on OpenUI (charts, tables, forms, conversation surfaces)
+
+**Status:** Proposed (2026-12-11), awaiting design approval. **Approach decided 2026-12-11: hybrid** — a Web spike on OpenUI's own browser bundle now (charts, forms), with the C# component contract kept aligned with OpenUI Lang so a .NET implementation can replace the bundle later. Based on a review of the open-source OpenUI project (https://github.com/thesysdev/openui, MIT). The openui.com documentation site could not be read during the review, so the language spec and the full component catalogue still need to be read from the docs before design is fixed.
+
+### Why
+
+Sovrant has no charting or rich form rendering in Web or Desktop; agents can only return markdown. OpenUI is an open standard for model-generated UI: a compact, streaming-first language (OpenUI Lang) with a typed component library — Bar, Line, Area, Pie, Radar and Radial charts, tables, forms (Input, Select, checkboxes, radios, switches, slider, date picker, validation), tabs, cards, steps, tool-call/result blocks and a full chat surface — plus light/dark theming. Using it gives us a maintained standard instead of building our own. No graph (node/edge) component was found; workflow/plan diagrams stay a separate item (Mermaid or similar).
+
+### Is there a .NET standard? (checked 2026-12-11)
+
+Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-dotnet** (MIT, .NET 10, independent of upstream) publishes `OpenUI.Lang.Core` (parse, stream, evaluate, edit, system prompt; no dependencies), `OpenUI.Lang.AspNetCore` (chat endpoint over `IChatClient`), `OpenUI.Lang.Blazor` (renderer) and `OpenUI.Lang.Blazor.Mud` (MudBlazor components), all 1.1.0 (2026-11-16). It claims to pass all 59 program and 12 interaction conformance cases from `thesysdev/openui` (self-reported, not run by us). Thesys merged a docs listing of the Blazor packages (PR #1658) but did not say they reviewed or endorse the code. Maturity is low: ~2k downloads, 2 stars, one org maintainer, no Avalonia renderer found. Its Blazor renderer targets MudBlazor, which Sovrant Web does not use.
+
+**Decision for the design step:** evaluate `OpenUI.Lang.Core` first (run the upstream conformance fixtures ourselves; review the code, licence and dependencies; check it is maintained). If it holds up, use it as the parser/evaluator behind our own renderers instead of writing one; if not, build our own from the upstream spec and fixtures. Either way the renderers (Blazor without MudBlazor, Avalonia) are ours, and we do not take a hard dependency on a single-maintainer package without a pin and a fallback.
+
+### What ships (to be designed)
+
+0. **Evaluate the .NET implementation** (above) and record the decision.
+1. **Spike (Web):** mount OpenUI's prebuilt browser bundle in a Blazor component through JS interop, vendored into the Web project (no Node build), rendering charts, tables and one form from a model-emitted OpenUI Lang response.
+2. **Allowed component set:** a small, versioned allow-list generated into the system prompt; anything outside it is not rendered.
+3. **Form round-trip:** form submissions return through the normal tool/approval path (one shared schema for CLI, Desktop and Web user-input prompts, replacing the per-surface dialogs).
+4. **Dashboards:** charts for cost, tokens, run times and success rates on the dashboard and Command Center.
+5. **C# implementation (later, replaces the bundle):** a component contract in `Sovrant.Runtime` kept aligned with OpenUI Lang from day one, parsed by `OpenUI.Lang.Core` or our own port, with native Blazor and Avalonia renderers for the supported subset, so Web, Desktop and CLI share one standard. Decide after the spike whether Desktop uses a WebView or the native port.
+6. **Pin and document:** exact package versions; docs on supported components and how to add one.
+
+### Cautions to attend to
+
+- **Telemetry:** OpenUI's `lang-core` sends install telemetry on postinstall unless `OPENUI_TELEMETRY_DISABLED=1` or `DO_NOT_TRACK=1` is set. Vendor the bundle and verify nothing phones home; this conflicts with our privacy positioning if left on.
+- **Cloud features off:** do not use OpenUI Cloud prompt assembly, the Gateway (web/image search), observability-cloud or the credit-based dashboard generation. Core, renderers and chat UI are MIT and need none of them.
+- **Trust Boundary:** model-emitted UI passes through PII sanitisation, the ethical harness and intent checks; no raw HTML or script; form submissions can never bypass tool confirmation or permission mode.
+- **Stack fit:** official renderers are React/Vue/Svelte/Angular/native; there is no .NET, Blazor or Avalonia package, and the React runtime needs React 19 and Zod 4. Keep the island isolated so the Web project stays buildable without a JS toolchain.
+- **Third-party .NET package:** `OpenUI.Lang.*` is community-maintained and young; conformance claims are unverified by us. Pin exact versions, vendor or fork if needed, keep a fallback, and review it as we would any dependency that parses model output.
+- **Maturity and licence:** some packages are pre-1.0 and release often; pin exact versions, review the licence and notices of every bundled dependency, and record them.
+- **Streaming and failure:** half-streamed or invalid UI must degrade to plain markdown, never an error page; forms are disabled while streaming.
+
+### Acceptance criteria
+- [ ] OpenUI docs read and component catalogue recorded in the design
+- [ ] Spike renders a chart, a table and a form in Web chat from a model response
+- [ ] Allow-list enforced; invalid or out-of-list UI falls back to markdown
+- [ ] No outbound telemetry or Cloud calls (checked in a network capture)
+- [ ] Form submissions go through the tool/approval path; Trust Boundary applied
+- [ ] Decision recorded for Desktop (WebView vs native port) and for the C# port
+- [ ] Docs, CHANGELOG, third-party notices updated
+
+### Relationship to other phases
+- **Phase 149** (project and navigation consolidation) — independent; both touch chat surfaces.
+- **Phase 89** (Command Center) — charts land there first.
+- **Phase 58+** (Trust Boundary), **Chat composer picker** (planned) — forms and pickers should share one input model.
