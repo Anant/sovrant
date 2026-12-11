@@ -10,10 +10,34 @@ public sealed class ModelOverrideLoaderTests
 {
     private readonly ModelCapabilityRegistry _registry = new(NullLogger<ModelCapabilityRegistry>.Instance);
 
+    // Fixed clock so the suite never depends on today's date vs. the bundled `expires` values.
+    private static readonly FakeClock s_clock = new(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero));
+
+    private sealed class FakeClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private ModelOverrideLoader NewLoader(TimeProvider? clock = null) =>
+        new(_registry, NullLogger<ModelOverrideLoader>.Instance, clock ?? s_clock);
+
+    [Fact]
+    public void LoadAll_ExpiredBundledOverrides_AreSkipped()
+    {
+        // Far-future clock: every bundled entry with an `expires` date is past it.
+        var loader = NewLoader(new FakeClock(new DateTimeOffset(2100, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+
+        loader.LoadAll();
+
+        var caps = _registry.GetCapabilities("google/gemma-4-27b");
+        Assert.NotEqual(CapabilitySource.Bundled, caps.Source);
+        Assert.NotEqual("gemma-4", caps.Family);
+    }
+
     [Fact]
     public void LoadAll_RegistersBundledOverrides()
     {
-        var loader = new ModelOverrideLoader(_registry, NullLogger<ModelOverrideLoader>.Instance);
+        var loader = NewLoader();
 
         loader.LoadAll();
 
@@ -30,7 +54,7 @@ public sealed class ModelOverrideLoaderTests
     [Fact]
     public void LoadAll_RegistersAliases()
     {
-        var loader = new ModelOverrideLoader(_registry, NullLogger<ModelOverrideLoader>.Instance);
+        var loader = NewLoader();
 
         loader.LoadAll();
 
@@ -41,7 +65,7 @@ public sealed class ModelOverrideLoaderTests
     [Fact]
     public void LoadAll_OllamaGlob_SetsWorkaround()
     {
-        var loader = new ModelOverrideLoader(_registry, NullLogger<ModelOverrideLoader>.Instance);
+        var loader = NewLoader();
 
         loader.LoadAll();
 
@@ -69,7 +93,7 @@ public sealed class ModelOverrideLoaderTests
     [InlineData("openai/gpt-4o-mini:online", null)]
     public void LoadAll_NativeWebSearchSupportedModels_FlagSet(string modelId, string? expectedFamily)
     {
-        var loader = new ModelOverrideLoader(_registry, NullLogger<ModelOverrideLoader>.Instance);
+        var loader = NewLoader();
 
         loader.LoadAll();
 
@@ -83,7 +107,7 @@ public sealed class ModelOverrideLoaderTests
     [Fact]
     public void LoadAll_UnsupportedModel_NativeWebSearchFalse()
     {
-        var loader = new ModelOverrideLoader(_registry, NullLogger<ModelOverrideLoader>.Instance);
+        var loader = NewLoader();
 
         loader.LoadAll();
 
@@ -101,7 +125,7 @@ public sealed class ModelOverrideLoaderTests
         {
             Environment.SetEnvironmentVariable(envKey, "custom-model:supports_native_web_search=true");
 
-            var loader = new ModelOverrideLoader(_registry, NullLogger<ModelOverrideLoader>.Instance);
+            var loader = NewLoader();
             loader.LoadAll();
 
             var caps = _registry.GetCapabilities("custom-model");
@@ -124,7 +148,7 @@ public sealed class ModelOverrideLoaderTests
         {
             Environment.SetEnvironmentVariable(envKey, "google/gemma-4-27b:native_tools=false");
 
-            var loader = new ModelOverrideLoader(_registry, NullLogger<ModelOverrideLoader>.Instance);
+            var loader = NewLoader();
             loader.LoadAll();
 
             var caps = _registry.GetCapabilities("google/gemma-4-27b");

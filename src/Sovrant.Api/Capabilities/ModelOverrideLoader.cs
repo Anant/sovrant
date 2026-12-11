@@ -17,6 +17,7 @@ public sealed partial class ModelOverrideLoader
 {
     private readonly IModelCapabilityRegistry _registry;
     private readonly ILogger<ModelOverrideLoader> _logger;
+    private readonly TimeProvider _time;
 
     private static readonly JsonSerializerOptions s_json = new()
     {
@@ -27,10 +28,12 @@ public sealed partial class ModelOverrideLoader
 
     public ModelOverrideLoader(
         IModelCapabilityRegistry registry,
-        ILogger<ModelOverrideLoader> logger)
+        ILogger<ModelOverrideLoader> logger,
+        TimeProvider? timeProvider = null)
     {
         _registry = registry;
         _logger = logger;
+        _time = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -132,7 +135,7 @@ public sealed partial class ModelOverrideLoader
         var doc = JsonSerializer.Deserialize<OverrideDocument>(stream, s_json);
         if (doc is null) return;
 
-        var now = DateTimeOffset.UtcNow;
+        var now = _time.GetUtcNow();
 
         // Load overrides
         if (doc.Overrides is not null)
