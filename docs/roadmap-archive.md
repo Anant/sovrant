@@ -1,3 +1,109 @@
+# Sovrant — Roadmap Archive
+
+Write-ups of phases that have **shipped**, moved out of [roadmap.md](roadmap.md) so that file can stay focused on what is current, planned or deferred. The text is kept as it was written, in original order (phase 1 to 148), so a section may still describe plans or open questions from before it shipped; the code, tests and [CHANGELOG](../CHANGELOG.md) are the record of what actually landed. [roadmap-deprecated.md](roadmap-deprecated.md) is the frozen, unsplit copy from before the move.
+
+## Index
+
+| Phase |
+|---|
+| [Phase 1 — Tool Parity with OpenClaude ✅](#phase-1--tool-parity-with-openclaude-) |
+| [Phase 2 — Quick Wins from Competitor Analysis ✅](#phase-2--quick-wins-from-competitor-analysis-) |
+| [Phase 3 — Native Model Web Search (OpenAI Responses API) ✅](#phase-3--native-model-web-search-openai-responses-api-) |
+| [Phase 4 — Security Hardening ✅](#phase-4--security-hardening-) |
+| [Phase 5 — Reliability & Safety ✅](#phase-5--reliability--safety-) |
+| [Phase 6 — Robustness ✅](#phase-6--robustness-) |
+| [Phase 7 — Structured Async Logging ✅](#phase-7--structured-async-logging-) |
+| [Phase 8 — Multi-Tenant Per-Request Credentials ✅](#phase-8--multi-tenant-per-request-credentials-) |
+| [Phase 9 — Session Lifecycle Management (TTL Eviction + Turn Serialization) ✅](#phase-9--session-lifecycle-management-ttl-eviction--turn-serialization-) |
+| [Phase 10 — Small Team Hardening ✅](#phase-10--small-team-hardening-) |
+| [Phase 11 — LSP Integration (Language Server Protocol) ✅](#phase-11--lsp-integration-language-server-protocol-) |
+| [Phase 12 — CI/CD Pipeline Integration ✅](#phase-12--cicd-pipeline-integration-) |
+| [Phase 13 — Slack / Webhook Integration ✅](#phase-13--slack--webhook-integration-) |
+| [Phase 14 — Frontend SDK, Diff View, Session Export ✅](#phase-14--frontend-sdk-diff-view-session-export-) |
+| [Phase 15 — MCP Server Mode ✅](#phase-15--mcp-server-mode-) |
+| [Phase 16 — Dynamic MCP Tool Proxy (`MCPTool`) ✅](#phase-16--dynamic-mcp-tool-proxy-mcptool-) |
+| [Phase 17 — MCP OAuth Authentication (`McpAuthTool`) ✅](#phase-17--mcp-oauth-authentication-mcpauthtool-) |
+| [Phase 18 — Dual Agent Architecture (Scaffolding) ✅](#phase-18--dual-agent-architecture-scaffolding-) |
+| [Phase 19 — Orchestrated Teams (`TeamCreateTool` / `TeamDeleteTool`) ✅](#phase-19--orchestrated-teams-teamcreatetool--teamdeletetool-) |
+| [Phase 20 — Dual Agent Architecture: Full Implementation ✅](#phase-20--dual-agent-architecture-full-implementation-) |
+| [Phase 21 — Hook Lifecycle System ✅](#phase-21--hook-lifecycle-system-) |
+| [Phase 22 — Specialized Agent Definitions (Role Templates + Model Routing) ✅](#phase-22--specialized-agent-definitions-role-templates--model-routing-) |
+| [Phase 23 — Template Externalisation (Built-ins as Markdown Files) ✅](#phase-23--template-externalisation-built-ins-as-markdown-files-) |
+| [Phase 24 — Verification Loop & Quality Gates ✅](#phase-24--verification-loop--quality-gates-) |
+| [Phase 25 — Governance, Security Monitoring & Audit ✅](#phase-25--governance-security-monitoring--audit-) |
+| [Phase 26 — Skills System (Composable Workflow Packages) ✅](#phase-26--skills-system-composable-workflow-packages-) |
+| [Phase 27 — Multi-Layered Memory System ✅](#phase-27--multi-layered-memory-system-) |
+| [Phase 28 — Eval-Driven Development Framework ✅](#phase-28--eval-driven-development-framework-) |
+| [Phase 29 — Swarm Orchestrator (Auto-Decomposition + DAG Execution) ✅](#phase-29--swarm-orchestrator-auto-decomposition--dag-execution-) |
+| [Phase 30 — Registry Discovery API (Tools, Skills, Agent Templates) ✅](#phase-30--registry-discovery-api-tools-skills-agent-templates-) |
+| [Phase 31 — Server Response Caching & Cache Infrastructure ✅](#phase-31--server-response-caching--cache-infrastructure-) |
+| [Phase 32 — Persistence Layer (SQLite) ✅](#phase-32--persistence-layer-sqlite-) |
+| [Phase 33 — CLI Quick Wins ✅](#phase-33--cli-quick-wins-) |
+| [Phase 34 — CLI Visual Polish ✅](#phase-34--cli-visual-polish-) |
+| [Phase 35 — Workspaces ✅](#phase-35--workspaces-) |
+| [Phase 36 — Projects ✅](#phase-36--projects-) |
+| [Phase 37 — User Management API ✅](#phase-37--user-management-api-) |
+| [Phase 37.5 — Swarm Sessions Into the Database ✅](#phase-375--swarm-sessions-into-the-database-) |
+| [Phase 38 — Per-User Token Auth & Database Hardening ✅ Complete](#phase-38--per-user-token-auth--database-hardening--complete) |
+| [Phase 39 — ~~Cost Tracking, Token Budgets & Model Pricing Registry~~ Consolidated into Phase 55](#phase-39--cost-tracking-token-budgets--model-pricing-registry-consolidated-into-phase-55) |
+| [Phase 40A — Workspace-Scoped Roles & Tenant Enforcement ✅ Complete](#phase-40a--workspace-scoped-roles--tenant-enforcement--complete) |
+| [Phase 40C — Supabase Backend + SSO 🔜 High Priority](#phase-40c--supabase-backend--sso--high-priority) |
+| [Phase 41 — Agent Artifact Tools ✅](#phase-41--agent-artifact-tools-) |
+| [Phase 42.5 — Database Lifecycle: Setup, Upgrade Safety & Introspection ✅ Complete](#phase-425--database-lifecycle-setup-upgrade-safety--introspection--complete) |
+| [Phase 43 — Windows PowerShell Integration & Platform Shell Strategy ✅ Core complete](#phase-43--windows-powershell-integration--platform-shell-strategy--core-complete) |
+| [Phase 44 — Desktop Application (Cross-Platform) ✅](#phase-44--desktop-application-cross-platform-) |
+| [Phase 48 — Intent-Aware, Capability-Discovered Model Routing](#phase-48--intent-aware-capability-discovered-model-routing) |
+| [Phase 50 — OpenClaw Integration & Federated Swarms Over a Routed Bus](#phase-50--openclaw-integration--federated-swarms-over-a-routed-bus) |
+| [Phase 51 — Sophisticated Runtime + Autonomous Mission Loop (End-to-End Tasks With PM & Priority Awareness) ✅](#phase-51--sophisticated-runtime--autonomous-mission-loop-end-to-end-tasks-with-pm--priority-awareness-) |
+| [Phase 52 ✅ — Unified Agent Orchestration: One Team-or-Swarm Abstraction in the Database](#phase-52---unified-agent-orchestration-one-team-or-swarm-abstraction-in-the-database) |
+| [Phase 53 — Scoped Artifact Storage (User / Workspace / Project, Disk Now → Cloud Later) ✅](#phase-53--scoped-artifact-storage-user--workspace--project-disk-now--cloud-later-) |
+| [Phase 54 — Gemma 4 Support (OpenRouter primary, Ollama local-only) & Capability Detection for Models with Incomplete Tool-Use Metadata ✅](#phase-54--gemma-4-support-openrouter-primary-ollama-local-only--capability-detection-for-models-with-incomplete-tool-use-metadata-) |
+| [Phase 55 — Cost Tracking, Budgets & Dashboard via OpenRouter (Consolidated from Phases 39 + 55) ✅](#phase-55--cost-tracking-budgets--dashboard-via-openrouter-consolidated-from-phases-39--55-) |
+| [Phase 56 — ASP.NET Core Web Frontend (Blazor Server, Embedded Mode) ⚠️ Partially Complete](#phase-56--aspnet-core-web-frontend-blazor-server-embedded-mode--partially-complete) |
+| [Phase 57 — Inter-Agent Communication Through Leader / PM Agents](#phase-57--inter-agent-communication-through-leader--pm-agents) |
+| [Phase 58 — Sovrant Trust Boundary (Sanitization, Ethical Harness & Intent Verification) ✅](#phase-58--sovrant-trust-boundary-sanitization-ethical-harness--intent-verification-) |
+| [Phase 59 — Agentic Loop Hardening (Intent Classification, Plan Approval, Execution Governance & Progress Visibility) ✅](#phase-59--agentic-loop-hardening-intent-classification-plan-approval-execution-governance--progress-visibility-) |
+| [Phase 61 — Remote Server Mode for Web Frontend (SignalR Streaming, Auth & Client Abstraction) ✅](#phase-61--remote-server-mode-for-web-frontend-signalr-streaming-auth--client-abstraction-) |
+| [Phase 63 — Dependency Injection Audit & Pluggability Hardening ✅](#phase-63--dependency-injection-audit--pluggability-hardening-) |
+| [Phase 66 — Document Generation (PDFs, Office Suite & Industry Templates) ✅](#phase-66--document-generation-pdfs-office-suite--industry-templates-) |
+| [Phase 73 — Code Creation: Project Scaffolding & App Generation](#phase-73--code-creation-project-scaffolding--app-generation) |
+| [Phase 74 — DB-Backed Document Templates](#phase-74--db-backed-document-templates) |
+| [Phase 78 — Teams Parity With Swarm Capabilities (Parallelism, File Safety, Quality Gate, Decomposition)](#phase-78--teams-parity-with-swarm-capabilities-parallelism-file-safety-quality-gate-decomposition) |
+| [Phase 79 — Agents: Single-Agent Definition, Reference & Run](#phase-79--agents-single-agent-definition-reference--run) |
+| [Phase 81 — Unified Memory: Wire Workspace & Project Memory Into the System Prompt](#phase-81--unified-memory-wire-workspace--project-memory-into-the-system-prompt) |
+| [Phase 82 — Web Search Architecture Overhaul ✅](#phase-82--web-search-architecture-overhaul-) |
+| [Phase 85 — Identity & Login Parity Across CLI, Web, Desktop & Server](#phase-85--identity--login-parity-across-cli-web-desktop--server) |
+| [Phase 86 — Background Session Continuation Across Navigation & Session Switches](#phase-86--background-session-continuation-across-navigation--session-switches) |
+| [Phase 87 — Artifacts-by-Default for Code & Documents (with Workspace Identity Unification)](#phase-87--artifacts-by-default-for-code--documents-with-workspace-identity-unification) |
+| [Phase 88 — Settings & Provider Profile Consolidation: One Disk Config, Encrypted Keys, DB-Backed UI State](#phase-88--settings--provider-profile-consolidation-one-disk-config-encrypted-keys-db-backed-ui-state) |
+| [Phase 89 — Command Center: Sovrant as the Operations Surface for Agents, Teams & Missions](#phase-89--command-center-sovrant-as-the-operations-surface-for-agents-teams--missions) |
+| [Phase 90 — Public Release Readiness: Command Center, Polish & Repositioning](#phase-90--public-release-readiness-command-center-polish--repositioning) |
+| [Phase 92 — Active Sessions: Up to 5 Concurrent Live Tasks With Return-Anytime Results](#phase-92--active-sessions-up-to-5-concurrent-live-tasks-with-return-anytime-results) |
+| [Phase 93 — Configuration Boundary Audit: `sovrant.config` vs DB vs Keystore — Codify the Rules ✅](#phase-93--configuration-boundary-audit-sovrantconfig-vs-db-vs-keystore--codify-the-rules-) |
+| [Phase 96 — MCP End-to-End Smoke Test & Go-Public Gate](#phase-96--mcp-end-to-end-smoke-test--go-public-gate) |
+| [Round 4 Security Hardening (2026-05-06) ✅](#round-4-security-hardening-2026-05-06-) |
+| [Pre-Beta Release Plan (2026-05-06)](#pre-beta-release-plan-2026-05-06) |
+| [Phase 85.5 — Local / Remote Mode Selection for CLI & Desktop](#phase-855--local--remote-mode-selection-for-cli--desktop) |
+| [Phase 97 — TLS/SSL Support for Server, Web & MCP](#phase-97--tlsssl-support-for-server-web--mcp) |
+| [Phase 112 — Migrate all built-in markdown knowledge into the DB](#phase-112--migrate-all-built-in-markdown-knowledge-into-the-db) |
+| [Phase 113 — Caching: DB Read Cache + Phase 31 Invalidation Fix](#phase-113--caching-db-read-cache--phase-31-invalidation-fix) |
+| [Phase 114 — Enrich Built-in Skill Definitions](#phase-114--enrich-built-in-skill-definitions) |
+| [Bug — Selected Model Not Persisted Across Desktop/Web Reload](#bug--selected-model-not-persisted-across-desktopweb-reload) |
+| [Phase 116 — Intelligent Knowledge Harness](#phase-116--intelligent-knowledge-harness) |
+| [Phase 128 — Code Generation Quality Gates](#phase-128--code-generation-quality-gates) |
+| [Phase 133 — Conversation Folders](#phase-133--conversation-folders) |
+| [Phase 135 — App Sidebar: Collapsible Nav Groups + Always-Visible Conversations](#phase-135--app-sidebar-collapsible-nav-groups--always-visible-conversations) |
+| [Phase 136 — Lucide Icons Everywhere](#phase-136--lucide-icons-everywhere) |
+| [Phase 137 — Chat Bubbles + Icon Send/Stop](#phase-137--chat-bubbles--icon-sendstop) |
+| [Phase 138 — Ollama Only When Active on Your Workspace](#phase-138--ollama-only-when-active-on-your-workspace) |
+| [Phase 139 — Friendly MCP Connection Errors](#phase-139--friendly-mcp-connection-errors) |
+| [Phase 140 — Welcome & First-Run Onboarding](#phase-140--welcome--first-run-onboarding) |
+| [Phase 141 — Home: Dashboard + Welcome in One Place](#phase-141--home-dashboard--welcome-in-one-place) |
+| [Phase 142 — Home Tabs: Overview + Activity](#phase-142--home-tabs-overview--activity) |
+| [Phase 144 — Environment Configuration That Works Everywhere](#phase-144--environment-configuration-that-works-everywhere) |
+
+---
+
 ### Phase 1 — Tool Parity with OpenClaude ✅
 
 **Goal:** Close the gap between Sovrant's 22 tools and the full OpenClaude tool set. A comparison of the OpenClaude source against Sovrant's `Sovrant.Tools` project identified 9 missing tools worth porting and 13 cloud/platform-only stubs that are not portable.
@@ -6113,7 +6219,7 @@ by every surface.
 
 ## Phase 86 — Background Session Continuation Across Navigation & Session Switches
 
-> **Status:** Pending. Lets a user kick off a long-running turn in one
+> **Status:** ✅ Complete (shown as shipped in Current State). Lets a user kick off a long-running turn in one
 > session, navigate away (other menu items, another session, even close
 > the chat surface entirely), and have it keep working — surfacing the
 > result when it's done and letting the user catch up on the stream when
@@ -6496,7 +6602,7 @@ group together and have no per-file syntax-highlighted preview.
 
 ## Phase 88 — Settings & Provider Profile Consolidation: One Disk Config, Encrypted Keys, DB-Backed UI State
 
-> **Status:** Pending. Closes the remaining gap from the Phase 65
+> **Status:** ✅ Complete (shown as shipped in Current State). Closes the remaining gap from the Phase 65
 > config audit. Today three JSON files still live in `~/.sovrant/`
 > alongside the SQLite DB, two of them holding API keys in plaintext
 > despite the encrypted credential store (Bucket C) being shipped.
@@ -7016,7 +7122,7 @@ This phase is the bounded fix-list. Nothing here is a new feature for its own sa
 
 ## Phase 92 — Active Sessions: Up to 5 Concurrent Live Tasks With Return-Anytime Results
 
-**Status:** Pending. Builds on Phase 86 (Background Session Continuation) — confirms the user-facing contract and adds the per-user cap, slot UI, and "come-back-and-it's-done" guarantee.
+**Status:** ✅ Complete (shown as shipped in Current State). Builds on Phase 86 (Background Session Continuation) — confirms the user-facing contract and adds the per-user cap, slot UI, and "come-back-and-it's-done" guarantee.
 
 ### Goal
 

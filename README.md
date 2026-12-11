@@ -1234,3 +1234,5 @@ All tests use isolated in-memory SQLite databases. No external services or API k
 | [`docs/ci-cd.md`](docs/ci-cd.md) | CI/CD integration — `--ci` flag, GitHub Actions, GitLab CI template |
 | [`docs/engine-status.md`](docs/engine-status.md) | Tool test results, provider compatibility, known issues |
 | [`docs/code-review.md`](docs/code-review.md) | Code review findings and coverage report |
+| [`docs/roadmap.md`](docs/roadmap.md) | What is current, planned or deferred: Current Focus, gap list, and the open phases |
+| [`docs/roadmap-archive.md`](docs/roadmap-archive.md) | Write-ups of shipped phases, with an index (the unsplit copy is [`docs/roadmap-deprecated.md`](docs/roadmap-deprecated.md)) |
