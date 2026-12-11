@@ -56,6 +56,7 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), one switcher, a real project page, fewer nav groups; Overchat-inspired ideas to be verified first |
 | **Proposed** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; React island in Web first, C# port of the language later |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
+| **Proposed** | Phase 152 | Chat and workflow polish - diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
@@ -4427,6 +4428,8 @@ Three overlapping "containers" exist today and they don't line up:
 5. **Fewer nav groups** — drop the standalone Projects group; projects become the primary sidebar section, with "all conversations" as a filter. Merge the three workspace pages into one (admin controls as a tab).
 6. **Same gestures everywhere** — "Move to project" in the existing move dialog and drag-and-drop; bulk select for move/delete; pinned/favourite conversations and projects; command-palette entries for every container.
 7. **Both frontends** — Web and Desktop move together; the CLI and API keep working with the existing session/folder routes.
+8. **First-project onboarding** — an empty state for a person with no projects: a short explanation of Team versus Private and a one-step "Create your first project", plus a sensible default ("No project" conversations keep working without one).
+9. **Keyboard shortcuts for containers** — switch project, new conversation in the current project, move conversation, focus the sidebar search; listed in the command palette and a shortcuts help sheet. Web already has `Ctrl+Shift+C` (copy last code block); new keys must not collide with it or with browser defaults.
 
 ### Cautions to attend to
 
@@ -4440,6 +4443,7 @@ Three overlapping "containers" exist today and they don't line up:
 - [ ] One container model documented; existing folders migrate with no data loss
 - [ ] Project page, single switcher and reduced nav shipped on Web and Desktop
 - [ ] Moving a conversation never changes its privacy without confirmation
+- [ ] Empty-state onboarding for a first project, and keyboard shortcuts for switching and moving, on Web and Desktop
 - [ ] Tests for migration, move rules and permissions; docs, CHANGELOG, mocks updated
 
 ### Relationship to other phases
@@ -4471,6 +4475,7 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 4. **Dashboards:** charts for cost, tokens, run times and success rates on the dashboard and Command Center.
 5. **C# implementation (later, replaces the bundle):** a component contract in `Sovrant.Runtime` kept aligned with OpenUI Lang from day one, parsed by `OpenUI.Lang.Core` or our own port, with native Blazor and Avalonia renderers for the supported subset, so Web, Desktop and CLI share one standard. Decide after the spike whether Desktop uses a WebView or the native port.
 6. **Pin and document:** exact package versions; docs on supported components and how to add one.
+7. **Form-state persistence:** a half-filled generated form survives navigating away and back (kept per conversation and form, cleared on submit or when the conversation is deleted); nothing sensitive is stored in the browser beyond the session, and password-type fields are never persisted.
 
 ### Cautions to attend to
 
@@ -4489,6 +4494,7 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 - [ ] Allow-list enforced; invalid or out-of-list UI falls back to markdown
 - [ ] No outbound telemetry or Cloud calls (checked in a network capture)
 - [ ] Form submissions go through the tool/approval path; Trust Boundary applied
+- [ ] A half-filled form survives navigation and is cleared on submit (no password fields persisted)
 - [ ] Decision recorded for Desktop (WebView vs native port) and for the C# port
 - [ ] Docs, CHANGELOG, third-party notices updated
 
@@ -4537,3 +4543,42 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 ### Relationship to other phases
 - **Phase 149** (projects) — uses admins and project Leads only; independent of this phase.
 - **Phase 145** (multi-user Web), **Phase 134** (Postgres parity).
+
+
+---
+
+## Phase 152 — Chat and workflow polish (diagrams and message actions)
+
+**Status:** Proposed (2026-12-11), awaiting design approval. Collected from the UI improvement review; two items that fit neither Phase 149 (containers) nor Phase 150 (generative UI).
+
+### What exists today (checked 2026-12-11)
+
+- **Message actions:** Web's `ChatMessage.razor` has "Copy reply", a per-code-block copy button and "Retry" on a failed message; `Ctrl+Shift+C` copies the last code block. I found no regenerate, edit-and-resend, branch, export or share.
+- **Diagrams:** no diagram or graph rendering (Mermaid, Graphviz or similar) in Web or Desktop. Orchestration and Workflows pages show lists and status, not graphs.
+
+### What ships (to be designed)
+
+1. **Diagram rendering** — render diagrams from fenced `mermaid` blocks in chat and from workflow/plan data on the Orchestration and Workflows pages (steps, dependencies, who runs what, live status colours). Choose the engine in design (Mermaid is the obvious candidate; check its licence and that it can be bundled without a CDN). Fall back to the source as a code block if rendering fails.
+2. **Regenerate** — re-run the last reply, keeping the earlier answer reachable.
+3. **Edit and resend** — edit an earlier user message and continue from there as a **branch**, keeping the original thread; a simple way to switch between branches.
+4. **Export** — a conversation as Markdown (and optionally JSON), through the existing artifact/document paths.
+5. **Share** — decide in design what "share" means for a local-first product: an exported file or a read-only link within a Server/team deployment. Respect per-record privacy and the Trust Boundary; no public links by default.
+6. **Both frontends** — Web and Desktop together; the CLI gets `/regenerate` and export if cheap.
+
+### Cautions to attend to
+
+- **Data model for branches:** the transcript is stored per session; branching needs an additive, backwards-compatible change (never edit existing V0XX files; note in CHANGELOG; Postgres parity under Phase 134) and must work with compaction (Phase 148).
+- **Cost and side effects:** regenerating or branching re-runs tools; make clear what is re-run, and never repeat side-effecting tool calls without the usual confirmation.
+- **Privacy on share and export:** exported content leaves Sovrant's protections; apply PII handling and warn before exporting private conversations.
+- **Rendering safety:** diagram source is model-written; render it in a sandboxed, no-script mode and never inject raw HTML.
+- **Bundle size and offline use:** a diagram engine adds a JS asset; vendor it, pin the version, and keep Web buildable without a Node toolchain.
+
+### Acceptance criteria
+- [ ] Mermaid (or chosen engine) diagrams render in chat and on Orchestration/Workflows, with a safe fallback
+- [ ] Regenerate and edit-as-branch work without losing the original thread, on Web and Desktop
+- [ ] Export to Markdown works; share behaviour decided and implemented, honouring privacy
+- [ ] Tests for branching, compaction interaction and export; docs and CHANGELOG updated
+
+### Relationship to other phases
+- **Phase 150** (generative UI) — a model-emitted chart/table is OpenUI's job; diagrams of plans and workflows are this phase's.
+- **Phase 148** (compaction), **Phase 133/149** (containers), **Phase 134** (Postgres parity).
