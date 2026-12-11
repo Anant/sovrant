@@ -55,6 +55,7 @@ What we are actively working on and shipping next, in priority order.
 | **Later** | Phase 147 | Sandboxed code execution for hosted Web — when hosted users need Bash or file tools, they run in an isolated container per workspace or conversation (never on the server), like Claude Code's cloud sandboxes and claude.ai's code execution |
 | **Proposed** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), one switcher, a real project page, fewer nav groups; Overchat-inspired ideas to be verified first |
 | **Proposed** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; React island in Web first, C# port of the language later |
+| **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
@@ -4403,14 +4404,16 @@ Three overlapping "containers" exist today and they don't line up:
 ### What exists today (checked 2026-12-11)
 
 - `projects` (V001) belong to one workspace and already have members (`project_members`), config, memory (`workspace_memory.project_id`, V007), usage, and sessions (`sessions.project_id`, V002/V007). Artifacts carry `project_id` in their manifest; workflows carry `ProjectId`.
-- `projects` has **no owner column**, and "no explicit members" means every workspace member can open it. There is no team-versus-private setting.
+- `projects` has no visibility setting: "no explicit members" means every workspace member can open it. Project roles are Lead, Contributor and Viewer (`ProjectRole`); workspace roles are Owner, Admin, Member and Viewer (`WorkspaceRole`).
 - `session_folders` (V048) are per user (`owner_user_id`), nested, and have **no workspace or project link**.
 - Web's sidebar lists a person's conversations from `SessionSidebarService` regardless of the selected project; the selected project is only a dropdown value in `ActiveContext`.
 
 ### Decisions (2026-12-11, items 2–5)
 
 - **Folders live inside a project.** Each project has its own conversation list; a person's private folders are optional grouping inside it. Conversations with no project sit in a built-in "No project" bucket. One additive migration adds `project_id` to `session_folders` (existing folders stay as top-level "No project" folders; nothing is rewritten).
-- **Team and private projects.** A project is either **Team** (every member of the workspace can open it — today's behaviour) or **Private** (only its owner and people added to it). The choice is made on the project itself — in the create dialog and the project page's settings tab — not on folders. Needs an additive owner column and visibility on `projects`; existing projects migrate as Team. *Open for discussion:* who may change visibility (owner and workspace admins?), and what happens to existing conversations when a Team project becomes Private.
+- **Team and private projects.** A project is either **Team** (every member of the workspace can open it — today's behaviour) or **Private** (only its members, plus workspace admins). The choice is made on the project itself — in the create dialog and the project page's settings tab — not on folders. Needs **one additive `visibility` column on `projects`** and **no owner column**: workspace admins manage every project, and the person who creates a Private project is added as its **Lead**. Existing projects migrate as Team.
+- **Switching Team → Private** (decided 2026-12-11 as the proposed rule; confirm in design): an admin or the project's Lead can do it; a confirm step lists who will lose access and lets the person pick who stays; the person switching becomes Lead; nobody is added silently; switching back to Team is always allowed. Conversations are already per person, so the change mainly affects what is shared in the project (artifacts, documents, memory) — to be confirmed in the code before the rule is final.
+- **Owner role** is not part of this phase: removing "Owner" in favour of Admin is its own phase (Phase 151). Phase 149 only uses admins and project Leads.
 - **One switcher at the top of the sidebar** replaces both top-bar dropdowns; the workspace level shows only for people in more than one workspace. The top bar keeps the model picker.
 - **No standalone Projects nav group.** Projects are the sidebar's main section; the project page opens from it. Knowledge, Agents and Admin stay as they are.
 - **Web and Desktop together.** All of the above (project-scoped sidebar, Team/Private, the project page, the single switcher, the removed nav group) ship on both frontends in the same release; the shared logic (visibility rules, project-scoped listing, folder migration) lives in `Sovrant.Runtime` so neither frontend has its own copy, and the Server API and SDK expose it for remote mode.
@@ -4493,3 +4496,44 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 - **Phase 149** (project and navigation consolidation) — independent; both touch chat surfaces.
 - **Phase 89** (Command Center) — charts land there first.
 - **Phase 58+** (Trust Boundary), **Chat composer picker** (planned) — forms and pickers should share one input model.
+
+
+---
+
+## Phase 151 — Retire the workspace Owner role (Owner → Admin)
+
+**Status:** Proposed (2026-12-11), awaiting design approval. Raised during the Phase 149 design: "Owner" next to "Admin" is confusing, and workspace owners should simply be admins.
+
+### Why
+
+`WorkspaceRole` has four values — Owner, Admin, Member, Viewer — and the Owner/Admin difference is hard to explain and rarely needed. Having one top role makes permissions, invites and the Workspaces/Users screens simpler, and it removes the need to invent "project owners" in Phase 149.
+
+### What exists today (checked 2026-12-11)
+
+- `WorkspaceRole.Owner` (value 0, highest) is referenced in only a handful of places: `SqliteWorkspaceStore`, `WorkspaceAuthGuards` (Server), `BlazorConfirmationHandler`, `MainLayout.razor` (Web), `WorkspacesViewModel` and `MainViewModel` (Desktop), plus the string `owner` in two seeded document templates (V037). The role helpers compare by enum order.
+- `workspace_members.role` stores the role as text (default `member`); the `workspaces.owner_id` column is a separate concept (the creator) and is not the role.
+- Public surface: Server routes and the SDK expose role values; the Postgres/Supabase backend (Phase 134) stores the same text.
+
+### What ships (to be designed)
+
+1. **Decide the meaning:** Admin becomes the single top workspace role, with everything Owner can do today. Check for the few things only an Owner may do (e.g. deleting a workspace, removing the last admin) and decide who keeps them.
+2. **Migration (additive, backwards-compatible):** existing `owner` rows read as `admin`; the code accepts `owner` on input and maps it to `admin` for a release; never edit existing V0XX files. Add a CHANGELOG note.
+3. **Code:** remove Owner from `WorkspaceRole` and its comparison helpers; update the guards, Web and Desktop screens and any wording ("Owner" labels, role pickers).
+4. **API and SDK:** accept `owner` for compatibility for one release, return `admin`; update the SDK types and docs.
+5. **Safeguard:** a workspace always keeps at least one admin; the last admin can't be removed or demoted.
+
+### Cautions to attend to
+
+- **Permissions must not widen by accident:** audit every place the Owner check differs from Admin before merging them.
+- **Postgres parity:** mirror the data change in the Postgres backend (Phase 134).
+- **Existing tokens and sessions:** role is read at request time; confirm nothing caches it.
+
+### Acceptance criteria
+- [ ] Owner-only actions inventoried and each assigned to Admin or removed
+- [ ] Existing owners read as admins with no loss of access; the last admin is protected
+- [ ] No "Owner" role left in Web, Desktop, Server routes or SDK (compat input accepted for one release)
+- [ ] Tests for migration, guards and the last-admin rule; docs and CHANGELOG updated
+
+### Relationship to other phases
+- **Phase 149** (projects) — uses admins and project Leads only; independent of this phase.
+- **Phase 145** (multi-user Web), **Phase 134** (Postgres parity).
