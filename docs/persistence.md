@@ -1,6 +1,6 @@
 # Sovrant — Persistence Layer
 
-**Phases 32–42.5, 51, 52, 55, 57, 78, 85, 87, 88, 90, 93, 98, 108–116, 123–126** | **Last updated:** 2026-10-02 | **Current schema:** V048
+**Phases 32–42.5, 51, 52, 55, 57, 78, 85, 87, 88, 90, 93, 98, 108–116, 123–126, 145** | **Last updated:** 2026-12-11 | **Current schema:** V049
 
 This document describes how Sovrant stores durable operational data. All persistent state (sessions, memory, audit, credentials, token usage, workspaces, projects, users, knowledge, hooks, MCP/LSP config) is managed by a relational database. Three deployment modes are supported:
 
@@ -113,8 +113,9 @@ Migrations are embedded SQL resources named `V{NNN}__{description}.sql` inside t
 | V046 | `V046__seed_code_validate_tool_guide.sql` | Seed data only — tool guide for `CodeValidateTool` (Phase 128E) |
 | V047 | `V047__rename_missions_to_workflows.sql` | Renames `missions` → `workflows`, `mission_events` → `workflow_events`, `mission_scratchpad` → `workflow_scratchpad` (plus indexes and the `mission_id` → `workflow_id` FK column) via `ALTER TABLE ... RENAME` — no data loss, one-way (Phase 129) |
 | V048 | `V048__session_folders.sql` | `session_folders` (per-user adjacency-list folder tree: `parent_folder_id` NULL = top level, no cascade; sibling names unique ignoring case via an expression index); adds `sessions.folder_id` (`ON DELETE SET NULL`) and `agent_runs.session_id` (the conversation a run was launched from) (Phase 133) |
+| V049 | `V049__web_sign_ins.sql` | `web_sign_ins` — one row per browser sign-in on Web (only a hash of the cookie token is stored); powers per-browser sign-in, idle/absolute/remember-me expiry and admin revoke. SQLite only for now; under the Postgres backend users and sign-ins stay on SQLite (Phase 145 Part A, Phase 134 Part B) |
 
-V008, V009, V022, V035, V037, V044–V046 ship no new tables — they are data backfills or seed inserts. V014–V016, V023–V025, V027–V031, V034, V036, V040–V043 add only columns to existing tables. V047 only renames existing tables and columns. V048 adds one table and two columns.
+V008, V009, V022, V035, V037, V044–V046 ship no new tables — they are data backfills or seed inserts. V014–V016, V023–V025, V027–V031, V034, V036, V040–V043 add only columns to existing tables. V047 only renames existing tables and columns. V048 adds one table and two columns. V049 adds one table.
 
 Migrations are idempotent — running `InitializeAsync` multiple times is safe. The runner skips already-applied versions and records the SHA-256 checksum of each script in `schema_version.checksum`. Checksum drift is enforced: if a previously-applied `V00X__*.sql` file has been edited in place, `InitializeAsync` throws `MigrationDriftException` on the next boot. Legacy rows with `checksum = NULL` are tolerated so pre-42.5 installs upgrade cleanly.
 
@@ -197,7 +198,7 @@ A failing probe flips `db.status` to `"error"` and overall `status` to `"degrade
 
 ## Database Inventory (authoritative)
 
-The current schema spans **43 migrations (V001–V043)**. The tables below reflect the schema as of V043.
+The current schema spans **49 migrations (V001–V049)**. The tables below reflect the schema as of V043; V044–V049 add no tables except `session_folders` (V048) and `web_sign_ins` (V049) — see the migration table above.
 
 ### Tables by purpose
 
@@ -544,7 +545,7 @@ Because the role is embedded in the JWT by Supabase (from `raw_app_meta_data`), 
 
 | Item | Status |
 |---|---|
-| `db/postgres/PostgresSchema.sql` base schema (V001–V043 parity + V040 backfill) | **Done** |
+| `db/postgres/PostgresSchema.sql` base schema (V001–V048 parity + V040 backfill; V049 `web_sign_ins` is SQLite-only) | **Done** |
 | `db/supabase/migrations/` Supabase CLI migration with GoTrue mirror triggers + RLS stubs | **Done** |
 | RLS policies for memory privacy at DB layer | Skeleton commented out in Supabase migration — **Planned** to enable |
 | `PostgresTokenService` (mirrors `SqliteTokenService` for standalone Postgres) | **Planned** |
@@ -756,7 +757,7 @@ export SUPABASE_SERVICE_ROLE_KEY="your-service-key"   # secret — server-side o
 
 ## Testing
 
-The persistence layer is exercised by the full solution test suite (**2,222 tests** across all projects as of 2026-06-18). Storage-focused suites include:
+The persistence layer is exercised by the full solution test suite (**2,627 tests** across 12 projects as of 2026-12-11). Storage-focused suites include:
 
 | Test Class | Validates |
 |---|---|
@@ -765,7 +766,7 @@ The persistence layer is exercised by the full solution test suite (**2,222 test
 | `SqliteMemoryStoreTests` | Summaries, patterns, instincts, reinforcement, correction, pruning, owner scoping |
 | `SqliteAuditStoreTests` | Governance events, bash commands, batch writes |
 | `SqliteTokenUsageStoreTests` | Record/aggregate, empty session, cost tracking |
-| `MigrationRunnerTests` | All V001–V043 migrations apply in order; idempotency; expected tables present; backfill behavior |
+| `MigrationRunnerTests` | All V001–V049 migrations apply in order; idempotency; expected tables present; backfill behavior |
 | `SqliteWorkspaceStoreTests` | Workspace CRUD, personal-workspace idempotency, members, invites, config, memory with privacy filtering |
 | `SqliteProjectStoreTests` | Project CRUD, archive/unarchive, open-by-default access, member roles, 3-tier config inheritance |
 | `SqliteUserStoreTests` | Server-generated IDs, validation, duplicate detection, soft-delete, FK preservation, usage aggregation |
@@ -781,7 +782,7 @@ After a fresh install and first run, `~/.sovrant/` contains:
 ```
 ~/.sovrant/
 ├── data/
-│   └── sovrant.db          ← SQLite database — all persistent state (V043 schema)
+│   └── sovrant.db          ← SQLite database — all persistent state (V049 schema)
 │                             sessions, memory, audit, credentials, keystore,
 │                             workspaces, projects, users, knowledge, hooks,
 │                             MCP/LSP config, teams, workflows, swarm, evals
@@ -796,7 +797,7 @@ After a fresh install and first run, `~/.sovrant/` contains:
 Note: `credentials/.keystore` no longer exists on fresh installs (V039 moved the master key into `sovrant.db`'s `keystore` table). Existing installs had the file migrated and deleted on first V039 boot.
 
 A fresh boot with no existing DB produces:
-- `data/sovrant.db` at schema version 43 (V001–V043 applied in order)
+- `data/sovrant.db` at schema version 49 (V001–V049 applied in order)
 - A `users` row for `SOVRANT_USER_ID` (or OS username) via `SeedDefaultUser`
 - A `workspaces` row `ws-personal-{userId}` via `SeedPersonalWorkspace`
 - A `workspace_members` row linking the seeded user as `owner`

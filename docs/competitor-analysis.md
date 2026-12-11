@@ -1,6 +1,6 @@
 # Sovrant — Competitor Analysis
 
-**Last updated:** 2026-10-02 (counts refreshed: 60 tools, 25 agent templates, Command Center cockpit, desktop app, web app, MCP server, workflow engine (renamed from missions), SDK covering the 141-endpoint server, BSL 1.1, v1.5.0; competitor assessments themselves last reviewed 2026-05-16)
+**Last updated:** 2026-12-11 (counts refreshed against the code: 60 tools, 25 agent templates, Command Center cockpit, desktop app, web app, MCP server, workflow engine (renamed from missions), SDK covering the 138-endpoint server, BSL 1.1, v1.5.0; competitor assessments themselves last reviewed 2026-05-16)
 
 ---
 
@@ -77,7 +77,7 @@ BotSharp is the only other major open source agentic AI framework written in C#/
 
 BotSharp is the **closest architectural peer to Sovrant in the .NET ecosystem**. Key differences: BotSharp is a framework/library first (you build an app on top of it), while Sovrant is a complete runtime that ships a working server, five frontends, 60 tools, and enterprise infrastructure out of the box. BotSharp has a smaller community and less enterprise production surface than Sovrant.
 
-**vs. Sovrant:** Direct .NET competitor. Sovrant leads on tool count (60 vs ~20), orchestration depth (Teams + Swarm + Workflows vs. agent routing), server maturity (141 OpenAI-compatible endpoints vs. no standardised API), and out-of-the-box deployment story. BotSharp has a longer track record in the .NET space.
+**vs. Sovrant:** Direct .NET competitor. Sovrant leads on tool count (60 vs ~20), orchestration depth (Teams + Swarm + Workflows vs. agent routing), server maturity (138 HTTP endpoints vs. no standardised API), and out-of-the-box deployment story. BotSharp has a longer track record in the .NET space.
 
 ---
 
@@ -100,7 +100,7 @@ opencode is a clean-room MIT-licensed open source coding agent built by the SST 
 
 **Architecture:** A persistent background HTTP + SSE server (`opencode serve`) is the backend. Multiple client types connect — TUI, desktop (Tauri), VS Code extension (beta), web UI, and remote clients. SQLite via Drizzle ORM. 75+ LLM providers. Real LSP integration for 20+ languages.
 
-**vs. Sovrant:** opencode is Sovrant's primary open source benchmark. Sovrant leads on tool count (60 vs 20+), orchestration (Teams + Swarm + Workflows vs. none), enterprise server (141 OpenAI-compatible endpoints vs. local-only), multi-tenant credentials, and .NET ecosystem fit. opencode leads on community scale and Go/Node ecosystem penetration.
+**vs. Sovrant:** opencode is Sovrant's primary open source benchmark. Sovrant leads on tool count (60 vs 20+), orchestration (Teams + Swarm + Workflows vs. none), enterprise server (138 HTTP endpoints vs. local-only), multi-tenant credentials, and .NET ecosystem fit. opencode leads on community scale and Go/Node ecosystem penetration.
 
 ---
 
@@ -196,9 +196,9 @@ Microsoft Conductor is a deterministic multi-agent workflow orchestrator that us
 
 Sovrant is a clean-room C# / .NET 10 reimplementation of an agentic AI engine, inspired by the architecture and feature set of OpenClaude (the community fork of Claude Code). **No Anthropic source code was copied, translated, or incorporated** — the project uses OpenClaude only as a functional reference for capability parity. Every line of Sovrant is original C# 14 written from scratch in a completely different language and runtime.
 
-Five delivery modes: a CLI REPL, `Sovrant.Server` (ASP.NET Core with 115 OpenAI-compatible endpoints), `Sovrant.Desktop` (Avalonia GUI for Windows/macOS/Linux), `Sovrant.Web` (Blazor Server browser UI), and `Sovrant.Mcp` (stdio + HTTP/SSE MCP transports).
+Five delivery modes: a CLI REPL, `Sovrant.Server` (ASP.NET Core with 138 HTTP endpoints, OpenAI-compatible chat), `Sovrant.Desktop` (Avalonia GUI for Windows/macOS/Linux), `Sovrant.Web` (Blazor Server browser UI), and `Sovrant.Mcp` (stdio + HTTP/SSE MCP transports).
 
-The SmartRouter routes each LLM call across configured providers based on latency, cost, and health scores, with intent-aware model tier routing. 60 tools cover file operations, shell execution (Bash, PowerShell, REPL), web access, task management, notebook editing, LSP code intelligence, sub-agents, plan/worktree mode, team orchestration, swarm orchestration, workflow management, skill execution, document generation, MCP resources, and quality verification. 25 agent templates and 32 built-in skills ship with the engine. Session state persists in SQLite (26 versioned migrations) with FTS5 full-text search. The Command Center cockpit (`/command` on Web and Desktop) gives the operator a single live view of every active workflow, team run, agent run, and session.
+The SmartRouter routes each LLM call across configured providers based on latency, cost, and health scores, with intent-aware model tier routing. 60 tools cover file operations, shell execution (Bash, PowerShell, REPL), web access, task management, notebook editing, LSP code intelligence, sub-agents, plan/worktree mode, team orchestration, swarm orchestration, workflow management, skill execution, document generation, MCP resources, and quality verification. 25 agent templates and 32 built-in skills ship with the engine. Session state persists in SQLite (49 versioned migrations) with FTS5 full-text search. The Command Center cockpit (`/command` on Web and Desktop) gives the operator a single live view of every active workflow, team run, agent run, and session.
 
 **Legal posture:** clean-room reimplementation in a different language with no code-derivation IP risk. Source-available under BSL 1.1 with a three-year Apache 2.0 conversion (2029-05-15).
 
@@ -214,13 +214,13 @@ The SmartRouter routes each LLM call across configured providers based on latenc
 | **LLM providers** | 20+ | 20+ | 10+ | 10+ | 200+ via compat | 75+ | OpenAI-compat + Ollama + native |
 | **Provider routing** | Manual | Manual | None | None | None | Manual | SmartRouter (auto, scored) |
 | **CLI / REPL** | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ (TUI) | ✅ |
-| **HTTP server / API** | ❌ | ❌ | ❌ | Partial | ❌ | ✅ (local SSE) | ✅ 115 OpenAI-compatible endpoints |
+| **HTTP server / API** | ❌ | ❌ | ❌ | Partial | ❌ | ✅ (local SSE) | ✅ 138 HTTP endpoints (OpenAI-compatible chat) |
 | **Desktop app** | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ Tauri (beta) | ✅ Avalonia (Win/Mac/Linux) |
 | **Web UI** | ✅ | ✅ | ✅ | ✅ (SvelteKit) | ❌ | ✅ (beta) | ✅ Blazor Server |
 | **MCP client** | ✅ | ❌ | ❌ | ✅ | ✅ (inherited) | ✅ | ✅ |
 | **MCP server mode** | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ (stdio + HTTP/SSE) |
 | **Session persistence** | ✅ MongoDB | ✅ Postgres | ✅ Postgres | ✅ SQL | None | ✅ SQLite | ✅ SQLite + FTS5 |
-| **Tool count** | ~10 | ~10 | ~5 | ~20 | ~40 (inherited) | 20+ | 56 |
+| **Tool count** | ~10 | ~10 | ~5 | ~20 | ~40 (inherited) | 20+ | 60 |
 | **LSP integration** | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ 20+ langs | ✅ 18 languages |
 | **Agent orchestration** | Basic | ❌ | Partial | ✅ routing | ✅ (inherited) | ❌ | ✅ Teams + Swarm + Workflows |
 | **Multi-tenant auth** | ✅ | ✅ | ✅ | Partial | ❌ | ❌ | ✅ |
@@ -228,7 +228,7 @@ The SmartRouter routes each LLM call across configured providers based on latenc
 | **Air-gapped deployment** | Partial | Partial | Partial | ✅ | Partial | Partial | ✅ |
 | **Eval framework** | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ 3 grader types, pass@k |
 | **Agent templates** | ❌ | ❌ | Personas | ❌ | ❌ | ❌ | ✅ 25 built-in |
-| **Frontend SDK** | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ TypeScript (115 endpoints) |
+| **Frontend SDK** | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ TypeScript (138-endpoint server) |
 | **Legal status** | Clean ✅ | Clean ✅ | Clean ✅ | Clean ✅ | Contested ⚠️ | Clean ✅ | Clean-room ✅ |
 | **Community scale** | 25K stars | 60K stars | 15K stars | 3K stars | Small (at-risk) | 95K stars | Early stage |
 
@@ -270,7 +270,7 @@ Claude Code is single-vendor. All open source competitors support multiple provi
 
 ### Server and API Model
 
-LibreChat, LobeChat, Onyx, and BotSharp all have web UIs but none expose a standardised OpenAI-compatible HTTP API that third-party clients can consume. opencode runs a local SSE server but it is not designed for multi-user cloud deployment. Sovrant's `Sovrant.Server` is an OpenAI-compatible HTTP server built for multi-user deployment from day one — 115 endpoints, session isolation, per-user auth tokens, and rate limiting.
+LibreChat, LobeChat, Onyx, and BotSharp all have web UIs but none expose a standardised OpenAI-compatible HTTP API that third-party clients can consume. opencode runs a local SSE server but it is not designed for multi-user cloud deployment. Sovrant's `Sovrant.Server` is an OpenAI-compatible HTTP server built for multi-user deployment from day one — 138 endpoints, session isolation, per-user auth tokens, and rate limiting.
 
 ---
 
@@ -296,14 +296,14 @@ Dify's visual workflow builder and Copilot Studio's no-code canvas have no equiv
 
 ### Where Sovrant wins today
 
-1. **Five independent frontends** — CLI, HTTP server (115 endpoints), desktop app (Avalonia), web app (Blazor), and MCP server. No competitor in any tier ships more than three.
+1. **Five independent frontends** — CLI, HTTP server (138 endpoints), desktop app (Avalonia), web app (Blazor), and MCP server. No competitor in any tier ships more than three.
 2. **SmartRouter + intent-aware routing** — multi-provider routing with health/latency/cost scoring. Unique in the field.
 3. **60 tools with LSP** — highest tool count in any self-hosted product, plus 5 LSP tools (18 languages), swarm orchestration, workflow management, quality gates, and skill system.
 4. **Three-layer orchestration** — Teams + Swarm + Workflows. No competitor in Tier 1 or Tier 2 has anything comparable.
 5. **Enterprise multi-tenant out of the box** — per-request LLM keys, API token issuance, session TTL/LRU, rate limiting, usage tracking, workspace/project scoping, audit log. All shipped.
 6. **Native .NET 10** — zero runtime dependency for .NET shops; natural fit for Windows-first or Azure-first environments.
 7. **Clean legal posture** — clean-room C# reimplementation with no Anthropic IP. Different language, different runtime, no code-derivation risk.
-8. **TypeScript SDK** — typed client covering all 115 server endpoints with SSE streaming and React hook. No competitor exposes a full-coverage SDK.
+8. **TypeScript SDK** — typed client covering the 138-endpoint server with SSE streaming and React hook. No competitor exposes a full-coverage SDK.
 9. **Eval framework** — 3 grader types, pass@k metrics, trend tracking. No competitor ships a built-in eval system.
 
 ### Where Sovrant needs to close the gap
@@ -357,7 +357,7 @@ Both exploit Claude Code's trust model around project files and hooks. Sovrant's
 | Orchestration teams | ✅ Teams + Swarm + Workflows |
 | Desktop app | ✅ Avalonia (15 pages, setup wizard) |
 | Web UI | ✅ Blazor Server (15 pages) |
-| Frontend SDK | ✅ TypeScript SDK (115-endpoint coverage, SSE, React hook) |
+| Frontend SDK | ✅ TypeScript SDK (covers the 138-endpoint server, SSE, React hook) |
 | Multi-tenant credentials | ✅ `X-LLM-Api-Key` per-request header |
 | Per-user auth tokens | ✅ `POST /v1/users/me/tokens` |
 | Session TTL / eviction | ✅ `SOVRANT_SESSION_TTL_SECONDS` + LRU |
