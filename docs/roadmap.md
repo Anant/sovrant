@@ -4392,7 +4392,7 @@ Agents generate documents (DocumentGenerate, templates, packages) as PDFs, Word 
 
 ## Phase 149 — Projects, folders and navigation consolidation
 
-**Status:** Proposed (2026-12-11), awaiting design approval (plan → mock → code). Prompted by a review of the Web UI. Overchat (https://overchat.ai) was named as an inspiration, **but its site could not be reached during the review, so none of its layout is verified** — step 1 below closes that gap before any design is fixed.
+**Status:** Proposed (2026-12-11), awaiting design approval (plan → mock → code). Prompted by a review of the Web UI. **OvertChat** (https://github.com/yoloyash/overtchat, MIT; a self-hosted chat app) was named as the inspiration; its README screenshots were reviewed on 2026-12-11 (see "Reference review" below). Not to be confused with the unrelated Overchat (overchat.ai), which could not be reached and is not used as a reference.
 
 ### Why
 
@@ -4409,6 +4409,24 @@ Three overlapping "containers" exist today and they don't line up:
 - `session_folders` (V048) are per user (`owner_user_id`), nested, and have **no workspace or project link**.
 - Web's sidebar lists a person's conversations from `SessionSidebarService` regardless of the selected project; the selected project is only a dropdown value in `ActiveContext`.
 
+### Reference review — OvertChat (2026-12-11, from README screenshots and text)
+
+What the screenshots show (web, desktop and Android):
+- **Sidebar:** product wordmark and a collapse button; a **Chat | Agents** toggle at the top; actions *New chat*, *Search chats*, *Library*, *Activity*; a **Projects** section (one level, collapsible; each project lists its conversations; a "+" on each project starts a chat in it; a "New project" row at the end); then **date-grouped recents** (Today, …); the signed-in person with a settings menu at the bottom. No folders, no workspace switcher, no separate "Projects" page in the navigation.
+- **Projects** group chats with files, instructions and a default model (README); search covers all chats; conversations can be pinned; a read-only share link sits in the chat header.
+- **Agents tab:** its own session list grouped by status (e.g. Done), "New agent" and "History"; a session shows the agent, its folder, a plan card with checked steps and a summary of changed files.
+- **Chat:** composer with attach, model picker (model and backend), mic/voice and a "/ for commands" hint; model answers rendered as OpenUI cards (summary figures, a line chart, follow-up questions as "Related Queries").
+- **Mobile:** the same structure in a navigation drawer.
+
+What we take from it (ideas only — no layout or branding copied):
+- Projects as the primary sidebar section with conversations under each, **no standalone Projects page in the nav** (matches decisions below).
+- A **"+" on each project** to start a conversation inside it, and an inline **"New project"** row.
+- **Date-grouped recents** for conversations that are in no project.
+- A top-level **Chat | Agents** switch (Sovrant's Agents group could become this; decide in design).
+- The signed-in person and settings at the bottom of the sidebar.
+
+Where Sovrant deliberately differs: Team/Private projects and workspaces (OvertChat is single-household), and per-person folders inside projects. **Open question for design:** OvertChat shows projects are enough without folders; confirm whether folders-inside-projects are worth keeping or whether projects plus date-grouped recents and search are simpler.
+
 ### Decisions (2026-12-11, items 2–5)
 
 - **Folders live inside a project.** Each project has its own conversation list; a person's private folders are optional grouping inside it. Conversations with no project sit in a built-in "No project" bucket. One additive migration adds `project_id` to `session_folders` (existing folders stay as top-level "No project" folders; nothing is rewritten).
@@ -4421,7 +4439,7 @@ Three overlapping "containers" exist today and they don't line up:
 
 ### What ships (to be designed)
 
-1. **Verify the reference** — review Overchat's real UI (sidebar organisation, projects/folders, in-chat visuals) from screenshots or an open session; record what we adopt and what we don't. No design is final until this is done.
+1. **Verify the reference** — done 2026-12-11 for OvertChat from its README screenshots (see "Reference review"); re-check against a running copy if the design needs finer detail (spacing, empty states, mobile gestures).
 2. **One container model** — a Project holds its conversations, artifacts, documents, memory and instructions, with optional project defaults (model, agents), and is **Team or Private**. Folders become optional per-person sub-grouping *inside* a project (migration above) instead of a parallel tree. Sidebar conversation lists filter by the selected project.
 3. **A real project page** — tabs for conversations, artifacts, documents, memory and settings (members and Team/Private live under settings); counts, last activity, pin/archive filters, rename; destructive actions behind a menu. Built on the existing project service (members, config, usage, memory) rather than new storage.
 4. **One switcher** — a single workspace/project switcher at the top of the sidebar replaces the two top-bar dropdowns (`TopContextBar.razor`); the workspace level is hidden when a person has only one. Desktop's sidebar and top bar change the same way.
@@ -4439,7 +4457,7 @@ Three overlapping "containers" exist today and they don't line up:
 - **Reference risk:** do not copy another product's layout or branding; take ideas only, after step 1.
 
 ### Acceptance criteria
-- [ ] Overchat (or the chosen reference) reviewed and decisions recorded
+- [x] Reference (OvertChat) reviewed and decisions recorded — 2026-12-11; folders-inside-projects question still open
 - [ ] One container model documented; existing folders migrate with no data loss
 - [ ] Project page, single switcher and reduced nav shipped on Web and Desktop
 - [ ] Moving a conversation never changes its privacy without confirmation
@@ -4468,7 +4486,7 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 
 ### What ships (to be designed)
 
-0. **Evaluate the .NET implementation** (above) and record the decision.
+0. **Evaluate the .NET implementation** (above) and record the decision. Also read **OvertChat's OpenUI integration** (MIT, https://github.com/yoloyash/overtchat; a Next.js and React Native app that renders OpenUI cards — figures, charts, tables, forms, follow-up buttons — in every client, switched on under Settings → Tools or with `/openui`, keeping a readable text version for copy, speech and search) as a working reference for prompts, allowed components and fallbacks. It is React, so it informs the Web spike and the component contract, not the .NET renderers.
 1. **Spike (Web):** mount OpenUI's prebuilt browser bundle in a Blazor component through JS interop, vendored into the Web project (no Node build), rendering charts, tables and one form from a model-emitted OpenUI Lang response.
 2. **Allowed component set:** a small, versioned allow-list generated into the system prompt; anything outside it is not rendered.
 3. **Form round-trip:** form submissions return through the normal tool/approval path (one shared schema for CLI, Desktop and Web user-input prompts, replacing the per-surface dialogs).
