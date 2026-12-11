@@ -53,7 +53,7 @@ What we are actively working on and shipping next, in priority order.
 | **2.1.0 — next** | Phase 148 | Technical debt and improvements — flaky tests, stuck workflow status, settings precedence, compaction, port mismatch, dead code, stale debt table, README numbers, no personal data in tests/mocks/docs |
 | **Next — after 145** | Phase 146 | Web in front of Server for enterprise — each Web user signs in to Server as themselves (per-browser cookie on Web, their own Server token, one SignalR connection per tab); end-to-end tests of the headless setup; audit and fix what it finds (was Phase 145 Part C) |
 | **Later** | Phase 147 | Sandboxed code execution for hosted Web — when hosted users need Bash or file tools, they run in an isolated container per workspace or conversation (never on the server), like Claude Code's cloud sandboxes and claude.ai's code execution |
-| **Proposed** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), one switcher, a real project page, fewer nav groups; Overchat-inspired ideas to be verified first |
+| **Proposed** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), one switcher, a real project page, fewer nav groups; OvertChat-inspired ideas, reviewed 2026-12-11 |
 | **Proposed** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; React island in Web first, C# port of the language later |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
 | **Proposed** | Phase 152 | Chat and workflow polish - diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
@@ -4392,7 +4392,7 @@ Agents generate documents (DocumentGenerate, templates, packages) as PDFs, Word 
 
 ## Phase 149 — Projects, folders and navigation consolidation
 
-**Status:** Proposed (2026-12-11), awaiting design approval (plan → mock → code). Prompted by a review of the Web UI. **OvertChat** (https://github.com/yoloyash/overtchat, MIT; a self-hosted chat app) was named as the inspiration; its README screenshots were reviewed on 2026-12-11 (see "Reference review" below). Not to be confused with the unrelated Overchat (overchat.ai), which could not be reached and is not used as a reference.
+**Status:** Proposed (2026-12-11), awaiting design approval (plan → mock → code). Prompted by a review of the Web UI. **OvertChat** (https://github.com/yoloyash/overtchat, MIT; a self-hosted chat app) was named as the inspiration; its README screenshots were reviewed on 2026-12-11 (see "Reference review" below).
 
 ### Why
 
