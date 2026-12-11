@@ -4400,12 +4400,27 @@ Three overlapping "containers" exist today and they don't line up:
 - **Conversation folders** (Phase 133) are a separate tree in `Sidebar.razor`.
 - `Projects.razor` is a flat list (name, slug, date; Archive and Delete) with no view of what's inside a project. Projects is its own nav group, and workspaces appear on three pages (`Workspaces.razor`, `WorkspacesAdmin.razor`, the top-bar dropdown).
 
+### What exists today (checked 2026-12-11)
+
+- `projects` (V001) belong to one workspace and already have members (`project_members`), config, memory (`workspace_memory.project_id`, V007), usage, and sessions (`sessions.project_id`, V002/V007). Artifacts carry `project_id` in their manifest; workflows carry `ProjectId`.
+- `projects` has **no owner column**, and "no explicit members" means every workspace member can open it. There is no team-versus-private setting.
+- `session_folders` (V048) are per user (`owner_user_id`), nested, and have **no workspace or project link**.
+- Web's sidebar lists a person's conversations from `SessionSidebarService` regardless of the selected project; the selected project is only a dropdown value in `ActiveContext`.
+
+### Decisions (2026-12-11, items 2–5)
+
+- **Folders live inside a project.** Each project has its own conversation list; a person's private folders are optional grouping inside it. Conversations with no project sit in a built-in "No project" bucket. One additive migration adds `project_id` to `session_folders` (existing folders stay as top-level "No project" folders; nothing is rewritten).
+- **Team and private projects.** A project is either **Team** (every member of the workspace can open it — today's behaviour) or **Private** (only its owner and people added to it). The choice is made on the project itself — in the create dialog and the project page's settings tab — not on folders. Needs an additive owner column and visibility on `projects`; existing projects migrate as Team. *Open for discussion:* who may change visibility (owner and workspace admins?), and what happens to existing conversations when a Team project becomes Private.
+- **One switcher at the top of the sidebar** replaces both top-bar dropdowns; the workspace level shows only for people in more than one workspace. The top bar keeps the model picker.
+- **No standalone Projects nav group.** Projects are the sidebar's main section; the project page opens from it. Knowledge, Agents and Admin stay as they are.
+- **Web and Desktop together.** All of the above (project-scoped sidebar, Team/Private, the project page, the single switcher, the removed nav group) ship on both frontends in the same release; the shared logic (visibility rules, project-scoped listing, folder migration) lives in `Sovrant.Runtime` so neither frontend has its own copy, and the Server API and SDK expose it for remote mode.
+
 ### What ships (to be designed)
 
 1. **Verify the reference** — review Overchat's real UI (sidebar organisation, projects/folders, in-chat visuals) from screenshots or an open session; record what we adopt and what we don't. No design is final until this is done.
-2. **One container model** — a Project holds its conversations, artifacts, documents, memory and instructions, with optional project defaults (model, agents). Folders become optional sub-grouping *inside* a project instead of a parallel tree.
-3. **A real project page** — tabs for conversations, artifacts, documents, memory and settings; counts, last activity, pin/archive filters, rename; destructive actions behind a menu.
-4. **One switcher** — replace the two top-bar dropdowns with a single workspace/project switcher; hide the workspace level when a person has only one.
+2. **One container model** — a Project holds its conversations, artifacts, documents, memory and instructions, with optional project defaults (model, agents), and is **Team or Private**. Folders become optional per-person sub-grouping *inside* a project (migration above) instead of a parallel tree. Sidebar conversation lists filter by the selected project.
+3. **A real project page** — tabs for conversations, artifacts, documents, memory and settings (members and Team/Private live under settings); counts, last activity, pin/archive filters, rename; destructive actions behind a menu. Built on the existing project service (members, config, usage, memory) rather than new storage.
+4. **One switcher** — a single workspace/project switcher at the top of the sidebar replaces the two top-bar dropdowns (`TopContextBar.razor`); the workspace level is hidden when a person has only one. Desktop's sidebar and top bar change the same way.
 5. **Fewer nav groups** — drop the standalone Projects group; projects become the primary sidebar section, with "all conversations" as a filter. Merge the three workspace pages into one (admin controls as a tab).
 6. **Same gestures everywhere** — "Move to project" in the existing move dialog and drag-and-drop; bulk select for move/delete; pinned/favourite conversations and projects; command-palette entries for every container.
 7. **Both frontends** — Web and Desktop move together; the CLI and API keep working with the existing session/folder routes.
