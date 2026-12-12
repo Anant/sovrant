@@ -5,27 +5,38 @@
 @inject Sovrant.Web.Services.WebSessionService Session
 @implements IDisposable
 
-@* Phase 133 — top of an open conversation: where it's filed, what it's linked
-   to (derived labels), and a Move button so it can be filed from inside it. *@
+@* Phase 133 / 149 — top of an open conversation: its project, where it's filed, whether the project is Team or
+   Private, what it's linked to (derived labels), and a Move button so it can be filed from inside it. *@
 
 <div class="sf-chead">
     <span class="sf-crumb">
-        <span class="sf-ico"><SovrantIcon Name="@IconNames.Folder" /></span>
-        @if (_path.Count == 0)
+        <span class="sf-ico"><SovrantIcon Name="@(_projectName is null ? IconNames.Folder : IconNames.Projects)" /></span>
+        @if (_projectName is not null)
         {
-            <span>Unfiled</span>
+            <a class="sf-crumb-link" href="/projects/@_projectId">@_projectName</a>
+            <span class="sf-crumb-sep"><SovrantIcon Name="@IconNames.Expand" StrokeWidth="2.4" /></span>
+        }
+        @if (_path.Count == 0 && _projectName is null)
+        {
+            <span>No project</span>
         }
         @foreach (var name in _path)
         {
             <span>@name</span>
             <span class="sf-crumb-sep"><SovrantIcon Name="@IconNames.Expand" StrokeWidth="2.4" /></span>
         }
-        @if (_path.Count == 0)
+        @if (_path.Count == 0 && _projectName is null)
         {
             <span class="sf-crumb-sep"><SovrantIcon Name="@IconNames.Expand" StrokeWidth="2.4" /></span>
         }
         <span class="sf-crumb-title">@_title</span>
     </span>
+    @if (_projectName is not null)
+    {
+        <span class="sf-badge" title="@(_projectPrivate ? "Only its members and workspace admins can open this project" : "Everyone in the workspace can open this project")">
+            <SovrantIcon Name="@(_projectPrivate ? IconNames.Private : IconNames.Team)" Size="11" StrokeWidth="2.2" /> @(_projectPrivate ? "Private project" : "Team project")
+        </span>
+    }
     @foreach (var label in _labels)
     {
         <span class="sf-badge @(label.IsActive ? "active" : "")">@label.Text</span>
@@ -44,11 +55,20 @@
     private IReadOnlyList<SessionLabel> _labels = [];
     private string _title = SessionFolderTree.UntitledText;
     private string? _folderId;
+    private string? _projectId;
+    private string? _projectName;
+    private bool _projectPrivate;
     private string? _loadedFor;
 
     private string Me => Session.UserId ?? string.Empty;
 
-    protected override void OnInitialized() => ActiveContext.OnDataChanged += OnDataChanged;
+    protected override void OnInitialized()
+    {
+        ActiveContext.OnDataChanged += OnDataChanged;
+        ActiveContext.OnMoveCurrentRequested += OnMoveRequested;
+    }
+
+    private void OnMoveRequested() => _ = InvokeAsync(OpenMove);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -61,9 +81,13 @@
         _loadedFor = SessionId;
         try
         {
-            var snapshot = await SessionSidebarService.From(Services).LoadAsync(Me);
+            var snapshot = await SessionSidebarService.From(Services).LoadAsync(Me, ActiveContext.WorkspaceId);
             var item = snapshot.Sessions.FirstOrDefault(s => s.SessionId == SessionId);
             _folderId = item?.FolderId;
+            _projectId = item?.ProjectId;
+            var project = snapshot.VisibleProjects.FirstOrDefault(p => p.ProjectId == _projectId);
+            _projectName = project?.Name;
+            _projectPrivate = project?.IsPrivate == true;
             _title = item is null ? SessionFolderTree.UntitledText : SessionFolderTree.DisplayTitle(item);
             _labels = item?.Labels ?? [];
             var path = SessionFolderTree.PathOf(snapshot.Folders, _folderId);
@@ -80,7 +104,7 @@
     private async Task OpenMove()
     {
         if (_move is not null)
-            await _move.OpenForSessionAsync(SessionId, _title, _folderId);
+            await _move.OpenForSessionAsync(SessionId, _title, _projectId, _folderId);
     }
 
     private void OnDataChanged() => InvokeAsync(async () =>
@@ -89,5 +113,9 @@
         StateHasChanged();
     });
 
-    public void Dispose() => ActiveContext.OnDataChanged -= OnDataChanged;
+    public void Dispose()
+    {
+        ActiveContext.OnDataChanged -= OnDataChanged;
+        ActiveContext.OnMoveCurrentRequested -= OnMoveRequested;
+    }
 }

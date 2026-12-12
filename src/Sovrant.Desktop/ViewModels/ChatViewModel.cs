@@ -140,6 +140,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
 
     public async Task LoadSessionAsync(string sessionId, CancellationToken ct = default)
     {
+        _projectFilingDone = true; // an existing conversation keeps the project it already has
         SessionId = sessionId;
         Messages.Clear();
 
@@ -228,6 +229,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
                     TokenCount = 0;
                     SessionCost = 0;
                     SessionId = $"session-{Guid.NewGuid():N}";
+                    _projectFilingDone = false;
                 });
                 return;
             }
@@ -360,6 +362,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         finally
         {
             _sessionPool.EndTurn(SessionId, App.SovrantUserId);
+            await FileInSelectedProjectAsync().ConfigureAwait(false);
 
             // Phase 116 H — load attributions off the UI thread before the UI update.
             List<KnowledgeAttribution>? sources = null;
@@ -483,6 +486,32 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         HasMessages = false;
         TokenCount = 0;
         SessionId = $"session-{Guid.NewGuid():N}";
+        _projectFilingDone = false;
+    }
+
+    // Phase 149 - a new conversation is filed in the project the sidebar has selected, once, after its first turn.
+    private bool _projectFilingDone;
+
+    /// <summary>
+    /// Files a brand-new conversation in the selected project. New conversations are Private, so this never widens who can
+    /// read it; if the project can't be used (hidden, made private, or the storage provider has no projects yet) the chat
+    /// simply stays in "No project".
+    /// </summary>
+    private async Task FileInSelectedProjectAsync()
+    {
+        if (_projectFilingDone) return;
+        _projectFilingDone = true;
+        var scope = _activeContext.Scope;
+        if (scope.Kind != Sovrant.Runtime.Session.SidebarScopeKind.Project || scope.ProjectId is not { } projectId) return;
+        try
+        {
+            if (App.Services?.GetService(typeof(Sovrant.Runtime.Projects.IProjectConversationMover)) is Sovrant.Runtime.Projects.IProjectConversationMover mover)
+                await mover.MoveAsync(App.SovrantUserId, SessionId, projectId, null).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is Sovrant.Runtime.Projects.ProjectException or Sovrant.Runtime.Session.SessionFolderException or NotSupportedException)
+        {
+            // stays in "No project"
+        }
     }
 
     /// <summary>Raised with a page name when a capability card or "See everything on Home" is clicked.</summary>
@@ -498,6 +527,52 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
     {
         Capabilities = BuildCapabilities(isAdmin);
         OnPropertyChanged(nameof(Capabilities));
+        _ = RefreshProjectIntroAsync();
+    }
+
+    // Phase 149 - first-project explainer on the empty chat: shown to someone with no projects who hasn't skipped it.
+    [ObservableProperty]
+    private bool _showProjectIntro;
+
+    private async Task RefreshProjectIntroAsync()
+    {
+        try
+        {
+            var wsId = _activeContext.ActiveWorkspaceId;
+            if (string.IsNullOrEmpty(wsId) || App.Services is null) { ShowProjectIntro = false; return; }
+            var prefs = App.Services.GetService(typeof(Sovrant.Runtime.Preferences.IUserPreferenceStore)) as Sovrant.Runtime.Preferences.IUserPreferenceStore;
+            if (prefs is not null && await prefs.GetAsync(App.SovrantUserId, Sovrant.Runtime.Preferences.UserPreferenceKeys.ProjectIntroDismissed).ConfigureAwait(false) == "true")
+            {
+                await Dispatcher.UIThread.InvokeAsync(() => ShowProjectIntro = false);
+                return;
+            }
+            var projects = App.Services.GetService(typeof(Sovrant.Runtime.Projects.IProjectService)) as Sovrant.Runtime.Projects.IProjectService;
+            var count = projects is null ? 1 : (await projects.ListVisibleAsync(wsId, App.SovrantUserId).ConfigureAwait(false)).Count;
+            await Dispatcher.UIThread.InvokeAsync(() => ShowProjectIntro = count == 0);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => ShowProjectIntro = false);
+        }
+    }
+
+    [RelayCommand]
+    private static void CreateFirstProject()
+    {
+        if (App.Services?.GetService(typeof(SidebarViewModel)) is SidebarViewModel sidebar)
+            sidebar.NewProjectCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private async Task DismissProjectIntroAsync()
+    {
+        ShowProjectIntro = false;
+        try
+        {
+            if (App.Services?.GetService(typeof(Sovrant.Runtime.Preferences.IUserPreferenceStore)) is Sovrant.Runtime.Preferences.IUserPreferenceStore prefs)
+                await prefs.SetAsync(App.SovrantUserId, Sovrant.Runtime.Preferences.UserPreferenceKeys.ProjectIntroDismissed, "true").ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* shows again next time */ }
     }
 
     public static IReadOnlyList<CapabilityCard> BuildCapabilities(bool isAdmin)

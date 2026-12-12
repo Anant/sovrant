@@ -59,6 +59,17 @@
         <Style Selector="Button.navrow ctrl|SovrantIcon.navicon">
             <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
         </Style>
+        <Style Selector="Button.navmode">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontSize" Value="12.5" />
+        </Style>
+        <Style Selector="Button.navmode.on">
+            <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+            <Setter Property="Foreground" Value="{DynamicResource BrandPrimary}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
         <Style Selector="Button.navrow.active ctrl|SovrantIcon.navicon">
             <Setter Property="Foreground" Value="{DynamicResource BrandPrimary}" />
         </Style>
@@ -114,6 +125,9 @@
         </DataTemplate>
         <DataTemplate DataType="vm:TrustBoundaryViewModel">
             <views:TrustBoundaryView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:ProjectPageViewModel">
+            <views:ProjectPageView />
         </DataTemplate>
         <DataTemplate DataType="vm:ProjectsViewModel">
             <views:ProjectsView />
@@ -212,7 +226,17 @@
                         <ScrollViewer x:Name="RailScroll" IsVisible="{Binding IsNavExpanded}"
                                       HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                             <Grid x:Name="RailGrid" RowDefinitions="Auto,Auto,*">
-                                <ItemsControl x:Name="NavRows" Grid.Row="0" Margin="10,6,10,6"
+                                <StackPanel Grid.Row="0">
+                                <!-- Phase 149: Chat | Agents toggle -->
+                                <Grid x:Name="ModeToggle" ColumnDefinitions="*,*" Margin="10,8,10,0" Height="32">
+                                    <Button Grid.Column="0" Classes="navmode" Classes.on="{Binding IsChatMode}" Content="Chat"
+                                            Command="{Binding SetNavModeCommand}" CommandParameter="chat"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="8,0,0,8" />
+                                    <Button Grid.Column="1" Classes="navmode" Classes.on="{Binding IsAgentsMode}" Content="Agents"
+                                            Command="{Binding SetNavModeCommand}" CommandParameter="agents"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="0,8,8,0" />
+                                </Grid>
+                                <ItemsControl x:Name="NavRows" Margin="10,6,10,6"
                                               ItemsSource="{Binding AppNav.Rows}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:AppNavRowViewModel">
@@ -227,6 +251,8 @@
                                                               VerticalAlignment="Center" Margin="0,0,12,0" />
                                                         <TextBlock Grid.Column="1" Classes="navlabel" Text="{Binding Label}" FontSize="14.5" FontWeight="Medium"
                                                                    VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Shortcut}" IsVisible="{Binding HasShortcut}" FontSize="11"
+                                                                   Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                                         <ctrl:SovrantIcon Grid.Column="2" IconName="{x:Static ui:IconNames.Expand}" IsVisible="{Binding IsCollapsible}"
                                                               Size="13" Foreground="{DynamicResource TextMuted}" StrokeWidth="2.4"
                                                               VerticalAlignment="Center">
@@ -250,14 +276,52 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                </StackPanel>
 
                                 <Border Grid.Row="1" Height="1" Margin="10,0" Background="{DynamicResource SurfaceBorder}" />
 
-                                <DockPanel Grid.Row="2" MinHeight="160">
+                                <DockPanel Grid.Row="2" MinHeight="160" IsVisible="{Binding IsChatMode}">
                                     <TextBlock DockPanel.Dock="Top" Text="CONVERSATIONS" FontSize="10.5" FontWeight="Bold"
                                                Foreground="{DynamicResource TextMuted}" Margin="14,10,0,0" />
                                     <views:SidebarView DataContext="{Binding Sidebar}" />
                                 </DockPanel>
+                                <!-- Agents mode: the agent pages where Chat mode lists conversations -->
+                                <StackPanel Grid.Row="2" MinHeight="160" IsVisible="{Binding IsAgentsMode}" Margin="10,10,10,0">
+                                    <TextBlock Text="AGENTS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" Margin="4,0,0,6" />
+                                    <ItemsControl ItemsSource="{Binding AppNav.AgentRows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:AppNavRowViewModel">
+                                                <Button Classes="navitem" Classes.active="{Binding IsActive}" Height="34" Margin="0,1"
+                                                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).AppNav.ActivateCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <TextBlock Classes="navitemlabel" Text="{Binding Label}" FontSize="13.5" VerticalAlignment="Center" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="AGENT SESSIONS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" Margin="4,14,0,6" />
+                                    <TextBlock Text="No agent sessions yet" FontSize="12" Margin="4,0" Foreground="{DynamicResource TextMuted}"
+                                               IsVisible="{Binding AppNav.AgentSessions.IsEmpty}" />
+                                    <ItemsControl ItemsSource="{Binding AppNav.AgentSessions.Groups}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:AgentSessionGroup">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontSize="11" Margin="4,6,0,2" Foreground="{DynamicResource TextMuted}" />
+                                                    <ItemsControl ItemsSource="{Binding Rows}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:AgentSessionRow">
+                                                                <StackPanel Margin="8,2" ToolTip.Tip="{Binding Tooltip}">
+                                                                    <TextBlock Text="{Binding Name}" FontSize="12.5" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimary}" />
+                                                                    <TextBlock Text="{Binding Meta}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </Grid>
                         </ScrollViewer>
 

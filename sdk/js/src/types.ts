@@ -208,11 +208,16 @@ export interface SessionListResponse {
   sessions: SessionSummary[];
 }
 
-/** Phase 133 — a conversation folder. Folders are per user and nest up to 5 levels. */
+/**
+ * Phase 133 — a conversation folder. Folders are per user and nest up to 5 levels.
+ * Since Phase 149 a folder lives inside a project: `project_id` is null for the built-in "No project" bucket.
+ */
 export interface SessionFolder {
   folder_id: string;
   /** null for a top-level folder. */
   parent_folder_id: string | null;
+  /** The project the folder lives in; null for "No project". A subfolder always shares its parent's project. */
+  project_id?: string | null;
   name: string;
   sort_order: number;
   created_at: string;
@@ -224,6 +229,28 @@ export interface CreateSessionFolderRequest {
   name: string;
   /** Omit or null for a top-level folder. */
   parent_folder_id?: string | null;
+  /** Phase 149 — create the folder inside this project. Omit for "No project" (or the parent's project). */
+  project_id?: string | null;
+}
+
+/** Request body for PUT /v1/sessions/:id/project (Phase 149). */
+export interface MoveSessionToProjectRequest {
+  /** The destination project; null moves the conversation to "No project". */
+  project_id?: string | null;
+  /** One of your folders in that project; omit for the project's top level. */
+  folder_id?: string | null;
+  /** Confirms a move that lets more people read the conversation (otherwise the server answers 409 `confirmation_required`). */
+  confirm_widening?: boolean;
+  /** Sets the conversation Private as part of the move, so nothing is widened. */
+  make_private?: boolean;
+}
+
+/** What moving a conversation would change (Phase 149). */
+export interface MoveImpact {
+  /** True when someone who couldn't read the conversation before could after the move. */
+  widens_access: boolean;
+  /** The people who would gain access; null when the whole workspace would. */
+  new_readers: string[] | null;
 }
 
 /**
@@ -494,6 +521,9 @@ export interface SaveMemoryRequest {
 
 // ── Projects ─────────────────────────────────────────────────────────────
 
+/** Phase 149 — who can open a project. Team: every workspace member. Private: its members plus workspace admins. */
+export type ProjectVisibility = "Team" | "Private";
+
 /** Project record. */
 export interface Project {
   project_id: string;
@@ -501,16 +531,51 @@ export interface Project {
   name: string;
   slug: string;
   description?: string;
+  /** Phase 149. Conversations keep their own Private flag whatever this is. */
+  visibility?: ProjectVisibility;
   archived: boolean;
   created_at: string;
   updated_at: string;
 }
 
-/** Request body for POST /v1/workspaces/:wid/projects. */
+/** Request body for POST /v1/workspaces/:wid/projects. The creator becomes the project's Lead. */
 export interface CreateProjectRequest {
   name: string;
   slug: string;
   description?: string;
+  /** Phase 149 — "team" (default) or "private" (case-insensitive). */
+  visibility?: ProjectVisibility | "team" | "private";
+}
+
+/** Request body for PUT /v1/projects/:id/visibility and POST /v1/projects/:id/visibility/preview (Phase 149). */
+export interface SetProjectVisibilityRequest {
+  visibility: ProjectVisibility | "team" | "private";
+  /** Going Private: who stays, besides the Leads. Nobody is added unasked. */
+  keep_user_ids?: string[];
+}
+
+/** Response of POST /v1/projects/:id/visibility/preview (Phase 149). */
+export interface ProjectVisibilityPreview {
+  /** Workspace members who would lose access. Workspace admins always keep it and are never listed. */
+  loses_access: string[];
+  workspace_members: number;
+}
+
+/** Response of GET /v1/projects/:id/delete-impact (Phase 149): what deleting the project removes or moves. */
+export interface ProjectDeleteImpact {
+  impact: {
+    /** Everyone's conversations in the project; they move to "No project" and are never deleted. */
+    conversations: number;
+    conversations_of_others: number;
+    /** Per-person folders, deleted with the project. */
+    folders: number;
+    members: number;
+    memory_entries: number;
+  };
+  /** Files in the project's artifact store (generated documents included); deleted. */
+  artifacts: number;
+  /** Of those, how many are documents (.docx, .xlsx, .pptx, .pdf). */
+  documents: number;
 }
 
 /** Request body for PUT /v1/projects/:id. */

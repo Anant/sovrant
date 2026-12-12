@@ -1,0 +1,140 @@
+@using Microsoft.Data.Sqlite
+@using Sovrant.Runtime.Projects
+@using Sovrant.Runtime.Session
+@using Sovrant.Web.Services
+@inject IServiceProvider Services
+@inject ActiveContextService ActiveContext
+@inject Sovrant.Web.Services.WebSessionService Session
+
+@* Phase 149 — "New project": a name and Team or Private. The person who creates it is its Lead (no owner column). Opened
+   from the sidebar's Projects section and from the first-project empty state. *@
+
+@if (_open)
+{
+    <div class="palette-backdrop" @onclick="Close"></div>
+    <div class="sf-dialog sf-dialog-wide" role="dialog" aria-label="New project">
+        <h3>New project</h3>
+        <p class="sf-dialog-sub">A project keeps its conversations, artifacts, documents, memory and instructions together. You'll be its Lead.</p>
+        <div class="sf-dlg-body">
+            <label class="sf-field">
+                <span>Name</span>
+                <input class="sf-input" maxlength="80" placeholder="Q4 planning" @bind="_name" @bind:event="oninput" @onkeydown="OnKey" @ref="_input" />
+            </label>
+            <div class="sf-field">
+                <span>Who can open it</span>
+                <div class="sf-vis-opts">
+                    <button class="sf-vopt @(!_private ? "on" : "")" @onclick="() => _private = false">
+                        <b><SovrantIcon Name="@IconNames.Team" Size="14" /> Team</b>
+                        Everyone in @(string.IsNullOrEmpty(ActiveContext.WorkspaceName) ? "the workspace" : ActiveContext.WorkspaceName) can open it. Best for shared work.
+                    </button>
+                    <button class="sf-vopt @(_private ? "on" : "")" @onclick="() => _private = true">
+                        <b><SovrantIcon Name="@IconNames.Private" Size="14" /> Private</b>
+                        Only people you add, plus workspace admins. Best for sensitive work.
+                    </button>
+                </div>
+            </div>
+            <p class="sf-hint-line">Your conversations stay private to you unless you share them. You can change this later in the project's settings.</p>
+        </div>
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="sf-error" role="alert">@_error</div>
+        }
+        <div class="sf-dialog-ft">
+            <span class="sf-sp"></span>
+            <button class="btn-sm" @onclick="Close">Cancel</button>
+            <button class="btn-sm btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_name))" @onclick="CreateAsync">Create project</button>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Raised with the new project's id after it's created, so the caller can select it.</summary>
+    [Parameter] public EventCallback<string> OnCreated { get; set; }
+
+    private bool _open;
+    private bool _busy;
+    private bool _private;
+    private string _name = string.Empty;
+    private string? _error;
+    private ElementReference _input;
+
+    private string Me => Session.UserId ?? string.Empty;
+
+    public async Task OpenAsync(bool startPrivate = false)
+    {
+        _name = string.Empty;
+        _private = startPrivate;
+        _error = null;
+        _open = true;
+        StateHasChanged();
+        await Task.Yield();
+        try { await _input.FocusAsync(); } catch (InvalidOperationException) { }
+    }
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(_name)) await CreateAsync();
+        else if (e.Key == "Escape") Close();
+    }
+
+    private async Task CreateAsync()
+    {
+        var name = _name.Trim();
+        if (name.Length == 0) return;
+        var workspaceId = ActiveContext.WorkspaceId;
+        if (string.IsNullOrEmpty(workspaceId))
+        {
+            _error = "Your workspace is still loading. Try again in a moment.";
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var projects = Services.GetRequiredService<IProjectService>();
+            var visibility = _private ? ProjectVisibility.Private : ProjectVisibility.Team;
+            Project? created = null;
+            var baseSlug = Slugify(name);
+            for (var attempt = 0; attempt < 5 && created is null; attempt++)
+            {
+                var slug = attempt == 0 ? baseSlug : $"{baseSlug}-{Guid.NewGuid().ToString("N")[..4]}";
+                try
+                {
+                    created = await projects.CreateAsync(workspaceId, name, slug, null, Me, visibility);
+                }
+                catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+                {
+                    // slug already used in this workspace: try again with a short suffix
+                }
+            }
+            if (created is null)
+            {
+                _error = "Couldn't create the project. Try a different name.";
+                return;
+            }
+            _open = false;
+            ActiveContext.NotifyDataChanged();
+            await OnCreated.InvokeAsync(created.ProjectId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = $"Couldn't create the project: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>"Q4 planning!" → "q4-planning": lowercase letters, digits and hyphens, at most 60 characters.</summary>
+    internal static string Slugify(string name)
+    {
+        var chars = name.Trim().ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray();
+        var slug = System.Text.RegularExpressions.Regex.Replace(new string(chars), "-{2,}", "-").Trim('-');
+        if (slug.Length == 0) slug = "project";
+        return slug.Length > 60 ? slug[..60].TrimEnd('-') : slug;
+    }
+
+    private void Close() => _open = false;
+}

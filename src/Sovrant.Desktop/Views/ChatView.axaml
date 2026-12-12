@@ -4,6 +4,7 @@
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
              xmlns:conv="using:Sovrant.Desktop.Converters"
              xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:views="using:Sovrant.Desktop.Views"
              xmlns:knowledge="using:Sovrant.Runtime.Knowledge"
              xmlns:session="using:Sovrant.Runtime.Session"
              x:Class="Sovrant.Desktop.Views.ChatView"
@@ -128,6 +129,8 @@
                     CornerRadius="12" BorderThickness="1" Padding="12,8,8,8"
                     Background="{DynamicResource InputBackground}">
                 <DockPanel>
+                    <!-- Phase 149: model and integrations live here, at chat level (not in the top bar) -->
+                    <Border DockPanel.Dock="Top" Margin="0,0,0,6"><views:ContextChipsView HorizontalAlignment="Left" /></Border>
                     <Panel DockPanel.Dock="Bottom" HorizontalAlignment="Right">
                         <Button Classes="composer-send"
                                 Command="{Binding SendCommand}"
@@ -325,6 +328,24 @@
                     <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Chat}" Size="38"
                           Foreground="{DynamicResource BrandPrimary}"
                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+
+                <!-- Phase 149: first-project explainer -->
+                <Border IsVisible="{Binding ShowProjectIntro}" CornerRadius="12" Padding="16" MaxWidth="560" HorizontalAlignment="Center"
+                        Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Keep related work together" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextSecondary}"
+                                   Text="A project holds one piece of work: its conversations, files, documents, memory and instructions. Your conversations stay private to you unless you share them." />
+                        <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextSecondary}"
+                                   Text="Team: everyone in the workspace can open it. Private: only people you add, plus workspace admins." />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Content="Create your first project" Command="{Binding CreateFirstProjectCommand}" Padding="13,7" CornerRadius="8"
+                                    Background="{DynamicResource BrandPrimary}" Foreground="White" FontWeight="SemiBold" />
+                            <Button Content="Skip: keep chatting without a project" Command="{Binding DismissProjectIntroCommand}" Background="Transparent"
+                                    Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </StackPanel>
                 </Border>
 
                 <!-- Agent scope badge — visible when session is bound to an agent -->

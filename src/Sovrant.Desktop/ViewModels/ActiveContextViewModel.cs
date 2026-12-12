@@ -8,6 +8,7 @@ using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Mcp;
 using Sovrant.Runtime.Preferences;
 using Sovrant.Runtime.Projects;
+using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Desktop.ViewModels;
@@ -55,6 +56,9 @@ public partial class ActiveContextViewModel : ViewModelBase
     private ProjectOption? _selectedProjectChoice;
 
     public ObservableCollection<WorkspaceOption> Workspaces { get; } = [];
+
+    /// <summary>Phase 149 - the top bar's workspace picker only shows for people in more than one workspace.</summary>
+    public bool HasMultipleWorkspaces => Workspaces.Count > 1;
     public ObservableCollection<ProjectOption> Projects { get; } = [];
     public ObservableCollection<ProjectOption> ProjectChoices { get; } = [];
 
@@ -79,6 +83,28 @@ public partial class ActiveContextViewModel : ViewModelBase
         UserDisplayName = atIdx > 0 ? emailOrId[..atIdx] : string.Empty;
     }
 
+    /// <summary>
+    /// Phase 149 — what the sidebar has selected: all conversations, "No project", or one project. Clicking a project, a
+    /// folder or a conversation sets it; there is no separate project switcher.
+    /// </summary>
+    public SidebarScope Scope { get; private set; } = SidebarScope.All;
+
+    /// <summary>Raised when <see cref="Scope"/> changes.</summary>
+    public event Action? ScopeChanged;
+
+    /// <summary>Selects what the sidebar shows and makes that project current for new chats.</summary>
+    public void SetScope(SidebarScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        if (Scope == scope) return;
+        Scope = scope;
+        if (scope.Kind == SidebarScopeKind.Project && scope.ProjectId is { } id && Projects.FirstOrDefault(p => p.Id == id) is { } option)
+            SelectedProjectChoice = option;
+        else if (scope.Kind != SidebarScopeKind.Project)
+            ClearProject();
+        ScopeChanged?.Invoke();
+    }
+
     /// <summary>Raised when the active context changes (workspace or project).</summary>
     public event Action? ContextChanged;
 
@@ -98,6 +124,7 @@ public partial class ActiveContextViewModel : ViewModelBase
         _mcpStatus = mcpStatus;
         if (mcpStatus is not null)
             mcpStatus.Changed += (_, e) => Dispatcher.UIThread.Post(() => ApplyMcpStatus(e.Name));
+        Workspaces.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasMultipleWorkspaces));
         _workspaceService = workspaceService;
         _projectService = projectService;
         _principal = principal;
@@ -137,6 +164,7 @@ public partial class ActiveContextViewModel : ViewModelBase
         ActiveProjectId = string.Empty;
         ActiveProjectName = "No Project";
         HasActiveProject = false;
+        if (Scope.Kind == SidebarScopeKind.Project) { Scope = SidebarScope.All; ScopeChanged?.Invoke(); }
         if (_principal is DesktopPrincipalAccessor dpa) dpa.WorkspaceId = value.Id;
         Environment.SetEnvironmentVariable("SOVRANT_WORKSPACE_ID", value.Id);
         Environment.SetEnvironmentVariable("SOVRANT_PROJECT_ID", null);

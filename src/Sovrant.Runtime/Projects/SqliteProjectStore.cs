@@ -20,7 +20,8 @@ internal sealed class SqliteProjectStore : IProjectService
 
     // ── Project CRUD ───────────────────────────────────────────────────────
 
-    public async Task<Project> CreateAsync(string workspaceId, string name, string slug, string? description = null, CancellationToken ct = default)
+    public async Task<Project> CreateAsync(string workspaceId, string name, string slug, string? description = null,
+        string? creatorUserId = null, ProjectVisibility visibility = ProjectVisibility.Team, CancellationToken ct = default)
     {
         var project = new Project
         {
@@ -31,14 +32,16 @@ internal sealed class SqliteProjectStore : IProjectService
             Description = description,
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow,
+            Visibility = visibility,
         };
 
         using var connection = _connectionFactory.CreateConnection();
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            INSERT INTO projects (project_id, workspace_id, name, slug, description, created_at, updated_at)
-            VALUES ($pid, $wid, $name, $slug, $desc, $created, $updated)
+            INSERT INTO projects (project_id, workspace_id, name, slug, description, created_at, updated_at, visibility)
+            VALUES ($pid, $wid, $name, $slug, $desc, $created, $updated, $vis)
             """;
+        cmd.Parameters.AddWithValue("$vis", VisibilityToDb(visibility));
         cmd.Parameters.AddWithValue("$pid", project.ProjectId);
         cmd.Parameters.AddWithValue("$wid", project.WorkspaceId);
         cmd.Parameters.AddWithValue("$name", project.Name);
@@ -48,6 +51,10 @@ internal sealed class SqliteProjectStore : IProjectService
         cmd.Parameters.AddWithValue("$updated", Ts(project.UpdatedAt));
         await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
+        // The creator is the Lead. A creator who isn't in the workspace can't be added; the project then has no Lead.
+        if (creatorUserId is not null)
+            await AppointLeadAsync(project.ProjectId, creatorUserId, ct).ConfigureAwait(false);
+
         return project;
     }
 
@@ -56,7 +63,7 @@ internal sealed class SqliteProjectStore : IProjectService
         using var connection = _connectionFactory.CreateConnection();
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            SELECT project_id, workspace_id, name, slug, description, created_at, updated_at, archived_at
+            SELECT project_id, workspace_id, name, slug, description, created_at, updated_at, archived_at, visibility
             FROM projects WHERE project_id = $pid
             """;
         cmd.Parameters.AddWithValue("$pid", projectId);
@@ -68,7 +75,7 @@ internal sealed class SqliteProjectStore : IProjectService
     {
         using var connection = _connectionFactory.CreateConnection();
         using var cmd = connection.CreateCommand();
-        var sql = "SELECT project_id, workspace_id, name, slug, description, created_at, updated_at, archived_at FROM projects WHERE workspace_id = $wid";
+        var sql = "SELECT project_id, workspace_id, name, slug, description, created_at, updated_at, archived_at, visibility FROM projects WHERE workspace_id = $wid";
         if (!includeArchived)
             sql += " AND archived_at IS NULL";
         sql += " ORDER BY name ASC";
@@ -80,6 +87,59 @@ internal sealed class SqliteProjectStore : IProjectService
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
             results.Add(await ReadProjectAsync(reader, ct).ConfigureAwait(false));
         return results;
+    }
+
+    public async Task<IReadOnlyList<Project>> ListVisibleAsync(string workspaceId, string userId, bool includeArchived = false, CancellationToken ct = default)
+    {
+        var role = await _workspaceService.GetMemberRoleAsync(workspaceId, userId, ct).ConfigureAwait(false);
+        if (role is null)
+            return [];
+
+        var all = await ListAsync(workspaceId, includeArchived, ct).ConfigureAwait(false);
+        if (role is WorkspaceRole.Owner or WorkspaceRole.Admin || all.All(p => p.Visibility == ProjectVisibility.Team))
+            return all;
+
+        // One query for the Private projects this person is on, instead of one per project.
+        var memberOf = new HashSet<string>(StringComparer.Ordinal);
+        using var connection = _connectionFactory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT project_id FROM project_members WHERE user_id = $uid";
+        cmd.Parameters.AddWithValue("$uid", userId);
+        using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            memberOf.Add(reader.GetString(0));
+
+        return all.Where(p => p.Visibility == ProjectVisibility.Team || memberOf.Contains(p.ProjectId)).ToList();
+    }
+
+    public async Task<ProjectDeleteImpact?> GetDeleteImpactAsync(string projectId, string? viewerUserId = null, CancellationToken ct = default)
+    {
+        if (await GetAsync(projectId, ct).ConfigureAwait(false) is null)
+            return null;
+
+        using var connection = _connectionFactory.CreateConnection();
+        async Task<int> CountAsync(string sql, string? extraParam = null)
+        {
+            using var cmd = connection.CreateCommand();
+#pragma warning disable CA2100 // constant SQL; values are bound as parameters
+            cmd.CommandText = sql;
+#pragma warning restore CA2100
+            cmd.Parameters.AddWithValue("$pid", projectId);
+            if (extraParam is not null)
+                cmd.Parameters.AddWithValue("$viewer", extraParam);
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
+        }
+
+        return new ProjectDeleteImpact
+        {
+            Conversations = await CountAsync("SELECT COUNT(*) FROM sessions WHERE project_id = $pid").ConfigureAwait(false),
+            ConversationsOfOthers = viewerUserId is null
+                ? 0
+                : await CountAsync("SELECT COUNT(*) FROM sessions WHERE project_id = $pid AND user_id <> $viewer", viewerUserId).ConfigureAwait(false),
+            Folders = await CountAsync("SELECT COUNT(*) FROM session_folders WHERE project_id = $pid").ConfigureAwait(false),
+            Members = await CountAsync("SELECT COUNT(*) FROM project_members WHERE project_id = $pid").ConfigureAwait(false),
+            MemoryEntries = await CountAsync("SELECT COUNT(*) FROM workspace_memory WHERE project_id = $pid").ConfigureAwait(false),
+        };
     }
 
     public async Task<Project?> UpdateAsync(string projectId, string? name = null, string? slug = null, string? description = null, CancellationToken ct = default)
@@ -142,6 +202,27 @@ internal sealed class SqliteProjectStore : IProjectService
             return false;
 
         using var tx = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        // Conversations are never deleted with a project: they move to "No project" and out of the project's folders.
+        using (var moveSessions = connection.CreateCommand())
+        {
+            moveSessions.Transaction = (Microsoft.Data.Sqlite.SqliteTransaction)tx;
+            moveSessions.CommandText = "UPDATE sessions SET project_id = NULL, folder_id = NULL WHERE project_id = $pid";
+            moveSessions.Parameters.AddWithValue("$pid", projectId);
+            await moveSessions.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        // Folders live inside a project; with the conversations gone from them they are deleted too. Detach the tree first
+        // so the parent_folder_id foreign key never sees a dangling parent.
+        using (var delFolders = connection.CreateCommand())
+        {
+            delFolders.Transaction = (Microsoft.Data.Sqlite.SqliteTransaction)tx;
+            delFolders.CommandText = "UPDATE session_folders SET parent_folder_id = NULL WHERE project_id = $pid";
+            delFolders.Parameters.AddWithValue("$pid", projectId);
+            await delFolders.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            delFolders.CommandText = "DELETE FROM session_folders WHERE project_id = $pid";
+            await delFolders.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
 
         // Delete project-scoped workspace memory.
         using var delMem = connection.CreateCommand();
@@ -239,26 +320,89 @@ internal sealed class SqliteProjectStore : IProjectService
         if (project is null)
             return false;
 
-        // Must be a workspace member.
-        var isWsMember = await _workspaceService.IsMemberAsync(project.WorkspaceId, userId, ct).ConfigureAwait(false);
-        if (!isWsMember)
+        var role = await _workspaceService.GetMemberRoleAsync(project.WorkspaceId, userId, ct).ConfigureAwait(false);
+        if (role is null)
             return false;
 
-        // If no explicit project members, all workspace members have access (open by default).
-        using var connection = _connectionFactory.CreateConnection();
-        using var countCmd = connection.CreateCommand();
-        countCmd.CommandText = "SELECT COUNT(*) FROM project_members WHERE project_id = $pid";
-        countCmd.Parameters.AddWithValue("$pid", projectId);
-        var memberCount = Convert.ToInt32(await countCmd.ExecuteScalarAsync(ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
-        if (memberCount == 0)
-            return true;
+        // Team: every workspace member. Private: members and workspace admins (ProjectAccessRules.CanOpen).
+        var members = project.Visibility == ProjectVisibility.Private
+            ? await ListMembersAsync(projectId, ct).ConfigureAwait(false)
+            : [];
+        return ProjectAccessRules.CanOpen(project, members, userId, isWorkspaceMember: true, isWorkspaceAdmin: role is WorkspaceRole.Owner or WorkspaceRole.Admin);
+    }
 
-        // Check explicit membership.
-        using var checkCmd = connection.CreateCommand();
-        checkCmd.CommandText = "SELECT 1 FROM project_members WHERE project_id = $pid AND user_id = $uid LIMIT 1";
-        checkCmd.Parameters.AddWithValue("$pid", projectId);
-        checkCmd.Parameters.AddWithValue("$uid", userId);
-        return await checkCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
+    public async Task<Project> SetVisibilityAsync(string projectId, string actingUserId, ProjectVisibility visibility, IReadOnlyCollection<string>? keepUserIds = null, CancellationToken ct = default)
+    {
+        var project = await GetAsync(projectId, ct).ConfigureAwait(false) ?? throw new ProjectException(ProjectError.NotFound);
+        var members = await ListMembersAsync(projectId, ct).ConfigureAwait(false);
+        if (ProjectAccessRules.CheckSetVisibility(members, actingUserId) is { } refused)
+            throw new ProjectException(refused);
+
+        using var connection = _connectionFactory.CreateConnection();
+        using var tx = (Microsoft.Data.Sqlite.SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        if (visibility == ProjectVisibility.Private)
+        {
+            // Exactly the chosen people plus the Leads stay. Only workspace members can be added, and nobody is added unasked.
+            var stays = new HashSet<string>(keepUserIds ?? [], StringComparer.Ordinal);
+            stays.UnionWith(members.Where(m => m.Role == ProjectRole.Lead).Select(m => m.UserId));
+
+            foreach (var gone in members.Where(m => !stays.Contains(m.UserId)))
+            {
+                using var del = connection.CreateCommand();
+                del.Transaction = tx;
+                del.CommandText = "DELETE FROM project_members WHERE project_id = $pid AND user_id = $uid";
+                del.Parameters.AddWithValue("$pid", projectId);
+                del.Parameters.AddWithValue("$uid", gone.UserId);
+                await del.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            foreach (var userId in stays.Where(u => members.All(m => m.UserId != u)))
+            {
+                if (!await _workspaceService.IsMemberAsync(project.WorkspaceId, userId, ct).ConfigureAwait(false))
+                    continue;
+                using var add = connection.CreateCommand();
+                add.Transaction = tx;
+                add.CommandText = """
+                    INSERT OR IGNORE INTO project_members (project_id, user_id, role, joined_at)
+                    VALUES ($pid, $uid, 'contributor', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+                    """;
+                add.Parameters.AddWithValue("$pid", projectId);
+                add.Parameters.AddWithValue("$uid", userId);
+                await add.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+        }
+
+        using (var upd = connection.CreateCommand())
+        {
+            upd.Transaction = tx;
+            upd.CommandText = "UPDATE projects SET visibility = $vis, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE project_id = $pid";
+            upd.Parameters.AddWithValue("$vis", VisibilityToDb(visibility));
+            upd.Parameters.AddWithValue("$pid", projectId);
+            await upd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        await tx.CommitAsync(ct).ConfigureAwait(false);
+        return (await GetAsync(projectId, ct).ConfigureAwait(false))!;
+    }
+
+    public async Task<bool> AppointLeadAsync(string projectId, string userId, CancellationToken ct = default)
+    {
+        var project = await GetAsync(projectId, ct).ConfigureAwait(false);
+        if (project is null || !await _workspaceService.IsMemberAsync(project.WorkspaceId, userId, ct).ConfigureAwait(false))
+            return false;
+
+        using var connection = _connectionFactory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO project_members (project_id, user_id, role, joined_at)
+            VALUES ($pid, $uid, 'lead', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+            ON CONFLICT(project_id, user_id) DO UPDATE SET role = 'lead'
+            """;
+        cmd.Parameters.AddWithValue("$pid", projectId);
+        cmd.Parameters.AddWithValue("$uid", userId);
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        return true;
     }
 
     // ── Config ─────────────────────────────────────────────────────────────
@@ -427,7 +571,13 @@ internal sealed class SqliteProjectStore : IProjectService
         CreatedAt = ParseTs(reader.GetString(5)),
         UpdatedAt = ParseTs(reader.GetString(6)),
         ArchivedAt = await reader.IsDBNullAsync(7, ct).ConfigureAwait(false) ? null : ParseTs(reader.GetString(7)),
+        Visibility = VisibilityFromDb(reader.GetString(8)),
     };
+
+    private static string VisibilityToDb(ProjectVisibility v) => v == ProjectVisibility.Private ? "private" : "team";
+
+    private static ProjectVisibility VisibilityFromDb(string v) =>
+        string.Equals(v, "private", StringComparison.OrdinalIgnoreCase) ? ProjectVisibility.Private : ProjectVisibility.Team;
 
     private static string Ts(DateTimeOffset dto) =>
         dto.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);

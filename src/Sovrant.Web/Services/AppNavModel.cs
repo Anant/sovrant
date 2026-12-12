@@ -30,6 +30,19 @@ internal static class AppNavModel
         new("chat", "Chat",
             IconNames.Chat,
             "/", [new("Chat", "/")]),
+        // Phase 149 — Projects is no longer a nav group in the expanded rail (projects are the sidebar's main section);
+        // the collapsed rail keeps an icon whose flyout lists them.
+        new("projects", "Projects",
+            IconNames.Projects,
+            "/projects", [new("Projects", "/projects")]),
+        new("agents", "Agents",
+            IconNames.Agents,
+            "/agents",
+            [
+                new("Library", "/agents"),
+                new("Orchestration", "/orchestration"),
+                new("Workflows", "/workflows"),
+            ]),
         new("knowledge", "Knowledge",
             IconNames.Knowledge,
             "/artifacts",
@@ -41,17 +54,6 @@ internal static class AppNavModel
                 new("Skills", "/skills"),
                 new("Tools", "/tools"),
             ]),
-        new("agents", "Agents",
-            IconNames.Agents,
-            "/agents",
-            [
-                new("Library", "/agents"),
-                new("Orchestration", "/orchestration"),
-                new("Workflows", "/workflows"),
-            ]),
-        new("workspace", "Projects",
-            IconNames.Projects,
-            "/projects", [new("Projects", "/projects")]),
         new("admin", "Admin",
             IconNames.Admin,
             "/command",
@@ -68,6 +70,23 @@ internal static class AppNavModel
             ],
             AdminOnly: true),
     ];
+
+    /// <summary>
+    /// Phase 149 — the groups the expanded rail lists under the Chat | Agents toggle: Home, Knowledge and Admin. Chat, Projects
+    /// and Agents are the toggle and its lists, so they are only nav groups in the collapsed rail.
+    /// </summary>
+    public static readonly IReadOnlyList<string> ExpandedGroupKeys = ["dashboard", "knowledge", "admin"];
+
+    /// <summary>
+    /// Which list the rail shows for <paramref name="path"/>: Agents on the agent pages, Chat on chat and project pages,
+    /// otherwise whatever the person last chose (<paramref name="current"/>).
+    /// </summary>
+    public static SidebarMode ModeFor(string path, SidebarMode current) => GroupForPath(path)?.Key switch
+    {
+        "agents" => SidebarMode.Agents,
+        "chat" or "projects" => SidebarMode.Chat,
+        _ => current,
+    };
 
     /// <summary>The group whose pages include <paramref name="path"/> ("/skills", "/admin/providers", …), or null.</summary>
     public static AppNavGroup? GroupForPath(string path)

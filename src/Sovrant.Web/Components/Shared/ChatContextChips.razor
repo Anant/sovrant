@@ -12,10 +12,16 @@
 @inject NavigationManager NavManager
 @implements IDisposable
 
-<div class="top-context-bar">
+@*
+    Phase 149 — the model and integrations pickers belong to the chat or the agent run, not the app: they sit in the
+    chat composer and beside the Run buttons on agent pages (they used to live in the top bar). Same state as before
+    (the member's saved model, the workspace's allowed providers, the MCP servers on for this chat); only where it lives moved.
+    Placement="up" opens the dropdowns above the chip, for the composer at the bottom of the page.
+*@
+<div class="top-context-bar ctx-chips @(Placement == "up" ? "ctx-up" : "")">
     <!-- Model / Provider two-step switcher -->
     <div class="model-tree-switcher tcb-switcher">
-        <button class="model-tree-trigger" @ref="_triggerRef" @onclick="ToggleTreeDropdown" @onclick:stopPropagation="true">
+        <button class="model-tree-trigger" id="@_triggerId" @ref="_triggerRef" @onclick="ToggleTreeDropdown" @onclick:stopPropagation="true">
             <div class="model-tree-trigger-content">
                 <span class="status-dot @(_isConnected ? "connected" : "warning")"></span>
                 <div class="model-tree-trigger-text">
@@ -91,37 +97,12 @@
         }
     </div>
 
-    <div class="tcb-divider"></div>
-
-    <!-- Workspace -->
-    <div class="tcb-field">
-        <span class="tcb-icon"><SovrantIcon Name="@IconNames.Workspace" Size="14" /></span>
-        <select @bind="_selectedWorkspaceId" @bind:after="OnWorkspaceChanged" disabled="@(_workspaces.Count <= 1)">
-            @foreach (var w in _workspaces)
-            {
-                <option value="@w.Id">@w.Name</option>
-            }
-        </select>
-    </div>
-
-    <!-- Project -->
-    <div class="tcb-field">
-        <span class="tcb-icon"><SovrantIcon Name="@IconNames.Projects" Size="14" /></span>
-        <select @bind="_selectedProjectId" @bind:after="OnProjectChanged" disabled="@(_projects.Count == 0)">
-            <option value="">@(_projects.Count == 0 ? "No projects" : "(No project)")</option>
-            @foreach (var p in _projects)
-            {
-                <option value="@p.Id">@p.Name</option>
-            }
-        </select>
-    </div>
-
-    <div class="tcb-divider"></div>
 
     <!-- Integrations / MCP multi-select — always visible, matches workspace/project style -->
     <div class="tcb-mcp-switcher">
         <button class="tcb-field tcb-mcp-trigger"
                 title="Choose which MCP servers are available to agents"
+                id="@_mcpTriggerId"
                 @ref="_mcpTriggerRef"
                 @onclick="ToggleMcpDropdown"
                 @onclick:stopPropagation="true">
@@ -136,7 +117,7 @@
         </button>
         @if (_mcpDropdownOpen)
         {
-            <div class="tcb-mcp-dropdown" @onclick:stopPropagation="true">
+            <div class="tcb-mcp-dropdown @(Placement == "up" ? "up" : "")" @onclick:stopPropagation="true">
                 <div class="tcb-mcp-header">INTEGRATIONS</div>
 
                 @if (_availableMcpServers.Count > 0)
@@ -176,7 +157,6 @@
 
     @if (ActiveContext.ActiveAgentName is not null)
     {
-        <div class="tcb-divider"></div>
         <div class="tcb-agent-badge" title="This session is scoped to @ActiveContext.ActiveAgentName">
             <span class="tcb-icon"><SovrantIcon Name="@IconNames.Agents" Size="14" /></span>
             <span class="tcb-agent-name">@ActiveContext.ActiveAgentName</span>
@@ -186,9 +166,13 @@
 </div>
 
 @code {
+    /// <summary>"up" opens the dropdowns above the chips (the composer); "down" (default) below them.</summary>
+    [Parameter] public string Placement { get; set; } = "down";
+
+    private readonly string _triggerId = "ctxm-" + Guid.NewGuid().ToString("N")[..10];
+    private readonly string _mcpTriggerId = "ctxi-" + Guid.NewGuid().ToString("N")[..10];
+
     [Inject] private SovrantConfig Config { get; set; } = default!;
-    [Inject] private IWorkspaceService WorkspaceService { get; set; } = default!;
-    [Inject] private IProjectService ProjectService { get; set; } = default!;
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
     [Inject] private MutableAuthProvider AuthProvider { get; set; } = default!;
     [Inject] private IHttpClientFactory HttpFactory { get; set; } = default!;
@@ -232,7 +216,7 @@
 
     private ElementReference _triggerRef;
     private string _dropdownStyle = string.Empty;
-    private DotNetObjectReference<TopContextBar>? _selfRef;
+    private DotNetObjectReference<ChatContextChips>? _selfRef;
     private int _dismissBindingId;
     private ElementReference _mcpTriggerRef;
     private int _mcpDismissBindingId;
@@ -285,15 +269,6 @@
         ["Azure OpenAI"] = ["gpt-4o", "gpt-4o-mini", "gpt-4.1"],
     };
 
-    private string _selectedWorkspaceId = string.Empty;
-    private string _selectedProjectId = string.Empty;
-
-    private record WorkspaceItem(string Id, string Name, string Type);
-    private record ProjectItem(string Id, string Name);
-
-    private List<WorkspaceItem> _workspaces = [];
-    private List<ProjectItem> _projects = [];
-
     protected override async Task OnInitializedAsync()
     {
         McpStatus.Changed += OnMcpStatusChanged;
@@ -305,9 +280,6 @@
         ActiveContext.SetModel(_currentModel, _currentProvider);
         ActiveContext.OnChanged += OnActiveContextChanged;
         ActiveContext.OnDataChanged += OnDataChanged;
-        // Recheck which workspaces you're in on every page change — cheap, and it picks up a workspace
-        // someone else added you to (the picker is disabled with only one, so it can't refresh on click).
-        NavManager.LocationChanged += OnLocationChanged;
     }
 
     private async Task LoadMcpServersAsync()
@@ -337,7 +309,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[TopContextBar] LoadMcpServersAsync failed: {ex.Message}");
+            Console.WriteLine($"[ChatContextChips] LoadMcpServersAsync failed: {ex.Message}");
         }
     }
 
@@ -408,7 +380,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[TopContextBar] Failed to persist MCP selection: {ex.Message}");
+            Console.WriteLine($"[ChatContextChips] Failed to persist MCP selection: {ex.Message}");
         }
     }
 
@@ -568,8 +540,18 @@
             if (rect is not null)
             {
                 var width = Math.Max(rect.Width, 280);
-                _dropdownStyle = string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                    $"position: fixed; top: {rect.Bottom + 4}px; left: {rect.Left}px; width: {width}px; right: auto;");
+                if (Placement == "up" && await JS.InvokeAsync<double[]?>("sovrantInterop.rectOf", _triggerId) is { Length: 5 } r)
+                {
+                    // Above the chip: anchor the dropdown's bottom edge just over the trigger.
+                    var left = Math.Max(8, Math.Min(rect.Left, r[3] - width));
+                    _dropdownStyle = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                        $"position: fixed; bottom: {r[4] - rect.Top + 4}px; top: auto; left: {left}px; width: {width}px; right: auto; max-height: {Math.Max(160, rect.Top - 16)}px; overflow: auto;");
+                }
+                else
+                {
+                    _dropdownStyle = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                        $"position: fixed; top: {rect.Bottom + 4}px; left: {rect.Left}px; width: {width}px; right: auto;");
+                }
             }
         }
         catch { /* fall back to CSS-only positioning */ }
@@ -748,26 +730,15 @@
         {
             try
             {
-                await LoadWorkspacesAsync();
-                await LoadProjectsAsync();
                 await LoadMcpServersAsync();
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[TopContextBar] OnDataChanged failed: {ex.Message}");
+                Console.WriteLine($"[ChatContextChips] OnDataChanged failed: {ex.Message}");
             }
             StateHasChanged();
         });
     }
-
-    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
-        _ = InvokeAsync(async () =>
-        {
-            var before = string.Join(',', _workspaces.Select(w => w.Id + w.Name));
-            await LoadWorkspacesAsync();
-            if (before != string.Join(',', _workspaces.Select(w => w.Id + w.Name)))
-                StateHasChanged();
-        });
 
     private void OnActiveContextChanged()
     {
@@ -785,7 +756,6 @@
         McpStatus.Changed -= OnMcpStatusChanged;
         ActiveContext.OnChanged -= OnActiveContextChanged;
         ActiveContext.OnDataChanged -= OnDataChanged;
-        NavManager.LocationChanged -= OnLocationChanged;
         if (_dismissBindingId != 0)
         {
             try { _ = JS.InvokeVoidAsync("sovrantInterop.unbindLightDismiss", _dismissBindingId); }
@@ -794,14 +764,6 @@
         }
         _selfRef?.Dispose();
         _selfRef = null;
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return;
-        await Sovrant.Web.Program.RuntimeReady.Task;
-        await LoadWorkspacesAsync();
-        StateHasChanged();
     }
 
     private async Task InferProviderAsync()
@@ -850,71 +812,6 @@
             }
         }
         return model;
-    }
-
-    private async Task LoadWorkspacesAsync()
-    {
-        try
-        {
-            var list = await WorkspaceService.ListForUserAsync(Session.UserId!);
-            _workspaces = list.Select(w => new WorkspaceItem(w.WorkspaceId, w.Name, w.Type.ToString())).ToList();
-            Console.WriteLine($"[TopContextBar] Loaded {_workspaces.Count} workspace(s).");
-            var personal = _workspaces.FirstOrDefault(w => w.Type.Equals("Personal", StringComparison.OrdinalIgnoreCase));
-            // The selected workspace was deleted (or you were removed from it): back to your personal one.
-            if (!string.IsNullOrEmpty(_selectedWorkspaceId) && _workspaces.All(w => w.Id != _selectedWorkspaceId))
-            {
-                _selectedWorkspaceId = string.Empty;
-                _selectedProjectId = string.Empty;
-            }
-            if (personal is not null && string.IsNullOrEmpty(_selectedWorkspaceId))
-            {
-                _selectedWorkspaceId = personal.Id;
-                var personalRole = await GetWorkspaceRoleAsync(personal.Id);
-                ActiveContext.SetWorkspace(personal.Id, personal.Name, personalRole);
-                await LoadProjectsAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[TopContextBar] LoadWorkspacesAsync failed: {ex.Message}");
-        }
-    }
-
-    private async Task LoadProjectsAsync()
-    {
-        if (string.IsNullOrEmpty(_selectedWorkspaceId)) return;
-        try
-        {
-            var list = await ProjectService.ListAsync(_selectedWorkspaceId);
-            _projects = list.Select(p => new ProjectItem(p.ProjectId, p.Name)).ToList();
-        }
-        catch { _projects = []; }
-    }
-
-    private async Task OnWorkspaceChanged()
-    {
-        _selectedProjectId = string.Empty;
-        await LoadProjectsAsync();
-        var ws = _workspaces.FirstOrDefault(w => w.Id == _selectedWorkspaceId);
-        var role = await GetWorkspaceRoleAsync(_selectedWorkspaceId);
-        ActiveContext.SetWorkspace(_selectedWorkspaceId, ws?.Name ?? "Personal", role);
-    }
-
-    private async Task<string?> GetWorkspaceRoleAsync(string workspaceId)
-    {
-        try
-        {
-            if (string.IsNullOrEmpty(Session.UserId)) return null;
-            var role = await WorkspaceService.GetMemberRoleAsync(workspaceId, Session.UserId);
-            return role.HasValue ? role.Value.ToString().ToLower(System.Globalization.CultureInfo.InvariantCulture) : null;
-        }
-        catch { return null; }
-    }
-
-    private void OnProjectChanged()
-    {
-        var proj = _projects.FirstOrDefault(p => p.Id == _selectedProjectId);
-        ActiveContext.SetProject(_selectedProjectId, proj?.Name ?? string.Empty);
     }
 
     private void ClearAgent() => ActiveContext.SetActiveAgent(null);

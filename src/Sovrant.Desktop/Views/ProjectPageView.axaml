@@ -1,0 +1,301 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:ui="using:Sovrant.Api.Ui"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             x:Class="Sovrant.Desktop.Views.ProjectPageView"
+             x:DataType="vm:ProjectPageViewModel"
+             Background="{DynamicResource SurfaceBackground}">
+
+    <!-- Phase 149 - a project's own page: header, tabs (Conversations, Artifacts, Documents, Memory, Settings). Same
+         structure as the Web project page and docs/design/desktop.html. -->
+    <UserControl.Styles>
+        <Style Selector="Button.ptab">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Button.ptab.on">
+            <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+            <Setter Property="Foreground" Value="{DynamicResource BrandPrimary}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.seg.on">
+            <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+            <Setter Property="Foreground" Value="{DynamicResource BrandPrimary}" />
+        </Style>
+        <Style Selector="Border.pcard">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceCard}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.th">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="FileRowTemplate" x:DataType="vm:ProjectFileRow">
+            <Border Classes="pcard" Padding="10,8" Margin="0,2">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource TextMuted}" FontSize="12" VerticalAlignment="Center">
+                        <Run Text="{Binding Size}" /><Run Text=" · " /><Run Text="{Binding Updated}" />
+                    </TextBlock>
+                    <TextBlock Text="{Binding Path}" FontFamily="Consolas,Menlo,monospace" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextPrimary}" />
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Panel>
+        <DockPanel Margin="32,24,32,16">
+            <TextBlock DockPanel.Dock="Top" Text="Loading project…" IsVisible="{Binding IsLoading}"
+                       Foreground="{DynamicResource TextMuted}" />
+            <StackPanel DockPanel.Dock="Top" IsVisible="{Binding NotFound}" Spacing="6">
+                <TextBlock Text="Project not found" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                <TextBlock Text="It may have been deleted, or you don't have access to it." Foreground="{DynamicResource TextSecondary}" />
+            </StackPanel>
+
+            <!-- Header -->
+            <DockPanel DockPanel.Dock="Top" IsVisible="{Binding !IsLoading}" Margin="0,0,0,10">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Content="{Binding PinButtonText}" Command="{Binding TogglePinCommand}" Padding="12,7" CornerRadius="8" />
+                    <Button Content="New conversation" Command="{Binding NewConversationCommand}" Padding="13,7" CornerRadius="8"
+                            Background="{DynamicResource BrandPrimary}" Foreground="White" FontWeight="SemiBold" />
+                </StackPanel>
+                <StackPanel Spacing="3">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                        <Border CornerRadius="9" Padding="7,2" VerticalAlignment="Center" Background="{DynamicResource SurfaceHover}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Private}" Size="11" IsVisible="{Binding IsPrivate}"
+                                                  Foreground="{DynamicResource TextSecondary}" />
+                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Team}" Size="11" IsVisible="{Binding !IsPrivate}"
+                                                  Foreground="{DynamicResource TextSecondary}" />
+                                <TextBlock Text="{Binding VisibilityLabel}" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="Archived" IsVisible="{Binding IsArchived}" FontSize="11" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource StatusWarn}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+            </DockPanel>
+
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" FontSize="12" Margin="0,8,0,0"
+                       IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+
+            <!-- Tabs -->
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" IsVisible="{Binding !IsLoading}" Margin="0,0,0,10">
+                <Button Classes="ptab" Classes.on="{Binding IsConversationsTab}" Content="{Binding ConversationsLabel}"
+                        Command="{Binding SelectTabCommand}" CommandParameter="conversations" />
+                <Button Classes="ptab" Classes.on="{Binding IsArtifactsTab}" Content="{Binding ArtifactsLabel}"
+                        Command="{Binding SelectTabCommand}" CommandParameter="artifacts" />
+                <Button Classes="ptab" Classes.on="{Binding IsDocumentsTab}" Content="{Binding DocumentsLabel}"
+                        Command="{Binding SelectTabCommand}" CommandParameter="documents" />
+                <Button Classes="ptab" Classes.on="{Binding IsMemoryTab}" Content="{Binding MemoryLabel}"
+                        Command="{Binding SelectTabCommand}" CommandParameter="memory" />
+                <Button Classes="ptab" Classes.on="{Binding IsSettingsTab}" Content="Settings"
+                        Command="{Binding SelectTabCommand}" CommandParameter="settings" />
+            </StackPanel>
+
+            <ScrollViewer IsVisible="{Binding !IsLoading}">
+                <StackPanel>
+                    <!-- Conversations -->
+                    <StackPanel IsVisible="{Binding IsConversationsTab}" Spacing="2">
+                        <Grid ColumnDefinitions="*,120,160,110,150" Margin="10,4">
+                            <TextBlock Classes="th" Text="TITLE" /><TextBlock Classes="th" Grid.Column="1" Text="STARTED BY" />
+                            <TextBlock Classes="th" Grid.Column="2" Text="FOLDER" /><TextBlock Classes="th" Grid.Column="3" Text="UPDATED" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Conversations}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ProjectConversationRow">
+                                    <Border Classes="pcard" Padding="10,8" Margin="0,2">
+                                        <Grid ColumnDefinitions="*,120,160,110,150">
+                                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                                <Run Text="{Binding Who}" /><Run Text=" · " /><Run Text="{Binding Visibility}" />
+                                            </TextBlock>
+                                            <TextBlock Grid.Column="2" Text="{Binding Folder}" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12" />
+                                            <TextBlock Grid.Column="3" Text="{Binding Updated}" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" FontSize="12" />
+                                            <Button Grid.Column="4" Content="{Binding Action}" IsEnabled="{Binding Mine}" HorizontalAlignment="Right" Padding="10,4" CornerRadius="6"
+                                                    Command="{Binding $parent[UserControl].((vm:ProjectPageViewModel)DataContext).OpenConversationCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="No conversations in this project yet. Start one with New conversation, or move an existing one here."
+                                   IsVisible="{Binding !HasConversations}" Margin="10,12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                    </StackPanel>
+
+                    <!-- Artifacts -->
+                    <StackPanel IsVisible="{Binding IsArtifactsTab}">
+                        <ItemsControl ItemsSource="{Binding Files}" ItemTemplate="{StaticResource FileRowTemplate}" />
+                        <TextBlock Text="No artifacts yet. Files an agent produces in this project appear here." IsVisible="{Binding !HasFiles}"
+                                   Margin="10,12" Foreground="{DynamicResource TextMuted}" />
+                    </StackPanel>
+
+                    <!-- Documents -->
+                    <StackPanel IsVisible="{Binding IsDocumentsTab}">
+                        <ItemsControl ItemsSource="{Binding Documents}" ItemTemplate="{StaticResource FileRowTemplate}" />
+                        <TextBlock Text="No documents yet. Word, Excel, PowerPoint and PDF files appear here." IsVisible="{Binding !HasDocuments}"
+                                   Margin="10,12" Foreground="{DynamicResource TextMuted}" />
+                    </StackPanel>
+
+                    <!-- Memory -->
+                    <StackPanel IsVisible="{Binding IsMemoryTab}">
+                        <ItemsControl ItemsSource="{Binding Memory}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ProjectMemoryRow">
+                                    <Border Classes="pcard" Padding="10,8" Margin="0,2">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource TextMuted}" FontSize="12" VerticalAlignment="Center">
+                                                <Run Text="{Binding Layer}" /><Run Text=" · " /><Run Text="{Binding Updated}" />
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Content}" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="No project memory yet." IsVisible="{Binding !HasMemory}" Margin="10,12" Foreground="{DynamicResource TextMuted}" />
+                    </StackPanel>
+
+                    <!-- Settings -->
+                    <StackPanel IsVisible="{Binding IsSettingsTab}" Spacing="12" MaxWidth="900" HorizontalAlignment="Left">
+                        <TextBlock Text="You're viewing this as a member. Only the project's Lead or a workspace admin can change its settings."
+                                   IsVisible="{Binding !CanManage}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+
+                        <Border Classes="pcard"><StackPanel Spacing="8">
+                            <TextBlock Text="General" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBox Text="{Binding EditName}" Watermark="Name" MaxLength="80" IsEnabled="{Binding CanManage}" />
+                            <TextBox Text="{Binding EditDescription}" Watermark="Description" MaxLength="300" IsEnabled="{Binding CanManage}" />
+                            <Button Content="Save" Command="{Binding SaveGeneralCommand}" IsEnabled="{Binding CanManage}" HorizontalAlignment="Left"
+                                    Padding="14,6" CornerRadius="8" Background="{DynamicResource BrandPrimary}" Foreground="White" />
+                        </StackPanel></Border>
+
+                        <Border Classes="pcard"><StackPanel Spacing="8">
+                            <TextBlock Text="Who can open this project" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="{Binding VisibilityText}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            <TextBlock Text="{Binding VisibilityNote}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Button Classes="seg" Classes.on="{Binding !IsPrivate}" Content="Team" IsEnabled="{Binding IsLead}"
+                                        Command="{Binding SwitchToTeamCommand}" Padding="14,6" CornerRadius="8" />
+                                <Button Classes="seg" Classes.on="{Binding IsPrivate}" Content="Private" IsEnabled="{Binding IsLead}"
+                                        Command="{Binding OpenPrivateDialogCommand}" Padding="14,6" CornerRadius="8" />
+                            </StackPanel>
+                        </StackPanel></Border>
+
+                        <Border Classes="pcard"><StackPanel Spacing="8">
+                            <TextBlock Text="Members" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                            <ItemsControl ItemsSource="{Binding Members}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ProjectMemberRow">
+                                        <DockPanel Margin="0,2">
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6"
+                                                        IsVisible="{Binding $parent[UserControl].((vm:ProjectPageViewModel)DataContext).CanManage}">
+                                                <Button Content="Make Lead" IsVisible="{Binding CanMakeLead}" Padding="8,3" CornerRadius="6"
+                                                        Command="{Binding $parent[UserControl].((vm:ProjectPageViewModel)DataContext).MakeLeadCommand}" CommandParameter="{Binding}" />
+                                                <Button Content="Remove" Padding="8,3" CornerRadius="6" Foreground="{DynamicResource StatusFail}"
+                                                        Command="{Binding $parent[UserControl].((vm:ProjectPageViewModel)DataContext).RemoveMemberCommand}" CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                            <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}">
+                                                <Run Text="{Binding Person}" /><Run Text="  ·  " /><Run Text="{Binding RoleText}" />
+                                            </TextBlock>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="No explicit members." IsVisible="{Binding !HasMembers}" Foreground="{DynamicResource TextMuted}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanManage}">
+                                <ComboBox ItemsSource="{Binding AddablePeople}" SelectedItem="{Binding AddPerson}" PlaceholderText="Add a person…" MinWidth="240" />
+                                <Button Content="Add member" Command="{Binding AddMemberCommand}" Padding="12,6" CornerRadius="8" />
+                            </StackPanel>
+                        </StackPanel></Border>
+
+                        <Border Classes="pcard"><StackPanel Spacing="10">
+                            <TextBlock Text="Archive and delete" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="{Binding ArchiveButtonText}" Command="{Binding ToggleArchiveCommand}"
+                                        IsEnabled="{Binding CanManage}" Padding="12,6" CornerRadius="8" />
+                                <TextBlock Text="Archived projects are hidden from the sidebar. Nothing is removed; restore it any time."
+                                           TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Delete…" Command="{Binding OpenDeleteCommand}" IsEnabled="{Binding CanManage}"
+                                        Padding="12,6" CornerRadius="8" Foreground="{DynamicResource StatusFail}" />
+                                <TextBlock Text="Shows exactly what will be removed before anything is deleted."
+                                           TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </StackPanel></Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+
+        <!-- Team -> Private confirm -->
+        <Panel IsVisible="{Binding IsConfirmPrivateOpen}">
+            <Border Background="#80000000" />
+            <Border Classes="pcard" Width="460" MaxHeight="560" VerticalAlignment="Center" HorizontalAlignment="Center" BoxShadow="0 16 40 0 #40000000">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
+                        <TextBlock Text="Make this project Private?" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="Only the people you keep, and workspace admins, will be able to open it. Tick who keeps access."
+                                   TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
+                        <TextBlock Text="{Binding LosingAccessText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource StatusWarn}" />
+                        <TextBlock Text="{Binding DialogError}" IsVisible="{Binding DialogError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   TextWrapping="Wrap" Foreground="{DynamicResource StatusFail}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                            <Button Content="Cancel" Command="{Binding ClosePrivateDialogCommand}" Padding="13,7" CornerRadius="8" />
+                            <Button Content="Make Private" Command="{Binding MakePrivateCommand}" Padding="13,7" CornerRadius="8"
+                                    Background="{DynamicResource BrandPrimary}" Foreground="White" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </StackPanel>
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding KeepRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:KeepAccessRow">
+                                    <CheckBox IsChecked="{Binding Keep}" IsEnabled="{Binding CanToggle}" Margin="0,1">
+                                        <TextBlock Foreground="{DynamicResource TextPrimary}">
+                                            <Run Text="{Binding Email}" /><Run Text="  " /><Run Text="{Binding Note}" FontSize="11" />
+                                        </TextBlock>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Panel>
+
+        <!-- Delete warning -->
+        <Panel IsVisible="{Binding IsConfirmDeleteOpen}">
+            <Border Background="#80000000" />
+            <Border Classes="pcard" Width="460" VerticalAlignment="Center" HorizontalAlignment="Center" BoxShadow="0 16 40 0 #40000000">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Delete this project?" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="{Binding DeleteText}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="This can't be undone." FontSize="12" Foreground="{DynamicResource StatusFail}" />
+                    <TextBlock Text="{Binding DialogError}" IsVisible="{Binding DialogError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               TextWrapping="Wrap" Foreground="{DynamicResource StatusFail}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Content="Cancel" Command="{Binding CloseDeleteDialogCommand}" Padding="13,7" CornerRadius="8" />
+                        <Button Content="Delete project" Command="{Binding ConfirmDeleteCommand}" Padding="13,7" CornerRadius="8"
+                                Background="{DynamicResource StatusFail}" Foreground="White" FontWeight="SemiBold" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Panel>
+    </Panel>
+</UserControl>

@@ -21,8 +21,7 @@
             <div class="rail-body">
                 <AppNav />
                 <div class="rail-conversations">
-                    <div class="rail-section-label">Conversations</div>
-                    <Sidebar OnNavigate="Navigate" />
+                    <RailLists OnNavigate="Navigate" />
                 </div>
             </div>
         }
@@ -73,7 +72,7 @@
     </aside>
 
     <main class="content-area">
-        <TopContextBar />
+        <TopBar />
         @if (WaitingApproval is { } waiting)
         {
             @* Phase 145 A8.2: a run of yours is waiting for an approval somewhere you aren't looking. *@
@@ -87,6 +86,7 @@
     </main>
 
     <CommandPalette @ref="_palette" OnCommandOutput="OnCommandOutput" OnInjectMessage="OnInjectMessage" />
+    <ShortcutsSheet @ref="_shortcuts" />
 </div>
 
 @code {
@@ -99,6 +99,7 @@
 
     private bool _collapsed;
     private CommandPalette? _palette;
+    private ShortcutsSheet? _shortcuts;
     private DotNetObjectReference<MainLayout>? _dotNetRef;
 
     private string _userName => LocalPart(Session.Email) ?? Session.UserId ?? "user";
@@ -174,6 +175,9 @@
         {
             _dotNetRef = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("sovrantInterop.registerCtrlK", _dotNetRef);
+            await JS.InvokeVoidAsync("sovrantInterop.registerSlashSearch");
+            await JS.InvokeVoidAsync("sovrantInterop.registerShortcutHelp", _dotNetRef);
+            await JS.InvokeVoidAsync("sovrantInterop.registerGoSequences", _dotNetRef);
             if (Session.IsCookieSignIn)
             {
                 await JS.InvokeVoidAsync("sovrantSignIn.start");
@@ -211,6 +215,36 @@
             }
         }
         catch (OperationCanceledException) { /* tab closed */ }
+    }
+
+    /// <summary>Phase 149 — "?" (when not typing) opens the keyboard shortcuts sheet.</summary>
+    [JSInvokable]
+    public Task OnShowShortcuts()
+    {
+        _shortcuts?.Toggle();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Phase 149 - "G" then P / M / A / H when you aren't typing.</summary>
+    [JSInvokable]
+    public async Task OnGoSequence(string key)
+    {
+        switch (key)
+        {
+            case "p": // switch project: the palette lists them
+                if (_palette is not null) await _palette.ToggleAsync();
+                break;
+            case "m": // move the open conversation
+                ActiveContext.RequestMoveCurrent();
+                break;
+            case "a": // Chat <-> Agents sidebar
+                ActiveContext.SetMode(ActiveContext.Mode == SidebarMode.Agents ? SidebarMode.Chat : SidebarMode.Agents);
+                break;
+            case "h":
+                Nav.NavigateTo("/");
+                break;
+        }
+        await InvokeAsync(StateHasChanged);
     }
 
     [JSInvokable]

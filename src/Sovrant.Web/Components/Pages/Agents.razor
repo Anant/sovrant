@@ -111,6 +111,8 @@
                 <div class="detail-header-row">
                     <h2>@context.Name</h2>
                     <div class="detail-actions">
+                        @* Phase 149 — the model and integrations belong to the chat this launches, so they sit beside it. *@
+                        <ChatContextChips />
                         <button class="btn-primary btn-sm" @onclick="@(() => LaunchChat(context))" title="Open a chat session scoped to this agent"
                                 style="display:inline-flex;align-items:center;gap:6px">
                             <SovrantIcon Name="@IconNames.Chat" Size="13" />
@@ -318,10 +320,19 @@
     private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder()
         .UseAdvancedExtensions().Build();
 
+    /// <summary>Phase 149 — the sidebar's "New agent" row opens this page with <c>?new=1</c>: admins land in the editor.</summary>
+    [SupplyParameterFromQuery(Name = "new")] public string? NewParam { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         Reload();
         await LoadRecentRunsAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (NewParam == "1" && Session.IsAdmin && !_isEditing)
+            NewAgent();
     }
 
     private void Reload()

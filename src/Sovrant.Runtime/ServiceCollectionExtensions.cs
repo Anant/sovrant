@@ -268,6 +268,13 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<ISqliteConnectionFactory>(),
                 sp.GetRequiredService<IWorkspaceService>()));
 
+        // Phase 149 — moving a conversation between projects, with the "this widens who can read it" check.
+        services.AddSingleton<IProjectConversationMover>(sp =>
+            new ProjectConversationMover(
+                sp.GetRequiredService<IProjectService>(),
+                sp.GetRequiredService<ISessionFolderStore>(),
+                sp.GetRequiredService<ISessionStore>()));
+
         // User service (Phase 37)
         services.AddSingleton<IUserService>(sp =>
             new SqliteUserStore(

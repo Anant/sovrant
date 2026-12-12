@@ -46,7 +46,7 @@
                 </StackPanel>
 
                 <DockPanel DockPanel.Dock="Bottom" Margin="14,12">
-                    <Button DockPanel.Dock="Left" Background="Transparent" Command="{Binding StartCreateFolderCommand}">
+                    <Button DockPanel.Dock="Left" Background="Transparent" Command="{Binding StartCreateFolderCommand}" IsEnabled="{Binding CanCreateFolder}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.NewFolder}" Size="13"
                                   Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
@@ -63,6 +63,20 @@
 
                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding Error}" IsVisible="{Binding HasError}"
                            Foreground="{DynamicResource StatusFail}" FontSize="12" TextWrapping="Wrap" Margin="18,8,18,0" />
+
+                <!-- Widening confirm: more people would be able to read this conversation -->
+                <Border DockPanel.Dock="Bottom" IsVisible="{Binding HasImpact}" Margin="14,8,14,0" Padding="10" CornerRadius="8"
+                        Background="{DynamicResource SurfaceHover}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{Binding ImpactText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource StatusWarn}" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button Classes="pick" Classes.on="{Binding MakePrivate}" Content="Move and make it Private" Padding="10,0"
+                                    Command="{Binding ChooseMakePrivateCommand}" />
+                            <Button Classes="pick" Classes.on="{Binding !MakePrivate}" Content="Move, keep it Shared" Padding="10,0"
+                                    Command="{Binding ChooseKeepSharedCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
 
                 <Border BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="0,1">
                     <ScrollViewer>
@@ -87,7 +101,9 @@
                                                 <TextBlock DockPanel.Dock="Right" Text="CURRENT" IsVisible="{Binding IsCurrent}"
                                                            FontSize="10" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                                                 <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Folder}" Size="15" Margin="0,0,7,0"
-                                                      Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                      Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" IsVisible="{Binding IsFolder}" />
+                                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Projects}" Size="15" Margin="0,0,7,0"
+                                                      Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" IsVisible="{Binding IsProject}" />
                                                 <TextBlock Classes="pickname" Text="{Binding Name}" FontSize="13"
                                                            Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis" />
@@ -105,6 +121,54 @@
                     </ScrollViewer>
                 </Border>
             </DockPanel>
+        </Border>
+
+        <!-- New project: name + who can open it -->
+        <Border IsVisible="{Binding IsProjectOpen}" Width="400"
+                VerticalAlignment="Center" HorizontalAlignment="Center"
+                CornerRadius="12" Background="{DynamicResource SurfaceCard}"
+                BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
+                BoxShadow="0 16 40 0 #40000000">
+            <StackPanel Margin="18,16,18,12" Spacing="12">
+                <TextBlock Text="New project" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                <TextBox Text="{Binding NameValue}" PlaceholderText="Project name" MaxLength="80" />
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Who can open it" FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Button Classes="pick" Classes.on="{Binding !ProjectIsPrivate}" Content="Team" Command="{Binding SetProjectTeamCommand}" Padding="14,0" Width="90" />
+                        <Button Classes="pick" Classes.on="{Binding ProjectIsPrivate}" Content="Private" Command="{Binding SetProjectPrivateCommand}" Padding="14,0" Width="90" />
+                    </StackPanel>
+                    <TextBlock FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
+                               Text="Team: everyone in the workspace can open it. Private: only the people you add, plus workspace admins. You become its Lead." />
+                </StackPanel>
+                <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}"
+                           Foreground="{DynamicResource StatusFail}" FontSize="12" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Command="{Binding CloseCommand}" CornerRadius="8" Padding="13,7" />
+                    <Button Content="Create project" Command="{Binding ConfirmProjectCommand}" IsDefault="True"
+                            Background="{DynamicResource BrandPrimary}" Foreground="White" FontWeight="SemiBold"
+                            CornerRadius="8" Padding="13,7" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Keyboard shortcuts -->
+        <Border IsVisible="{Binding IsShortcutsOpen}" Width="420"
+                VerticalAlignment="Center" HorizontalAlignment="Center"
+                CornerRadius="12" Background="{DynamicResource SurfaceCard}"
+                BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
+                BoxShadow="0 16 40 0 #40000000">
+            <StackPanel Margin="18,16,18,14" Spacing="10">
+                <TextBlock Text="Keyboard shortcuts" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                <ItemsControl ItemsSource="{Binding Shortcuts}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:Object">
+                            <TextBlock Margin="0,3" Foreground="{DynamicResource TextSecondary}" Text="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="Close" Command="{Binding CloseCommand}" HorizontalAlignment="Right" CornerRadius="8" Padding="13,7" />
+            </StackPanel>
         </Border>
 
         <!-- Name prompt: New folder / New subfolder / Rename -->

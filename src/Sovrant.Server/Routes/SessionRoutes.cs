@@ -368,6 +368,10 @@ internal sealed class SessionSummaryDto
     [JsonPropertyName("folder_id")]
     public string? FolderId { get; init; }
 
+    /// <summary>Phase 149 — the project the conversation lives in; null for "No project".</summary>
+    [JsonPropertyName("project_id")]
+    public string? ProjectId { get; init; }
+
     [JsonPropertyName("agent_name")]
     public string? AgentName { get; init; }
 
@@ -384,6 +388,7 @@ internal sealed class SessionSummaryDto
         Title = s.Title,
         UpdatedAt = s.UpdatedAt.ToString("o", CultureInfo.InvariantCulture),
         FolderId = s.FolderId,
+        ProjectId = s.ProjectId,
         AgentName = s.AgentName,
         IsPrivate = s.IsPrivate,
         Labels = (s.Labels ?? []).Select(l => new SessionLabelDto { Text = l.Text, IsActive = l.IsActive }).ToList(),

@@ -267,29 +267,31 @@ Lists saved sessions, newest first. Non-admin callers see only sessions they own
 
 ## Conversation Folders
 
-Phase 133. Folders are per user (across every workspace), nest up to 5 levels, and hold conversations only. Every call acts on the **caller's own** tree — admins included — and another user's folder or conversation is indistinguishable from one that doesn't exist (`404`). Refusals carry a machine-readable `code`:
+Phase 133. Folders are per user (across every workspace), nest up to 5 levels, and hold conversations only. Since Phase 149 a folder lives **inside a project** (`project_id`; `null` is the built-in "No project" bucket, which is where every earlier folder stays): names are unique per project, depth and cycles are checked within one project, and a subfolder always shares its parent's project. Every call acts on the **caller's own** tree — admins included — and another user's folder or conversation is indistinguishable from one that doesn't exist (`404`). Refusals carry a machine-readable `code`:
 
 | Status | `code` | When |
 |---|---|---|
 | 400 | `invalid_name` | Name empty, longer than 100 characters, or contains control characters |
 | 400 | `too_deep` | The change would put a folder below level 5 |
 | 400 | `cycle` | Moving a folder into itself or one of its own subfolders |
+| 400 | `wrong_project` | The parent folder, or the destination folder, belongs to a different project (Phase 149) |
+| 403 | `no_access` | You can't open the project the folder is meant for (Phase 149) |
 | 404 | `not_found` | Folder (or target parent) missing or not yours |
 | 409 | `duplicate_name` | A folder with that name (ignoring case) already exists at that level |
 
 ### List folders — `GET /v1/session-folders`
 
 ```json
-{ "folders": [{ "folder_id": "fld-…", "parent_folder_id": null, "name": "Client A", "sort_order": 0, "created_at": "…", "updated_at": "…" }] }
+{ "folders": [{ "folder_id": "fld-…", "parent_folder_id": null, "project_id": null, "name": "Client A", "sort_order": 0, "created_at": "…", "updated_at": "…" }] }
 ```
 
 ### Create a folder — `POST /v1/session-folders`
 
 ```json
-{ "name": "Proposals", "parent_folder_id": "fld-…" }
+{ "name": "Proposals", "parent_folder_id": "fld-…", "project_id": "proj-…" }
 ```
 
-Omit `parent_folder_id` (or send `null`) for a top-level folder. Returns `201` with the folder.
+Omit `parent_folder_id` (or send `null`) for a top-level folder. `project_id` (Phase 149) creates the folder inside that project — you must be able to open it (`403 no_access` otherwise); omit it for a "No project" folder, or a subfolder of its parent's project. Returns `201` with the folder.
 
 ### Rename and/or move — `PATCH /v1/session-folders/{id}`
 
@@ -312,7 +314,27 @@ Returns `204`. The folder's conversations and subfolders move up to its parent i
 { "folder_id": null }
 ```
 
-`null` unfiles it. Returns `204`; `404` without a `code` when the conversation isn't yours, `404` with `code: not_found` when the folder isn't.
+`null` unfiles it. Returns `204`; `404` without a `code` when the conversation isn't yours, `404` with `code: not_found` when the folder isn't. Filing a conversation into a folder also puts it in that folder's project.
+
+### Move a conversation to a project — `PUT /v1/sessions/{id}/project`
+
+Phase 149. Moves one of **your** conversations into a project (and optionally one of your folders in it), setting both together. It never changes the conversation's own Private flag, unless you ask.
+
+```json
+{ "project_id": "proj-…", "folder_id": "fld-…", "confirm_widening": false, "make_private": false }
+```
+
+`project_id: null` moves it to "No project"; `folder_id` must be one of your folders in that project (`400 wrong_project` otherwise). A move that would let **more people read** a Shared conversation (for example out of a Private project into a Team project) answers `409`:
+
+```json
+{ "error": "…", "code": "confirmation_required", "impact": { "widens_access": true, "new_readers": null } }
+```
+
+(`new_readers` lists the people who would gain access, or is `null` when the whole workspace would.) Resend with `confirm_widening: true` to go ahead, or `make_private: true` to set the conversation Private in the same call, which needs no confirmation. Returns `204`. Other refusals: `403 no_access` (a project you can't open), `404 not_found` (not your conversation, or no such project).
+
+### What a move would change — `GET /v1/sessions/{id}/move-impact?project_id=…`
+
+Returns `{ "widens_access": false, "new_readers": [] }` without changing anything. Omit `project_id` for "No project".
 
 ---
 
@@ -795,15 +817,27 @@ Query param: `layer` (optional filter by memory layer).
 
 Projects belong to a workspace and provide scoping for sessions, artifacts, memory, and config.
 
+**Team and Private (Phase 149).** A project is **Team** (every member of the workspace can open it) or **Private** (its members, plus workspace admins). The person who creates a project is its **Lead** (there is no owner column); only a Lead can switch a project between Team and Private, and a workspace admin appoints a Lead for a project that has none. A project's visibility never changes a conversation's own Private flag. `visibility` is returned as `"Team"` or `"Private"` and accepted in either case. Refusals carry a `code`:
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `invalid_visibility` | Not `team` or `private` |
+| 403 | `not_lead` | Only the project's Lead (or, for members, delete and appointing a Lead, a workspace admin) can do that |
+| 403 | `no_access` | You can't open that project |
+| 409 | `no_lead` | The project has no Lead yet; a workspace admin appoints one first |
+| 409 | `confirmation_required` | See *Move a conversation to a project* |
+
 ### List Projects — `GET /v1/workspaces/{wid}/projects`
 
-Query param: `includeArchived` (optional, default false).
+Query param: `includeArchived` (optional, default false). Private projects are listed only to their members and workspace admins.
 
 ### Create Project — `POST /v1/workspaces/{wid}/projects`
 
 ```json
-{ "name": "API", "slug": "api", "description": "Backend API" }
+{ "name": "API", "slug": "api", "description": "Backend API", "visibility": "team" }
 ```
+
+`visibility` is optional (`team` by default). The caller is added as the project's Lead.
 
 ### Get Project — `GET /v1/projects/{id}`
 
@@ -815,7 +849,39 @@ Query param: `includeArchived` (optional, default false).
 
 ### Delete Project — `DELETE /v1/projects/{id}`
 
-Admin only.
+The project's Lead or a workspace admin. The project's conversations **move to "No project"** (they are never deleted); its folders, members, config, project memory, artifacts and generated documents are **deleted**. Returns `{ "deleted": "proj-…", "artifacts_deleted": 3, "documents_deleted": 2 }`. Call *Delete impact* first to show what that will be.
+
+### Delete impact — `GET /v1/projects/{id}/delete-impact`
+
+Phase 149. Counts what a delete would remove or move, without changing anything. Same permission as delete.
+
+```json
+{ "impact": { "conversations": 7, "conversations_of_others": 2, "folders": 3, "members": 3, "memory_entries": 4 }, "artifacts": 3, "documents": 2 }
+```
+
+`artifacts` counts every file in the project's artifact store; `documents` is the part of those that are generated documents (`.docx`, `.xlsx`, `.pptx`, `.pdf`), since a generated document is an artifact.
+
+### Set visibility — `PUT /v1/projects/{id}/visibility`
+
+Phase 149. Lead only.
+
+```json
+{ "visibility": "private", "keep_user_ids": ["sam@example.com"] }
+```
+
+Going Private leaves exactly `keep_user_ids` plus the Leads as members (only workspace members can be kept; nobody is added unasked), so members not listed lose access. Going Team leaves the member list as it is. Returns the project.
+
+### Preview a visibility change — `POST /v1/projects/{id}/visibility/preview`
+
+Same body, changes nothing. Returns `{ "loses_access": ["priya@example.com"], "workspace_members": 12 }`: the workspace members who would lose access (workspace admins always keep it and aren't listed). Lead only.
+
+### Appoint a Lead — `POST /v1/projects/{id}/lead`
+
+```json
+{ "user_id": "alex.morgan@example.com" }
+```
+
+A workspace admin, or an existing Lead. The person must be in the project's workspace (`400` otherwise); they're added as a member first if needed.
 
 ### Archive Project — `POST /v1/projects/{id}/archive`
 
@@ -826,10 +892,14 @@ Admin only.
 ### Add Member — `POST /v1/projects/{id}/members`
 
 ```json
-{ "user_id": "usr_...", "role": "editor" }
+{ "user_id": "sam@example.com", "role": "contributor" }
 ```
 
+A workspace admin or the project's Lead. Roles: `lead`, `contributor`, `viewer`.
+
 ### Remove Member — `DELETE /v1/projects/{id}/members/{userId}`
+
+A workspace admin or the project's Lead.
 
 ### Get Config — `GET /v1/projects/{id}/config`
 

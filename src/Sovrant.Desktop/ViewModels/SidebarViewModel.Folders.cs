@@ -18,6 +18,37 @@ public partial class SidebarViewModel
     private SessionSidebarService? _folderService;
     private SessionSidebarService FolderService => _folderService ??= SessionSidebarService.From(App.Services);
 
+    /// <summary>
+    /// Phase 149 - what the palette's "Go to" list shows for <paramref name="query"/>: matching projects and conversations
+    /// from what the sidebar has loaded, plus the New project / New chat actions. An empty query lists only the actions.
+    /// </summary>
+    public IReadOnlyList<PaletteTarget> PaletteTargets(string query)
+    {
+        var q = query.Trim();
+        var list = new List<PaletteTarget>();
+        if (q.Length > 0)
+        {
+            list.AddRange(_projects.Where(p => p.Name.Contains(q, StringComparison.OrdinalIgnoreCase)).Take(5)
+                .Select(p => new PaletteTarget("Project", p.ProjectId, p.Name, p.IsPrivate ? "Private project" : "Team project")));
+            list.AddRange(_sessionItems.Where(s => SessionFolderTree.DisplayTitle(s).Contains(q, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(s => s.UpdatedAt).Take(8)
+                .Select(s => new PaletteTarget("Conversation", s.SessionId, SessionFolderTree.DisplayTitle(s),
+                    _projects.FirstOrDefault(p => p.ProjectId == s.ProjectId)?.Name ?? "No project")));
+        }
+        if (q.Length == 0 || "new project".Contains(q, StringComparison.OrdinalIgnoreCase))
+            list.Add(new PaletteTarget("Action", "new-project", "New project", "Create a project"));
+        if (q.Length == 0 || "new chat".Contains(q, StringComparison.OrdinalIgnoreCase))
+            list.Add(new PaletteTarget("Action", "new-chat", "New chat", NewChatTooltip));
+        if (q.Length == 0 || "all projects".Contains(q, StringComparison.OrdinalIgnoreCase))
+            list.Add(new PaletteTarget("Action", "all-projects", "All projects", "Open the projects list"));
+        if (q.Length == 0 || "keyboard shortcuts".Contains(q, StringComparison.OrdinalIgnoreCase))
+            list.Add(new PaletteTarget("Action", "shortcuts", "Keyboard shortcuts", "Show the shortcuts sheet"));
+        return list;
+    }
+
+    /// <summary>Supplies the sidebar service directly instead of building it from the app container (used by headless UI tests).</summary>
+    public void UseFolderService(SessionSidebarService service) => _folderService = service;
+
     private IReadOnlyList<SessionFolder> _folders = [];
     private IReadOnlyList<SessionItem> _sessionItems = [];
     private HashSet<string> _expanded = new(StringComparer.Ordinal);
@@ -25,7 +56,9 @@ public partial class SidebarViewModel
     private int _hoverExpandGeneration;
 
     public ObservableCollection<SessionTreeRowViewModel> FolderRows { get; } = [];
-    public ObservableCollection<SessionTreeRowViewModel> UnfiledRows { get; } = [];
+    /// <summary>Phase 149 - the Recent list, in date groups ("Today", "Yesterday", ...).</summary>
+    public ObservableCollection<RecentGroupViewModel> RecentGroups { get; } = [];
+    private IReadOnlyList<SidebarProject> _projects = [];
     public ObservableCollection<SessionTreeRowViewModel> SearchRows { get; } = [];
 
     /// <summary>Phase 135 — the 5 most recent conversations, for the collapsed rail's Chat flyout.</summary>
@@ -44,10 +77,20 @@ public partial class SidebarViewModel
     private bool _hasFolders;
 
     [ObservableProperty]
-    private string _unfiledHeader = "RECENT";
+    private string _recentHeader = "Recent · all conversations";
 
     [ObservableProperty]
-    private string _unfiledEmptyText = "No recent conversations";
+    private string _recentEmptyText = "No recent conversations";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAllScope), nameof(NewChatTooltip))]
+    private SidebarScope _scope = SidebarScope.All;
+
+    /// <summary>"All conversations" row is the current selection.</summary>
+    public bool IsAllScope => Scope.Kind == SidebarScopeKind.All;
+
+    /// <summary>Tooltip for the New chat row: it files the chat in the selected project.</summary>
+    public string NewChatTooltip => $"New chat in {ProjectSidebarTree.ScopeLabel(Scope, _projects)}";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTopValidDrop), nameof(IsTopRefusedDrop))]
@@ -70,7 +113,8 @@ public partial class SidebarViewModel
 
     public bool IsSearching => !string.IsNullOrWhiteSpace(SearchText);
     public bool IsBrowsing => !IsSearching;
-    public bool HasUnfiled => UnfiledRows.Count > 0;
+    public bool HasRecent => RecentGroups.Count > 0;
+    public bool HasProjects => _projects.Count > 0;
     public bool HasSearchRows => SearchRows.Count > 0;
     public bool HasFolderError => !string.IsNullOrEmpty(FolderError);
 
@@ -133,14 +177,20 @@ public partial class SidebarViewModel
                 _expanded = await FolderService.LoadExpandedAsync(me).ConfigureAwait(false);
                 _expandedLoaded = true;
             }
-            var snapshot = await FolderService.LoadAsync(me).ConfigureAwait(false);
+            var snapshot = await FolderService.LoadAsync(me, ActiveContext.ActiveWorkspaceId).ConfigureAwait(false);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 _folders = snapshot.Folders;
                 _sessionItems = snapshot.Sessions;
+                _projects = snapshot.VisibleProjects;
+                // The selected project may have been archived, deleted or hidden from this person.
+                if (Scope.Kind == SidebarScopeKind.Project && _projects.All(p => p.ProjectId != Scope.ProjectId))
+                    ActiveContext.SetScope(SidebarScope.All);
                 var current = _sessionItems.FirstOrDefault(s => s.SessionId == CurrentSessionId);
                 if (current?.FolderId is { } folderId)
                     _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, folderId));
+                if (current?.ProjectId is { } currentProject && _projects.Any(p => p.ProjectId == currentProject))
+                    _expanded.Add(currentProject);
                 RebuildRows();
                 UpdateCurrentHeader();
             });
@@ -153,18 +203,32 @@ public partial class SidebarViewModel
 
     private void RebuildRows()
     {
-        HasFolders = _folders.Count > 0;
-        UnfiledHeader = HasFolders ? "UNFILED" : "RECENT";
-        UnfiledEmptyText = _sessionItems.Count == 0 ? "No recent conversations" : "Everything is filed";
+        // A selected project is expanded in the tree so its folders and conversations are in view.
+        if (Scope.Kind == SidebarScopeKind.Project && Scope.ProjectId is { } selected)
+            _expanded.Add(selected);
+        RecentHeader = ProjectSidebarTree.RecentTitle(Scope);
+        RecentEmptyText = _sessionItems.Count == 0 ? "No recent conversations" : "Nothing here yet";
 
-        Fill(FolderRows, IsSearching ? [] : SessionFolderTree.FolderRows(_folders, _sessionItems, _expanded));
-        Fill(UnfiledRows, IsSearching ? [] : SessionFolderTree.UnfiledRows(_folders, _sessionItems));
+        Fill(FolderRows, IsSearching ? [] : ProjectSidebarTree.ProjectRows(_projects, _folders, _sessionItems, _expanded));
         Fill(SearchRows, IsSearching ? SessionFolderTree.SearchRows(_folders, _sessionItems, SearchText) : []);
+
+        RecentGroups.Clear();
+        if (!IsSearching)
+        {
+            foreach (var group in ProjectSidebarTree.RecentGroups(_sessionItems, _projects, Scope, DateTimeOffset.Now))
+            {
+                var vm = new RecentGroupViewModel(group.Title);
+                Fill(vm.Rows, group.Rows);
+                RecentGroups.Add(vm);
+            }
+        }
         Fill(RecentConversations, _sessionItems.OrderByDescending(s => s.UpdatedAt).Take(5)
-            .Select(s => new SessionTreeRow(SessionTreeRowKind.Session, s.SessionId, SessionFolderTree.DisplayTitle(s), 0, s.FolderId))
+            .Select(s => new SessionTreeRow(SessionTreeRowKind.Session, s.SessionId, SessionFolderTree.DisplayTitle(s), 0, s.FolderId, ProjectId: s.ProjectId))
             .ToList());
-        OnPropertyChanged(nameof(HasUnfiled));
+        OnPropertyChanged(nameof(HasRecent));
+        OnPropertyChanged(nameof(HasProjects));
         OnPropertyChanged(nameof(HasSearchRows));
+        OnPropertyChanged(nameof(NewChatTooltip));
     }
 
     private void Fill(ObservableCollection<SessionTreeRowViewModel> target, IReadOnlyList<SessionTreeRow> rows)
@@ -184,7 +248,7 @@ public partial class SidebarViewModel
         }
     }
 
-    private IEnumerable<SessionTreeRowViewModel> AllRows() => FolderRows.Concat(UnfiledRows).Concat(SearchRows);
+    private IEnumerable<SessionTreeRowViewModel> AllRows() => FolderRows.Concat(RecentGroups.SelectMany(g => g.Rows)).Concat(SearchRows);
 
     private void RefreshRunningStates()
     {
@@ -230,11 +294,77 @@ public partial class SidebarViewModel
     [RelayCommand]
     private async Task OpenRowAsync(SessionTreeRowViewModel row)
     {
-        if (row.IsFolder)
+        // Clicking anything makes its project current: there is no project switcher.
+        ActiveContext.SetScope(SidebarScope.For(row.Row.ProjectId));
+        if (row.IsProject || row.IsFolder)
             await ToggleFolderAsync(row);
         else
             ResumeSession(row.Id);
     }
+
+    [RelayCommand]
+    private void OpenProjectRow(SessionTreeRowViewModel row) => OpenProject(row.Id);
+
+    [RelayCommand]
+    private async Task TogglePinRowAsync(SessionTreeRowViewModel row)
+    {
+        await FolderService.SetPinnedAsync(App.SovrantUserId, row.Id, !row.Row.IsPinned).ConfigureAwait(false);
+        await LoadSessionsAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Makes a project current and opens its page.</summary>
+    public void OpenProject(string projectId)
+    {
+        ActiveContext.SetScope(SidebarScope.Of(projectId));
+        NavigationRequested?.Invoke(this, $"Project:{projectId}");
+    }
+
+    /// <summary>"New project" (palette, sidebar): asks for a name and who can open it, creates it, and opens its page.</summary>
+    [RelayCommand]
+    private void NewProject() => FolderDialog.OpenNewProject(async (name, isPrivate) =>
+    {
+        var workspaceId = ActiveContext.ActiveWorkspaceId;
+        if (string.IsNullOrEmpty(workspaceId))
+            throw new InvalidOperationException("Your workspace is still loading. Try again in a moment.");
+        var projects = App.Services.GetService(typeof(Sovrant.Runtime.Projects.IProjectService)) as Sovrant.Runtime.Projects.IProjectService
+            ?? throw new InvalidOperationException("Projects aren't available.");
+        var visibility = isPrivate ? Sovrant.Runtime.Projects.ProjectVisibility.Private : Sovrant.Runtime.Projects.ProjectVisibility.Team;
+        var baseSlug = Slugify(name);
+        Sovrant.Runtime.Projects.Project? created = null;
+        for (var attempt = 0; attempt < 5 && created is null; attempt++)
+        {
+            var slug = attempt == 0 ? baseSlug : $"{baseSlug}-{Guid.NewGuid().ToString("N")[..4]}";
+            try
+            {
+                created = await projects.CreateAsync(workspaceId, name, slug, null, App.SovrantUserId, visibility).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (attempt < 4 && ex.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase))
+            {
+                // slug already used in this workspace: try again with a short suffix
+            }
+        }
+        await ActiveContext.RefreshCommand.ExecuteAsync(null).ConfigureAwait(false);
+        await LoadSessionsAsync().ConfigureAwait(false);
+        await Dispatcher.UIThread.InvokeAsync(() => OpenProject(created!.ProjectId));
+    });
+
+    /// <summary>"Q4 planning!" becomes "q4-planning": lowercase letters, digits and hyphens, at most 60 characters.</summary>
+    public static string Slugify(string name)
+    {
+#pragma warning disable CA1308 // a URL slug is lowercase by design
+        var chars = name.Trim().ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray();
+#pragma warning restore CA1308
+        var slug = System.Text.RegularExpressions.Regex.Replace(new string(chars), "-{2,}", "-").Trim('-');
+        if (slug.Length == 0) slug = "project";
+        return slug.Length > 60 ? slug[..60].TrimEnd('-') : slug;
+    }
+
+    /// <summary>The "All conversations" row: shows every conversation, tagged with its project.</summary>
+    [RelayCommand]
+    private void SelectAllConversations() => ActiveContext.SetScope(SidebarScope.All);
+
+    /// <summary>Phase 149 - a conversation started now is filed in the selected project (null = none).</summary>
+    public string? NewChatProjectId => Scope.Kind == SidebarScopeKind.Project ? Scope.ProjectId : null;
 
     [RelayCommand]
     private async Task ToggleFolderAsync(SessionTreeRowViewModel row)
@@ -249,8 +379,10 @@ public partial class SidebarViewModel
     private void DismissFolderError() => FolderError = null;
 
     [RelayCommand]
-    private void NewFolder() => OpenNameDialog("New folder", "Create", string.Empty, async name =>
-        await FolderService.CreateFolderAsync(App.SovrantUserId, name, null).ConfigureAwait(false));
+    private void NewFolder() => OpenNameDialog(
+        Scope.Kind == SidebarScopeKind.Project ? $"New folder in {ProjectSidebarTree.ScopeLabel(Scope, _projects)}" : "New folder",
+        "Create", string.Empty, async name =>
+            await FolderService.CreateFolderInProjectAsync(App.SovrantUserId, name, null, NewChatProjectId).ConfigureAwait(false));
 
     [RelayCommand]
     private void NewSubfolder(SessionTreeRowViewModel row) => OpenNameDialog($"New folder in “{row.Text}”", "Create", string.Empty, async name =>
@@ -278,13 +410,13 @@ public partial class SidebarViewModel
 
     [RelayCommand]
     private void MoveRow(SessionTreeRowViewModel row) =>
-        OpenMoveDialog(row.IsFolder ? row.Id : null, row.IsSession ? row.Id : null, row.Text, row.FolderId);
+        OpenMoveDialog(row.IsFolder ? row.Id : null, row.IsSession ? row.Id : null, row.Text, row.Row.ProjectId, row.FolderId);
 
     [RelayCommand]
     private void MoveCurrentSession()
     {
         if (CurrentSessionId is { } id)
-            OpenMoveDialog(null, id, CurrentTitle, _currentFolderId);
+            OpenMoveDialog(null, id, CurrentTitle, _sessionItems.FirstOrDefault(x => x.SessionId == id)?.ProjectId, _currentFolderId);
     }
 
     [RelayCommand]
@@ -312,40 +444,81 @@ public partial class SidebarViewModel
             await LoadSessionsAsync().ConfigureAwait(false);
         });
 
-    private void OpenMoveDialog(string? movingFolderId, string? sessionId, string title, string? currentParent)
+    private List<FolderPickRowViewModel> PickRowsFor(string? movingFolderId, string? currentProject, string? currentFolder)
     {
-        var rows = SessionFolderTree.PickerRows(_folders, movingFolderId)
-            .Select(r => new FolderPickRowViewModel(r.Folder.FolderId, r.Folder.Name, r.Depth,
-                r.Refusal is null ? null : SessionFolderRules.Describe(r.Refusal.Value), r.Folder.FolderId == currentParent))
-            .ToList();
+        var rows = new List<FolderPickRowViewModel>();
+        if (movingFolderId is not null)
+        {
+            // A folder stays in its project: pick a new parent folder there, or the project's top level.
+            foreach (var r in SessionFolderTree.PickerRows(SessionFolderRules.InProject(_folders, currentProject), movingFolderId))
+                rows.Add(new FolderPickRowViewModel(currentProject, r.Folder.FolderId, r.Folder.Name, r.Depth,
+                    r.Refusal is null ? null : SessionFolderRules.Describe(r.Refusal.Value), r.Folder.FolderId == currentFolder));
+            return rows;
+        }
+        foreach (var project in _projects.OrderByDescending(p => p.IsPinned).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            rows.Add(new FolderPickRowViewModel(project.ProjectId, null, project.Name, 0, null,
+                project.ProjectId == currentProject && currentFolder is null, isProject: true, isPrivate: project.IsPrivate));
+            foreach (var r in SessionFolderTree.PickerRows(SessionFolderRules.InProject(_folders, project.ProjectId)))
+                rows.Add(new FolderPickRowViewModel(project.ProjectId, r.Folder.FolderId, r.Folder.Name, r.Depth + 1, null,
+                    r.Folder.FolderId == currentFolder));
+        }
+        return rows;
+    }
+
+    /// <summary>
+    /// The Move picker. A conversation can go to "No project", a project or one of that project's folders; a folder moves
+    /// within its project. A move that would let more people read the conversation shows who, and asks whether to make it
+    /// Private or keep it Shared, before anything moves.
+    /// </summary>
+    private void OpenMoveDialog(string? movingFolderId, string? sessionId, string title, string? currentProject, string? currentFolder)
+    {
+        var mover = App.Services.GetService(typeof(Sovrant.Runtime.Projects.IProjectConversationMover)) as Sovrant.Runtime.Projects.IProjectConversationMover;
         FolderDialog.OpenMove(
             $"Move “{title}”",
             movingFolderId is null
-                ? "Pick a folder. Links to its agent, workflow, and runs stay as they are — a folder only changes where the conversation is listed."
+                ? "Pick No project, a project, or one of its folders. Links to its agent, workflow, and runs stay as they are."
                 : "Pick where this folder and everything in it should go.",
-            movingFolderId is null ? "Unfiled" : "Top level",
-            currentParent,
-            rows,
-            move: async target =>
+            movingFolderId is null ? "No project" : "Top level",
+            currentProject,
+            currentFolder,
+            PickRowsFor(movingFolderId, currentProject, currentFolder),
+            isFolderMove: movingFolderId is not null,
+            assess: sessionId is null || mover is null ? null : async project =>
             {
-                if (movingFolderId is not null)
-                    await FolderService.MoveFolderAsync(App.SovrantUserId, movingFolderId, target).ConfigureAwait(false);
-                else if (sessionId is not null && !await FolderService.MoveSessionAsync(App.SovrantUserId, sessionId, target).ConfigureAwait(false))
-                    throw new SessionFolderException("That conversation can't be moved — it may have been deleted.");
-                if (target is not null)
-                    _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, target));
+                try { return await mover.AssessAsync(App.SovrantUserId, sessionId, project).ConfigureAwait(false); }
+                catch (Exception ex) when (ex is Sovrant.Runtime.Projects.ProjectException or NotSupportedException) { return Sovrant.Runtime.Projects.MoveImpact.None; }
+            },
+            move: async (project, folder, confirmWidening, makePrivate) =>
+            {
+                try
+                {
+                    if (movingFolderId is not null)
+                        await FolderService.MoveFolderAsync(App.SovrantUserId, movingFolderId, folder).ConfigureAwait(false);
+                    else if (sessionId is not null && mover is not null)
+                        await mover.MoveAsync(App.SovrantUserId, sessionId, project, folder, confirmWidening, makePrivate).ConfigureAwait(false);
+                    else
+                        throw new SessionFolderException("That conversation can't be moved right now.");
+                }
+                catch (Sovrant.Runtime.Projects.ProjectException ex)
+                {
+                    throw new SessionFolderException(ex.Message);
+                }
+                catch (NotSupportedException)
+                {
+                    throw new SessionFolderException("Moving between projects isn't available on this storage provider yet.");
+                }
+                _expanded.UnionWith(project is null ? [] : [project]);
+                if (folder is not null)
+                    _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, folder));
                 await SaveExpandedAsync().ConfigureAwait(false);
                 await LoadSessionsAsync().ConfigureAwait(false);
             },
-            createFolder: async (name, parent) =>
+            createFolder: async (name, parent, project) =>
             {
-                var created = await FolderService.CreateFolderAsync(App.SovrantUserId, name, parent).ConfigureAwait(false);
+                var created = await FolderService.CreateFolderInProjectAsync(App.SovrantUserId, name, parent, project).ConfigureAwait(false);
                 await LoadSessionsAsync().ConfigureAwait(false);
-                var refreshed = SessionFolderTree.PickerRows(_folders, movingFolderId)
-                    .Select(r => new FolderPickRowViewModel(r.Folder.FolderId, r.Folder.Name, r.Depth,
-                        r.Refusal is null ? null : SessionFolderRules.Describe(r.Refusal.Value), r.Folder.FolderId == currentParent))
-                    .ToList();
-                return (created.FolderId, (IReadOnlyList<FolderPickRowViewModel>)refreshed);
+                return (created.FolderId, PickRowsFor(movingFolderId, currentProject, currentFolder));
             });
     }
 
@@ -361,11 +534,17 @@ public partial class SidebarViewModel
     }
 
     /// <summary>Why dropping the dragged row into <paramref name="targetFolderId"/> is refused, or null.</summary>
-    public string? DropRefusalFor(string? targetFolderId)
+    public string? DropRefusalFor(string? targetId)
     {
         if (DragRow is null || DragRow.IsSession)
             return null;
-        return SessionFolderRules.CheckMove(_folders, DragRow.Id, targetFolderId) is { } e ? SessionFolderRules.Describe(e) : null;
+        // A folder stays in its project: it can go to a folder in the same project, or to that project's top level.
+        var target = targetId is null ? null : AllRows().FirstOrDefault(r => r.Id == targetId && r.CanDropInto);
+        if (target is { IsProject: true })
+            return target.Id == DragRow.Row.ProjectId ? null : "A folder stays in its project. Use Move to… to choose another project.";
+        if (target is { IsFolder: true } && target.Row.ProjectId != DragRow.Row.ProjectId)
+            return "A folder stays in its project. Use Move to… to choose another project.";
+        return SessionFolderRules.CheckMove(_folders, DragRow.Id, target is { IsProject: true } ? null : targetId) is { } e ? SessionFolderRules.Describe(e) : null;
     }
 
     /// <summary>Marks <paramref name="target"/> as the current drop target (or clears all when null).</summary>
@@ -379,7 +558,7 @@ public partial class SidebarViewModel
             row.IsDropTarget = false;
             row.DropRefusal = null;
         }
-        if (DragRow is null || target is null || !target.IsFolder)
+        if (DragRow is null || target is null || !target.CanDropInto)
             return;
 
         target.IsDropTarget = true;
@@ -424,24 +603,57 @@ public partial class SidebarViewModel
     }
 
     /// <summary>Completes a drop into <paramref name="targetFolderId"/> (null = top level / unfiled).</summary>
-    public async Task DropAsync(string? targetFolderId, bool ontoHeading)
+    public async Task DropAsync(string? targetId, bool ontoHeading)
     {
         var drag = DragRow;
-        var refusal = ontoHeading ? HeadDropRefusal : DropRefusalFor(targetFolderId);
+        var refusal = ontoHeading ? HeadDropRefusal : DropRefusalFor(targetId);
+        var target = targetId is null ? null : AllRows().FirstOrDefault(r => r.Id == targetId && r.CanDropInto);
         EndDrag();
-        if (drag is null || refusal is not null || drag.FolderId == targetFolderId)
+        if (drag is null || refusal is not null)
             return;
+        var targetFolderId = target is { IsFolder: true } ? target.Id : null;
+        var targetProjectId = target?.Row.ProjectId;
+        if (drag.IsFolder)
+        {
+            if (drag.FolderId == targetFolderId) return;
+            await RunFolderChangeAsync(async () =>
+            {
+                await FolderService.MoveFolderAsync(App.SovrantUserId, drag.Id, targetFolderId).ConfigureAwait(false);
+                if (targetFolderId is not null)
+                {
+                    _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, targetFolderId));
+                    await SaveExpandedAsync().ConfigureAwait(false);
+                }
+            }).ConfigureAwait(false);
+            return;
+        }
+
+        // A conversation dropped on a project or folder moves there; if that would let more people read it,
+        // the Move picker opens on that destination with the "make Private / keep Shared" choice instead.
+        if (drag.Row.ProjectId == targetProjectId && drag.FolderId == targetFolderId) return;
+        var mover = App.Services.GetService(typeof(Sovrant.Runtime.Projects.IProjectConversationMover)) as Sovrant.Runtime.Projects.IProjectConversationMover;
+        if (mover is null) return;
+        Sovrant.Runtime.Projects.MoveImpact impact;
+        try { impact = await mover.AssessAsync(App.SovrantUserId, drag.Id, targetProjectId).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is Sovrant.Runtime.Projects.ProjectException or NotSupportedException) { impact = Sovrant.Runtime.Projects.MoveImpact.None; }
+        if (impact.WidensAccess)
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                OpenMoveDialog(null, drag.Id, drag.Text, drag.Row.ProjectId, drag.FolderId);
+                FolderDialog.SelectDestination(targetProjectId, targetFolderId);
+            });
+            return;
+        }
         await RunFolderChangeAsync(async () =>
         {
-            if (drag.IsFolder)
-                await FolderService.MoveFolderAsync(App.SovrantUserId, drag.Id, targetFolderId).ConfigureAwait(false);
-            else
-                await FolderService.MoveSessionAsync(App.SovrantUserId, drag.Id, targetFolderId).ConfigureAwait(false);
+            try { await mover.MoveAsync(App.SovrantUserId, drag.Id, targetProjectId, targetFolderId).ConfigureAwait(false); }
+            catch (Sovrant.Runtime.Projects.ProjectException ex) { throw new SessionFolderException(ex.Message); }
+            catch (NotSupportedException) { throw new SessionFolderException("Moving between projects isn't available on this storage provider yet."); }
+            _expanded.UnionWith(targetProjectId is null ? [] : [targetProjectId]);
             if (targetFolderId is not null)
-            {
                 _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, targetFolderId));
-                await SaveExpandedAsync().ConfigureAwait(false);
-            }
+            await SaveExpandedAsync().ConfigureAwait(false);
         }).ConfigureAwait(false);
     }
 
@@ -471,7 +683,17 @@ public partial class SessionTreeRowViewModel : ViewModelBase
     public string Text => Row.Text;
     public string? FolderId => Row.FolderId;
     public bool IsFolder => Row.Kind == SessionTreeRowKind.Folder;
-    public bool IsSession => !IsFolder;
+    public bool IsProject => Row.Kind == SessionTreeRowKind.Project;
+
+    /// <summary>Projects and folders are drop targets for a dragged conversation or folder.</summary>
+    public bool CanDropInto => IsFolder || IsProject;
+    public bool IsPrivateProject => Row.IsPrivateProject;
+    public bool IsSession => Row.Kind == SessionTreeRowKind.Session;
+
+    /// <summary>Projects and folders open and close; conversations don't.</summary>
+    public bool HasChevron => IsFolder || IsProject;
+
+    public string PinText => Row.IsPinned ? "Unpin project" : "Pin project";
     public bool IsExpanded => Row.IsExpanded;
     public bool HasChildren => Row.HasChildren;
     public int Count => Row.Count;
@@ -512,15 +734,27 @@ public partial class SessionTreeRowViewModel : ViewModelBase
     public bool HasDropRefusal => DropRefusal is not null;
 }
 
-/// <summary>Phase 133 — one folder in the Move picker.</summary>
-public partial class FolderPickRowViewModel(string folderId, string name, int depth, string? refusal, bool isCurrent) : ViewModelBase
+/// <summary>Phase 149 - one date section of the Recent list.</summary>
+public sealed class RecentGroupViewModel(string title) : ViewModelBase
 {
-    public string FolderId { get; } = folderId;
+    public string Title { get; } = title;
+    public ObservableCollection<SessionTreeRowViewModel> Rows { get; } = [];
+}
+
+/// <summary>Phase 133/149 — one project or folder in the Move picker.</summary>
+public partial class FolderPickRowViewModel(string? projectId, string? folderId, string name, int depth, string? refusal, bool isCurrent,
+    bool isProject = false, bool isPrivate = false) : ViewModelBase
+{
+    public string? ProjectId { get; } = projectId;
+    public string? FolderId { get; } = folderId;
     public string Name { get; } = name;
     public Avalonia.Thickness Indent { get; } = new(10 + depth * 16, 0, 0, 0);
     public string? Refusal { get; } = refusal;
     public bool IsEnabled => Refusal is null;
     public bool IsCurrent { get; } = isCurrent;
+    public bool IsProject { get; } = isProject;
+    public bool IsFolder => !IsProject;
+    public bool IsPrivate { get; } = isPrivate;
 
     [ObservableProperty]
     private bool _isSelected;
@@ -533,8 +767,10 @@ public partial class FolderPickRowViewModel(string folderId, string name, int de
 /// </summary>
 public partial class SessionFolderDialogViewModel : ViewModelBase
 {
-    private Func<string?, Task>? _move;
-    private Func<string, string?, Task<(string FolderId, IReadOnlyList<FolderPickRowViewModel> Rows)>>? _createFolder;
+    private Func<string?, string?, bool, bool, Task>? _move;
+    private Func<string?, Task<Sovrant.Runtime.Projects.MoveImpact>>? _assess;
+    private Func<string, string?, string?, Task<(string FolderId, IReadOnlyList<FolderPickRowViewModel> Rows)>>? _createFolder;
+    private bool _isFolderMove;
     private Func<string, Task>? _submitName;
 
     [ObservableProperty]
@@ -545,7 +781,73 @@ public partial class SessionFolderDialogViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsOpen))]
     private bool _isNameOpen;
 
-    public bool IsOpen => IsMoveOpen || IsNameOpen;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOpen))]
+    private bool _isProjectOpen;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOpen))]
+    private bool _isShortcutsOpen;
+
+    [ObservableProperty]
+    private bool _projectIsPrivate;
+
+    private Func<string, bool, Task>? _createProject;
+
+    public bool IsOpen => IsMoveOpen || IsNameOpen || IsProjectOpen || IsShortcutsOpen;
+
+    /// <summary>The keyboard shortcuts sheet's rows (key, what it does).</summary>
+    public IReadOnlyList<string> Shortcuts { get; } =
+    [
+        "Ctrl K    Search conversations and projects, run commands",
+        "Ctrl N    New chat (or New agent in Agents mode)",
+        "Esc       Close a dialog or stop a reply",
+        "Enter     Send the message",
+    ];
+
+    /// <summary>Opens the New project dialog: a name and who can open it (Team by default).</summary>
+    public void OpenNewProject(Func<string, bool, Task> create)
+    {
+        NameValue = string.Empty;
+        ProjectIsPrivate = false;
+        Error = null;
+        _createProject = create;
+        IsMoveOpen = false;
+        IsNameOpen = false;
+        IsShortcutsOpen = false;
+        IsProjectOpen = true;
+    }
+
+    public void OpenShortcuts()
+    {
+        IsMoveOpen = false;
+        IsNameOpen = false;
+        IsProjectOpen = false;
+        IsShortcutsOpen = true;
+    }
+
+    [RelayCommand] private void SetProjectTeam() => ProjectIsPrivate = false;
+    [RelayCommand] private void SetProjectPrivate() => ProjectIsPrivate = true;
+
+    [RelayCommand]
+    private async Task ConfirmProjectAsync()
+    {
+        if (_createProject is null || string.IsNullOrWhiteSpace(NameValue)) return;
+        IsBusy = true;
+        try
+        {
+            await _createProject(NameValue.Trim(), ProjectIsPrivate).ConfigureAwait(true);
+            IsProjectOpen = false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Error = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     [ObservableProperty]
     private string _heading = string.Empty;
@@ -585,30 +887,60 @@ public partial class SessionFolderDialogViewModel : ViewModelBase
 
     public ObservableCollection<FolderPickRowViewModel> PickRows { get; } = [];
 
-    private string? _currentParent;
-    private string? _target;
+    private string? _currentProject;
+    private string? _currentFolder;
+    private string? _targetProject;
+    private string? _targetFolder;
 
-    public bool CanMove => !IsBusy && _target != _currentParent;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImpact))]
+    private string? _impactText;
+
+    private Sovrant.Runtime.Projects.MoveImpact? _impact;
+
+    /// <summary>The move would let more people read the conversation: shows who, and the Private / Shared choice.</summary>
+    public bool HasImpact => ImpactText is not null;
+
+    /// <summary>"Move and make it Private" (true, the default) or "Move, keep it Shared" (false).</summary>
+    [ObservableProperty]
+    private bool _makePrivate = true;
+
+    [RelayCommand] private void ChooseMakePrivate() => MakePrivate = true;
+    [RelayCommand] private void ChooseKeepShared() => MakePrivate = false;
+
+    /// <summary>New folders need a project (a conversation can't have a folder outside one).</summary>
+    public bool CanCreateFolder => _isFolderMove || _targetProject is not null;
+
+    public bool CanMove => !IsBusy && (_targetProject != _currentProject || _targetFolder != _currentFolder);
 
     public void OpenMove(
-        string heading, string subheading, string rootLabel, string? currentParent,
-        IReadOnlyList<FolderPickRowViewModel> rows,
-        Func<string?, Task> move,
-        Func<string, string?, Task<(string FolderId, IReadOnlyList<FolderPickRowViewModel> Rows)>> createFolder)
+        string heading, string subheading, string rootLabel, string? currentProject, string? currentFolder,
+        IReadOnlyList<FolderPickRowViewModel> rows, bool isFolderMove,
+        Func<string?, Task<Sovrant.Runtime.Projects.MoveImpact>>? assess,
+        Func<string?, string?, bool, bool, Task> move,
+        Func<string, string?, string?, Task<(string FolderId, IReadOnlyList<FolderPickRowViewModel> Rows)>> createFolder)
     {
         Heading = heading;
         Subheading = subheading;
         RootLabel = rootLabel;
-        _currentParent = currentParent;
+        _currentProject = currentProject;
+        _currentFolder = currentFolder;
+        _isFolderMove = isFolderMove;
+        _assess = assess;
         _move = move;
         _createFolder = createFolder;
         Error = null;
         IsCreatingFolder = false;
         NewFolderName = string.Empty;
-        IsRootCurrent = currentParent is null;
+        MakePrivate = true;
+        ImpactText = null;
+        _impact = null;
+        IsRootCurrent = !isFolderMove && currentProject is null && currentFolder is null || isFolderMove && currentFolder is null;
         SetRows(rows);
-        Select(currentParent);
+        Choose(currentProject, currentFolder);
         IsNameOpen = false;
+        IsProjectOpen = false;
+        IsShortcutsOpen = false;
         IsMoveOpen = true;
     }
 
@@ -630,28 +962,58 @@ public partial class SessionFolderDialogViewModel : ViewModelBase
             PickRows.Add(row);
     }
 
-    private void Select(string? folderId)
+    private void Choose(string? projectId, string? folderId)
     {
-        _target = folderId;
-        IsRootSelected = folderId is null;
+        _targetProject = projectId;
+        _targetFolder = folderId;
+        IsRootSelected = _isFolderMove ? folderId is null : projectId is null && folderId is null;
         foreach (var row in PickRows)
-            row.IsSelected = row.FolderId == folderId;
+            row.IsSelected = row.ProjectId == projectId && row.FolderId == folderId && !(_isFolderMove && folderId is null);
         OnPropertyChanged(nameof(CanMove));
+        OnPropertyChanged(nameof(CanCreateFolder));
+    }
+
+    /// <summary>Selects a destination (used when a drop needs the widening choice) and works out who would gain access.</summary>
+    public void SelectDestination(string? projectId, string? folderId)
+    {
+        Choose(projectId, folderId);
+        _ = AssessAsync();
+    }
+
+    private async Task AssessAsync()
+    {
+        ImpactText = null;
+        _impact = null;
+        if (_assess is null || !CanMove) return;
+        var impact = await _assess(_targetProject).ConfigureAwait(true);
+        _impact = impact;
+        ImpactText = impact.WidensAccess
+            ? impact.NewReaders is null
+                ? "This would let everyone in the workspace read this conversation."
+                : $"This would let {impact.NewReaders.Count} more {(impact.NewReaders.Count == 1 ? "person" : "people")} read this conversation: {string.Join(", ", impact.NewReaders)}."
+            : null;
     }
 
     [RelayCommand]
-    private void SelectRoot() => Select(null);
+    private void SelectRoot()
+    {
+        // "No project" for a conversation; the project's top level for a folder.
+        Choose(_isFolderMove ? _currentProject : null, null);
+        _ = AssessAsync();
+    }
 
     [RelayCommand]
     private void SelectFolder(FolderPickRowViewModel row)
     {
-        if (row.IsEnabled)
-            Select(row.FolderId);
+        if (!row.IsEnabled) return;
+        Choose(row.ProjectId, row.FolderId);
+        _ = AssessAsync();
     }
 
     [RelayCommand]
     private void StartCreateFolder()
     {
+        if (!CanCreateFolder) return;
         Error = null;
         IsCreatingFolder = true;
     }
@@ -662,11 +1024,11 @@ public partial class SessionFolderDialogViewModel : ViewModelBase
         if (_createFolder is null || string.IsNullOrWhiteSpace(NewFolderName)) return;
         try
         {
-            var (id, rows) = await _createFolder(NewFolderName, _target).ConfigureAwait(true);
+            var (id, rows) = await _createFolder(NewFolderName, _targetFolder, _targetProject).ConfigureAwait(true);
             IsCreatingFolder = false;
             NewFolderName = string.Empty;
             SetRows(rows);
-            Select(id);
+            Choose(_targetProject, id);
         }
         catch (SessionFolderException ex)
         {
@@ -681,7 +1043,8 @@ public partial class SessionFolderDialogViewModel : ViewModelBase
         IsBusy = true;
         try
         {
-            await _move(_target).ConfigureAwait(true);
+            var widens = _impact is { WidensAccess: true };
+            await _move(_targetProject, _targetFolder, widens && !MakePrivate, widens && MakePrivate).ConfigureAwait(true);
             IsMoveOpen = false;
         }
         catch (SessionFolderException ex)
@@ -720,5 +1083,7 @@ public partial class SessionFolderDialogViewModel : ViewModelBase
     {
         IsMoveOpen = false;
         IsNameOpen = false;
+        IsProjectOpen = false;
+        IsShortcutsOpen = false;
     }
 }

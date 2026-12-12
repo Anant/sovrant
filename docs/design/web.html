@@ -518,6 +518,135 @@
   .bwrap{display:flex;flex-wrap:wrap;gap:6px}
   .bchip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 11px 0 9px;border:1px solid var(--border);border-radius:9px;background:var(--bg);font-size:12.5px}
   .bcat{width:16px;height:16px;color:var(--t2)}
+
+  /* ── Phase 149 — projects, one switcher, Chat | Agents sidebar, project page ── */
+  #screenToggle{flex-wrap:wrap;justify-content:flex-end}
+  .ph .acts{position:relative}
+  .swtop{padding:8px 10px 0;flex-shrink:0}
+  .swbtn{display:flex;align-items:center;gap:9px;width:100%;height:44px;border-radius:9px;border:1px solid var(--border);background:var(--card);padding:0 8px 0 10px;color:var(--t1);font:inherit;cursor:pointer;text-align:left}
+  .swbtn:hover,.swbtn.open{border-color:var(--brand)} .swbtn.ws{height:36px}
+  .swbtn>svg{width:16px;height:16px;color:var(--t2);flex-shrink:0}
+  .swbtn .st{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.15}
+  .swbtn .s1{font-size:10.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .swbtn .s2{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .swbtn .chv{display:flex;color:var(--t3)} .swbtn .chv svg{width:14px;height:14px}
+  .swpop{position:absolute;z-index:40;top:56px;left:10px;width:300px;max-height:560px;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:11px;box-shadow:0 12px 32px rgba(0,0,0,.22);padding:6px;font-size:12.5px;color:var(--t1)}
+  .swpop .swq{display:flex;align-items:center;gap:8px;height:34px;border-radius:8px;border:1px solid var(--inpb);background:var(--inp);padding:0 9px;color:var(--t3);margin-bottom:2px}
+  .swpop .swq svg{width:14px;height:14px} .swpop .swq span{flex:1} .kbd{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--t3);border:1px solid var(--border);border-radius:5px;padding:1px 5px;background:var(--bg);white-space:nowrap}
+  .swh{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);padding:9px 8px 3px}
+  .swrow{display:flex;align-items:center;gap:9px;min-height:34px;border-radius:8px;padding:0 8px;cursor:pointer}
+  .swrow:hover{background:var(--hover)} .swrow.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+  .swrow>svg{width:15px;height:15px;color:var(--t3);flex-shrink:0} .swrow.on>svg{color:var(--brand)}
+  .swrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .swrow .ck{display:flex;color:var(--brand)} .swrow .ck svg{width:14px;height:14px}
+  .swrow .vis{font-size:9.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--t3);display:inline-flex;align-items:center;gap:4px} .swrow .vis svg{width:11px;height:11px}
+  .swsep{height:1px;background:var(--border);margin:5px 2px}
+  .swft{display:flex;align-items:center;gap:8px;min-height:34px;border-radius:8px;padding:0 8px;color:var(--brand);font-weight:600;cursor:pointer} .swft:hover{background:var(--hover)} .swft svg{width:14px;height:14px}
+  .modeseg{display:flex;gap:2px;margin:8px 10px 0;padding:2px;border-radius:9px;background:var(--hover);flex-shrink:0}
+  .modeseg button{flex:1;height:28px;border:none;border-radius:7px;background:transparent;color:var(--t2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+  .modeseg button svg{width:14px;height:14px} .modeseg button.on{background:var(--card);color:var(--t1);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+  .sbact{display:flex;align-items:center;gap:6px;padding:8px 10px 4px;flex-shrink:0}
+  .sbact .btn.pri{height:34px;padding:0 11px;flex-shrink:0}
+  .sbact .search{height:34px;min-width:0}
+  .rail.open .railbody .navg.px{padding:2px 10px 4px}
+  .rail.open .railbody .navg.px .nav{height:34px}
+  .sbh{display:flex;align-items:center;gap:6px;padding:10px 8px 3px 11px;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);flex-shrink:0}
+  .sbh .sp{flex:1} .sbh button{height:22px;border:none;background:transparent;color:var(--t3);border-radius:6px;display:flex;align-items:center;gap:4px;font:inherit;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;cursor:pointer;padding:0 5px}
+  .sbh button:hover{background:var(--hover);color:var(--t1)} .sbh button svg{width:12px;height:12px}
+  .sfrow.prow{min-height:34px;font-weight:600;color:var(--t1)}
+  .sfrow.prow .nm{font-weight:600}
+  .sfrow.prow.cur .nm{color:var(--brand)}
+  .sfrow .pl{display:flex;color:var(--t3);flex-shrink:0} .sfrow .pl svg{width:12px;height:12px}
+  .sfrow .plus{opacity:0}
+  .sfrow.prow .more{width:0;margin-left:-7px;overflow:hidden} .sfrow.prow:hover .more,.sfrow.prow.menu .more{width:24px;margin-left:0}
+  .sfrow:hover .plus{opacity:1}
+  .sfrow .cb{width:15px;height:15px;border-radius:4px;border:1.5px solid var(--t3);display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+  .sfrow .cb.on{background:var(--brand);border-color:var(--brand)} .sfrow .cb svg{width:10px;height:10px}
+  .sfrow .sd{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin:0 5px 0 4px}
+  .sfrow .sd.run{background:var(--brand)} .sfrow .sd.need{background:var(--warn)} .sfrow .sd.done{background:var(--ok)}
+  .sfrow.pin-hint .nm{color:var(--t2)}
+  .sbnew-row{display:flex;align-items:center;gap:8px;min-height:30px;border-radius:8px;padding:0 6px 0 10px;color:var(--t3);font-size:12.5px;cursor:pointer;flex-shrink:0} .sbnew-row:hover{background:var(--hover);color:var(--t1)} .sbnew-row svg{width:14px;height:14px}
+  .sbempty{margin:4px 2px 6px;padding:11px 12px;border:1px dashed var(--border);border-radius:10px;font-size:12px;line-height:1.5;color:var(--t2);display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+  .sbempty b{color:var(--t1);font-weight:600} .sbempty .btn{align-self:flex-start;height:32px}
+  .bulkbar{position:sticky;bottom:0;display:flex;align-items:center;gap:6px;margin-top:4px;padding:6px 6px 6px 10px;border-radius:9px;background:var(--card);border:1px solid var(--brand);box-shadow:0 4px 14px rgba(0,0,0,.16);font-size:12px;font-weight:600;flex-shrink:0}
+  .bulkbar{white-space:nowrap} .bulkbar .sp{flex:1} .bulkbar .btn{height:28px;font-size:12px;padding:0 8px}
+  .sub.sm{height:32px;padding-left:21px}
+  .sub.sm .cnt{margin-left:auto;font-size:11px;color:var(--t3);font-weight:500}
+  .sfmenu.pm{top:40px;left:auto;right:0}
+  .sfmenu .kbd{margin-left:auto}
+  /* switcher / project chips in the chat header */
+  .chead .vis{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--t2);border:1px solid var(--border);border-radius:999px;padding:2px 9px;background:var(--card)}
+  .chead .vis svg{width:11px;height:11px}
+  .chead .vis.priv{color:var(--t1)}
+  /* dialogs */
+  .sfdlg.wide{max-width:480px}
+  .dlg-b{padding:4px 18px 14px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+  .dlg-b label.fl2{font-size:12px;font-weight:500;color:var(--t2);display:flex;flex-direction:column;gap:6px}
+  .visopts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .vopt{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:10px 12px;display:flex;flex-direction:column;gap:3px;cursor:pointer;font-size:12px;line-height:1.45;color:var(--t2)}
+  .vopt b{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--t1)} .vopt b svg{width:14px;height:14px;color:var(--t2)}
+  .vopt.on{border-color:var(--brand);background:var(--brand-soft)} .vopt.on b svg{color:var(--brand)}
+  .vopt.dis{opacity:.5;cursor:not-allowed}
+  .whorow{display:flex;align-items:center;gap:10px;min-height:38px;border-radius:8px;padding:0 6px;font-size:13px}
+  .whorow .cb{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--t3);display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+  .whorow .cb.on{background:var(--brand);border-color:var(--brand)} .whorow .cb.lock{opacity:.5} .whorow .cb svg{width:10px;height:10px}
+  .whorow .who2{flex:1;min-width:0} .whorow .who2 span{display:block;font-size:11.5px;color:var(--t3)}
+  .mvopts{display:flex;flex-direction:column;gap:6px}
+  .mvopt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:9px;padding:9px 11px;font-size:12.5px;line-height:1.45;color:var(--t2);cursor:pointer}
+  .mvopt.on{border-color:var(--brand);background:var(--brand-soft)} .mvopt b{color:var(--t1);display:block;font-weight:600}
+  .mvopt .rd{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--t3);flex-shrink:0;margin-top:2px;position:relative} .mvopt.on .rd{border-color:var(--brand)} .mvopt.on .rd::after{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--brand)}
+  .sfscrim.top{align-items:flex-start;padding-top:56px}
+  .pal{width:100%;max-width:560px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.28);overflow:hidden}
+  .pal .pin{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border-bottom:1px solid var(--border);color:var(--t3);font-size:14px} .pal .pin svg{width:16px;height:16px} .pal .pin>span:not(.kbd){flex:1;color:var(--t1)}
+  .pal .pg{padding:6px;max-height:420px;overflow:auto}
+  .pal .swrow{min-height:36px} .pal .swrow .kbd{margin-left:auto}
+  .keytbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  .keytbl td{padding:7px 4px;border-bottom:1px solid var(--border);vertical-align:middle} .keytbl tr:last-child td{border-bottom:none}
+  .keytbl td:last-child{text-align:right;white-space:nowrap} .keytbl .kbd+.kbd{margin-left:3px}
+  .keytbl .grp td{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);padding-top:12px;border-bottom:none}
+  /* onboarding */
+  .onb{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;padding:28px}
+  .onb h3{margin:0;font-size:24px;font-weight:700;letter-spacing:-.02em}
+  .onb p{margin:0 0 6px;font-size:14px;line-height:1.55;color:var(--t2);max-width:520px;text-align:center}
+  .onb .visopts{width:100%;max-width:520px}
+  .onb .ocreate{display:flex;gap:8px;width:100%;max-width:520px;margin-top:6px}
+  .onb .ocreate .li{height:40px;flex:1}
+  .onb .ocreate .btn{height:40px}
+  .onb .skip{font-size:12.5px;color:var(--t2);cursor:pointer;margin-top:4px}
+  /* project page */
+  .ph h2 .badge{margin:0 0 0 10px;vertical-align:3px;display:inline-flex;align-items:center;gap:4px;font-size:9.5px}
+  .ph h2 .badge svg{width:10px;height:10px}
+  .tcount{font-size:11px;font-weight:600;color:var(--t3);background:var(--hover);border-radius:999px;padding:1px 7px;margin-left:4px}
+  .htab.on .tcount{color:var(--brand);background:var(--brand-soft)}
+  .fchips{display:flex;gap:6px;flex-shrink:0}
+  .fchip{height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--border);background:var(--card);color:var(--t2);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
+  .fchip.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:600}
+  .pform{max-width:760px;padding:18px 22px 26px;display:flex;flex-direction:column;gap:16px}
+  .pform .inpb.w{min-width:300px} textarea.inpb{height:auto;min-height:72px;padding:9px 11px;resize:vertical;min-width:300px}
+  .seg{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:var(--hover);flex-shrink:0}
+  .seg button{height:30px;padding:0 13px;border:none;border-radius:7px;background:transparent;color:var(--t2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .seg button svg{width:13px;height:13px} .seg button.on{background:var(--card);color:var(--t1);box-shadow:0 1px 2px rgba(0,0,0,.12)} .seg.dis{opacity:.55;pointer-events:none}
+  .btn.danger{color:var(--fail)} .btn.danger svg{color:var(--fail)}
+  .lead-note{font-size:12px;color:var(--t2);margin-top:6px;line-height:1.45}
+  .wsm td .sel{min-width:120px}
+
+  /* Phase 149 rev. 2026-12-11 — global search + workspace picker in the top bar; model and integrations move to the chat / agent level;
+     the sidebar starts with Chat | Agents and a compose icon. */
+  .ctx{position:relative}
+  .ctx .gsearch{flex:1;height:34px;max-width:none}
+  .ctx .gsearch .kbd{flex-shrink:0}
+  .ctx .swbtn{width:auto;min-width:176px;height:34px;flex-shrink:0}
+  .ctx .swpop{top:40px;left:16px;right:auto}
+  .modetop{display:flex;align-items:center;gap:6px;margin:8px 18px 0 10px;flex-shrink:0}
+  .nav .navk{margin-left:auto}
+  .modetop .modeseg{flex:1;margin:0;min-width:0}
+  .modetop .newb{width:32px;height:32px;flex-shrink:0;background:var(--brand-soft);color:var(--brand);border-radius:9px}
+  .modetop .newb:hover{background:var(--brand);color:#fff}
+  .chip svg{width:14px;height:14px;flex-shrink:0;color:var(--t2)}
+  .cbar .chip{height:28px;padding:0 9px;font-size:12px;flex-shrink:0}
+  .cbar .chip.mut{color:var(--t2)}
+  .cbar .mcpmenu{top:auto;bottom:36px;left:auto;right:0}
+  .runctx{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap} .chip{white-space:nowrap}
 </style>
 
 <div class="wrap">
@@ -527,7 +656,7 @@
       <h1>Sovrant Web</h1>
       <p>Every screen in one page. The 23 destinations behind the nav are not 23 designs — they're <b>five patterns</b> plus data. Pick a screen on the left; the badge on each entry says which pattern renders it. Designing the pattern once is what stops these screens drifting apart the way they have.</p>
     </div>
-    <div style="display:flex;gap:8px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:820px">
       <div id="screenToggle" style="display:none;gap:8px"></div>
       <button class="cbtn" onclick="setTheme('light')">Light</button>
       <button class="cbtn" onclick="setTheme('dark')">Dark</button>
@@ -557,10 +686,10 @@
         <h2>The five patterns</h2>
         <table>
           <tr><th style="width:1%">Pattern</th><th style="width:1%">Screens</th><th>Covers</th></tr>
-          <tr><td class="n">Browse</td><td class="num">15</td><td>Artifacts, Code Templates, Documents, Memory, Skills, Tools, Agents Library, Orchestration, Workflows, Projects, Users, Workspaces, Providers, Platform Integrations, System Integrations — a searchable list beside a detail pane. Same header, same toolbar, same empty state; only the item card and the detail fields differ. Orchestration's and Workflows' detail panes are the richest of the 15 (multiple sections instead of one key/value block) but the shell is identical.</td></tr>
+          <tr><td class="n">Browse</td><td class="num">15</td><td>Artifacts, Code Templates, Documents, Memory, Skills, Tools, Agents Library, Orchestration, Workflows, Project page, Users, Workspaces, Providers, Platform Integrations, System Integrations — a searchable list beside a detail pane. Same header, same toolbar, same empty state; only the item card and the detail fields differ. The Project page (Phase 149) is Browse with a tab strip above the list: Conversations, Artifacts, Documents and Memory use the list and detail; Settings uses the Settings form. Orchestration's and Workflows' detail panes are the richest of the 15 (multiple sections instead of one key/value block) but the shell is identical.</td></tr>
           <tr><td class="n">Overview</td><td class="num">2</td><td>Home, Command Center — a row of stat tiles over an activity table. Identical structure; Home is scoped to you (and adds Get started + What Sovrant can do below, Phase 141), Command Center to everyone.</td></tr>
           <tr><td class="n">Settings</td><td class="num">4</td><td>Settings, Governance, Trust Boundary, Diagnostics — sectioned cards of labelled rows, each row a control with a description.</td></tr>
-          <tr><td class="n">Conversation</td><td class="num">1</td><td>Chat — genuinely its own shape: welcome state, message thread, collapsed work strips, composer.</td></tr>
+          <tr><td class="n">Conversation</td><td class="num">1</td><td>Chat — genuinely its own shape: welcome state, message thread, collapsed work strips, composer. The rail beside it changed in Phase 149: one switcher, a Chat | Agents toggle, and projects with their conversations.</td></tr>
           <tr><td class="n">Entry</td><td class="num">1</td><td>Login — the one screen with no rail. (Phase 140's full-window Welcome retired in Phase 141: its content now lives on Home.)</td></tr>
         </table>
       </div>
@@ -601,6 +730,7 @@ const ICONS = {
   'close':'<path d="M18 6 6 18"></path> <path d="m6 6 12 12"></path>',
   'more':'<circle cx="12" cy="12" r="1"></circle> <circle cx="19" cy="12" r="1"></circle> <circle cx="5" cy="12" r="1"></circle>',
   'rename':'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path> <path d="m15 5 4 4"></path>',
+  'compose':'<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path> <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"></path>',
   'delete':'<path d="M10 11v6"></path> <path d="M14 11v6"></path> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path> <path d="M3 6h18"></path> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>',
   'send':'<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"></path> <path d="m21.854 2.147-10.94 10.939"></path>',
   'attach':'<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"></path>',
@@ -666,6 +796,7 @@ const VOCAB = [
   ['close','X','X','Actions','✕ Close · remove · dismiss · clear'],
   ['more','Ellipsis','Ellipsis','Actions','⋯ row menus (FolderIcons dots)'],
   ['rename','Pencil','Pencil','Actions','Rename (FolderIcons pencil)'],
+  ['compose','SquarePen','SquarePen','Actions','New chat · New agent (nav row under Home)'],
   ['delete','Trash2','Trash','Actions','Delete (FolderIcons trash)'],
   ['send','Send','Send','Actions','Composer send'],
   ['attach','Paperclip','Paperclip','Actions','📎 attachments · artifact count'],
@@ -716,11 +847,13 @@ const sv = (p,w) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 
 /* group -> rail sub-nav */
 const GROUPS = {
+  /* Phase 149: the expanded rail shows only Home, Knowledge and Admin as nav groups (NAVX below); Chat, Projects and
+     Agents are the Chat | Agents toggle and the project list. They stay here to drive the collapsed rail's icons and flyouts. */
   dashboard:{icon:I.dash,label:'Home',subs:[]},
   chat:{icon:I.chat,label:'Chat',subs:null},
-  knowledge:{icon:I.know,label:'Knowledge',subs:['artifacts','templates','documents','memory','skills','tools']},
-  agents:{icon:I.agents,label:'Agents',subs:['agentlib','orchestration','workflows']},
   projects:{icon:I.proj,label:'Projects',subs:['projects']},
+  agents:{icon:I.agents,label:'Agents',subs:['agentlib','orchestration','workflows']},
+  knowledge:{icon:I.know,label:'Knowledge',subs:['artifacts','templates','documents','memory','skills','tools']},
   admin:{icon:I.admin,label:'Admin',subs:['command','users','workspaces','providers','governance','trust','diagnostics','platformint','systemint']}
 };
 const ADMIN_GROUPS = {command:'Overview',users:'Access',governance:'Safety',diagnostics:'System'};
@@ -731,7 +864,7 @@ const S = {
   dashboard:{g:'dashboard',p:'Overview',t:'Home',url:'/dashboard',sub:"Your activity across every workspace you belong to.",
     stats:[['My workflows',0],['My team runs',0],['My agent runs',1],['My sessions',14],['Shared (public)',1],['Claws',0]],
     note:'Phase 142 — Home has two tabs: Overview (opens first; the guide, centred like the chat welcome, sized for a laptop screen) and Activity (the stats and activity table). Toggles: Admin / Member, First visit / Returning / All set / Dismissed, Overview / Activity, and At a glance (a compact stats row on Overview, still undecided). Command Center keeps the plain Overview pattern.'},
-  chat:{g:'chat',p:'Conversation',t:'Chat',url:'/',note:'The one genuinely bespoke shape. Welcome state until the first message, then thread + collapsed work strips (Phase 126) + composer. Conversations (Phase 133 folders) now live in the rail on every screen (Phase 135) — per-user tree, up to 5 levels, derived link labels; use the toggles above for the folder menu, Move dialog, and drag-and-drop states.'},
+  chat:{g:'chat',p:'Conversation',t:'Chat',url:'/',note:'The one genuinely bespoke shape. Welcome state until the first message, then thread + collapsed work strips (Phase 126) + composer. Phase 149 — the rail is a Chat | Agents toggle, then Home with New chat (New agent in Agents mode) under it; the top bar is a workspace picker (only for people in more than one workspace) followed by a global search; the model and integrations chips sit in the composer, then Home / Knowledge / Admin and the list for the chosen mode. Chat mode lists projects with their conversations (+ starts one in that project), per-person folders inside each project (Phase 133, collapsed unless they hold the open conversation), and date-grouped recents for "No project". Use the toggles above for the workspace picker, project menu, folder menu, bulk select, drag-and-drop, the first-project empty state, and the New project, Move (with the access-widening confirm), command palette and shortcut dialogs.'},
   artifacts:{g:'knowledge',p:'Browse',t:'Artifacts',url:'/artifacts',sub:'1 artifact',
     items:[{n:'finance-chatbot-customization-plan.md',mono:1,b:['5.0 KB','text/markdown','2026-06-03'],tag:null}],
     acts:[['Download .zip',0]],
@@ -786,9 +919,8 @@ const S = {
        events:[{t:'Jun 10, 08:00:02',ty:'workflow_created'},{t:'Jun 10, 08:00:03',ty:'plan_revised'},{t:'Jun 10, 08:00:41',ty:'run_started'},{t:'Jun 10, 08:02:15',ty:'run_completed'},{t:'Jun 10, 08:02:15',ty:'acceptance_approved'},{t:'Jun 10, 08:02:15',ty:'completed'}]}
     ],
     note:'The scheduler advances Planning/Running workflows on its own now, so "Run" here means "do it right now" or "resume from Awaiting human" — not "the only way anything happens." Awaiting human is the acceptance gate pausing for a decision it won\'t make alone, same as the running example\'s three-section detail (goal, plan, journal) makes the shell richer than a generic Browse detail — same reason Orchestration\'s detail pane is richer, not a new pattern.'},
-  projects:{g:'projects',p:'Browse',t:'Projects',url:'/projects',sub:'0 projects',
-    acts:[['New project',1]], empty:1,
-    note:'Shown in its empty state, which is the state most new users actually meet. The Browse empty state does the explaining.'},
+  projects:{g:'projects',p:'Browse',t:'Project',url:'/projects/q3-launch',
+    note:'Phase 149 — replaces the flat Projects list and the Projects nav group; it opens from the sidebar (the project name), the chat header or the command palette. Browse shell with a tab strip: Conversations, Artifacts, Documents, Memory and Settings, each with a count. Conversations lists yours plus teammates\' Shared ones (folder names stay owner-only); filters are All / Mine / Pinned / Archived. Settings holds general, visibility (Team / Private, Lead only, with a confirm step that lists who keeps access), members and archive / delete; destructive actions sit behind the ⋯ menu. Toggles: view as Lead or Contributor, Team or Private project, project menu, the Team → Private confirm, the New project dialog.'},
   command:{g:'admin',p:'Overview',t:'Command Center',url:'/command',sub:'What is Sovrant doing right now?',
     stats:[['Workflows',0],['Team runs',0],['Agent runs',0],['Sessions',2],['Claws',0]],
     note:'Same pattern as Dashboard, everyone\'s activity instead of yours. Two screens, one design.'},
@@ -804,7 +936,7 @@ const S = {
     items:[{n:'All personal workspaces',b:['Personal workspaces — 14 people','one default set for everyone'],tag:['Default set','b-brand']},
            {n:'Engineering',b:['Team','12 members'],tag:['Team','b-mut']},
            {n:'Marketing',b:['Team','5 members'],tag:['Team','b-mut']}],
-    note:'Provider enablement per workspace lives in this detail pane — the setting that hid OpenRouter. Phase 145 Part B — members only use admin-configured models and pick any model allowed on the workspace they\'re in; the pick applies to them only. The first row is the default set: one admin setting, editable any time, that every personal workspace gets (including new users\'). Team workspaces keep their own enablement. Toggle Default set / Team workspace.'},
+    note:'Provider enablement per workspace lives in this detail pane — the setting that hid OpenRouter. Phase 145 Part B — members only use admin-configured models and pick any model allowed on the workspace they\'re in; the pick applies to them only. The first row is the default set: one admin setting, editable any time, that every personal workspace gets (including new users\'). Team workspaces keep their own enablement. Toggle Default set / Team workspace. Phase 149 — the three workspace pages become one screen with two tabs, Models & integrations and Members & admin; the top-bar workspace dropdown is replaced by a workspace picker at the top of the sidebar, shown only to people in more than one workspace.'},
   providers:{g:'admin',p:'Browse',t:'Providers',url:'/admin/providers',sub:'2 configured',
     acts:[['Add provider',1]],
     items:[{n:'OpenAI',b:['api.openai.com'],tag:['Enabled','b-ok']},{n:'OpenRouter',b:['openrouter.ai'],tag:['Key expired','b-warn']}],
@@ -831,6 +963,27 @@ const S = {
 };
 
 let cur='dashboard', railOpen=true, chatState='thread', orchView='team';
+/* Phase 149 — sidebar mode (chat | agents), conversation scope (all | none | a project id), the switcher popover,
+   which projects are expanded, the project page tab / role / overlay, the Workspaces tab, and the open conversation's Private flag. */
+let sbMode='chat', scope='q3', swOpen=false, multiWs=true, wsCur='Engineering', projOpen=new Set(['q3']);
+let projTab='conversations', projRole='lead', projOverlay=null, wsTab='models', convPriv=false;
+function setMode(m){ sbMode=m; if(m==='agents') go('agentlib'); else go('chat'); }
+function toggleSw(){ if(chatState==='switcher'){ chatState='thread'; swOpen=false; } else swOpen=!swOpen; render(); }
+function setWs(w){ wsCur=w; swOpen=false; if(chatState==='switcher') chatState='thread'; render(); }
+function setScope(id){ scope=id; if(projById(id)) projOpen.add(id); swOpen=false; if(chatState==='switcher') chatState='thread'; render(); }
+function toggleProjOpen(id){ projOpen.has(id)?projOpen.delete(id):projOpen.add(id); scope=id; render(); }
+/* Clicking into a project, one of its folders or one of its chats makes that project the current one; no separate switch step. */
+function pickIn(id){ scope=id; if(projById(id)) projOpen.add(id); go('chat'); }
+function openProject(id){ scope=id; projOpen.add(id); projTab='conversations'; swOpen=false; if(chatState==='switcher') chatState='thread'; go('projects'); }
+function setProjTab(k){ projTab=k; projOverlay=null; render(); }
+function setProjOverlay(v){ projOverlay = projOverlay===v ? null : v; render(); }
+function setProjRole(v){ projRole=v; render(); }
+function setProjVis(v){ projById('q3').vis=v; render(); }
+function confirmPrivate(){ projById('q3').vis='private'; projOverlay=null; render(); }
+function closeOv(){ if(cur==='chat') chatState='thread'; else projOverlay=null; render(); }
+function toggleConvPriv(){ convPriv=!convPriv; render(); }
+function setWsTab(k){ wsTab=k; render(); }
+function toggleMultiWs(){ multiWs=!multiWs; render(); }
 // Phase 135 — navOpen: null = auto (the current page's group is open), '' = none, or a group key. railFlyout demos the collapsed-rail flyout.
 let navOpen=null, railFlyout=false;
 
@@ -847,7 +1000,7 @@ function buildIndex(){
   ).join('');
 }
 
-function go(k){ cur=k; navOpen=null; buildIndex(); render(); }
+function go(k){ cur=k; navOpen=null; projOverlay=null; const g=S[k].g; if(g==='agents') sbMode='agents'; else if(g==='chat'||g==='projects') sbMode='chat'; buildIndex(); render(); }
 function toggleGroup(k){ const open = navOpen===null ? S[cur].g : navOpen; navOpen = open===k ? '' : k; render(); }
 function toggleTall(){ const on=document.body.classList.toggle('tall'); document.getElementById('tallBtn').classList.toggle('on',on); render(); }
 function toggleFlyout(){ railFlyout=!railFlyout; document.getElementById('flyBtn').classList.toggle('on',railFlyout); if(railFlyout&&railOpen) toggleRail(); else render(); }
@@ -859,7 +1012,7 @@ function setHomeTab(v){ homeTab=v; render(); }
 function toggleGlance(){ homeGlance=!homeGlance; render(); }
 function setHomeState(v){ homeState=v; render(); }
 function setMcpState(v){ mcpState=v; render(); }
-function toggleMcpMenu(){ mcpMenu=!mcpMenu; render(); }
+function toggleMcpMenu(){ mcpMenu=!mcpMenu; if(mcpMenu && cur==='platformint') cur='chat'; render(); }
 function setLoginState(v){ loginState=v; render(); }
 /* Phase 145 — account menu (rail footer) and Admin → Users sign-ins. */
 let acctMenu=false, acctRemember=false, usersTab='people', envOverride=false, provAdd=false;
@@ -885,15 +1038,19 @@ const USERS_REG_SECS=[
 function setWelcomeRole(v){ welcomeRole=v; render(); }
 function setOrchView(v){ orchView=v; render(); }
 
+/* Phase 149 — expanded rail: one switcher, a Chat | Agents toggle, then Home / Knowledge / Admin and the
+   mode's own list (projects + recents, or the agent library + agent sessions). Projects are no longer a nav group. */
+const NAVX = ['dashboard','knowledge','admin'];
 function railHTML(s){
   if(!s.g) return '';
   const w = railOpen?270:76;
-  // Phase 135 — one group open at a time; by default the current page's group.
   const open = navOpen===null ? s.g : (navOpen || null);
   const entries = Object.entries(GROUPS);
-  let navs;
+  const mode = s.g==='agents' ? 'agents' : (s.g==='chat'||s.g==='projects' ? 'chat' : sbMode);
+  let body;
   if(railOpen){
-    navs = entries.map(([k,g])=>{
+    const navs = NAVX.map(k=>{
+      const g=GROUPS[k];
       const grp = !!(g.subs && g.subs.length>1);
       const isOpen = grp && k===open;
       const target = grp ? null : (g.subs && g.subs.length===1 ? g.subs[0] : k);
@@ -903,21 +1060,22 @@ function railHTML(s){
       if(isOpen) html += g.subs.map(sk =>
         (k==='admin' && ADMIN_GROUPS[sk] ? `<div class="sgl in">${ADMIN_GROUPS[sk]}</div>` : '') +
         `<button class="sub in${sk===cur?' on':''}" onclick="go('${sk}')">${S[sk].t}</button>`).join('');
+      if(k==='dashboard') html += `<button class="nav" title="${mode==='agents'?'New agent':'New chat in '+scopeLabel()}" onclick="${mode==='agents'?"go('agentlib')":"pickIn(scope)"}">${sv(ICONS.compose)}<span>${mode==='agents'?'New agent':'New chat'}</span>${mode==='agents'?'':'<span class="kbd navk">Ctrl N</span>'}</button>`;
       return html;
     }).join('');
+    body = `${modeSegHTML(mode)}<div class="navg px">${navs}</div><div class="rdiv"></div>
+      <div class="sublist" style="padding-top:0">${mode==='agents'?sbAgentsHTML():sbChatHTML()}</div>`;
   } else {
-    navs = entries.map(([k,g])=>`<button class="nav${k===s.g?' on':''}${railFlyout&&k===s.g?' flyopen':''}" title="${g.label}" aria-haspopup="menu" style="justify-content:center;gap:0;padding:0">${sv(g.icon)}</button>`).join('');
+    const navs = entries.map(([k,g])=>`<button class="nav${k===s.g?' on':''}${railFlyout&&k===s.g?' flyopen':''}" title="${g.label}" aria-haspopup="menu" style="justify-content:center;gap:0;padding:0">${sv(g.icon)}</button>`).join('');
+    body = `<div class="navg">${navs}</div>`;
   }
-  const convo = railOpen ? `<div class="rdiv"></div><div class="cvhead">Conversations</div>
-      <div class="sfbar"><div class="search"><span style="display:flex">${sv(I.search,2)}</span><input placeholder="Search conversations…"></div><button class="ib" title="New folder">${sv(I.folderPlus,2)}</button></div>
-      <div class="sublist" style="padding-top:0">${sessionTreeHTML()}</div>` : '';
   const fly = !railOpen && railFlyout ? flyoutHTML(s, entries.findIndex(([k])=>k===s.g)) : '';
   return `<div class="rail${railOpen?' open':''}" style="width:${w}px">
     <button class="ctog">${sv(I.chev,2)}</button>
     ${railOpen&&chatState==='menu'?sfFolderMenuHTML():''}
+    ${railOpen&&chatState==='projmenu'?sbProjMenuHTML():''}
     ${railOpen&&(chatState==='drag'||chatState==='dragno')?sfGhostHTML():''}
-    <div class="railbody"><div class="navg">${navs}</div>
-    ${convo}</div>
+    <div class="railbody">${body}</div>
     ${fly}
     ${railOpen&&acctMenu?acctMenuHTML():''}
     ${railOpen?`<div class="foot"><div class="frow${acctMenu?' open':''}" onclick="toggleAcct()" title="Account" aria-haspopup="menu" aria-expanded="${acctMenu}"><div class="av">AM</div><div><div class="fn">Alex Morgan</div><div class="fs">Admin</div></div></div></div>`:''}
@@ -933,6 +1091,9 @@ function flyoutHTML(s, idx){
     body = ['Proposal draft v2','Fix OpenRouter 401 fallback bug','Weekly status report','#support triage','Pricing comparison']
       .map(t=>`<button class="sub" role="menuitem">${t}</button>`).join('')
       + `<div class="fsep"></div><button class="sub fall" role="menuitem" onclick="toggleRail()">Show all conversations</button>`;
+  } else if(s.g==='projects'){
+    body = PROJECTS.map(p=>`<button class="sub${p.id===scope?' on':''}" role="menuitem" onclick="openProject('${p.id}')">${p.n}</button>`).join('')
+      + `<div class="fsep"></div><button class="sub fall" role="menuitem" onclick="toggleRail()">Show all projects</button>`;
   } else if(g.subs && g.subs.length>1){
     body = g.subs.map(sk => (s.g==='admin' && ADMIN_GROUPS[sk] ? `<div class="sgl">${ADMIN_GROUPS[sk]}</div>` : '') +
       `<button class="sub${sk===cur?' on':''}" role="menuitem" onclick="go('${sk}')">${S[sk].t}</button>`).join('');
@@ -1052,9 +1213,10 @@ function browseHTML(s){
       : `<div class="dhead"><div style="flex:1"><h3>${sel.n}</h3><div class="dsub">${(sel.b||[]).join(' · ')}</div></div>
           ${sel.tag?`<span class="badge ${sel.tag[1]}" style="margin:0">${sel.tag[0]}</span>`:''}</div>
          <dl class="kv"><dt>Identifier</dt><dd>${sel.n}</dd><dt>Workspace</dt><dd>ws-personal-alex.morgan-example.com</dd><dt>Updated</dt><dd>2026-08-27 14:02</dd></dl>
-         <div style="display:flex;gap:8px;margin-top:16px">${(s.actsDetail||[['Open',1],['Delete',0]]).map(([t,p])=>`<button class="btn${p?' pri':''}">${t}</button>`).join('')}</div>`;
+         <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center">${(s.actsDetail||[['Open',1],['Delete',0]]).map(([t,p])=>`<button class="btn${p?' pri':''}">${t}</button>`).join('')}${s.t==='Agents'?'<span style="flex:1"></span>'+runCtxHTML():''}</div>`;
   }
-  return `${phHTML(s)}
+  if(s.t==='Workspaces' && wsTab==='admin') return phHTML(s)+wsTabsHTML()+wsAdminHTML();
+  return `${phHTML(s)}${s.t==='Workspaces'?wsTabsHTML():''}
     <div class="toolbar"><div class="search">${sv(I.search,2)}<input placeholder="Search ${s.t.toLowerCase()}…"></div></div>
     <div class="split"><div class="mlist">${listBody}</div><div class="detail">${detail}</div></div>`;
 }
@@ -1102,7 +1264,7 @@ function orchTeamDetailHTML(sel){
       <div class="slab" style="padding:0 0 8px">Run</div>
       <div class="sheet" style="margin-bottom:0">
         <textarea style="width:100%;min-height:56px;border:1px solid var(--border);border-radius:8px;background:var(--inp);color:var(--t1);padding:9px 11px;font:inherit;font-size:13px;resize:vertical" placeholder="Describe the goal or task for this team…"></textarea>
-        <button class="btn pri" style="margin-top:10px">Run Team</button>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:10px"><button class="btn pri">Run Team</button><span style="flex:1"></span>${runCtxHTML()}</div>
       </div>
     </div>
     <div class="slab" style="padding:0 0 8px">Run Profile</div>
@@ -1159,6 +1321,7 @@ function workflowDetailHTML(sel){
     <div style="display:flex;gap:8px">
       ${!isTerminal?`<button class="btn pri">${isAwaiting?'Resume':'Run now'}</button>`:''}
       <button class="btn">Export</button>
+      ${isTerminal?'':'<span style="flex:1"></span>'+runCtxHTML()}
     </div>`;
 }
 
@@ -1184,38 +1347,148 @@ function welcomeHTML(){
   </div>`;
 }
 
-/* ── Session folders (Phase 133) ─────────────────────────────────────────────
-   Folders are per-user, span every workspace, nest up to 5 levels, and hold
-   conversations only. A row's meta line is DERIVED from live links (agent,
-   workflow, swarm/team runs, webhook source) — nothing about a conversation's
-   "type" is stored, because a chat can gain or lose those links at any time. */
-const SF = [
-  {k:'f',d:0,n:'Client A',ct:4,open:true,id:'clienta'},
-    {k:'f',d:1,n:'Proposals',ct:2,open:true,id:'proposals'},
+/* ── Phase 149 — projects, folders and one switcher ──────────────────────────
+   Container model: workspace > project > (optional per-person folders) > conversation.
+   - Folders (Phase 133) now live INSIDE a project; they stay per-person, up to 5 levels, collapsed
+     by default except along the open conversation. Conversations with no project sit in the
+     built-in "No project" bucket.
+   - A project is Team (every workspace member can open it) or Private (its members + admins).
+     Only its Lead can switch it. Conversations keep their own Private flag either way.
+   - A row's meta line is DERIVED from live links (agent, workflow, swarm/team runs, webhook source)
+     — nothing about a conversation's "type" is stored. */
+const PROJECTS = [
+  {id:'q3',n:'Q3 launch',vis:'team',pin:true,ct:7,lead:'Alex Morgan',last:'2h ago'},
+  {id:'billing',n:'Billing migration',vis:'private',pin:true,ct:4,lead:'Sam Lee',last:'Yesterday'},
+  {id:'support',n:'Support triage',vis:'team',pin:false,ct:9,lead:'Priya Shah',last:'3d ago'}
+];
+const WORKSPACES = ['Personal','Engineering','Marketing'];
+const projById = id => PROJECTS.find(p=>p.id===id);
+/* Rows under each project in the sidebar. d = depth below the project row (folders ≤ 5 levels). */
+const SBP = {
+  q3:[
+    {k:'f',d:1,n:'Proposals',ct:3,open:true,id:'proposals'},
+      {k:'f',d:2,n:'Drafts',ct:1,id:'drafts'},
       {k:'s',d:2,n:'Proposal draft v2',mt:'Agent · proposal-writer',on:true},
       {k:'s',d:2,n:'Pricing comparison',mt:'Swarm · 1 run'},
+    {k:'f',d:1,n:'Research',ct:2},
     {k:'s',d:1,n:'Kickoff notes',id:'kickoff'},
-    {k:'s',d:1,n:'Weekly status report',mt:'<span class="ok">● Workflow · Running</span>'},
-  {k:'f',d:0,n:'Research',ct:7},
-  {k:'f',d:0,n:'Personal',ct:3},
+    {k:'s',d:1,n:'Weekly status report',mt:'<span class="ok">● Workflow · Running</span>'}
+  ],
+  billing:[
+    {k:'s',d:1,n:'Backfill dry-run report',mt:'Agent · coder'},
+    {k:'s',d:1,n:'Invoice edge cases'},
+    {k:'s',d:1,n:'Usage-based pricing plan',mt:'Workflow · Running'},
+    {k:'s',d:1,n:'Finance review notes'}
+  ],
+  support:[
+    {k:'s',d:1,n:'#support triage',mt:'Webhook · slack'},
+    {k:'s',d:1,n:'Escalation playbook'}
+  ]
+};
+/* Date-grouped recents. "No project" bucket, or everything when the scope is All conversations. */
+const RECENT_NONE = [
+  ['Today',[{n:'Fix OpenRouter 401 fallback bug'},{n:'Draft v1.5.0 changelog + PR notes'}]],
+  ['Yesterday',[{n:'#support triage',mt:'Webhook · slack'},{n:'Workflow: Q3 vendor review',mt:'Workflow · Review · 2 runs'}]],
+  ['Previous 7 days',[{n:'Workspace provider visibility'}]]
 ];
-const SF_UNFILED = [
-  {k:'s',d:0,n:'Fix OpenRouter 401 fallback bug'},
-  {k:'s',d:0,n:'Draft v1.5.0 changelog + PR notes'},
-  {k:'s',d:0,n:'#support triage',mt:'Webhook · slack'},
-  {k:'s',d:0,n:'Workflow: Q3 vendor review',mt:'Workflow · Review · 2 runs'},
+const RECENT_ALL = [
+  ['Today',[{n:'Proposal draft v2',mt:'Q3 launch · Agent · proposal-writer'},{n:'Backfill dry-run report',mt:'Billing migration'},{n:'Fix OpenRouter 401 fallback bug'},{n:'Draft v1.5.0 changelog + PR notes'}]],
+  ['Yesterday',[{n:'Pricing comparison',mt:'Q3 launch · Swarm · 1 run'},{n:'#support triage',mt:'Support triage · Webhook · slack'},{n:'Workflow: Q3 vendor review',mt:'Workflow · Review · 2 runs'}]],
+  ['Previous 7 days',[{n:'Kickoff notes',mt:'Q3 launch'},{n:'Workspace provider visibility'}]]
 ];
+const AGENT_SESS = [
+  ['Needs you','need',[{n:'Rotate expired OpenRouter key',mt:'Workflow · Awaiting human'}]],
+  ['Running','run',[{n:'Migrate billing module',mt:'Workflow · step 1 of 3'},{n:'Competitor pricing swarm',mt:'Swarm · 3 agents'}]],
+  ['Done','done',[{n:'Weekly competitor pricing summary',mt:'Workflow · Jun 10'},{n:'Review PR #214',mt:'Agent · code-reviewer'}]]
+];
+const BULK_PICKED = ['Pricing comparison','Kickoff notes'];
+
+function scopeLabel(){ return scope==='all' ? 'All conversations' : scope==='none' ? 'No project' : projById(scope).n; }
+function visBadgeHTML(p){ return p.vis==='private'
+  ? `<span class="vis">${sv(ICONS.private,2.2)}Private</span>` : `<span class="vis">${sv(ICONS.team,2.2)}Team</span>`; }
+
+/* Option A (2026-12-11): no project switcher. The sidebar's project list is how you pick a project; clicking a project,
+   one of its folders or chats makes it current. Top bar (rev.): a global search and, on the right, a workspace picker shown only to
+   people in more than one workspace. */
+function wsPickerHTML(){
+  if(!multiWs) return '';
+  const open = swOpen || chatState==='switcher';
+  const rows = WORKSPACES.map(w=>`<div class="swrow${w===wsCur?' on':''}" onclick="setWs('${w}')">${sv(ICONS.workspace,2)}<span class="nm">${w}</span>${w===wsCur?`<span class="ck">${sv(ICONS.allow,3)}</span>`:''}</div>`).join('');
+  return `<button class="swbtn ws${open?' open':''}" onclick="toggleSw()" aria-haspopup="dialog" aria-expanded="${open}" title="Switch workspace">${sv(ICONS.workspace,2)}<span class="st"><span class="s2">${wsCur}</span></span><span class="chv">${sv(ICONS.dropdown,2.2)}</span></button>`
+    + (open ? `<div class="swpop" role="dialog" aria-label="Switch workspace"><div class="swh">Workspace</div>${rows}<div class="swsep"></div><div class="swft" onclick="go('workspaces')">${sv(ICONS.workspace,2)}Manage workspaces</div></div>` : '');
+}
+function modeSegHTML(mode){
+  const agents = mode==='agents';
+  return `<div class="modetop"><div class="modeseg" role="tablist" aria-label="Sidebar mode">
+    <button role="tab" class="${mode==='chat'?'on':''}" aria-selected="${mode==='chat'}" onclick="setMode('chat')" title="Chat (G then A toggles)">${sv(ICONS.chat,2)}Chat</button>
+    <button role="tab" class="${agents?'on':''}" aria-selected="${agents}" onclick="setMode('agents')" title="Agents (G then A toggles)">${sv(ICONS.agents,2)}Agents</button></div>
+  </div>`;
+}
+/* Model and integrations belong to the chat or the agent run, not the app: they sit in the composer (chat) and beside the Run buttons (agents). */
+function modelChipHTML(){ return `<span class="chip" title="Model for this chat"><span class="dot"></span><span class="mono">gemma-4-31b-it</span><span class="mut">OpenRouter</span>${sv(ICONS.dropdown,2)}</span>`; }
+function runCtxHTML(){ return `<span class="runctx">${modelChipHTML()}${mcpChipHTML()}</span>`; }
+
 function sfRowHTML(r){
   const menu = chatState==='menu' && r.id==='proposals';
-  const dragging = (chatState==='drag' && r.id==='kickoff') || (chatState==='dragno' && r.id==='clienta');
-  const drop = chatState==='drag' && r.id==='proposals', nodrop = chatState==='dragno' && r.id==='proposals';
+  const dragging = (chatState==='drag' && r.id==='kickoff') || (chatState==='dragno' && r.id==='proposals');
+  const drop = chatState==='drag' && r.id==='proposals', nodrop = chatState==='dragno' && r.id==='drafts';
+  const bulk = chatState==='bulk' && r.k==='s', picked = bulk && BULK_PICKED.includes(r.n);
   const lead = r.k==='f'
     ? `<span class="tw${r.open?' open':''}">${sv(I.chev,2.4)}</span><span class="fi">${sv(I.folder,2)}</span>`
-    : `<span class="tw"></span><span class="dt"></span>`;
+    : (bulk ? `<span class="tw"></span><span class="cb${picked?' on':''}">${picked?sv(ICONS.allow,3.4):''}</span>` : `<span class="tw"></span><span class="dt"></span>`);
   const tail = r.k==='f' ? `<span class="ct">${r.ct}</span>` : '';
-  return `<div class="sfrow${r.on&&cur==='chat'?' on':''}${menu?' menu':''}${dragging?' dragging':''}${drop?' drop':''}${nodrop?' nodrop':''}" style="--d:${r.d}">${lead}
+  return `<div class="sfrow${r.on&&cur==='chat'?' on':''}${menu?' menu':''}${dragging?' dragging':''}${drop?' drop':''}${nodrop?' nodrop':''}" style="--d:${r.d}" onclick="${r.k==='s'?`pickIn('${r.pid||'none'}')`:`setScope('${r.pid||'none'}')`}">${lead}
     <span class="tx"><span class="nm">${r.n}</span>${r.mt?`<span class="mt">${r.mt}</span>`:''}</span>${tail}
     <button class="more" title="More">${sv(I.dots,2.4)}</button></div>`;
+}
+function sbProjRowHTML(p){
+  const open = projOpen.has(p.id), menu = chatState==='projmenu' && p.id==='q3';
+  const lock = p.vis==='private' ? `<span class="pl" title="Private project">${sv(ICONS.private,2.4)}</span>` : '';
+  return `<div class="sfrow prow${scope===p.id?' cur':''}${menu?' menu':''}" style="--d:0">
+    <span class="tw${open?' open':''}" onclick="toggleProjOpen('${p.id}')" title="${open?'Collapse':'Expand'}">${sv(I.chev,2.4)}</span>
+    <span class="fi">${sv(ICONS.projects,2)}</span>
+    <span class="tx" onclick="openProject('${p.id}')" title="Open ${p.n}"><span class="nm">${p.n}</span></span>${lock}<span class="ct">${p.ct}</span>
+    <button class="more plus" title="New conversation in ${p.n}" aria-label="New conversation in ${p.n}" onclick="pickIn('${p.id}')">${sv(I.plus,2.4)}</button>
+    <button class="more" title="Project menu" aria-label="Project menu">${sv(I.dots,2.4)}</button></div>`;
+}
+function sbChatHTML(){
+  const emptyState = chatState==='empty';
+  let h = `<div class="sbh"><span>Projects</span><span class="sp"></span><button title="New project" onclick="setChatState('create')">${sv(I.plus,2.6)}New</button></div>`;
+  if(emptyState){
+    h += `<div class="sbempty"><div><b>No projects yet.</b> A project keeps one piece of work's conversations, files and notes together.</div><button class="btn pri" onclick="setChatState('create')">Create your first project</button></div>`;
+  } else {
+    const emit = p => sbProjRowHTML(p) + (projOpen.has(p.id) ? SBP[p.id].map(r=>sfRowHTML({...r,pid:p.id})).join('') : '');
+    h += `<div class="sfrow prow${scope==='all'?' cur':''}" style="--d:0" onclick="setScope('all')" title="Show every conversation in Recent"><span class="tw"></span><span class="fi">${sv(ICONS.chat,2)}</span><span class="tx"><span class="nm" style="font-weight:500">All conversations</span></span></div>`;
+    h += PROJECTS.filter(p=>p.pin).map(emit).join('');
+    const others = PROJECTS.filter(p=>!p.pin);
+    if(others.length) h += `<div class="sgl" style="margin-top:8px;padding-bottom:3px">Other projects</div>` + others.map(emit).join('');
+    h += `<div class="sbnew-row" onclick="setChatState('create')">${sv(I.plus,2.4)}New project</div>`;
+  }
+  const groups = scope==='all' ? RECENT_ALL : RECENT_NONE;
+  h += `<div class="sbh" style="padding-top:12px"><span>${scope==='all'?'Recent · all conversations':'No project'}</span></div>`;
+  h += groups.map(([g,rows])=>`<div class="sgl" style="margin-top:6px;padding-bottom:3px">${g}</div>`+rows.map(r=>sfRowHTML({k:'s',d:0,...r})).join('')).join('');
+  if(chatState==='bulk') h += `<div class="bulkbar"><span>${BULK_PICKED.length} selected</span><span class="sp"></span><button class="btn">Move…</button><button class="btn danger">Delete</button><button class="btn ghost" onclick="setChatState('thread')">Done</button></div>`;
+  return h;
+}
+function sbAgentsHTML(){
+  const lib = [['agentlib','Agents','25'],['orchestration','Orchestration','1'],['workflows','Workflows','3']];
+  let h = `<div class="sbh"><span>Library</span></div>` + lib.map(([k,t,c])=>`<button class="sub sm${k===cur?' on':''}" onclick="go('${k}')">${t}<span class="cnt">${c}</span></button>`).join('');
+  h += `<div class="sbh" style="padding-top:14px"><span>Agent sessions</span></div>`;
+  h += AGENT_SESS.map(([g,cls,rows])=>`<div class="sgl" style="margin-top:6px;padding-bottom:3px">${g} · ${rows.length}</div>`+rows.map(r=>`<div class="sfrow" style="--d:0"><span class="sd ${cls}"></span><span class="tx"><span class="nm">${r.n}</span><span class="mt">${r.mt}</span></span></div>`).join('')).join('');
+  h += `<div class="sbnew-row" onclick="go('workflows')">History →</div>`;
+  return h;
+}
+function sbProjMenuHTML(){
+  return `<div class="sfmenu">
+    <button>${sv(I.plus,2.2)}New conversation</button>
+    <button>${sv(ICONS.projects,2)}Open project page</button>
+    <button>Pin project</button>
+    <button>${sv(I.pencil,2)}Rename</button>
+    <div class="sep"></div>
+    <button>Archive</button>
+    <button class="danger" onclick="setProjOverlay('delete')">${sv(I.trash,2)}Delete project…</button>
+    <div class="hint">Shows exactly what will be removed before anything is deleted.</div>
+  </div>`;
 }
 function sfFolderMenuHTML(){
   return `<div class="sfmenu">
@@ -1224,47 +1497,251 @@ function sfFolderMenuHTML(){
     <button>${sv(I.folder,2)}Move to…</button>
     <div class="sep"></div>
     <button class="danger">${sv(I.trash,2)}Delete folder</button>
-    <div class="hint">Conversations and subfolders inside move up to “Client A”. No conversation is ever deleted.</div>
+    <div class="hint">Conversations and subfolders inside move up to “Q3 launch”. No conversation is ever deleted.</div>
   </div>`;
 }
 function sfGhostHTML(){
   return chatState==='drag'
     ? `<div class="sfghost"><span class="gt">${sv(I.chat,2)}Kickoff notes</span><span class="gs">Move to Proposals</span></div>`
-    : `<div class="sfghost"><span class="gt">${sv(I.folder,2)}Client A</span><span class="gs no">Can't move a folder into its own subfolder</span></div>`;
+    : `<div class="sfghost"><span class="gt">${sv(I.folder,2)}Proposals</span><span class="gs no">Can't move a folder into its own subfolder</span></div>`;
 }
-function sessionTreeHTML(){
-  return `<div class="sgl">Folders</div>${SF.map(sfRowHTML).join('')}
-    <div class="sgl">Unfiled</div>${SF_UNFILED.map(sfRowHTML).join('')}`;
-}
+
+/* Move: a project-and-folder picker. Moving a conversation never changes its own Private flag; moving it
+   somewhere more people can open asks first (Moving never widens access silently). */
 function moveDialogHTML(){
-  const rows=[
-    {d:0,n:'Unfiled',icon:false},
-    {d:0,n:'Client A'},{d:1,n:'Proposals',cur:true},
-    {d:0,n:'Research',on:true},{d:1,n:'Benchmarks'},
-    {d:0,n:'Personal'},
-  ].map(r=>`<div class="sfrow${r.on?' on':''}" style="--d:${r.d}"><span class="tw"></span><span class="fi">${r.icon===false?sv(I.chat,2):sv(I.folder,2)}</span>
-      <span class="tx"><span class="nm">${r.n}</span></span>${r.cur?'<span class="cur">Current</span>':''}</div>`).join('');
+  const warn = chatState==='movewarn';
+  const rows = [
+    {d:0,n:'No project',ic:ICONS.chat},
+    {d:0,n:'Q3 launch',ic:ICONS.projects,vis:'Team',cur:!warn},
+    ...(warn ? [] : [{d:1,n:'Proposals',cur:true},{d:2,n:'Drafts'},{d:1,n:'Research',on:true}]),
+    {d:0,n:'Billing migration',ic:ICONS.projects,vis:'Private',cur:warn},
+    {d:0,n:'Support triage',ic:ICONS.projects,vis:'Team',on:warn}
+  ].map(r=>`<div class="sfrow${r.on?' on':''}" style="--d:${r.d}"><span class="tw"></span><span class="fi">${sv(r.ic||ICONS.folder,2)}</span>
+      <span class="tx"><span class="nm">${r.n}</span></span>${r.vis?`<span class="ct">${r.vis}</span>`:''}${r.cur?'<span class="cur">Current</span>':''}</div>`).join('');
+  const widen = warn ? `<div class="dlg-b" style="padding-top:12px">
+      <div class="lwarn">${sv(ICONS.warning,2)}<div><b>This widens who can open it.</b> Billing migration is private to its 4 members; Support triage is open to all 12 people in Engineering. The conversation is Shared, so all of them could open it.</div></div>
+      <div class="mvopts"><div class="mvopt on"><span class="rd"></span><span><b>Move and make it Private</b>Only you can open it, in or out of the project.</span></div>
+      <div class="mvopt"><span class="rd"></span><span><b>Move and keep it Shared</b>Everyone who can open Support triage can open it.</span></div></div></div>` : '';
   return `<div class="sfscrim"><div class="sfdlg">
-    <h3>Move “Proposal draft v2”</h3>
-    <div class="sd">Pick a folder. Links to its agent, workflow, and runs stay as they are — a folder only changes where the conversation is listed.</div>
-    <div class="pick">${rows}</div>
-    <div class="ft"><button class="btn ghost">${sv(I.folderPlus,2)}New folder</button><span style="flex:1"></span><button class="btn">Cancel</button><button class="btn pri">Move here</button></div>
+    <h3>Move “${warn?'Pricing comparison':'Proposal draft v2'}”</h3>
+    <div class="sd">Pick a project and, optionally, one of your folders in it. Links to its agent, workflow and runs stay as they are. ${warn?'':'Moving inside Q3 launch changes nothing about who can open it.'}</div>
+    <div class="pick">${rows}</div>${widen}
+    <div class="ft"><button class="btn ghost">${sv(I.folderPlus,2)}New folder</button><span style="flex:1"></span><button class="btn" onclick="closeOv()">Cancel</button><button class="btn pri">Move${warn?'':' here'}</button></div>
+  </div></div>`;
+}
+function createDialogHTML(){
+  return `<div class="sfscrim"><div class="sfdlg wide">
+    <h3>New project</h3>
+    <div class="sd">A project keeps its conversations, artifacts, documents, memory and instructions together. You'll be its Lead.</div>
+    <div class="dlg-b">
+      <label class="fl2">Name<input class="li" value="Q4 planning"></label>
+      <div class="fl2" style="font-size:12px;font-weight:500;color:var(--t2)">Who can open it
+        <div class="visopts" style="margin-top:6px">
+          <div class="vopt on"><b>${sv(ICONS.team,2)}Team</b>Everyone in ${wsCur} can open it. Best for shared work.</div>
+          <div class="vopt"><b>${sv(ICONS.private,2)}Private</b>Only people you add, plus workspace admins. Best for sensitive work.</div></div></div>
+      <div class="lhint" style="margin:0">Your conversations stay private to you unless you share them. You can change this later in the project's settings.</div>
+    </div>
+    <div class="ft"><span style="flex:1"></span><button class="btn" onclick="closeOv()">Cancel</button><button class="btn pri">Create project</button></div>
+  </div></div>`;
+}
+function confirmPrivateHTML(){
+  const who = [['Alex Morgan','You · Lead',true,true],['Sam Lee','Contributor',true,false],['Priya Shah','Viewer',true,false],['Jordan Diaz','In Engineering, not on this project',false,false]]
+    .map(([n,r,on,lock])=>`<div class="whorow"><span class="cb${on?' on':''}${lock?' lock':''}">${on?sv(ICONS.allow,3.6):''}</span><span class="who2">${n}<span>${r}</span></span></div>`).join('');
+  return `<div class="sfscrim"><div class="sfdlg wide">
+    <h3>Make “Q3 launch” private?</h3>
+    <div class="sd">Only the people ticked below, plus workspace admins, will be able to open its artifacts, documents, memory and shared conversations. Nobody is added silently.</div>
+    <div class="dlg-b">
+      <div>${who}<button class="btn ghost" style="margin-top:4px">${sv(I.plus,2.4)}Add someone</button></div>
+      <div class="lwarn">${sv(ICONS.warning,2)}<div><b>9 of 12 people in Engineering will lose access.</b> Each conversation keeps its own Private flag; only who can open the project and its shared items changes. You can switch back to Team at any time.</div></div>
+    </div>
+    <div class="ft"><span style="flex:1"></span><button class="btn" onclick="closeOv()">Cancel</button><button class="btn pri" onclick="confirmPrivate()">Make private</button></div>
+  </div></div>`;
+}
+function paletteHTML(){
+  const pr = p => `<div class="swrow${scope===p.id?' on':''}">${sv(ICONS.projects,2)}<span class="nm">Switch to ${p.n}</span>${p.vis==='private'?`<span class="vis">${sv(ICONS.private,2.2)}Private</span>`:''}${scope===p.id?'<span class="cur" style="font-size:10px;color:var(--t3)">CURRENT</span>':''}</div>`;
+  return `<div class="sfscrim top"><div class="pal" role="dialog" aria-label="Command palette">
+    <div class="pin">${sv(I.search,2)}<span>proj</span><span class="kbd">Esc</span></div>
+    <div class="pg">
+      <div class="swh">Projects</div>${PROJECTS.map(pr).join('')}
+      <div class="swrow">${sv(ICONS.chat,2)}<span class="nm">Show all conversations</span></div>
+      <div class="swh">Actions</div>
+      <div class="swrow">${sv(I.plus,2.4)}<span class="nm">New conversation in ${scopeLabel()==='All conversations'||scopeLabel()==='No project'?'Q3 launch':scopeLabel()}</span><span class="kbd">Ctrl N</span></div>
+      <div class="swrow">${sv(I.plus,2.4)}<span class="nm">New project…</span></div>
+      <div class="swrow">${sv(I.folder,2)}<span class="nm">Move this conversation…</span><span class="kbd">G M</span></div>
+      <div class="swrow">${sv(ICONS.agents,2)}<span class="nm">Switch sidebar to Agents</span><span class="kbd">G A</span></div>
+      <div class="swrow">${sv(ICONS.projects,2)}<span class="nm">Open project page</span></div>
+    </div></div></div>`;
+}
+function keysHTML(){
+  const row = (t,keys) => `<tr><td>${t}</td><td>${keys.map(k=>`<span class="kbd">${k}</span>`).join('')}</td></tr>`;
+  const seq = (t,a,b) => `<tr><td>${t}</td><td><span class="kbd">${a}</span> then <span class="kbd">${b}</span></td></tr>`;
+  return `<div class="sfscrim"><div class="sfdlg wide">
+    <h3>Keyboard shortcuts</h3>
+    <div class="sd">Two-key sequences start with G and only work when you aren't typing in a text field. None uses AltGr or a browser-reserved chord.</div>
+    <div class="dlg-b"><table class="keytbl">
+      <tr class="grp"><td colspan="2">Projects and navigation</td></tr>
+      ${seq('Switch project (opens the palette)','G','P')}${seq('Move this conversation','G','M')}${seq('Chat ↔ Agents sidebar','G','A')}${seq('Go to Home','G','H')}
+      ${row('Focus search (top bar)',['/'])}${row('New conversation in the current project',['Ctrl','N'])}
+      <tr class="grp"><td colspan="2">Everywhere</td></tr>
+      ${row('Command palette',['Ctrl','K'])}${row('Clear chat',['Ctrl','L'])}${row('Copy last code block',['Ctrl','Shift','C'])}${row('Stop generating',['Esc'])}${row('Show this sheet',['?'])}
+    </table></div>
+    <div class="ft"><span style="flex:1"></span><button class="btn pri" onclick="closeOv()">Close</button></div>
+  </div></div>`;
+}
+function onboardingHTML(){
+  return `<div class="convo"><div class="onb">
+    <div class="wm" style="color:var(--brand)"><span style="display:flex;width:44px;height:44px">${sv(ICONS.projects,1.7)}</span></div>
+    <h3>Keep related work together</h3>
+    <p>A project holds one piece of work: its conversations, files, documents, memory and instructions. Your conversations stay private to you unless you share them.</p>
+    <div class="visopts">
+      <div class="vopt on"><b>${sv(ICONS.team,2)}Team</b>Everyone in ${wsCur} can open the project. Best for shared work.</div>
+      <div class="vopt"><b>${sv(ICONS.private,2)}Private</b>Only people you add, plus workspace admins. Best for sensitive work.</div></div>
+    <div class="ocreate"><input class="li" placeholder="Name your first project"><button class="btn pri">Create your first project</button></div>
+    <span class="skip" onclick="setChatState('thread')">Skip — keep chatting without a project</span>
   </div></div>`;
 }
 function chatHeadHTML(){
+  const p = projById('q3');
   return `<div class="chead">
-    <span class="crumb">${sv(I.folder,2)}<span>Client A</span>${sv(I.chev,2.4)}<span>Proposals</span>${sv(I.chev,2.4)}<span class="ttl">Proposal draft v2</span></span>
+    <span class="crumb">${sv(ICONS.projects,2)}<a style="cursor:pointer;color:inherit" onclick="openProject('q3')">Q3 launch</a>${sv(I.chev,2.4)}${sv(I.folder,2)}<span>Proposals</span>${sv(I.chev,2.4)}<span class="ttl">Proposal draft v2</span></span>
+    <span class="vis${p.vis==='private'?' priv':''}" title="${p.vis==='private'?'Only its members and workspace admins can open this project':'Everyone in the workspace can open this project'}">${sv(p.vis==='private'?ICONS.private:ICONS.team,2.2)}${p.vis==='private'?'Private project':'Team project'}</span>
     <span class="links"><span class="badge b-brand">Agent · proposal-writer</span></span>
     <span class="sp"></span>
-    <button class="btn ghost">${sv(I.folder,2)}Move</button>
+    <button class="btn ghost" onclick="toggleConvPriv()" title="${convPriv?'Only you can open this conversation. Click to share it with the project.':'Visible to everyone who can open the project. Click to make it Private.'}">${sv(convPriv?ICONS.private:ICONS.public,2)}${convPriv?'Private':'Shared'}</button>
+    <button class="btn ghost" onclick="setChatState('move')" title="Move (G then M)">${sv(I.folder,2)}Move</button>
   </div>`;
 }
 
+/* ── Project page: Browse shell + a tab strip. Counts, last activity, pin / archive filters. ── */
+const PROJ_TABS = [['conversations','Conversations'],['artifacts','Artifacts'],['documents','Documents'],['memory','Memory'],['settings','Settings']];
+const PROJ_DATA = {
+  conversations:[
+    {n:'Proposal draft v2',b:['You','in Proposals','2h ago'],tag:['Shared','b-ok'],own:1,folder:'Proposals',agent:'Agent · proposal-writer'},
+    {n:'Pricing comparison',b:['You','in Proposals','Yesterday'],tag:['Private','b-mut'],own:1,folder:'Proposals',agent:'Swarm · 1 run'},
+    {n:'Draft headline options',b:['You','in Proposals › Drafts','Yesterday'],tag:['Shared','b-ok'],own:1,folder:'Proposals › Drafts'},
+    {n:'Market sizing',b:['You','in Research','3d ago'],tag:['Shared','b-ok'],own:1,folder:'Research'},
+    {n:'Competitor teardown',b:['You','in Research','3d ago'],tag:['Private','b-mut'],own:1,folder:'Research'},
+    {n:'Kickoff notes',b:['You','5d ago'],tag:['Shared','b-ok'],own:1},
+    {n:'Weekly status report',b:['You','Workflow · Running'],tag:['Running','b-brand'],own:1,agent:'Workflow · Running'},
+    {n:'Launch checklist review',b:['Sam Lee','Yesterday'],tag:['Shared','b-ok']},
+    {n:'Pricing page copy',b:['Priya Shah','2d ago'],tag:['Shared','b-ok']}],
+  artifacts:[
+    {n:'launch-plan.md',mono:1,b:['4.2 KB','text/markdown','Jun 3'],tag:null},
+    {n:'pricing-model.xlsx',mono:1,b:['18 KB','Excel','Jun 5'],tag:null},
+    {n:'press-kit.zip',mono:1,b:['2.1 MB','zip','Jun 8'],tag:null}],
+  documents:[
+    {n:'Statement of Work — Q3 launch',b:['DB-backed','Editable'],tag:['Standard','b-mut']},
+    {n:'Launch brief',b:['Word','C#'],tag:['Built-in','b-brand']}],
+  memory:[
+    {n:'Launch is 14 Oct',b:['project','Jun 2'],tag:['Shared','b-ok']},
+    {n:'Pricing review is owned by Priya',b:['project','Jun 4'],tag:['Shared','b-ok']},
+    {n:'Prefers concise status updates',b:['project','Jun 6'],tag:['Private','b-mut']},
+    {n:'Avoid naming competitors in copy',b:['project','Jun 9'],tag:['Shared','b-ok']}]
+};
+function projDetailHTML(tab,it){
+  if(!it) return `<div class="empty">${sv(I.box,1.6)}<div class="h">Nothing selected</div><div class="p">Pick an item to see its details.</div></div>`;
+  const head = `<div class="dhead"><div style="flex:1"><h3${it.mono?' class="mono"':''}>${it.n}</h3><div class="dsub">${it.b.join(' · ')}</div></div>${it.tag?`<span class="badge ${it.tag[1]}" style="margin:0">${it.tag[0]}</span>`:''}</div>`;
+  if(tab==='conversations'){
+    const priv = it.tag[0]==='Private';
+    return head + `<dl class="kv"><dt>Started by</dt><dd>${it.own?'You':it.b[0]}</dd>
+      ${it.own?`<dt>Folder</dt><dd>${it.folder||'— (project level)'}</dd>`:''}
+      ${it.agent?`<dt>Linked</dt><dd>${it.agent}</dd>`:''}
+      <dt>Visibility</dt><dd>${priv?'Private — only you':'Shared — everyone who can open this project'}</dd></dl>
+      ${it.own?'':`<div class="lhint" style="margin:0 0 12px">Teammates' conversations appear here only when they're Shared. Folders are personal, so they aren't shown.</div>`}
+      <div style="display:flex;gap:8px;margin-top:16px"><button class="btn pri" onclick="go('chat')">Open</button>${it.own?`<button class="btn" onclick="go('chat');setChatState('move')">Move…</button><button class="btn">${priv?'Share with project':'Make private'}</button>`:''}</div>`;
+  }
+  return head + `<dl class="kv"><dt>Identifier</dt><dd>${it.n}</dd><dt>Project</dt><dd>Q3 launch</dd><dt>Updated</dt><dd>2026-06-09 14:02</dd></dl>
+    <div style="display:flex;gap:8px;margin-top:16px"><button class="btn pri">Open</button><button class="btn">Move to another project…</button></div>`;
+}
+function projSettingsHTML(){
+  const p = projById('q3'), lead = projRole==='lead', priv = p.vis==='private';
+  const seg = `<div class="seg${lead?'':' dis'}" role="group" aria-label="Who can open this project"><button class="${priv?'':'on'}" onclick="${lead?`setProjVis('team')`:''}">${sv(ICONS.team,2)}Team</button><button class="${priv?'on':''}" onclick="${lead&&!priv?`setProjOverlay('confirm')`:''}">${sv(ICONS.private,2)}Private</button></div>`;
+  const members = [['Alex Morgan','Lead','May 28'],['Sam Lee','Contributor','Jun 2'],['Priya Shah','Viewer','Jun 4']]
+    .map(([n,r,d])=>`<tr><td>${n}${n==='Alex Morgan'?'<span class="sithis">You</span>':''}</td><td>${r==='Lead'?'<span class="badge b-brand" style="margin:0">Lead</span>':`<select class="inpb sel" style="min-width:130px"><option>${r}</option></select>`}</td><td class="mut">${d}</td><td style="text-align:right">${r==='Lead'?'':'<button class="btn ghost">Remove</button>'}</td></tr>`).join('');
+  return `<div class="pform">
+    ${projRole==='contrib'?`<div class="linfo">You're viewing this as <b>Sam Lee (Contributor)</b>. Only the Lead can switch Team ↔ Private; workspace admins manage members.</div>`:''}
+    <div class="fsec"><h4>General</h4>
+      <div class="frowi"><div class="fl"><div class="ft">Name</div></div><input class="inpb w" value="Q3 launch"></div>
+      <div class="frowi"><div class="fl"><div class="ft">Instructions</div><div class="fd">Added to every conversation in this project.</div></div><textarea class="inpb">Write in plain English. Pricing numbers must come from pricing-model.xlsx.</textarea></div>
+      <div class="frowi"><div class="fl"><div class="ft">Default model</div><div class="fd">Used for new conversations here until someone picks another.</div></div><select class="inpb"><option>gemma-4-31b-it</option></select></div>
+      <div class="frowi"><div class="fl"><div class="ft">Default agent</div></div><select class="inpb"><option>None</option></select></div></div>
+    <div class="fsec"><h4>Visibility</h4>
+      <div class="frowi"><div class="fl"><div class="ft">Who can open this project</div><div class="fd">${priv?'Only its members and workspace admins.':`Everyone in ${wsCur}.`} Conversations keep their own Private flag either way.</div>
+        <div class="lead-note">${lead?(priv?'Switching back to Team is always allowed.':'Switching to Private asks who keeps access first.'):'Only the project’s Lead (Alex Morgan) can change this. Workspace admins can appoint a Lead.'}</div></div>${seg}</div></div>
+    <div class="fsec"><h4>Members</h4>
+      <div class="tablewrap" style="margin:0;border:none;border-radius:0"><table><thead><tr><th>Person</th><th>Role</th><th>Added</th><th></th></tr></thead><tbody>${members}</tbody></table></div>
+      <div class="frowi" style="border-top:1px solid var(--border)"><div class="fl"><div class="fd">${priv?'Only these people and workspace admins can open the project.':'Team project: everyone in the workspace can open it; members here get the role shown.'}</div></div><button class="btn">${sv(I.plus,2.4)}Add member</button></div></div>
+    <div class="fsec"><h4>Archive and delete</h4>
+      <div class="frowi"><div class="fl"><div class="ft">Archive project</div><div class="fd">Hides it from the sidebar. Nothing is removed; restore it from the Archived filter.</div></div><button class="btn">Archive</button></div>
+      <div class="frowi"><div class="fl"><div class="ft">Delete project</div><div class="fd">Shows exactly what will be removed before anything is deleted.</div></div><button class="btn danger" onclick="setProjOverlay('delete')">${sv(I.trash,2)}Delete…</button></div></div>
+  </div>`;
+}
+function projectHTML(s){
+  const p = projById('q3'), priv = p.vis==='private';
+  const counts = {conversations:PROJ_DATA.conversations.length,artifacts:PROJ_DATA.artifacts.length,documents:PROJ_DATA.documents.length,memory:PROJ_DATA.memory.length};
+  const tabs = `<div class="htabs">${PROJ_TABS.map(([k,t])=>`<button class="htab${projTab===k?' on':''}" onclick="setProjTab('${k}')">${t}${counts[k]!=null?`<span class="tcount">${counts[k]}</span>`:''}</button>`).join('')}</div>`;
+  const menu = projOverlay==='menu' ? `<div class="sfmenu pm"><button>${sv(I.plus,2.2)}New conversation</button><button>Pin project</button><button>${sv(I.pencil,2)}Rename</button><div class="sep"></div><button>Archive</button><button class="danger" onclick="setProjOverlay('delete')">${sv(I.trash,2)}Delete project…</button><div class="hint">Shows exactly what will be removed before anything is deleted.</div></div>` : '';
+  const head = `<div class="ph"><div><h2>${p.n}<span class="badge ${priv?'b-mut':'b-ok'}">${sv(priv?ICONS.private:ICONS.team,2.6)}${priv?'Private':'Team'}</span></h2>
+      <div class="sub">Lead ${p.lead} · ${counts.conversations} conversations (7 yours) · last activity ${p.last}</div></div>
+    <div class="acts"><button class="btn pri" onclick="go('chat')">${sv(I.plus,2.4)}New conversation</button><button class="btn ghost" title="Project menu" aria-label="Project menu" onclick="setProjOverlay('menu')">${sv(I.dots,2.4)}</button>${menu}</div></div>`;
+  if(projTab==='settings') return head + tabs + projSettingsHTML();
+  const items = PROJ_DATA[projTab];
+  const list = items.map((it,i)=>`<div class="item${i===0?' on':''}"><div class="r1"><span class="nm${it.mono?' mono':''}">${it.n}</span>${it.tag?`<span class="badge ${it.tag[1]}">${it.tag[0]}</span>`:''}</div>
+     <div class="meta">${it.b.map(b=>`<span>${b}</span>`).join('')}</div></div>`).join('');
+  const chips = projTab==='conversations' ? `<div class="fchips">${[['All',1],['Mine',0],['Pinned',0],['Archived',0]].map(([t,on])=>`<button class="fchip${on?' on':''}">${t}</button>`).join('')}</div>` : '';
+  return head + tabs + `<div class="toolbar" style="padding-top:12px"><div class="search">${sv(I.search,2)}<input placeholder="Search ${projTab}…"></div>${chips}</div>
+    <div class="split"><div class="mlist">${list}</div><div class="detail">${projDetailHTML(projTab,items[0])}</div></div>`;
+}
+
+/* Workspaces: the three workspace pages become one screen with two tabs; the top-bar dropdown is gone. */
+function wsTabsHTML(){
+  return `<div class="htabs">${[['models','Models & integrations'],['admin','Members & admin']].map(([k,t])=>`<button class="htab${wsTab===k?' on':''}" onclick="setWsTab('${k}')">${t}</button>`).join('')}</div>`;
+}
+function wsAdminHTML(){
+  const rows = [['Alex Morgan','alex.morgan@example.com','Admin'],['Sam Lee','sam@example.com','Member'],['Priya Shah','priya@example.com','Member'],['Jordan Diaz','jordan@example.com','Viewer']]
+    .map(([n,e,r])=>`<tr><td>${n}<div class="simeta" style="font-size:11.5px;color:var(--t2)">${e}</div></td><td><select class="inpb sel" style="min-width:120px"><option>${r}</option></select></td><td style="text-align:right"><button class="btn ghost">Remove</button></td></tr>`).join('');
+  return `<div class="pform">
+    <div class="fsec"><h4>Members of Engineering</h4>
+      <div class="tablewrap" style="margin:0;border:none;border-radius:0"><table class="wsm"><thead><tr><th>Person</th><th>Role</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="frowi" style="border-top:1px solid var(--border)"><div class="fl"><div class="fd">Admins manage the workspace and every project's membership. Project Leads manage their own project.</div></div><button class="btn">${sv(I.plus,2.4)}Invite</button></div></div>
+    <div class="fsec"><h4>Workspace</h4>
+      <div class="frowi"><div class="fl"><div class="ft">Name</div></div><input class="inpb w" value="Engineering"></div>
+      <div class="frowi"><div class="fl"><div class="ft">Rename or delete</div><div class="fd">Deleting a workspace asks you to confirm and lists the projects inside it.</div></div><button class="btn danger">${sv(I.trash,2)}Delete…</button></div></div>
+  </div>`;
+}
+
+function deleteDialogHTML(){
+  const rows=[['Conversations','7 of yours move to “No project”. Teammates’ conversations stay with their authors.'],['Artifacts','3 files are deleted.'],['Documents','2 documents are deleted.'],['Memory','4 notes are deleted.'],['Members and settings','The member list, instructions and defaults are deleted.']]
+    .map(([t,d])=>`<div class="whorow" style="align-items:flex-start;padding:6px"><span class="who2"><b style="font-weight:600">${t}</b><span>${d}</span></span></div>`).join('');
+  return `<div class="sfscrim"><div class="sfdlg wide">
+    <h3>Delete “Q3 launch”?</h3>
+    <div class="sd">This is what will be removed. It can't be undone.</div>
+    <div class="dlg-b"><div>${rows}</div>
+      <div class="lwarn">${sv(ICONS.warning,2)}<div><b>Everyone who can open this project loses it.</b> Consider Archive instead: it hides the project and removes nothing.</div></div></div>
+    <div class="ft"><span style="flex:1"></span><button class="btn" onclick="closeOv()">Cancel</button><button class="btn danger">Delete project</button></div>
+  </div></div>`;
+}
+function overlaysHTML(){
+  if(cur==='chat'){
+    if(chatState==='move'||chatState==='movewarn') return moveDialogHTML();
+    if(chatState==='create') return createDialogHTML();
+    if(chatState==='palette') return paletteHTML();
+    if(chatState==='keys') return keysHTML();
+  }
+  if(cur==='projects'){
+    if(projOverlay==='confirm') return confirmPrivateHTML();
+    if(projOverlay==='create') return createDialogHTML();
+    if(projOverlay==='delete') return deleteDialogHTML();
+  }
+  return '';
+}
+
 function chatHTML(s){
+  if(chatState==='empty') return onboardingHTML();
   if(chatState==='welcome') return `<div class="convo">${welcomeHTML()}
     <div class="composer"><div class="cbox"><div class="ta">Type a message or / for commands…</div>
       <div class="cbar"><button class="ib">${sv(I.clip,2)}</button><button class="ib">${sv(I.plus,2.2)}</button><span class="sp"></span>
-      <span style="font-size:11.5px;color:var(--t3)">gemma-4-31b-it</span><button class="send">${sv(I.send,2)}</button></div></div></div>
+      ${modelChipHTML()}${mcpChipHTML()}<button class="send">${sv(I.send,2)}</button></div></div></div>
   </div>`;
   return `<div class="convo" style="position:relative">${chatHeadHTML()}
     <div class="msgs">
@@ -1284,10 +1761,10 @@ function chatHTML(s){
     ${chatState==='stream'
       ? `<div class="composer"><div class="cbox busy"><div class="ta">Generating a reply…</div>
       <div class="cbar"><button class="ib">${sv(I.clip,2)}</button><button class="ib">${sv(I.plus,2.2)}</button><span class="sp"></span>
-      <span style="font-size:11.5px;color:var(--t3)">gemma-4-31b-it</span><button class="send stop" title="Stop generating (Esc)" aria-label="Stop generating">${sv(ICONS.stop,2.6)}</button></div></div></div>`
+      ${modelChipHTML()}${mcpChipHTML()}<button class="send stop" title="Stop generating (Esc)" aria-label="Stop generating">${sv(ICONS.stop,2.6)}</button></div></div></div>`
       : `<div class="composer"><div class="cbox"><div class="ta">Type a message or / for commands…</div>
       <div class="cbar"><button class="ib">${sv(I.clip,2)}</button><button class="ib">${sv(I.plus,2.2)}</button><span class="sp"></span>
-      <span style="font-size:11.5px;color:var(--t3)">gemma-4-31b-it</span><button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button></div></div></div>`}
+      ${modelChipHTML()}${mcpChipHTML()}<button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button></div></div></div>`}
   </div>`;
 }
 
@@ -1410,10 +1887,7 @@ function homeHTML(s){
 
 function ctxHTML(s){
   if(!s.g) return '';
-  return `<div class="ctx">
-    <span class="chip"><span class="dot"></span><span class="mono">gemma-4-31b-it</span><span class="mut">OpenRouter</span></span>
-    <span class="chip">${sv(ICONS.workspace)}Personal</span><span class="chip mut">${sv(ICONS.projects)}No project</span>${mcpChipHTML()}
-  </div>`;
+  return `<div class="ctx">${wsPickerHTML()}<div class="search gsearch" title="Search conversations, projects, artifacts and memory">${sv(I.search,2)}<input placeholder="Search conversations, projects, artifacts and memory…"><span class="kbd">/</span></div></div>`;
 }
 
 /* Phase 139 — friendly MCP connection errors. One classifier turns a failure into a sentence plus
@@ -1459,7 +1933,17 @@ function render(){
   const ct=document.getElementById('screenToggle');
   if(cur==='chat'){
     ct.style.display='flex';
-    ct.innerHTML=[['thread','Thread'],['stream','Streaming'],['welcome','Welcome'],['menu','Folder menu'],['move','Move dialog'],['drag','Dragging'],['dragno','Refused drop']].map(([k,t])=>`<button class="cbtn${chatState===k?' on':''}" onclick="setChatState('${k}')">${t}</button>`).join('');
+    const cb=(k,t)=>`<button class="cbtn${chatState===k?' on':''}" onclick="setChatState('${k}')">${t}</button>`, sep='<span class="tsep"></span>';
+    ct.innerHTML=[['thread','Thread'],['stream','Streaming'],['welcome','Welcome']].map(([k,t])=>cb(k,t)).join('')+sep
+      +[['switcher','Workspace picker'],['projmenu','Project menu'],['menu','Folder menu'],['bulk','Bulk select'],['drag','Dragging'],['dragno','Refused drop'],['empty','First project']].map(([k,t])=>cb(k,t)).join('')+sep
+      +[['create','New project'],['move','Move dialog'],['movewarn','Move: widens access'],['palette','Palette'],['keys','Shortcuts']].map(([k,t])=>cb(k,t)).join('')+sep
+      +`<button class="cbtn${multiWs?'':' on'}" onclick="toggleMultiWs()">Single workspace</button><button class="cbtn${convPriv?' on':''}" onclick="toggleConvPriv()">Private conversation</button>`;
+  } else if(cur==='projects'){
+    ct.style.display='flex';
+    const po=(k,t)=>`<button class="cbtn${projOverlay===k?' on':''}" onclick="setProjOverlay('${k}')">${t}</button>`;
+    ct.innerHTML=[['lead','Lead'],['contrib','Contributor']].map(([k,t])=>`<button class="cbtn${projRole===k?' on':''}" onclick="setProjRole('${k}')">${t}</button>`).join('')
+      +'<span class="tsep"></span>'+[['team','Team project'],['private','Private project']].map(([k,t])=>`<button class="cbtn${projById('q3').vis===k?' on':''}" onclick="setProjVis('${k}')">${t}</button>`).join('')
+      +'<span class="tsep"></span>'+po('menu','Project menu')+po('confirm','Team → Private confirm')+po('delete','Delete confirm')+po('create','New project');
   } else if(cur==='orchestration'){
     ct.style.display='flex';
     ct.innerHTML=`<button class="cbtn${orchView==='team'?' on':''}" onclick="setOrchView('team')">Team</button><button class="cbtn${orchView==='defaults'?' on':''}" onclick="setOrchView('defaults')">Defaults</button>`;
@@ -1484,7 +1968,7 @@ function render(){
   } else if(cur==='platformint'){
     ct.style.display='flex';
     ct.innerHTML=[['ok','Connected'],['network','Unreachable'],['auth','Credentials']].map(([k,t])=>`<button class="cbtn${mcpState===k?' on':''}" onclick="setMcpState('${k}')">${t}</button>`).join('')
-      +`<button class="cbtn${mcpMenu?' on':''}" onclick="toggleMcpMenu()">Top-bar menu</button>`;
+      +`<button class="cbtn${mcpMenu?' on':''}" onclick="toggleMcpMenu()">Chat menu</button>`;
   } else if(cur==='dashboard'){
     ct.style.display='flex';
     ct.innerHTML=[['admin','Admin'],['member','Member']].map(([k,t])=>`<button class="cbtn${welcomeRole===k?' on':''}" onclick="setWelcomeRole('${k}')">${t}</button>`).join('')
@@ -1498,6 +1982,7 @@ function render(){
   if(s.p==='Entry') inner=entryHTML();
   else if(cur==='users'&&usersTab==='reg') inner=settingsHTML({...s,acts:[],sub:'Registration & sign-in',secs:USERS_REG_SECS,
       note:'Phase 145 A7 — sign-in rules for everyone. Changes apply at each browser\'s next check (within about a minute): shorter limits shorten existing sign-ins, turning "Keep me signed in" off makes remembered browsers follow the inactivity and maximum limits, and longer limits never extend a sign-in that already exists.'});
+  else if(cur==='projects') inner=projectHTML(s);
   else if(s.p==='Browse') inner=browseHTML(s);
   else if(s.p==='Overview') inner=overviewHTML(s);
   else if(s.p==='Settings') inner=settingsHTML(cur==='governance'&&envOverride
@@ -1507,7 +1992,7 @@ function render(){
   document.getElementById('view').innerHTML = (s.g
     ? railHTML(s)+`<div class="content">${ctxHTML(s)}<div class="body">${inner}</div></div>`
     : `<div class="content">${inner}</div>`)
-    + (cur==='chat'&&chatState==='move'?moveDialogHTML():'');
+    + overlaysHTML();
   placeSfMenu(); placeSfGhost();
   // Phase 135 — on a short window the rail's middle scrolls; keep the current page in view.
   document.querySelector('.navg .sub.on')?.scrollIntoView({block:'nearest'});
@@ -1570,6 +2055,22 @@ function buildIconRef(){
   if(h.has('acct')) acctMenu=true;
   if(h.has('kept')) { acctMenu=true; acctRemember=true; }
   for(const st of ['expired','revoked']) if(h.has(st)) { cur='login'; loginState=st; }
+  /* Phase 149 */
+  if(h.has('chat')) cur='chat';
+  if(h.has('tall')) document.body.classList.add('tall');
+  for(const st of ['switcher','projmenu','menu','bulk','drag','dragno','empty','create','move','movewarn','palette','keys']) if(h.has(st)) { cur='chat'; chatState=st; }
+  if(h.has('project')) cur='projects';
+  if(h.has('projsettings')) { cur='projects'; projTab='settings'; }
+  if(h.has('projmenu2')) { cur='projects'; projOverlay='menu'; }
+  if(h.has('delete')) { cur='projects'; projOverlay='delete'; }
+  if(h.has('confirm')) { cur='projects'; projTab='settings'; projOverlay='confirm'; }
+  if(h.has('contrib')) { cur='projects'; projTab='settings'; projRole='contrib'; }
+  if(h.has('private')) { cur='projects'; projById('q3').vis='private'; }
+  if(h.has('single')) multiWs=false;
+  if(h.has('agentsmode')) { cur='agentlib'; sbMode='agents'; }
+  if(h.has('all')) scope='all';
+  if(h.has('none')) scope='none';
+  if(h.has('wsadmin')) { cur='workspaces'; wsTab='admin'; }
 })();
 buildIndex(); render(); buildIconRef();
 </script>

@@ -208,6 +208,11 @@
                         </button>
                     }
                     <button class="btn-outline btn-sm" @onclick="ToggleExport">Export</button>
+                    @if (!IsTerminal(_selected.Status))
+                    {
+                        @* Phase 149 — the model and integrations belong to the run, so they sit beside Run. *@
+                        <span class="run-ctx-spacer"></span><ChatContextChips />
+                    }
                 </div>
 
                 @if (_showExport)

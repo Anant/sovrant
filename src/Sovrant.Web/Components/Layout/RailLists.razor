@@ -1,0 +1,38 @@
+@using Sovrant.Web.Services
+@inject NavigationManager Nav
+@inject ActiveContextService ActiveContext
+@implements IDisposable
+
+@* Phase 149 — the list under the nav: projects and conversations in Chat mode, the agent library and sessions in Agents mode. *@
+@if (Mode == SidebarMode.Agents)
+{
+    <AgentsSidebar />
+}
+else
+{
+    <Sidebar OnNavigate="OnNavigate" />
+}
+
+@code {
+    [Parameter] public EventCallback<string> OnNavigate { get; set; }
+
+    private string Path => "/" + Nav.ToBaseRelativePath(Nav.Uri);
+    private SidebarMode Mode => AppNavModel.ModeFor(Path, ActiveContext.Mode);
+
+    protected override void OnInitialized()
+    {
+        ActiveContext.OnChanged += OnChanged;
+        Nav.LocationChanged += OnLocation;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private void OnLocation(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        ActiveContext.OnChanged -= OnChanged;
+        Nav.LocationChanged -= OnLocation;
+    }
+}

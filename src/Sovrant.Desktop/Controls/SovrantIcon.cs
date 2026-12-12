@@ -74,6 +74,7 @@ public static class SovrantIconMap
         [IconNames.Close] = LucideIconKind.X,
         [IconNames.More] = LucideIconKind.Ellipsis,
         [IconNames.Rename] = LucideIconKind.Pencil,
+        [IconNames.Compose] = LucideIconKind.SquarePen,
         [IconNames.Delete] = LucideIconKind.Trash,
         [IconNames.Send] = LucideIconKind.Send,
         [IconNames.Attach] = LucideIconKind.Paperclip,

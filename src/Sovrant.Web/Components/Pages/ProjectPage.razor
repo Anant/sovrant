@@ -1,0 +1,769 @@
+@page "/projects/{ProjectId}"
+@using Sovrant.Runtime.Artifacts
+@using Sovrant.Runtime.Projects
+@using Sovrant.Runtime.Session
+@using Sovrant.Runtime.Users
+@using Sovrant.Runtime.Workspaces
+@using Sovrant.Web.Services
+@implements IDisposable
+
+@*
+    Phase 149 — the project page: a header (Team/Private, Lead, counts), tabs for Conversations, Artifacts, Documents, Memory and
+    Settings (general, who can open it, members, archive and delete). Opened from the sidebar by clicking a project's name.
+    Built on the project service (members, memory, visibility), the artifact store and the session store; no new storage.
+*@
+<div class="settings-page pj-page">
+    @if (_loading)
+    {
+        <p class="loading-row">Loading project…</p>
+    }
+    else if (_project is null)
+    {
+        <div class="diag-header"><h1>Project not found</h1></div>
+        <p class="text-secondary">This project doesn't exist, or you can't open it. <a href="/projects">Back to projects</a></p>
+    }
+    else
+    {
+        <div class="pj-head">
+            <div class="pj-title">
+                <h1>@_project.Name
+                    <span class="pj-badge @(_project.Visibility == ProjectVisibility.Private ? "priv" : "team")">
+                        <SovrantIcon Name="@(_project.Visibility == ProjectVisibility.Private ? IconNames.Private : IconNames.Team)" Size="11" StrokeWidth="2.6" />
+                        @(_project.Visibility == ProjectVisibility.Private ? "Private" : "Team")
+                    </span>
+                    @if (_project.ArchivedAt is not null)
+                    {
+                        <span class="pj-badge arch">Archived</span>
+                    }
+                </h1>
+                <div class="pj-sub">@HeaderSubtitle</div>
+            </div>
+            <div class="pj-actions">
+                <button class="btn-primary btn-sm" disabled="@(_project.ArchivedAt is not null)" @onclick="NewConversation"><SovrantIcon Name="@IconNames.Add" Size="13" StrokeWidth="2.4" /> New conversation</button>
+                <div class="pj-menu-wrap">
+                    <button class="btn-outline btn-sm pj-more" title="Project menu" aria-label="Project menu" @onclick="() => _menuOpen = !_menuOpen"><SovrantIcon Name="@IconNames.More" StrokeWidth="2.4" /></button>
+                    @if (_menuOpen)
+                    {
+                        <div class="sf-menu-backdrop" @onclick="() => _menuOpen = false"></div>
+                        <div class="sf-menu pj-menu" @onclick:stopPropagation="true">
+                            <button @onclick="TogglePinAsync">@(_pinned ? "Unpin project" : "Pin project")</button>
+                            @if (CanManage)
+                            {
+                                <button @onclick="() => { _menuOpen = false; Tab = ProjectTab.Settings; }"><SovrantIcon Name="@IconNames.Rename" /> Rename…</button>
+                                <button @onclick="ToggleArchiveAsync">@(_project.ArchivedAt is null ? "Archive" : "Restore")</button>
+                                <div class="sf-sep"></div>
+                                <button class="danger" @onclick="OpenDeleteAsync"><SovrantIcon Name="@IconNames.Delete" /> Delete project…</button>
+                                <div class="sf-hint">Shows exactly what will be removed before anything is deleted.</div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_status))
+        {
+            <div class="status-message">@_status</div>
+        }
+
+        <div class="pj-tabs" role="tablist">
+            @foreach (var (tab, label, count) in Tabs)
+            {
+                <button role="tab" class="pj-tab @(Tab == tab ? "on" : "")" aria-selected="@(Tab == tab ? "true" : "false")" @onclick="() => Tab = tab">
+                    @label
+                    @if (count is not null)
+                    {
+                        <span class="pj-count">@count</span>
+                    }
+                </button>
+            }
+        </div>
+
+        @switch (Tab)
+        {
+            case ProjectTab.Conversations:
+                @ConversationsTab()
+                break;
+            case ProjectTab.Artifacts:
+                @FilesTab(_files, "No artifacts in this project yet.")
+                break;
+            case ProjectTab.Documents:
+                @FilesTab(_files.Where(f => ProjectArtifacts.IsDocument(f.Entry.RelativePath)).ToList(), "No generated documents in this project yet.")
+                break;
+            case ProjectTab.Memory:
+                @MemoryTab()
+                break;
+            default:
+                @SettingsTab()
+                break;
+        }
+    }
+</div>
+
+@if (_confirmPrivate)
+{
+    <div class="palette-backdrop" @onclick="() => _confirmPrivate = false"></div>
+    <div class="sf-dialog sf-dialog-wide" role="dialog" aria-label="Make this project private?">
+        <h3>Make “@_project!.Name” private?</h3>
+        <p class="sf-dialog-sub">Only the people ticked below, plus workspace admins, will be able to open its artifacts, documents, memory and shared conversations. Nobody is added silently.</p>
+        <div class="sf-dlg-body">
+            <div class="pj-who">
+                @foreach (var m in _wsMembers)
+                {
+                    var isLead = _members.Any(x => x.UserId == m.UserId && x.Role == ProjectRole.Lead);
+                    var isAdmin = m.IsAdmin;
+                    var locked = isLead || isAdmin;
+                    <label class="pj-who-row @(locked ? "locked" : "")">
+                        <input type="checkbox" disabled="@locked" checked="@(locked || _keep.Contains(m.UserId))"
+                               @onchange="e => ToggleKeep(m.UserId, (bool)(e.Value ?? false))" />
+                        <span class="pj-who-name">@m.Email<span>@(isLead ? "Lead — always stays" : isAdmin ? "Workspace admin — keeps access" : _members.Any(x => x.UserId == m.UserId) ? "On this project" : "In the workspace, not on this project")</span></span>
+                    </label>
+                }
+            </div>
+            <div class="sf-warn">
+                <SovrantIcon Name="@IconNames.Warning" Size="15" />
+                <div><b>@LosingAccess.Count of @_wsMembers.Count people in @(_project.WorkspaceId == ActiveContext.WorkspaceId ? ActiveContext.WorkspaceName : "this workspace") will lose access.</b>
+                    Each conversation keeps its own Private flag; only who can open the project and its shared items changes. You can switch back to Team at any time.</div>
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(_dialogError))
+        {
+            <div class="sf-error" role="alert">@_dialogError</div>
+        }
+        <div class="sf-dialog-ft">
+            <span class="sf-sp"></span>
+            <button class="btn-sm" @onclick="() => _confirmPrivate = false">Cancel</button>
+            <button class="btn-sm btn-primary" disabled="@_busy" @onclick="MakePrivateAsync">Make private</button>
+        </div>
+    </div>
+}
+
+@if (_confirmDelete)
+{
+    <div class="palette-backdrop" @onclick="() => _confirmDelete = false"></div>
+    <div class="sf-dialog sf-dialog-wide" role="dialog" aria-label="Delete project">
+        <h3>Delete “@_project!.Name”?</h3>
+        <p class="sf-dialog-sub">This is what will be removed. It can't be undone.</p>
+        <div class="sf-dlg-body">
+            @if (_impact is not null)
+            {
+                <div class="pj-impact">
+                    <div><b>Conversations</b><span>@(_impact.Conversations == 0 ? "None." : $"{_impact.Conversations} move to “No project”" + (_impact.ConversationsOfOthers > 0 ? $" ({_impact.ConversationsOfOthers} belong to teammates, who keep them)." : "."))</span></div>
+                    <div><b>Artifacts</b><span>@(_artifactCounts.Artifacts == 0 ? "None." : $"{_artifactCounts.Artifacts} file{(_artifactCounts.Artifacts == 1 ? " is" : "s are")} deleted" + (_artifactCounts.Documents > 0 ? $", including {_artifactCounts.Documents} generated document{(_artifactCounts.Documents == 1 ? "" : "s")}." : "."))</span></div>
+                    <div><b>Memory</b><span>@(_impact.MemoryEntries == 0 ? "None." : $"{_impact.MemoryEntries} note{(_impact.MemoryEntries == 1 ? " is" : "s are")} deleted.")</span></div>
+                    <div><b>Folders</b><span>@(_impact.Folders == 0 ? "None." : $"{_impact.Folders} folder{(_impact.Folders == 1 ? " is" : "s are")} deleted (conversations in them are kept).")</span></div>
+                    <div><b>Members and settings</b><span>The member list (@_impact.Members) and settings are deleted.</span></div>
+                </div>
+            }
+            <div class="sf-warn">
+                <SovrantIcon Name="@IconNames.Warning" Size="15" />
+                <div><b>Everyone who can open this project loses it.</b> Consider Archive instead: it hides the project and removes nothing.</div>
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(_dialogError))
+        {
+            <div class="sf-error" role="alert">@_dialogError</div>
+        }
+        <div class="sf-dialog-ft">
+            <span class="sf-sp"></span>
+            <button class="btn-sm" @onclick="() => _confirmDelete = false">Cancel</button>
+            <button class="btn-sm btn-danger" disabled="@(_busy || _impact is null)" @onclick="DeleteAsync">Delete project</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string ProjectId { get; set; } = string.Empty;
+
+    [Inject] private IProjectService Projects { get; set; } = default!;
+    [Inject] private IWorkspaceService Workspaces { get; set; } = default!;
+    [Inject] private IUserService Users { get; set; } = default!;
+    [Inject] private ISessionStore Sessions { get; set; } = default!;
+    [Inject] private IArtifactStore Artifacts { get; set; } = default!;
+    [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
+    [Inject] private WebSessionService Session { get; set; } = default!;
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+
+    private enum ProjectTab { Conversations, Artifacts, Documents, Memory, Settings }
+
+    private sealed record MemberRow(string UserId, string Email, ProjectRole Role, DateTimeOffset JoinedAt);
+    private sealed record WsMember(string UserId, string Email, bool IsAdmin);
+    private sealed record ConvRow(SessionListItem Item, bool Mine, string Who, string? Where);
+
+    private Project? _project;
+    private bool _loading = true;
+    private ProjectTab Tab { get => _tab; set { _tab = value; _menuOpen = false; _status = string.Empty; } }
+    private ProjectTab _tab = ProjectTab.Conversations;
+    private bool _menuOpen;
+    private bool _pinned;
+    private bool _busy;
+    private string _status = string.Empty;
+    private string? _dialogError;
+    private string _loadedFor = string.Empty;
+
+    private List<MemberRow> _members = [];
+    private List<WsMember> _wsMembers = [];
+    private List<ConvRow> _convs = [];
+    private IReadOnlyList<(ArtifactScope Scope, ArtifactEntry Entry)> _files = [];
+    private IReadOnlyList<WorkspaceMemoryEntry> _memory = [];
+    private string _convSearch = string.Empty;
+    private bool _onlyMine;
+
+    // settings form
+    private string _editName = string.Empty;
+    private string _editDescription = string.Empty;
+    private string _addUserId = string.Empty;
+    private string _addRole = nameof(ProjectRole.Contributor);
+    private string _leadPick = string.Empty;
+
+    // dialogs
+    private bool _confirmPrivate;
+    private bool _confirmDelete;
+    private readonly HashSet<string> _keep = new(StringComparer.Ordinal);
+    private ProjectDeleteImpact? _impact;
+    private ProjectArtifactCounts _artifactCounts = new(0, 0);
+
+    private string Me => Session.UserId ?? string.Empty;
+    private bool IsLead => ProjectAccessRules.IsLead(_members.Select(m => new ProjectMember { ProjectId = ProjectId, UserId = m.UserId, Role = m.Role }).ToList(), Me);
+    private bool _isWsManager;
+    private bool CanManage => _isWsManager || IsLead;
+    private string? LeadEmail => _members.FirstOrDefault(m => m.Role == ProjectRole.Lead)?.Email;
+
+    private IReadOnlyList<string> LosingAccess => ProjectAccessRules.UsersWhoLoseAccess(
+        _wsMembers.Select(m => m.UserId).ToList(),
+        _members.Select(m => new ProjectMember { ProjectId = ProjectId, UserId = m.UserId, Role = m.Role }).ToList(),
+        _keep, _wsMembers.Where(m => m.IsAdmin).Select(m => m.UserId).ToList());
+
+    private IEnumerable<(ProjectTab Tab, string Label, int? Count)> Tabs =>
+    [
+        (ProjectTab.Conversations, "Conversations", _convs.Count),
+        (ProjectTab.Artifacts, "Artifacts", _files.Count),
+        (ProjectTab.Documents, "Documents", _files.Count(f => ProjectArtifacts.IsDocument(f.Entry.RelativePath))),
+        (ProjectTab.Memory, "Memory", _memory.Count),
+        (ProjectTab.Settings, "Settings", null),
+    ];
+
+    private string HeaderSubtitle
+    {
+        get
+        {
+            var yours = _convs.Count(c => c.Mine);
+            var lead = LeadEmail is null ? "No Lead yet" : $"Lead {Short(LeadEmail)}";
+            var last = _convs.Count == 0 ? "no activity yet" : $"last activity {Ago(_convs.Max(c => c.Item.UpdatedAt))}";
+            return $"{lead} · {_convs.Count} conversation{(_convs.Count == 1 ? "" : "s")} ({yours} yours) · {last}";
+        }
+    }
+
+    protected override void OnInitialized() => ActiveContext.OnDataChanged += OnDataChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == ProjectId) return;
+        _loadedFor = ProjectId;
+        _tab = ProjectTab.Conversations;
+        await Sovrant.Web.Program.RuntimeReady.Task;
+        await LoadAsync();
+    }
+
+    private void OnDataChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var project = await Projects.GetAsync(ProjectId);
+            if (project is null || (!Session.IsAdmin && !await Projects.HasAccessAsync(ProjectId, Me)))
+            {
+                _project = null;
+                return;
+            }
+            _project = project;
+            _editName = project.Name;
+            _editDescription = project.Description ?? string.Empty;
+
+            var role = await Workspaces.GetMemberRoleAsync(project.WorkspaceId, Me);
+            _isWsManager = Session.IsAdmin || role is WorkspaceRole.Owner or WorkspaceRole.Admin;
+
+            _members = await LoadMembersAsync(project);
+            _wsMembers = await LoadWorkspaceMembersAsync(project);
+            await LoadConversationsAsync(project);
+            _files = await ProjectArtifacts.ListAsync(Artifacts, project, Workspaces);
+            _memory = (await Projects.GetMemoryAsync(ProjectId)).Where(m => m.ProjectId == ProjectId).ToList();
+            _pinned = (await SessionSidebarService.From(Services).LoadPinnedAsync(Me)).Contains(ProjectId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _status = $"Couldn't load the project: {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task<string> EmailAsync(string userId)
+    {
+        try { return (await Users.GetAsync(userId))?.Email ?? userId; } catch { return userId; }
+    }
+
+    private async Task<List<MemberRow>> LoadMembersAsync(Project project)
+    {
+        var rows = new List<MemberRow>();
+        foreach (var m in await Projects.ListMembersAsync(project.ProjectId))
+            rows.Add(new MemberRow(m.UserId, await EmailAsync(m.UserId), m.Role, m.JoinedAt));
+        return rows.OrderBy(r => r.Role).ThenBy(r => r.Email, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private async Task<List<WsMember>> LoadWorkspaceMembersAsync(Project project)
+    {
+        var rows = new List<WsMember>();
+        foreach (var m in await Workspaces.ListMembersAsync(project.WorkspaceId))
+            rows.Add(new WsMember(m.UserId, await EmailAsync(m.UserId), m.Role is WorkspaceRole.Owner or WorkspaceRole.Admin));
+        return rows.OrderBy(r => r.Email, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Yours, plus teammates' conversations that are Shared (not Private). Folder names are personal, so only yours show one.</summary>
+    private async Task LoadConversationsAsync(Project project)
+    {
+        var all = await Sessions.ListWithTitlesAsync(ownerUserId: null);
+        var folders = (await SessionSidebarService.From(Services).LoadAsync(Me)).Folders;
+        var rows = new List<ConvRow>();
+        foreach (var s in all.Where(s => s.ProjectId == project.ProjectId && !SessionLabels.IsSystemSession(s.SessionId)))
+        {
+            var mine = string.Equals(s.OwnerUserId, Me, StringComparison.Ordinal);
+            if (!mine && s.IsPrivate) continue;
+            var where = mine && s.FolderId is not null ? SessionFolderTree.PathOf(folders, s.FolderId) : null;
+            rows.Add(new ConvRow(s, mine, mine ? "You" : Short(s.OwnerUserId ?? "teammate"), string.IsNullOrEmpty(where) ? null : where));
+        }
+        _convs = rows.OrderByDescending(r => r.Item.UpdatedAt).ToList();
+    }
+
+    // ── tabs ────────────────────────────────────────────────────────────────
+
+    private RenderFragment ConversationsTab() => __builder =>
+    {
+        var shown = _convs
+            .Where(c => !_onlyMine || c.Mine)
+            .Where(c => string.IsNullOrWhiteSpace(_convSearch) || SessionFolderTree.DisplayTitle(c.Item).Contains(_convSearch, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        <div class="pj-toolbar">
+            <input type="text" class="pj-search" placeholder="Search conversations…" @bind="_convSearch" @bind:event="oninput" />
+            <div class="pj-chips">
+                <button class="pj-chip @(!_onlyMine ? "on" : "")" @onclick="() => _onlyMine = false">All</button>
+                <button class="pj-chip @(_onlyMine ? "on" : "")" @onclick="() => _onlyMine = true">Mine</button>
+            </div>
+        </div>
+        @if (shown.Count == 0)
+        {
+            <div class="pj-empty">@(_convs.Count == 0 ? "No conversations in this project yet. Start one with “New conversation”, or move an existing one here." : "No conversations match.")</div>
+        }
+        else
+        {
+            <table class="pj-table">
+                <thead><tr><th>Title</th><th>Started by</th><th>Folder</th><th>Updated</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var c in shown)
+                    {
+                        <tr>
+                            <td class="pj-main">
+                                @SessionFolderTree.DisplayTitle(c.Item)
+                                @if (c.Item.Labels is { Count: > 0 })
+                                {
+                                    <span class="pj-sub2">@SessionLabels.Line(c.Item.Labels)</span>
+                                }
+                            </td>
+                            <td>@c.Who <span class="pj-pill @(c.Item.IsPrivate ? "priv" : "ok")">@(c.Item.IsPrivate ? "Private" : "Shared")</span></td>
+                            <td class="pj-muted">@(c.Where ?? "—")</td>
+                            <td class="pj-muted">@Ago(c.Item.UpdatedAt)</td>
+                            <td class="pj-right">
+                                @if (c.Mine)
+                                {
+                                    <button class="btn-outline btn-sm" @onclick="() => OpenConversation(c.Item)">Open</button>
+                                }
+                                else
+                                {
+                                    <span class="pj-muted" title="Teammates' shared conversations are listed here; only their author can open them.">Shared by @c.Who</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    };
+
+    private RenderFragment FilesTab(IReadOnlyList<(ArtifactScope Scope, ArtifactEntry Entry)> files, string emptyText) => __builder =>
+    {
+        @if (files.Count == 0)
+        {
+            <div class="pj-empty">@emptyText</div>
+        }
+        else
+        {
+            <table class="pj-table">
+                <thead><tr><th>File</th><th>Run</th><th>Size</th><th>Updated</th></tr></thead>
+                <tbody>
+                    @foreach (var (_, e) in files)
+                    {
+                        <tr>
+                            <td class="pj-main mono">@e.RelativePath</td>
+                            <td class="pj-muted">@(e.RunId ?? "—")</td>
+                            <td class="pj-muted">@FormatSize(e.SizeBytes)</td>
+                            <td class="pj-muted">@Ago(e.LastModified)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    };
+
+    private RenderFragment MemoryTab() => __builder =>
+    {
+        @if (_memory.Count == 0)
+        {
+            <div class="pj-empty">No project memory yet.</div>
+        }
+        else
+        {
+            <table class="pj-table">
+                <thead><tr><th>Note</th><th>Layer</th><th>Updated</th></tr></thead>
+                <tbody>
+                    @foreach (var m in _memory)
+                    {
+                        <tr>
+                            <td class="pj-main">@m.Content</td>
+                            <td class="pj-muted">@m.Layer</td>
+                            <td class="pj-muted">@Ago(m.UpdatedAt)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    };
+
+    private RenderFragment SettingsTab() => __builder =>
+    {
+        var priv = _project!.Visibility == ProjectVisibility.Private;
+        var noLead = _members.All(m => m.Role != ProjectRole.Lead);
+        <div class="pj-settings">
+            @if (!CanManage)
+            {
+                <div class="login-info">You're viewing this as a member. Only the project's Lead or a workspace admin can change its settings.</div>
+            }
+
+            <div class="card">
+                <h4>General</h4>
+                <div class="form-field"><label>Name</label><input type="text" maxlength="80" disabled="@(!CanManage)" @bind="_editName" /></div>
+                <div class="form-field"><label>Description</label><input type="text" maxlength="300" disabled="@(!CanManage)" @bind="_editDescription" /></div>
+                <div><button class="btn-primary btn-sm" disabled="@(!CanManage || _busy || string.IsNullOrWhiteSpace(_editName))" @onclick="SaveGeneralAsync">Save</button></div>
+            </div>
+
+            <div class="card">
+                <h4>Who can open this project</h4>
+                <div class="pj-vis-row">
+                    <div>
+                        <div class="pj-vis-text">@(priv ? "Only its members and workspace admins." : $"Everyone in {WorkspaceLabel}.") Conversations keep their own Private flag either way.</div>
+                        <div class="pj-vis-note">
+                            @if (noLead)
+                            {
+                                @(_isWsManager ? "This project has no Lead yet. Appoint one below before changing who can open it." : "This project has no Lead yet. A workspace admin needs to appoint one first.")
+                            }
+                            else if (IsLead)
+                            {
+                                @(priv ? "Switching back to Team is always allowed." : "Switching to Private asks who keeps access first.")
+                            }
+                            else
+                            {
+                                @($"Only the project's Lead ({Short(LeadEmail ?? "the Lead")}) can change this. Workspace admins can appoint a Lead.")
+                            }
+                        </div>
+                    </div>
+                    <div class="pj-seg @(IsLead ? "" : "dis")" role="group" aria-label="Who can open this project">
+                        <button class="@(!priv ? "on" : "")" disabled="@(!IsLead || _busy)" @onclick="SwitchToTeamAsync"><SovrantIcon Name="@IconNames.Team" Size="13" StrokeWidth="2" /> Team</button>
+                        <button class="@(priv ? "on" : "")" disabled="@(!IsLead || _busy)" @onclick="OpenPrivateDialog"><SovrantIcon Name="@IconNames.Private" Size="13" StrokeWidth="2" /> Private</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h4>Members</h4>
+                <table class="pj-table pj-table-flat">
+                    <thead><tr><th>Person</th><th>Role</th><th>Added</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var m in _members)
+                        {
+                            <tr>
+                                <td class="pj-main">@m.Email @(m.UserId == Me ? "(you)" : "")</td>
+                                <td>@(m.Role == ProjectRole.Lead ? "Lead" : m.Role.ToString())</td>
+                                <td class="pj-muted">@m.JoinedAt.LocalDateTime.ToString("d")</td>
+                                <td class="pj-right">
+                                    @if (CanManage)
+                                    {
+                                        @if (m.Role != ProjectRole.Lead)
+                                        {
+                                            <button class="btn-sm" @onclick="() => MakeLeadAsync(m.UserId)">Make Lead</button>
+                                        }
+                                        <button class="btn-sm btn-danger" @onclick="() => RemoveMemberAsync(m)">Remove</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @if (_members.Count == 0)
+                        {
+                            <tr><td colspan="4" class="pj-muted">No explicit members.@(priv ? "" : " On a Team project everyone in the workspace can open it; members here just carry a role.")</td></tr>
+                        }
+                    </tbody>
+                </table>
+                @if (CanManage)
+                {
+                    <div class="pj-add">
+                        <select @bind="_addUserId">
+                            <option value="">Add a person…</option>
+                            @foreach (var w in _wsMembers.Where(w => _members.All(m => m.UserId != w.UserId)))
+                            {
+                                <option value="@w.UserId">@w.Email</option>
+                            }
+                        </select>
+                        <select @bind="_addRole">
+                            <option value="@nameof(ProjectRole.Contributor)">Contributor</option>
+                            <option value="@nameof(ProjectRole.Viewer)">Viewer</option>
+                            <option value="@nameof(ProjectRole.Lead)">Lead</option>
+                        </select>
+                        <button class="btn-primary btn-sm" disabled="@(string.IsNullOrEmpty(_addUserId) || _busy)" @onclick="AddMemberAsync">Add member</button>
+                    </div>
+                }
+                @if (_isWsManager && noLead)
+                {
+                    <div class="pj-add">
+                        <select @bind="_leadPick">
+                            <option value="">Appoint a Lead…</option>
+                            @foreach (var w in _wsMembers)
+                            {
+                                <option value="@w.UserId">@w.Email</option>
+                            }
+                        </select>
+                        <button class="btn-primary btn-sm" disabled="@(string.IsNullOrEmpty(_leadPick) || _busy)" @onclick="AppointLeadAsync">Appoint Lead</button>
+                    </div>
+                }
+                <div class="pj-note">@(priv ? "Only these people and workspace admins can open the project." : "Workspace admins can always open and manage every project.")</div>
+            </div>
+
+            <div class="card">
+                <h4>Archive and delete</h4>
+                <div class="pj-vis-row">
+                    <div><div class="pj-vis-text"><b>@(_project.ArchivedAt is null ? "Archive project" : "Restore project")</b></div>
+                        <div class="pj-vis-note">@(_project.ArchivedAt is null ? "Hides it from the sidebar. Nothing is removed; restore it any time." : "Brings it back to the sidebar.")</div></div>
+                    <button class="btn-sm" disabled="@(!CanManage)" @onclick="ToggleArchiveAsync">@(_project.ArchivedAt is null ? "Archive" : "Restore")</button>
+                </div>
+                <div class="pj-vis-row">
+                    <div><div class="pj-vis-text"><b>Delete project</b></div>
+                        <div class="pj-vis-note">Shows exactly what will be removed before anything is deleted.</div></div>
+                    <button class="btn-sm btn-danger" disabled="@(!CanManage)" @onclick="OpenDeleteAsync"><SovrantIcon Name="@IconNames.Delete" Size="13" /> Delete…</button>
+                </div>
+            </div>
+        </div>
+    };
+
+    private string WorkspaceLabel => string.IsNullOrEmpty(ActiveContext.WorkspaceName) ? "the workspace" : ActiveContext.WorkspaceName;
+
+    // ── actions ─────────────────────────────────────────────────────────────
+
+    private void NewConversation()
+    {
+        ActiveContext.SetScope(SidebarScope.Of(ProjectId), _project?.Name);
+        ActiveContext.StartNewSession();
+        Nav.NavigateTo("/");
+    }
+
+    private void OpenConversation(SessionListItem item)
+    {
+        ActiveContext.SetScope(SidebarScope.Of(ProjectId), _project?.Name);
+        ActiveContext.ResumeSession(item.SessionId);
+        Nav.NavigateTo("/");
+    }
+
+    private async Task TogglePinAsync()
+    {
+        _menuOpen = false;
+        await SessionSidebarService.From(Services).SetPinnedAsync(Me, ProjectId, !_pinned);
+        _pinned = !_pinned;
+        ActiveContext.NotifyDataChanged();
+    }
+
+    private async Task Guard(Func<Task> action)
+    {
+        _busy = true;
+        _status = string.Empty;
+        try { await action(); }
+        catch (ProjectException ex) { _status = ex.Message; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _status = $"That didn't work: {ex.Message}"; }
+        finally { _busy = false; }
+    }
+
+    private Task SaveGeneralAsync() => Guard(async () =>
+    {
+        var updated = await Projects.UpdateAsync(ProjectId, name: _editName.Trim(), description: _editDescription.Trim());
+        if (updated is not null) _project = updated;
+        _status = "Saved.";
+        ActiveContext.NotifyDataChanged();
+    });
+
+    private Task SwitchToTeamAsync() => Guard(async () =>
+    {
+        if (_project!.Visibility == ProjectVisibility.Team) return;
+        _project = await Projects.SetVisibilityAsync(ProjectId, Me, ProjectVisibility.Team);
+        _status = "This project is now open to everyone in the workspace.";
+        ActiveContext.NotifyDataChanged();
+    });
+
+    private void OpenPrivateDialog()
+    {
+        if (_project!.Visibility == ProjectVisibility.Private) return;
+        // Start from who is on the project now: nobody is added silently, so everyone else starts unticked.
+        _keep.Clear();
+        foreach (var m in _members) _keep.Add(m.UserId);
+        _dialogError = null;
+        _confirmPrivate = true;
+    }
+
+    private void ToggleKeep(string userId, bool keep)
+    {
+        if (keep) _keep.Add(userId); else _keep.Remove(userId);
+    }
+
+    private async Task MakePrivateAsync()
+    {
+        _dialogError = null;
+        await Guard(async () =>
+        {
+            try
+            {
+                _project = await Projects.SetVisibilityAsync(ProjectId, Me, ProjectVisibility.Private, _keep.ToList());
+                _members = await LoadMembersAsync(_project);
+                _confirmPrivate = false;
+                _status = "This project is now Private.";
+                ActiveContext.NotifyDataChanged();
+            }
+            catch (ProjectException ex)
+            {
+                _dialogError = ex.Message;
+            }
+        });
+    }
+
+    private Task AddMemberAsync() => Guard(async () =>
+    {
+        var role = Enum.Parse<ProjectRole>(_addRole);
+        var ok = role == ProjectRole.Lead
+            ? await Projects.AppointLeadAsync(ProjectId, _addUserId)
+            : await Projects.AddMemberAsync(ProjectId, _addUserId, role);
+        _status = ok ? "Member added." : "Couldn't add that person. They must be in the workspace.";
+        _addUserId = string.Empty;
+        _members = await LoadMembersAsync(_project!);
+    });
+
+    private Task MakeLeadAsync(string userId) => Guard(async () =>
+    {
+        await Projects.AppointLeadAsync(ProjectId, userId);
+        _members = await LoadMembersAsync(_project!);
+        _status = "Lead appointed.";
+    });
+
+    private Task AppointLeadAsync() => Guard(async () =>
+    {
+        _status = await Projects.AppointLeadAsync(ProjectId, _leadPick) ? "Lead appointed." : "That person isn't in the workspace.";
+        _leadPick = string.Empty;
+        _members = await LoadMembersAsync(_project!);
+    });
+
+    private Task RemoveMemberAsync(MemberRow m) => Guard(async () =>
+    {
+        await Projects.RemoveMemberAsync(ProjectId, m.UserId);
+        _members = await LoadMembersAsync(_project!);
+        _status = $"Removed {m.Email}.";
+    });
+
+    private Task ToggleArchiveAsync() => Guard(async () =>
+    {
+        _menuOpen = false;
+        if (_project!.ArchivedAt is null) await Projects.ArchiveAsync(ProjectId);
+        else await Projects.UnarchiveAsync(ProjectId);
+        _project = await Projects.GetAsync(ProjectId);
+        if (_project?.ArchivedAt is not null && ActiveContext.ProjectId == ProjectId)
+            ActiveContext.SetScope(SidebarScope.All);
+        ActiveContext.NotifyDataChanged();
+    });
+
+    private async Task OpenDeleteAsync()
+    {
+        _menuOpen = false;
+        _dialogError = null;
+        _impact = null;
+        _confirmDelete = true;
+        StateHasChanged();
+        try
+        {
+            _impact = await Projects.GetDeleteImpactAsync(ProjectId, Me);
+            _artifactCounts = await ProjectArtifacts.CountAsync(Artifacts, _project!, Workspaces);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _dialogError = $"Couldn't work out what would be removed: {ex.Message}";
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        var project = _project!;
+        _dialogError = null;
+        _busy = true;
+        try
+        {
+            // The database part is one transaction (conversations move, folders go); the files follow it.
+            if (!await Projects.DeleteAsync(ProjectId))
+            {
+                _dialogError = "That project no longer exists.";
+                return;
+            }
+            await ProjectArtifacts.DeleteAsync(Artifacts, project, Workspaces);
+            _confirmDelete = false;
+            if (ActiveContext.ProjectId == ProjectId)
+                ActiveContext.SetScope(SidebarScope.All);
+            ActiveContext.NotifyDataChanged();
+            Nav.NavigateTo("/projects");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _dialogError = $"Couldn't delete the project: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // ── helpers ─────────────────────────────────────────────────────────────
+
+    private static string Short(string email)
+    {
+        var at = email.IndexOf('@', StringComparison.Ordinal);
+        return at > 0 ? email[..at] : email;
+    }
+
+    private static string Ago(DateTimeOffset t)
+    {
+        var d = DateTimeOffset.UtcNow - t.ToUniversalTime();
+        return d.TotalMinutes < 1 ? "just now"
+            : d.TotalMinutes < 60 ? $"{(int)d.TotalMinutes} min ago"
+            : d.TotalHours < 24 ? $"{(int)d.TotalHours} h ago"
+            : d.TotalDays < 2 ? "yesterday"
+            : d.TotalDays < 30 ? $"{(int)d.TotalDays} d ago"
+            : t.LocalDateTime.ToString("d", System.Globalization.CultureInfo.CurrentCulture);
+    }
+
+    private static string FormatSize(long bytes) =>
+        bytes < 1024 ? $"{bytes} B" : bytes < 1024 * 1024 ? $"{bytes / 1024.0:0.#} KB" : $"{bytes / 1024.0 / 1024.0:0.#} MB";
+
+    public void Dispose() => ActiveContext.OnDataChanged -= OnDataChanged;
+}

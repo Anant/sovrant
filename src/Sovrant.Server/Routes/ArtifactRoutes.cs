@@ -39,6 +39,8 @@ internal static class ArtifactRoutes
             var scope = await ScopeFromQueryAsync(ctx, wsSvc, projSvc, ct);
             var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, scope.WorkspaceId, wsSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
+            deny = await RequireProjectAccessAsync(ctx, scope.ProjectId, projSvc, ct).ConfigureAwait(false);
+            if (deny is not null) return deny;
 
             var entries = new List<object>();
             await foreach (var entry in store.ListAsync(scope, ctx.RequestAborted))
@@ -72,6 +74,8 @@ internal static class ArtifactRoutes
 
             var scope = await ScopeFromQueryAsync(ctx, wsSvc, projSvc, ct, runId);
             var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, scope.WorkspaceId, wsSvc, ct).ConfigureAwait(false);
+            if (deny is not null) return deny;
+            deny = await RequireProjectAccessAsync(ctx, scope.ProjectId, projSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
 
             ArtifactHandle handle;
@@ -113,6 +117,8 @@ internal static class ArtifactRoutes
         {
             var scope = await ScopeFromQueryAsync(ctx, wsSvc, projSvc, ct, runId);
             var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, scope.WorkspaceId, wsSvc, ct).ConfigureAwait(false);
+            if (deny is not null) return deny;
+            deny = await RequireProjectAccessAsync(ctx, scope.ProjectId, projSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
 
             ArtifactHandle handle;
@@ -170,6 +176,8 @@ internal static class ArtifactRoutes
             var scope = await ScopeFromQueryAsync(ctx, wsSvc, projSvc, ct, runId);
             var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, scope.WorkspaceId, wsSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
+            deny = await RequireProjectAccessAsync(ctx, scope.ProjectId, projSvc, ct).ConfigureAwait(false);
+            if (deny is not null) return deny;
 
             try
             {
@@ -184,6 +192,23 @@ internal static class ArtifactRoutes
     }
 
     // Workspace access guard lives in Sovrant.Server.Auth.WorkspaceAuthGuards.
+
+    /// <summary>
+    /// Phase 149 — a Private project's artifacts are for the people who can open the project, not every workspace member.
+    /// Unknown or default project ids fall through (they have no visibility setting); server admins always pass.
+    /// </summary>
+    private static async Task<IResult?> RequireProjectAccessAsync(
+        HttpContext ctx, string projectId, IProjectService projSvc, CancellationToken ct)
+    {
+        if (ctx.IsAdmin() || string.IsNullOrEmpty(projectId) || projectId == ArtifactScope.DefaultProjectId)
+            return null;
+        var project = await projSvc.GetAsync(projectId, ct).ConfigureAwait(false);
+        if (project is null || project.Visibility == ProjectVisibility.Team)
+            return null;
+        return await projSvc.HasAccessAsync(projectId, ctx.GetUserId() ?? string.Empty, ct).ConfigureAwait(false)
+            ? null
+            : Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
+    }
 
     /// <summary>
     /// Rejects paths containing traversal sequences or null bytes.

@@ -143,7 +143,8 @@ public sealed class RemoteSessionStore : ISessionStore
                             x.TryGetProperty("is_active", out var act) && act.ValueKind == JsonValueKind.True))
                         .ToList()
                     : [];
-                summaries.Add(new SessionListItem(id, title, updated, IsPrivate: isPrivate, FolderId: folderId, AgentName: agent, Labels: labels));
+                var projectId = item.TryGetProperty("project_id", out var pj) && pj.ValueKind == JsonValueKind.String ? pj.GetString() : null;
+                summaries.Add(new SessionListItem(id, title, updated, IsPrivate: isPrivate, FolderId: folderId, AgentName: agent, Labels: labels, ProjectId: projectId));
             }
         }
         return summaries;

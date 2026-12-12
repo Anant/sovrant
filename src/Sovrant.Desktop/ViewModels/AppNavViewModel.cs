@@ -54,7 +54,7 @@ public partial class AppNavViewModel : ViewModelBase
         _main = main;
         _main.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(MainViewModel.SelectedGroup) or nameof(MainViewModel.IsAdmin))
+            if (e.PropertyName is nameof(MainViewModel.SelectedGroup) or nameof(MainViewModel.IsAdmin) or nameof(MainViewModel.NavMode))
                 Rebuild();
         };
         _main.Sidebar.PropertyChanged += (_, e) =>
@@ -70,6 +70,15 @@ public partial class AppNavViewModel : ViewModelBase
 
     /// <summary>Expanded rail: group headers, Admin's section labels, and the open group's pages, flattened.</summary>
     public ObservableCollection<AppNavRowViewModel> Rows { get; } = [];
+
+    /// <summary>Phase 149 - Agents mode's "Agent sessions", grouped by status.</summary>
+    public AgentSessionsViewModel AgentSessions { get; } = new();
+
+    /// <summary>Phase 149 - Agents mode's list: Library, Orchestration, Workflows.</summary>
+    public ObservableCollection<AppNavRowViewModel> AgentRows { get; } = [];
+
+    /// <summary>Rebuilds the rows (the Chat | Agents toggle changed).</summary>
+    public void Refresh() => Rebuild();
 
     /// <summary>Collapsed rail: one entry per group, each with its flyout items.</summary>
     public ObservableCollection<AppNavRowViewModel> Groups { get; } = [];
@@ -94,11 +103,16 @@ public partial class AppNavViewModel : ViewModelBase
         var visible = s_groups.Where(g => !g.AdminOnly || _main.IsAdmin).ToList();
 
         Rows.Clear();
-        foreach (var g in visible)
+        // Phase 149: Home, then "New chat" / "New agent" (by the Chat | Agents toggle), Knowledge, Admin. Chat, Agents and
+        // Projects are not nav groups in the expanded rail: the toggle and the sidebar tree replace them.
+        foreach (var g in visible.Where(g => g.Key is not ("chat" or "agents" or "workspace")))
         {
             var isOpen = g.IsCollapsible && g.Key == open;
             Rows.Add(AppNavRowViewModel.ForGroup(g.Key, g.Label, g.IconName, g.IsCollapsible, isOpen,
                 isActive: g.Key == current && !isOpen));
+            if (g.Key == "dashboard")
+                Rows.Add(AppNavRowViewModel.ForGroup("new", _main.IsAgentsMode ? "New agent" : "New chat", IconNames.Compose, false, false,
+                    isActive: false, shortcut: "Ctrl N"));
             if (!isOpen)
                 continue;
             foreach (var item in g.Items)
@@ -108,6 +122,14 @@ public partial class AppNavViewModel : ViewModelBase
                 Rows.Add(AppNavRowViewModel.ForItem(g.Key, item.Label, item.Page, isActive: item.Page == page));
             }
         }
+
+        // Agents mode lists the agent pages where Chat mode lists conversations.
+        if (_main.IsAgentsMode)
+            _ = AgentSessions.RefreshAsync();
+        AgentRows.Clear();
+        var agents = s_groups.First(g => g.Key == "agents");
+        foreach (var item in agents.Items)
+            AgentRows.Add(AppNavRowViewModel.ForItem("agents", item.Label, item.Page, isActive: item.Page == page));
 
         Groups.Clear();
         foreach (var g in visible)
@@ -135,6 +157,10 @@ public partial class AppNavViewModel : ViewModelBase
             case AppNavRowKind.Group when row.IsCollapsible:
                 _openOverride = OpenKey == row.GroupKey ? string.Empty : row.GroupKey;
                 Rebuild();
+                break;
+            case AppNavRowKind.Group when row.GroupKey == "new":
+                // New chat starts a fresh conversation in the selected project; New agent opens the agent library.
+                _main.SelectGroupCommand.Execute(_main.IsAgentsMode ? "agents" : "chat");
                 break;
             case AppNavRowKind.Group:
                 _main.SelectGroupCommand.Execute(row.GroupKey);
@@ -166,6 +192,9 @@ public partial class AppNavRowViewModel : ViewModelBase
     public bool IsCollapsible { get; private init; }
     public bool IsOpen { get; private init; }
     public bool IsActive { get; private init; }
+    /// <summary>Keyboard shortcut shown at the row's right edge, if any.</summary>
+    public string? Shortcut { get; private init; }
+    public bool HasShortcut => Shortcut is not null;
 
     public bool IsGroup => Kind == AppNavRowKind.Group;
     public bool IsSection => Kind == AppNavRowKind.Section;
@@ -180,8 +209,8 @@ public partial class AppNavRowViewModel : ViewModelBase
     public ObservableCollection<AppNavRowViewModel> FlyoutItems { get; } = [];
     public bool HasFlyoutItems => IsCollapsible;
 
-    public static AppNavRowViewModel ForGroup(string key, string label, string iconName, bool collapsible, bool open, bool isActive) =>
-        new() { Kind = AppNavRowKind.Group, GroupKey = key, Label = label, IconName = iconName, IsCollapsible = collapsible, IsOpen = open, IsActive = isActive };
+    public static AppNavRowViewModel ForGroup(string key, string label, string iconName, bool collapsible, bool open, bool isActive, string? shortcut = null) =>
+        new() { Kind = AppNavRowKind.Group, GroupKey = key, Label = label, IconName = iconName, IsCollapsible = collapsible, IsOpen = open, IsActive = isActive, Shortcut = shortcut };
 
     public static AppNavRowViewModel ForSection(string label) =>
         new() { Kind = AppNavRowKind.Section, Label = label.ToUpperInvariant() };

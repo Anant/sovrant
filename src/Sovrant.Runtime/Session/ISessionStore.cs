@@ -99,6 +99,13 @@ public interface ISessionStore
     Task<bool?> GetIsPrivateAsync(string sessionId, CancellationToken ct = default);
 
     /// <summary>
+    /// Phase 149 — the project the session lives in, or <c>null</c> for the built-in "No project" bucket (and when the
+    /// session has no row yet).
+    /// </summary>
+    Task<string?> GetProjectIdAsync(string sessionId, CancellationToken ct = default) =>
+        throw new NotSupportedException("Project-scoped conversations aren't available on this storage provider yet.");
+
+    /// <summary>
     /// Phase 106 — records the agent name bound to this session (set on first
     /// message; owner-scoped so a mismatch is a silent no-op).
     /// </summary>

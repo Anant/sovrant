@@ -258,11 +258,11 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
         using var cmd = connection.CreateCommand();
         if (ownerUserId is null)
         {
-            cmd.CommandText = "SELECT session_id, title, updated_at, user_id, workspace_id, is_private, folder_id, agent_name FROM sessions ORDER BY updated_at DESC";
+            cmd.CommandText = "SELECT session_id, title, updated_at, user_id, workspace_id, is_private, folder_id, agent_name, project_id FROM sessions ORDER BY updated_at DESC";
         }
         else
         {
-            cmd.CommandText = "SELECT session_id, title, updated_at, user_id, workspace_id, is_private, folder_id, agent_name FROM sessions WHERE user_id = $uid ORDER BY updated_at DESC";
+            cmd.CommandText = "SELECT session_id, title, updated_at, user_id, workspace_id, is_private, folder_id, agent_name, project_id FROM sessions WHERE user_id = $uid ORDER BY updated_at DESC";
             cmd.Parameters.AddWithValue("$uid", ownerUserId);
         }
 
@@ -278,7 +278,8 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
                 WorkspaceId: await reader.IsDBNullAsync(4, ct).ConfigureAwait(false) ? null : reader.GetString(4),
                 IsPrivate: !await reader.IsDBNullAsync(5, ct).ConfigureAwait(false) && reader.GetInt64(5) != 0,
                 FolderId: await reader.IsDBNullAsync(6, ct).ConfigureAwait(false) ? null : reader.GetString(6),
-                AgentName: await reader.IsDBNullAsync(7, ct).ConfigureAwait(false) ? null : reader.GetString(7)));
+                AgentName: await reader.IsDBNullAsync(7, ct).ConfigureAwait(false) ? null : reader.GetString(7),
+                ProjectId: await reader.IsDBNullAsync(8, ct).ConfigureAwait(false) ? null : reader.GetString(8)));
         }
         return summaries;
     }
@@ -428,6 +429,18 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
         var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
         if (result is null || result is DBNull) return null;
         return Convert.ToInt32(result, CultureInfo.InvariantCulture) != 0;
+    }
+
+    public async Task<string?> GetProjectIdAsync(string sessionId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+
+        using var connection = connectionFactory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT project_id FROM sessions WHERE session_id = $sid";
+        cmd.Parameters.AddWithValue("$sid", sessionId);
+        var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+        return result is null or DBNull ? null : Convert.ToString(result, CultureInfo.InvariantCulture);
     }
 
     public async Task SetAgentNameAsync(

@@ -159,9 +159,10 @@ public sealed class SqliteProjectStoreTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task HasAccess_RestrictedWhenMembersExist()
+    public async Task HasAccess_PrivateProjectIsRestrictedToItsMembers()
     {
-        var proj = await _projectService.CreateAsync(_workspaceId, "Restricted", "restricted-access");
+        // Phase 149: explicit members no longer restrict a project by themselves; only Private does.
+        var proj = await _projectService.CreateAsync(_workspaceId, "Restricted", "restricted-access", null, visibility: ProjectVisibility.Private);
 
         // Add an explicit member.
         await _projectService.AddMemberAsync(proj.ProjectId, _userId, ProjectRole.Lead);

@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:views="using:Sovrant.Desktop.Views"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
              xmlns:conv="using:Sovrant.Desktop.Converters"
@@ -209,6 +210,8 @@
                                              PlaceholderText="Describe the goal or task for this team…"
                                              AcceptsReturn="True" MinHeight="60"
                                              CornerRadius="6" Padding="8,6" />
+                                    <!-- Phase 149: model and integrations for this run live here, beside Run -->
+                                    <views:ContextChipsView HorizontalAlignment="Left" />
                                     <StackPanel Orientation="Horizontal" Spacing="12">
                                         <Button Content="Run Team"
                                                 Command="{Binding RunTeamCommand}"

@@ -1,0 +1,64 @@
+@* Phase 149 — keyboard shortcuts, opened with "?" (when you aren't typing). Lists what exists today; the project shortcuts
+   that start with G work only when you aren't typing. *@
+@if (_open)
+{
+    <div class="palette-backdrop" @onclick="Close"></div>
+    <div class="sf-dialog sf-dialog-wide" role="dialog" aria-label="Keyboard shortcuts" @onkeydown="OnKey">
+        <h3>Keyboard shortcuts</h3>
+        <p class="sf-dialog-sub">None of these uses AltGr or a browser-reserved chord.</p>
+        <div class="sf-dlg-body">
+            <table class="ks-table">
+                <tr class="ks-grp"><td colspan="2">Projects and navigation</td></tr>
+                @foreach (var (what, keys) in Navigation)
+                {
+                    <tr><td>@what</td><td>@foreach (var k in keys) { <kbd class="ks-kbd">@k</kbd> }</td></tr>
+                }
+                <tr class="ks-grp"><td colspan="2">Everywhere</td></tr>
+                @foreach (var (what, keys) in General)
+                {
+                    <tr><td>@what</td><td>@foreach (var k in keys) { <kbd class="ks-kbd">@k</kbd> }</td></tr>
+                }
+            </table>
+        </div>
+        <div class="sf-dialog-ft">
+            <span class="sf-sp"></span>
+            <button class="btn-sm btn-primary" @onclick="Close">Close</button>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _open;
+
+    private static readonly (string, string[])[] Navigation =
+    [
+        ("Switch project (opens the palette)", ["G", "then", "P"]),
+        ("Move this conversation", ["G", "then", "M"]),
+        ("Chat ↔ Agents sidebar", ["G", "then", "A"]),
+        ("Go to Home", ["G", "then", "H"]),
+        ("Focus search", ["/"]),
+        ("New conversation in the current project", ["Ctrl", "N"]),
+    ];
+
+    private static readonly (string, string[])[] General =
+    [
+        ("Command palette (projects and commands)", ["Ctrl", "K"]),
+        ("Clear chat", ["Ctrl", "L"]),
+        ("Copy last code block", ["Ctrl", "Shift", "C"]),
+        ("Stop generating", ["Esc"]),
+        ("Show this sheet", ["?"]),
+    ];
+
+    public void Toggle()
+    {
+        _open = !_open;
+        StateHasChanged();
+    }
+
+    private void Close() => _open = false;
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") Close();
+    }
+}

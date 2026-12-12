@@ -3,6 +3,7 @@ using Sovrant.Runtime.Artifacts;
 using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Permissions;
+using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Tools;
 using Sovrant.Tools.Extended;
@@ -53,6 +54,7 @@ public static class SovrantClientServiceExtensions
         services.AddSingleton<IRuntimeSessionPool, RemoteRuntimeSessionPool>();
         services.AddSingleton<ISessionStore, RemoteSessionStore>();
         services.AddSingleton<ISessionFolderStore, RemoteSessionFolderStore>();
+        services.AddSingleton<IProjectConversationMover, RemoteProjectConversationMover>();
         services.AddSingleton<ISessionLinkResolver, RemoteSessionLinkResolver>();
         services.AddSingleton<IToolRegistry, RemoteToolRegistry>();
         services.AddSingleton<IArtifactStore, RemoteArtifactStore>();

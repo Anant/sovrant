@@ -21,6 +21,17 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private string _selectedGroup = "dashboard";
 
+    /// <summary>Phase 149 - the sidebar's Chat | Agents toggle: "chat" lists conversations, "agents" lists the agent pages.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsChatMode), nameof(IsAgentsMode))]
+    private string _navMode = "chat";
+
+    public bool IsChatMode => NavMode == "chat";
+    public bool IsAgentsMode => NavMode == "agents";
+
+    [RelayCommand]
+    private void SetNavMode(string mode) => NavMode = mode == "agents" ? "agents" : "chat";
+
     public bool IsChatGroup => SelectedGroup == "chat";
     public bool IsKnowledgeGroup => SelectedGroup == "knowledge";
     public bool IsAgentsGroup => SelectedGroup == "agents";
@@ -42,6 +53,10 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsGovernanceGroup));
         OnPropertyChanged(nameof(IsAdminGroup));
         OnPropertyChanged(nameof(IsSettingsGroup));
+
+        // Phase 149 - landing in Chat or Agents puts the toggle on that side.
+        if (value == "chat") NavMode = "chat";
+        else if (value == "agents") NavMode = "agents";
 
         // Phase 133 — pick up folder/conversation changes made on Web (same database).
         if (value == "chat")
@@ -92,6 +107,8 @@ public partial class MainViewModel : ViewModelBase
         dashboard.RowSelected += OnDashboardRowSelected;
 
         sidebar.NavigationRequested += OnNavigationRequested;
+        commandPalette.TargetProvider = sidebar.PaletteTargets;
+        commandPalette.TargetChosen += OnPaletteTargetChosen;
         sidebar.SessionResumeRequested += OnSessionResumeRequested;
         commandPalette.CommandExecuted += OnCommandExecuted;
 
@@ -320,6 +337,7 @@ public partial class MainViewModel : ViewModelBase
             "Governance" => _services.GetRequiredService<GovernanceViewModel>(),
             "TrustBoundary" => _services.GetRequiredService<TrustBoundaryViewModel>(),
             "Projects" => _services.GetRequiredService<ProjectsViewModel>(),
+            var s when s.StartsWith("Project:", StringComparison.Ordinal) => CreateProjectPage(s["Project:".Length..]),
             "Workspaces" => _services.GetRequiredService<WorkspacesViewModel>(),
             "Agents" => GetOrCreateAgentsViewModel(),
             "Automations" => _services.GetRequiredService<AutomationsViewModel>(),
@@ -333,6 +351,26 @@ public partial class MainViewModel : ViewModelBase
             "AdminProviders" => ResolveSettings("Settings:Providers"),
             _ => CurrentPage,
         };
+    }
+
+    /// <summary>Phase 149 - a project's own page. A fresh view model per visit so it always shows current data.</summary>
+    private ProjectPageViewModel CreateProjectPage(string projectId)
+    {
+        var page = ActivatorUtilities.CreateInstance<ProjectPageViewModel>(_services, projectId);
+        page.OpenConversationRequested += id => { SelectedGroup = "chat"; OnSessionResumeRequested(this, id); };
+        page.NewConversationRequested += () =>
+        {
+            // The project is already the current scope, so a new chat is filed in it.
+            SelectGroup("chat");
+        };
+        page.Deleted += () =>
+        {
+            Sidebar.ActiveContext.SetScope(Sovrant.Runtime.Session.SidebarScope.All);
+            _ = Sidebar.RefreshSessionsCommand.ExecuteAsync(null);
+            Sidebar.NavigateCommand.Execute("Projects");
+        };
+        page.Changed += () => _ = Sidebar.RefreshSessionsCommand.ExecuteAsync(null);
+        return page;
     }
 
     private SettingsViewModel ResolveSettings(string route)
@@ -459,6 +497,26 @@ public partial class MainViewModel : ViewModelBase
         SelectedGroup = "chat";
         OnSelectedGroupChanged("chat");
         Sidebar.SelectedNavItem = "Chat";
+    }
+
+    private void OnPaletteTargetChosen(object? sender, PaletteTarget target)
+    {
+        switch (target.Kind)
+        {
+            case "Project":
+                Sidebar.OpenProject(target.Id);
+                break;
+            case "Conversation":
+                SelectedGroup = "chat";
+                OnSessionResumeRequested(this, target.Id);
+                break;
+            default:
+                if (target.Id == "new-project") Sidebar.NewProjectCommand.Execute(null);
+                else if (target.Id == "new-chat") SelectGroup("chat");
+                else if (target.Id == "all-projects") { SelectedGroup = "chat"; Sidebar.NavigateCommand.Execute("Projects"); }
+                else if (target.Id == "shortcuts") Sidebar.FolderDialog.OpenShortcuts();
+                break;
+        }
     }
 
     [RelayCommand]

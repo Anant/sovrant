@@ -115,10 +115,8 @@ public partial class SidebarView : UserControl
             return;
         if (IsInside(e.Source, TopHead))
             vm.SetHeadDropTarget(top: true);
-        else if (IsInside(e.Source, UnfiledHead))
-            vm.SetHeadDropTarget(top: false);
         else if (RowAt(e.Source) is { } row)
-            vm.SetDropTarget(row.IsFolder ? row : null);
+            vm.SetDropTarget(row.CanDropInto ? row : null);
     }
 
     private void OnDragOver(object? sender, DragEventArgs e)
@@ -133,12 +131,12 @@ public partial class SidebarView : UserControl
 
         string? refusal;
         bool isTarget;
-        if (IsInside(e.Source, TopHead) || IsInside(e.Source, UnfiledHead))
+        if (IsInside(e.Source, TopHead))
         {
             isTarget = vm.IsTopDropTarget || vm.IsUnfiledDropTarget;
             refusal = vm.HeadDropRefusal;
         }
-        else if (RowAt(e.Source) is { IsFolder: true } row)
+        else if (RowAt(e.Source) is { CanDropInto: true } row)
         {
             isTarget = true;
             refusal = vm.DropRefusalFor(row.Id);
@@ -157,9 +155,9 @@ public partial class SidebarView : UserControl
         if (Vm is not { DragRow: not null } vm)
             return;
         e.Handled = true;
-        if (IsInside(e.Source, TopHead) || IsInside(e.Source, UnfiledHead))
+        if (IsInside(e.Source, TopHead))
             await vm.DropAsync(null, ontoHeading: true);
-        else if (RowAt(e.Source) is { IsFolder: true } row)
+        else if (RowAt(e.Source) is { CanDropInto: true } row)
             await vm.DropAsync(row.Id, ontoHeading: false);
         else
             vm.EndDrag();

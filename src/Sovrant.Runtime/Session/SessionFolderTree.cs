@@ -5,6 +5,9 @@ public enum SessionTreeRowKind
 {
     Folder,
     Session,
+
+    /// <summary>Phase 149 — a project row; its folders and conversations follow it when it is expanded.</summary>
+    Project,
 }
 
 /// <summary>
@@ -15,6 +18,9 @@ public enum SessionTreeRowKind
 /// <param name="Id">The folder id or session id.</param>
 /// <param name="FolderId">For a session: the folder it's filed in. For a folder: its parent.</param>
 /// <param name="Count">Folders only: conversations in the folder and every subfolder.</param>
+/// <param name="ProjectId">Phase 149 — the project the row belongs to (a project row's own id); <c>null</c> for "No project".</param>
+/// <param name="IsPrivateProject">Project rows only: the project is Private (members and admins only).</param>
+/// <param name="IsPinned">Project rows only: the person pinned it.</param>
 /// <param name="Meta">Sessions only: the derived label line ("Agent · x, Workflow · Running"), or the folder path in search results.</param>
 public sealed record SessionTreeRow(
     SessionTreeRowKind Kind,
@@ -27,7 +33,10 @@ public sealed record SessionTreeRow(
     bool HasChildren = false,
     string? Meta = null,
     bool MetaActive = false,
-    DateTimeOffset UpdatedAt = default);
+    DateTimeOffset UpdatedAt = default,
+    string? ProjectId = null,
+    bool IsPrivateProject = false,
+    bool IsPinned = false);
 
 /// <summary>Phase 133 — builds sidebar rows from a user's folders and conversations.</summary>
 public static class SessionFolderTree
@@ -42,7 +51,8 @@ public static class SessionFolderTree
     public static IReadOnlyList<SessionTreeRow> FolderRows(
         IReadOnlyList<SessionFolder> folders,
         IReadOnlyList<SessionListItem> sessions,
-        IReadOnlySet<string> expandedFolderIds)
+        IReadOnlySet<string> expandedFolderIds,
+        int baseDepth = 0)
     {
         ArgumentNullException.ThrowIfNull(folders);
         ArgumentNullException.ThrowIfNull(sessions);
@@ -68,7 +78,7 @@ public static class SessionFolderTree
         var rows = new List<SessionTreeRow>();
         void Walk(string parentKey, int depth)
         {
-            if (depth > SessionFolderRules.MaxDepth + 1)
+            if (depth - baseDepth > SessionFolderRules.MaxDepth + 1)
                 return; // corrupt data guard; the stores never allow this
             foreach (var folder in Ordered(childFolders[parentKey]))
             {
@@ -83,7 +93,7 @@ public static class SessionFolderTree
             }
         }
 
-        Walk(string.Empty, 0);
+        Walk(string.Empty, baseDepth);
         return rows;
     }
 
@@ -213,7 +223,7 @@ public static class SessionFolderTree
         return oneLine.Length > 60 ? string.Concat(oneLine.AsSpan(0, 57), "...") : oneLine;
     }
 
-    private static SessionTreeRow SessionRow(SessionListItem s, int depth) =>
+    internal static SessionTreeRow SessionRow(SessionListItem s, int depth) =>
         new(SessionTreeRowKind.Session, s.SessionId, DisplayTitle(s), depth, s.FolderId,
             Meta: SessionLabels.Line(s.Labels) is { Length: > 0 } line ? line : null,
             MetaActive: s.Labels?.Any(l => l.IsActive) == true,

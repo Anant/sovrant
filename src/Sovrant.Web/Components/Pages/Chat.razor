@@ -46,6 +46,22 @@
                 }
                 <h1 class="hero-title">@(_agentName is not null ? $"Ask {_agentName} anything" : "What are you working on?")</h1>
                 <p class="hero-subtitle">Chat with any model, or put agents, teams and workflows to work. Pick a starting point, or just type below.</p>
+                @if (_showProjectIntro)
+                {
+                    @* Phase 149 — first-project onboarding: what Team and Private mean, and a one-step create. *@
+                    <div class="hero-project-intro">
+                        <div class="hpi-title"><SovrantIcon Name="@IconNames.Projects" Size="16" /> Keep related work together</div>
+                        <p>A project holds one piece of work: its conversations, files, documents, memory and instructions. Your conversations stay private to you unless you share them.</p>
+                        <div class="hpi-opts">
+                            <div><b><SovrantIcon Name="@IconNames.Team" Size="13" /> Team</b>Everyone in @(string.IsNullOrEmpty(ActiveContext.WorkspaceName) ? "the workspace" : ActiveContext.WorkspaceName) can open it. Best for shared work.</div>
+                            <div><b><SovrantIcon Name="@IconNames.Private" Size="13" /> Private</b>Only people you add, plus workspace admins. Best for sensitive work.</div>
+                        </div>
+                        <div class="hpi-actions">
+                            <button class="btn-primary btn-sm" @onclick="() => ActiveContext.RequestNewProject()">Create your first project</button>
+                            <button class="btn-link" @onclick="DismissProjectIntroAsync">Skip — keep chatting without a project</button>
+                        </div>
+                    </div>
+                }
                 <div class="hero-suggestions">
                     @foreach (var s in _suggestions)
                     {
@@ -144,6 +160,9 @@
                       placeholder="@(_isSending ? "Generating a reply…" : "Type a message or / for commands...")"
                       readonly="@_isSending"></textarea>
             <div class="composer-bar">
+                @* Phase 149 — the model and integrations belong to this chat, so they sit in its composer. *@
+                <ChatContextChips Placement="up" />
+                <span class="composer-bar-spacer"></span>
                 @if (_isSending)
                 {
                     <button class="composer-send stop" title="Stop generating (Esc)" aria-label="Stop generating" @onclick="StopAsync">
@@ -170,6 +189,7 @@
     [Inject] private SlashCommandDispatcher CommandDispatcher { get; set; } = default!;
     [Inject] private BlazorConfirmationHandler ConfirmationHandler { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private IServiceProvider Services { get; set; } = default!;
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
     [Inject] private ActiveSessionsService ActiveSessions { get; set; } = default!;
     [Inject] private SovrantConfig Config { get; set; } = default!;
@@ -265,6 +285,9 @@
         {
             try { await JS.InvokeVoidAsync("sovrantInterop.initTextareaAutoResize", _inputRef); }
             catch { }
+            await Sovrant.Web.Program.RuntimeReady.Task;
+            await RefreshProjectIntroAsync();
+            StateHasChanged();
         }
     }
 
@@ -274,6 +297,7 @@
         if (!string.IsNullOrEmpty(Me))
             _approvals = ConfirmationHandler.Subscribe(Me, () => _sessionId, OnConfirmationRequested);
         ActiveContext.OnChanged += OnContextChanged;
+        ActiveContext.OnDataChanged += OnProjectsMayHaveChanged;
         ActiveContext.OnSessionResume += OnSessionResume;
         ActiveContext.OnNewSession += OnNewSession;
         ActiveContext.SetCurrentSession(_sessionId);
@@ -705,6 +729,7 @@
             await SessionStore.SetTitleAsync(_sessionId, title, ownerUserId: Me);
             if (_agentName is not null)
                 await SessionStore.SetAgentNameAsync(_sessionId, _agentName, ownerUserId: Me);
+            await FileInCurrentProjectAsync();
             ActiveContext.NotifyDataChanged();
         }
 
@@ -716,6 +741,73 @@
             InvokeAsync(() => { HandleEvent((RuntimeEvent)evt, assistantMsg); StateHasChanged(); return Task.CompletedTask; }));
 
         _ = Task.Run(async () => await RunTurnCoreAsync(text, assistantMsg, sessionId, turnCts.Token));
+    }
+
+    // ── Phase 149: first-project explainer ───────────────────────────────────
+
+    private bool _showProjectIntro;
+
+    private void OnProjectsMayHaveChanged() => _ = InvokeAsync(async () =>
+    {
+        await RefreshProjectIntroAsync();
+        StateHasChanged();
+    });
+
+    /// <summary>
+    /// Shown on the empty chat to someone with no projects in this workspace who hasn't skipped it. It never blocks chatting:
+    /// "No project" conversations keep working without one.
+    /// </summary>
+    private async Task RefreshProjectIntroAsync()
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(ActiveContext.WorkspaceId) || string.IsNullOrEmpty(Me)) { _showProjectIntro = false; return; }
+            var prefs = Services.GetService<Sovrant.Runtime.Preferences.IUserPreferenceStore>();
+            if (prefs is not null && await prefs.GetAsync(Me, Sovrant.Runtime.Preferences.UserPreferenceKeys.ProjectIntroDismissed) == "true")
+            {
+                _showProjectIntro = false;
+                return;
+            }
+            var projects = await Services.GetRequiredService<Sovrant.Runtime.Projects.IProjectService>()
+                .ListVisibleAsync(ActiveContext.WorkspaceId, Me);
+            _showProjectIntro = projects.Count == 0;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _showProjectIntro = false;
+        }
+    }
+
+    private async Task DismissProjectIntroAsync()
+    {
+        _showProjectIntro = false;
+        try
+        {
+            if (Services.GetService<Sovrant.Runtime.Preferences.IUserPreferenceStore>() is { } prefs && !string.IsNullOrEmpty(Me))
+                await prefs.SetAsync(Me, Sovrant.Runtime.Preferences.UserPreferenceKeys.ProjectIntroDismissed, "true");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* best effort: it just shows again next time */ }
+    }
+
+    /// <summary>
+    /// Phase 149 — a new conversation starts in the project the sidebar has selected, so "New chat" in a project files it
+    /// there on its first message. New conversations are Private, so this never widens who can read it; if the project can't
+    /// be used (the storage provider doesn't support projects yet, or it was just made private), the chat simply stays in "No project".
+    /// </summary>
+    private async Task FileInCurrentProjectAsync()
+    {
+        var projectId = ActiveContext.ProjectId;
+        if (string.IsNullOrEmpty(projectId))
+            return;
+        try
+        {
+            await Services.GetRequiredService<Sovrant.Runtime.Projects.IProjectConversationMover>()
+                .MoveAsync(Me, _sessionId, projectId, null);
+        }
+        catch (Exception ex) when (ex is Sovrant.Runtime.Projects.ProjectException or Sovrant.Runtime.Session.SessionFolderException or NotSupportedException)
+        {
+            // stays in "No project"
+        }
     }
 
     private async Task RunTurnCoreAsync(string text, ChatMessageModel assistantMsg, string sessionId, CancellationToken ct)
@@ -988,8 +1080,10 @@
         catch (Exception ex) { _rememberStatus = $"Failed: {ex.Message}"; }
     }
 
-    private void OnContextChanged() => InvokeAsync(() =>
+    private void OnContextChanged() => InvokeAsync(async () =>
     {
+        // A different workspace has its own projects, so the first-project explainer may now apply (or not).
+        await RefreshProjectIntroAsync();
         // Mirror agent clear from the header X button back into local state.
         if (ActiveContext.ActiveAgentName is null && _agentName is not null)
         {
@@ -997,7 +1091,6 @@
             _agentSystemPrompt = null;
         }
         StateHasChanged();
-        return Task.CompletedTask;
     });
 
     private void OnNewSession() => InvokeAsync(() => { ClearChat(); return Task.CompletedTask; });
@@ -1006,6 +1099,7 @@
     {
         _approvals?.Dispose();
         ActiveContext.OnChanged -= OnContextChanged;
+        ActiveContext.OnDataChanged -= OnProjectsMayHaveChanged;
         ActiveContext.OnSessionResume -= OnSessionResume;
         ActiveContext.OnNewSession -= OnNewSession;
 

@@ -1,15 +1,12 @@
-@page "/workspaces"
 @using Sovrant.Runtime.Users
 @using Sovrant.Runtime.Workspaces
 @using Sovrant.Web.Services
 @inject NavigationManager Nav
 @inject IUserService UserService
 
-<div class="settings-page">
-    <div class="diag-header">
-        <h1>Workspaces</h1>
-        <span class="item-count">@_workspaces.Count</span>
-    </div>
+@* Phase 149 — the "Members & admin" tab of the Workspaces page (it used to be a page of its own at /workspaces):
+   create a team workspace, see every workspace you belong to, manage its members, delete it. *@
+<div class="ws-members-panel">
 
     @if (Session.Role == "admin")
     {

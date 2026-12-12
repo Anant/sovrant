@@ -25,7 +25,7 @@
                 <!-- Search input -->
                 <TextBox DockPanel.Dock="Top"
                          Text="{Binding SearchText}"
-                         PlaceholderText="Type a command..."
+                         PlaceholderText="Search conversations and projects, or type a command..."
                          Padding="14,12"
                          FontSize="15"
                          BorderThickness="0,0,0,1"
@@ -35,6 +35,37 @@
 
                 <!-- Command list -->
                 <ScrollViewer>
+                  <StackPanel>
+                    <!-- Go to: projects, conversations and actions -->
+                    <StackPanel IsVisible="{Binding HasTargets}" Margin="4,4,4,0">
+                        <TextBlock Text="GO TO" FontSize="10" FontWeight="Bold" Margin="12,4,0,2"
+                                   Foreground="{DynamicResource TextMuted}" />
+                        <ItemsControl ItemsSource="{Binding Targets}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PaletteTarget">
+                                    <Button Command="{Binding $parent[UserControl].((vm:CommandPaletteViewModel)DataContext).ChooseTargetCommand}"
+                                            CommandParameter="{Binding}"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                            Padding="12,7" Margin="0,1" CornerRadius="6">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Padding="6,2" CornerRadius="8" VerticalAlignment="Center"
+                                                    Background="{DynamicResource SurfaceBorder}">
+                                                <TextBlock Text="{Binding Kind}" FontSize="10" Foreground="{DynamicResource TextMuted}" />
+                                            </Border>
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource TextSecondary}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="COMMANDS" FontSize="10" FontWeight="Bold" Margin="12,8,0,2"
+                                   Foreground="{DynamicResource TextMuted}" />
+                    </StackPanel>
                     <ItemsControl ItemsSource="{Binding FilteredCommands}"
                                   Margin="4">
                         <ItemsControl.ItemTemplate>
@@ -71,6 +102,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                  </StackPanel>
                 </ScrollViewer>
             </DockPanel>
         </Border>

@@ -2,19 +2,18 @@
 @using Sovrant.Web.Services
 @inject IJSRuntime JS
 @inject IServiceProvider Services
+@inject NavigationManager Nav
 @inject Sovrant.Web.Services.WebSessionService Session
 @implements IDisposable
 
+@*
+    Phase 133 / 149 — the Chat-mode list: Projects (each with its own conversations and the person's optional folders, collapsed
+    unless they hold the open conversation), then date-grouped Recent for conversations in no project. There is no separate
+    project switcher: clicking a project, one of its folders or one of its conversations makes that project current (it is
+    where "New chat" starts), and "All conversations" is the first row. Search lives in the top bar.
+*@
 <aside class="sidebar">
     <div class="sidebar-scroll" @ondragend="EndDrag">
-        <!-- Search + new folder -->
-        <div class="sf-bar">
-            <div class="sidebar-search">
-                <input type="text" placeholder="Search conversations..." @bind="_searchText" @bind:event="oninput" />
-            </div>
-            <button class="sf-icon-btn" title="New folder" aria-label="New folder" @onclick="() => NewFolder(null)"><SovrantIcon Name="@IconNames.NewFolder" /></button>
-        </div>
-
         @if (!string.IsNullOrEmpty(_error))
         {
             <div class="sf-error sf-error-inline" role="alert">
@@ -30,7 +29,7 @@
             @foreach (var session in _activeSessions)
             {
                 <div class="session-item session-item--active">
-                    <button class="session-btn" @onclick="() => ResumeSession(session.SessionId)">
+                    <button class="session-btn" @onclick="() => ResumeSession(session.SessionId, null)">
                         <div class="session-label">
                             @if (session.Status == ActiveSessionStatus.Running)
                             {
@@ -60,76 +59,120 @@
             }
         }
 
-        @if (!string.IsNullOrWhiteSpace(_searchText))
+        <!-- Projects -->
+        <div class="nav-section-header sf-section-head">
+            <span>PROJECTS</span>
+            <span class="sf-sp"></span>
+            <button class="sf-head-btn" title="New project" aria-label="New project" @onclick="NewProject"><SovrantIcon Name="@IconNames.Add" Size="12" StrokeWidth="2.6" /> NEW</button>
+        </div>
+
+        @if (_loaded && _projects.Count == 0)
         {
-            var results = SessionFolderTree.SearchRows(_folders, _sessions, _searchText);
-            <div class="nav-section-header">RESULTS</div>
-            @if (results.Count == 0)
-            {
-                <div class="no-sessions">No matching conversations</div>
-            }
-            @foreach (var row in results)
-            {
-                @RowMarkup(row)
-            }
+            <div class="sf-empty-card">
+                <div><b>No projects yet.</b> A project keeps one piece of work's conversations, files and notes together.</div>
+                <button class="btn-primary btn-sm" @onclick="NewProject">Create your first project</button>
+            </div>
         }
         else
         {
-            @if (_folders.Count > 0)
-            {
-                <div class="nav-section-header sf-drop-head @HeadDropClass("top")"
-                     @ondragenter="() => DragEnterHead(TopKey)" @ondragover:preventDefault="true" @ondrop="() => DropOnHead(TopKey)">
-                    FOLDERS
-                    @if (_dropKey == TopKey && _dropRefusal is not null)
-                    {
-                        <span class="sf-why">@_dropRefusal</span>
-                    }
-                </div>
-                @foreach (var row in SessionFolderTree.FolderRows(_folders, _sessions, _expanded))
-                {
-                    @RowMarkup(row)
-                }
-            }
-
-            <div class="nav-section-header sf-drop-head @HeadDropClass("unfiled")"
-                 @ondragenter="() => DragEnterHead(UnfiledKey)" @ondragover:preventDefault="true" @ondrop="() => DropOnHead(UnfiledKey)">
-                @(_folders.Count > 0 ? "UNFILED" : "RECENT")
-                @if (_dropKey == UnfiledKey && _dropRefusal is not null)
-                {
-                    <span class="sf-why">@_dropRefusal</span>
-                }
+            <div class="sf-row sf-prow @(Scope.Kind == SidebarScopeKind.All ? "cur" : "")" style="--d:0" @onclick="() => SelectScope(SidebarScope.All, null)" title="Show every conversation in Recent">
+                <span class="sf-tw"></span>
+                <span class="sf-ico"><SovrantIcon Name="@IconNames.Chat" /></span>
+                <span class="sf-tx"><span class="sf-name sf-name-plain">All conversations</span></span>
             </div>
-            var unfiled = SessionFolderTree.UnfiledRows(_folders, _sessions);
-            @if (unfiled.Count == 0)
+
+            var projectRows = ProjectSidebarTree.ProjectRows(_projects, _folders, _sessions, _expanded);
+            var shownOthersLabel = false;
+            @foreach (var row in projectRows)
             {
-                <div class="no-sessions">@(_sessions.Count == 0 ? "No recent conversations" : "Everything is filed")</div>
+                @if (row.Kind == SessionTreeRowKind.Project && !row.IsPinned && !shownOthersLabel && projectRows.Any(r => r.Kind == SessionTreeRowKind.Project && r.IsPinned))
+                {
+                    shownOthersLabel = true;
+                    <div class="sf-sub-label">Other projects</div>
+                }
+                @RowMarkup(row)
             }
-            @foreach (var row in unfiled)
+            <div class="sf-row sf-newrow" style="--d:0" @onclick="NewProject">
+                <span class="sf-tw"></span>
+                <span class="sf-ico"><SovrantIcon Name="@IconNames.Add" /></span>
+                <span class="sf-tx"><span class="sf-name sf-name-plain">New project</span></span>
+            </div>
+        }
+
+        <!-- Recent -->
+        <div class="nav-section-header sf-drop-head @HeadDropClass()"
+             @ondragenter="DragEnterHead" @ondragover:preventDefault="true" @ondrop="DropOnHead">
+            @ProjectSidebarTree.RecentTitle(Scope).ToUpperInvariant()
+            @if (_dropKey == NoProjectKey && _dropRefusal is not null)
+            {
+                <span class="sf-why">@_dropRefusal</span>
+            }
+            <span class="sf-sp"></span>
+            <button class="sf-head-btn" title="Select several conversations" aria-label="@(_selecting ? "Done selecting" : "Select conversations")" @onclick="ToggleSelecting">@(_selecting ? "DONE" : "SELECT")</button>
+        </div>
+        @{
+            var groups = ProjectSidebarTree.RecentGroups(_sessions, _projects, Scope, DateTimeOffset.Now);
+        }
+        @if (groups.Count == 0)
+        {
+            <div class="no-sessions">@(_sessions.Count == 0 ? "No recent conversations" : "Nothing here yet")</div>
+        }
+        @foreach (var group in groups)
+        {
+            <div class="sf-sub-label">@group.Title</div>
+            @foreach (var row in group.Rows)
             {
                 @RowMarkup(row)
             }
         }
     </div>
 
+    @if (_selecting)
+    {
+        @* Phase 149 - bulk select: pick conversations, then move them to a project or delete them. *@
+        <div class="sf-bulk" role="toolbar" aria-label="Selected conversations">
+            <span class="sf-bulk-n">@_picked.Count selected</span>
+            <select class="sf-bulk-sel" @bind="_bulkTarget" aria-label="Move selected to">
+                <option value="">Move to…</option>
+                <option value="@NoProjectKey">No project</option>
+                @foreach (var p in _projects)
+                {
+                    <option value="@p.ProjectId">@p.Name</option>
+                }
+            </select>
+            <button class="btn-sm" disabled="@(_picked.Count == 0 || string.IsNullOrEmpty(_bulkTarget))" @onclick="BulkMoveAsync">Move</button>
+            <button class="btn-sm btn-danger" disabled="@(_picked.Count == 0)" @onclick="BulkDeleteAsync">Delete</button>
+            @if (!string.IsNullOrEmpty(_bulkStatus))
+            {
+                <span class="sf-bulk-note">@_bulkStatus</span>
+            }
+        </div>
+    }
+
     @if (_menu is { } menuRow)
     {
-        var isFolderMenu = menuRow.Kind == SessionTreeRowKind.Folder;
         <div class="sf-menu-backdrop" @onclick="CloseMenu"></div>
         <div class="sf-menu" style="@_menuStyle" @onclick:stopPropagation="true">
-            @if (isFolderMenu)
+            @if (menuRow.Kind == SessionTreeRowKind.Project)
+            {
+                <button @onclick="() => NewChatIn(menuRow)"><SovrantIcon Name="@IconNames.Compose" /> New conversation</button>
+                <button @onclick="() => OpenProjectPage(menuRow)"><SovrantIcon Name="@IconNames.Projects" /> Open project page</button>
+                <button @onclick="() => TogglePin(menuRow)"><SovrantIcon Name="@IconNames.Projects" /> @(menuRow.IsPinned ? "Unpin project" : "Pin project")</button>
+            }
+            else if (menuRow.Kind == SessionTreeRowKind.Folder)
             {
                 <button disabled="@(DepthOf(menuRow.Id) >= SessionFolderRules.MaxDepth)"
                         title="@(DepthOf(menuRow.Id) >= SessionFolderRules.MaxDepth ? SessionFolderRules.Describe(SessionFolderError.TooDeep) : null)"
-                        @onclick="() => NewFolder(menuRow.Id)"><SovrantIcon Name="@IconNames.NewFolder" /> New subfolder</button>
+                        @onclick="() => NewFolder(menuRow.ProjectId, menuRow.Id)"><SovrantIcon Name="@IconNames.NewFolder" /> New subfolder</button>
                 <button @onclick="() => RenameFolder(menuRow)"><SovrantIcon Name="@IconNames.Rename" /> Rename</button>
                 <button @onclick="() => MoveFolder(menuRow)"><SovrantIcon Name="@IconNames.Folder" /> Move to…</button>
                 <div class="sf-sep"></div>
                 <button class="danger" @onclick="() => DeleteFolder(menuRow)"><SovrantIcon Name="@IconNames.Delete" /> Delete folder</button>
-                <div class="sf-hint">Conversations and subfolders inside move up to @ParentLabel(menuRow.FolderId). No conversation is ever deleted.</div>
+                <div class="sf-hint">Conversations and subfolders inside move up to @ParentLabel(menuRow.FolderId, menuRow.ProjectId). No conversation is ever deleted.</div>
             }
             else
             {
-                <button @onclick="() => MoveSession(menuRow)"><SovrantIcon Name="@IconNames.Folder" /> Move to folder…</button>
+                <button @onclick="() => MoveSession(menuRow)"><SovrantIcon Name="@IconNames.Folder" /> Move to…</button>
                 <button @onclick="() => RenameSession(menuRow)"><SovrantIcon Name="@IconNames.Rename" /> Rename</button>
                 <div class="sf-sep"></div>
                 <button class="danger" @onclick="() => DeleteSession(menuRow.Id)"><SovrantIcon Name="@IconNames.Delete" /> Delete conversation</button>
@@ -140,6 +183,7 @@
 
 <SessionMoveDialog @ref="_moveDialog" OnMoved="ReloadAsync" />
 <FolderNameDialog @ref="_nameDialog" />
+<ProjectCreateDialog @ref="_createDialog" OnCreated="OnProjectCreated" />
 
 @code {
     [Parameter] public EventCallback<string> OnNavigate { get; set; }
@@ -147,13 +191,15 @@
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
     [Inject] private ActiveSessionsService ActiveSessions { get; set; } = default!;
 
-    private const string TopKey = "head:top";
-    private const string UnfiledKey = "head:unfiled";
+    private const string NoProjectKey = "head:noproject";
 
-    private string _searchText = string.Empty;
     private string? _error;
+    private bool _loaded;
+    private string? _loadedWorkspace;
     private IReadOnlyList<SessionFolder> _folders = [];
     private IReadOnlyList<SessionListItem> _sessions = [];
+    private IReadOnlyList<SidebarProject> _projects = [];
+    // Expanded project ids and folder ids share one set (ids never collide).
     private HashSet<string> _expanded = new(StringComparer.Ordinal);
     private List<ActiveSessionInfo> _activeSessions = [];
 
@@ -168,35 +214,43 @@
 
     private SessionMoveDialog? _moveDialog;
     private FolderNameDialog? _nameDialog;
+    private ProjectCreateDialog? _createDialog;
 
     // 1-second tick to refresh elapsed time while any sessions are running.
     private CancellationTokenSource? _timerCts;
 
     private SessionSidebarService Folders => SessionSidebarService.From(Services);
     private string Me => Session.UserId ?? string.Empty;
+    private SidebarScope Scope => ActiveContext.Scope;
 
     // ── rows ────────────────────────────────────────────────────────────────
 
     private RenderFragment RowMarkup(SessionTreeRow row) => __builder =>
     {
+        var isProject = row.Kind == SessionTreeRowKind.Project;
         var isFolder = row.Kind == SessionTreeRowKind.Folder;
-        var isCurrent = !isFolder && row.Id == ActiveContext.CurrentSessionId;
-        var isRunning = !isFolder && ActiveSessions.HasSession(row.Id);
+        var isCurrent = row.Kind == SessionTreeRowKind.Session && row.Id == ActiveContext.CurrentSessionId;
+        var isRunning = row.Kind == SessionTreeRowKind.Session && ActiveSessions.HasSession(row.Id);
+        var isScope = isProject && Scope.Kind == SidebarScopeKind.Project && Scope.ProjectId == row.Id;
         var key = RowKey(row);
         var dropClass = _drag is null || _dropKey != key ? "" : _dropRefusal is null ? "drop" : "nodrop";
-        <div class="sf-row @(isCurrent ? "on" : "") @(_drag is not null && RowKey(_drag) == key ? "dragging" : "") @dropClass @(_menu is not null && RowKey(_menu) == key ? "menu" : "")"
+        <div class="sf-row @(isProject ? "sf-prow" : "") @(isScope ? "cur" : "") @(isCurrent ? "on" : "") @(_drag is not null && RowKey(_drag) == key ? "dragging" : "") @dropClass @(_menu is not null && RowKey(_menu) == key ? "menu" : "")"
              id="@RowElementId(row)" style="--d:@row.Depth"
-             draggable="true" data-sf-drag
-             title="@(isFolder ? null : row.Text)"
+             draggable="@(isProject ? "false" : "true")" data-sf-drag
+             title="@(row.Kind == SessionTreeRowKind.Session ? row.Text : null)"
              @ondragstart="() => StartDrag(row)"
              @ondragenter="() => DragEnterRow(row)"
              @ondragover:preventDefault="true"
              @ondrop="() => DropOnRow(row)"
-             @onclick="() => ActivateRow(row)">
-            @if (isFolder)
+             @onclick="() => RowClick(row)">
+            @if (_selecting && row.Kind == SessionTreeRowKind.Session)
             {
-                <span class="sf-tw @(row.IsExpanded ? "open" : "")" @onclick="() => ToggleFolder(row)" @onclick:stopPropagation="true"><SovrantIcon Name="@IconNames.Expand" StrokeWidth="2.4" /></span>
-                <span class="sf-ico"><SovrantIcon Name="@IconNames.Folder" /></span>
+                <input type="checkbox" class="sf-pick" checked="@_picked.Contains(row.Id)" aria-label="Select @row.Text" @onclick:stopPropagation="true" @onchange="() => TogglePick(row.Id)" />
+            }
+            @if (isProject || isFolder)
+            {
+                <span class="sf-tw @(row.IsExpanded ? "open" : "")" @onclick="() => ToggleRow(row)" @onclick:stopPropagation="true"><SovrantIcon Name="@IconNames.Expand" StrokeWidth="2.4" /></span>
+                <span class="sf-ico"><SovrantIcon Name="@(isProject ? IconNames.Projects : IconNames.Folder)" /></span>
             }
             else
             {
@@ -214,41 +268,151 @@
                     <span class="sf-why">@_dropRefusal</span>
                 }
             </span>
-            @if (isFolder)
+            @if (isProject && row.IsPrivateProject)
+            {
+                <span class="sf-pl" title="Private project"><SovrantIcon Name="@IconNames.Private" Size="12" StrokeWidth="2.4" /></span>
+            }
+            @if (isProject || isFolder)
             {
                 <span class="sf-count">@row.Count</span>
+            }
+            @if (isProject)
+            {
+                <button class="sf-more sf-plus" title="New conversation in @row.Text" aria-label="New conversation in @row.Text" @onclick="() => NewChatIn(row)" @onclick:stopPropagation="true"><SovrantIcon Name="@IconNames.Add" StrokeWidth="2.4" /></button>
             }
             <button class="sf-more" title="More" aria-label="More actions" @onclick="() => OpenMenu(row)" @onclick:stopPropagation="true"><SovrantIcon Name="@IconNames.More" StrokeWidth="2.4" /></button>
         </div>
     };
 
+    // ── bulk select ─────────────────────────────────────────────────────────
+
+    private bool _selecting;
+    private readonly HashSet<string> _picked = new(StringComparer.Ordinal);
+    private string _bulkTarget = string.Empty;
+    private string _bulkStatus = string.Empty;
+
+    private void ToggleSelecting()
+    {
+        _selecting = !_selecting;
+        _picked.Clear();
+        _bulkStatus = string.Empty;
+        _bulkTarget = string.Empty;
+    }
+
+    private void TogglePick(string sessionId)
+    {
+        if (!_picked.Add(sessionId)) _picked.Remove(sessionId);
+    }
+
+    private async Task RowClick(SessionTreeRow row)
+    {
+        if (_selecting && row.Kind == SessionTreeRowKind.Session)
+        {
+            TogglePick(row.Id);
+            return;
+        }
+        await ActivateRow(row);
+    }
+
+    /// <summary>Deletes every picked conversation (the sidebar only ever lists the person's own).</summary>
+    private async Task BulkDeleteAsync()
+    {
+        var ids = _picked.ToList();
+        await Run(async () =>
+        {
+            var store = Services.GetRequiredService<ISessionStore>();
+            foreach (var id in ids)
+                await store.DeleteAsync(id, ownerUserId: Me);
+        });
+        _bulkStatus = $"Deleted {ids.Count}.";
+        _picked.Clear();
+    }
+
+    /// <summary>
+    /// Moves the picked conversations to the chosen project (or "No project"). A move that would let more people read a
+    /// conversation is never done in bulk: those are skipped and counted, to be moved one at a time with the confirm.
+    /// </summary>
+    private async Task BulkMoveAsync()
+    {
+        var target = _bulkTarget == NoProjectKey ? null : _bulkTarget;
+        var mover = Services.GetRequiredService<Sovrant.Runtime.Projects.IProjectConversationMover>();
+        var moved = 0;
+        var needConfirm = 0;
+        var failed = 0;
+        foreach (var id in _picked.ToList())
+        {
+            try
+            {
+                var impact = await mover.AssessAsync(Me, id, target);
+                if (impact.WidensAccess) { needConfirm++; continue; }
+                await mover.MoveAsync(Me, id, target, null);
+                moved++;
+            }
+            catch (Exception ex) when (ex is Sovrant.Runtime.Projects.ProjectException or SessionFolderException or NotSupportedException)
+            {
+                failed++;
+            }
+        }
+        _bulkStatus = $"Moved {moved}." + (needConfirm > 0 ? $" {needConfirm} would let more people read them: move those one at a time." : "") + (failed > 0 ? $" {failed} couldn't be moved." : "");
+        if (needConfirm == 0 && failed == 0) _picked.Clear();
+        ActiveContext.NotifyDataChanged();
+        await ReloadAsync();
+    }
+
     private static string RowKey(SessionTreeRow row) => $"{row.Kind}:{row.Id}";
 
-    private string HeadDropClass(string which)
+    private string HeadDropClass()
     {
-        var key = which == "top" ? TopKey : UnfiledKey;
-        if (_drag is null || _dropKey != key) return "";
+        if (_drag is null || _dropKey != NoProjectKey) return "";
         return _dropRefusal is null ? "drop" : "nodrop";
     }
 
     private int DepthOf(string folderId) => SessionFolderRules.DepthOf(_folders, folderId);
 
-    private string ParentLabel(string? parentId) =>
-        parentId is null ? "the top level" : $"“{_folders.FirstOrDefault(f => f.FolderId == parentId)?.Name ?? "its parent"}”";
+    private string ParentLabel(string? parentId, string? projectId)
+    {
+        if (parentId is not null)
+            return $"“{_folders.FirstOrDefault(f => f.FolderId == parentId)?.Name ?? "its parent"}”";
+        return projectId is null ? "the top level" : $"“{_projects.FirstOrDefault(p => p.ProjectId == projectId)?.Name ?? "the project"}”";
+    }
+
+    private string? ProjectName(string? projectId) => _projects.FirstOrDefault(p => p.ProjectId == projectId)?.Name;
+
+    /// <summary>Selects "All conversations", "No project" or a project (clicking a project, folder or conversation does this).</summary>
+    private void SelectScope(SidebarScope scope, string? projectName)
+    {
+        if (_menu is not null) { CloseMenu(); return; }
+        ActiveContext.SetScope(scope, projectName);
+    }
 
     private async Task ActivateRow(SessionTreeRow row)
     {
         if (_menu is not null) { CloseMenu(); return; }
-        if (row.Kind == SessionTreeRowKind.Folder)
-            await ToggleFolder(row);
-        else
-            await ResumeSession(row.Id);
+        switch (row.Kind)
+        {
+            case SessionTreeRowKind.Project:
+                // A project's name opens its page (the chevron expands it); either way it becomes the current project.
+                ActiveContext.SetScope(SidebarScope.Of(row.Id), row.Text);
+                if (_expanded.Add(row.Id))
+                    await SaveExpandedAsync();
+                Nav.NavigateTo($"/projects/{row.Id}");
+                break;
+            case SessionTreeRowKind.Folder:
+                ActiveContext.SetScope(SidebarScope.For(row.ProjectId), ProjectName(row.ProjectId));
+                await ToggleRow(row);
+                break;
+            default:
+                await ResumeSession(row.Id, row.ProjectId);
+                break;
+        }
     }
 
-    private async Task ToggleFolder(SessionTreeRow row)
+    private async Task ToggleRow(SessionTreeRow row)
     {
         if (!_expanded.Add(row.Id))
             _expanded.Remove(row.Id);
+        if (row.Kind == SessionTreeRowKind.Project && _expanded.Contains(row.Id))
+            ActiveContext.SetScope(SidebarScope.Of(row.Id), row.Text);
         await SaveExpandedAsync();
     }
 
@@ -271,7 +435,7 @@
             if (r is { Length: 5 })
             {
                 double top = r[0], bottom = r[1], right = r[3], viewport = r[4];
-                var menuHeight = row.Kind == SessionTreeRowKind.Folder ? 210 : 130;
+                var menuHeight = row.Kind == SessionTreeRowKind.Folder ? 210 : row.Kind == SessionTreeRowKind.Project ? 132 : 130;
                 var y = bottom + menuHeight + 8 > viewport ? Math.Max(8, top - menuHeight - 2) : bottom + 2;
                 var x = Math.Max(8, right - 40);
                 _menuStyle = FormattableString.Invariant($"top:{y:0}px;left:{x:0}px");
@@ -284,20 +448,57 @@
     private string _menuStyle = string.Empty;
 
     private static string RowElementId(SessionTreeRow row) =>
-        $"sf-{(row.Kind == SessionTreeRowKind.Folder ? "f" : "s")}-{row.Id}";
+        $"sf-{row.Kind switch { SessionTreeRowKind.Folder => "f", SessionTreeRowKind.Project => "p", _ => "s" }}-{row.Id}";
 
     private void CloseMenu() => _menu = null;
 
-    // ── folder and conversation actions ─────────────────────────────────────
+    // ── project, folder and conversation actions ────────────────────────────
 
-    private async Task NewFolder(string? parentId)
+    private async Task NewProject()
+    {
+        CloseMenu();
+        if (_createDialog is not null)
+            await _createDialog.OpenAsync();
+    }
+
+    private void OnProjectCreated(string projectId)
+    {
+        var project = _projects.FirstOrDefault(p => p.ProjectId == projectId);
+        _expanded.Add(projectId);
+        ActiveContext.SetScope(SidebarScope.Of(projectId), project?.Name);
+        _ = ReloadAsync();
+    }
+
+    /// <summary>Starts a conversation in that project: it is filed there on its first message.</summary>
+    private void NewChatIn(SessionTreeRow row)
+    {
+        CloseMenu();
+        ActiveContext.SetScope(SidebarScope.Of(row.Id), row.Text);
+        ActiveContext.StartNewSession();
+        Nav.NavigateTo("/");
+    }
+
+    private void OpenProjectPage(SessionTreeRow row)
+    {
+        CloseMenu();
+        ActiveContext.SetScope(SidebarScope.Of(row.Id), row.Text);
+        Nav.NavigateTo($"/projects/{row.Id}");
+    }
+
+    private async Task TogglePin(SessionTreeRow row)
+    {
+        CloseMenu();
+        await Run(() => Folders.SetPinnedAsync(Me, row.Id, !row.IsPinned));
+    }
+
+    private async Task NewFolder(string? projectId, string? parentId)
     {
         CloseMenu();
         if (_nameDialog is null) return;
-        var heading = parentId is null ? "New folder" : $"New folder in {ParentLabel(parentId)}";
+        var heading = parentId is null ? "New folder" : $"New folder in {ParentLabel(parentId, projectId)}";
         await _nameDialog.OpenAsync(heading, "Create", string.Empty, async name =>
         {
-            await Folders.CreateFolderAsync(Me, name, parentId);
+            await Folders.CreateFolderInProjectAsync(Me, name, parentId, projectId);
             if (parentId is not null)
                 _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, parentId));
             await SaveExpandedAsync();
@@ -320,7 +521,7 @@
     {
         CloseMenu();
         if (_moveDialog is not null)
-            await _moveDialog.OpenForFolderAsync(row.Id, row.Text, row.FolderId);
+            await _moveDialog.OpenForFolderAsync(row.Id, row.Text, row.ProjectId, row.FolderId);
     }
 
     private async Task DeleteFolder(SessionTreeRow row)
@@ -338,7 +539,7 @@
     {
         CloseMenu();
         if (_moveDialog is not null)
-            await _moveDialog.OpenForSessionAsync(row.Id, row.Text, row.FolderId);
+            await _moveDialog.OpenForSessionAsync(row.Id, row.Text, row.ProjectId, row.FolderId);
     }
 
     private async Task RenameSession(SessionTreeRow row)
@@ -375,6 +576,14 @@
         {
             _error = ex.Message;
         }
+        catch (Sovrant.Runtime.Projects.ProjectException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (NotSupportedException ex)
+        {
+            _error = ex.Message;
+        }
         await ReloadAsync();
     }
 
@@ -383,6 +592,7 @@
     private void StartDrag(SessionTreeRow row)
     {
         CloseMenu();
+        if (row.Kind == SessionTreeRowKind.Project) return;
         _drag = row;
         _dropKey = null;
         _dropRefusal = null;
@@ -392,7 +602,7 @@
     {
         if (_drag is null) return;
         CancelHoverExpand();
-        if (row.Kind != SessionTreeRowKind.Folder)
+        if (row.Kind == SessionTreeRowKind.Session)
         {
             // Conversation rows aren't drop targets.
             _dropKey = null;
@@ -401,9 +611,9 @@
         }
 
         _dropKey = RowKey(row);
-        _dropRefusal = RefusalFor(row.Id);
+        _dropRefusal = RefusalFor(row);
 
-        // Hovering a collapsed folder for ~500 ms expands it so you can drop deeper.
+        // Hovering a collapsed project or folder for ~500 ms expands it so you can drop deeper.
         if (!row.IsExpanded && row.HasChildren)
         {
             var cts = _hoverExpandCts = new CancellationTokenSource();
@@ -418,58 +628,80 @@
         }
     }
 
-    private void DragEnterHead(string key)
+    private void DragEnterHead()
     {
         if (_drag is null) return;
         CancelHoverExpand();
-        _dropKey = key;
-        _dropRefusal = key == TopKey
-            ? (_drag.Kind == SessionTreeRowKind.Folder ? RefusalFor(null) : "Drop conversations on a folder, or on Unfiled.")
-            : (_drag.Kind == SessionTreeRowKind.Session ? null : "Drop folders on another folder, or on the Folders heading.");
+        _dropKey = NoProjectKey;
+        _dropRefusal = _drag.Kind == SessionTreeRowKind.Folder
+            ? "A folder stays in its project."
+            : null;
     }
 
-    /// <summary>Why dropping the dragged item into <paramref name="targetFolderId"/> isn't allowed, or null.</summary>
-    private string? RefusalFor(string? targetFolderId)
+    /// <summary>Why dropping the dragged item on <paramref name="target"/> (a project or folder row) isn't allowed, or null.</summary>
+    private string? RefusalFor(SessionTreeRow target)
     {
         if (_drag is null) return null;
         if (_drag.Kind == SessionTreeRowKind.Session)
-            return null;
-        return SessionFolderRules.CheckMove(_folders, _drag.Id, targetFolderId) is { } e ? SessionFolderRules.Describe(e) : null;
+            return null; // a conversation can go to any project or folder you can open; widening asks first
+        // A folder stays in its own project: it can move to another folder there, or to the project's top level.
+        if (!string.Equals(target.ProjectId, _drag.ProjectId, StringComparison.Ordinal))
+            return "A folder stays in its project.";
+        var newParent = target.Kind == SessionTreeRowKind.Folder ? target.Id : null;
+        return SessionFolderRules.CheckMove(SessionFolderRules.InProject(_folders, _drag.ProjectId), _drag.Id, newParent) is { } e
+            ? SessionFolderRules.Describe(e)
+            : null;
     }
 
     private async Task DropOnRow(SessionTreeRow row)
     {
-        if (_drag is null || row.Kind != SessionTreeRowKind.Folder) { EndDrag(); return; }
-        await DropAsync(row.Id);
+        if (_drag is null || row.Kind == SessionTreeRowKind.Session) { EndDrag(); return; }
+        await DropAsync(row);
     }
 
-    private async Task DropOnHead(string key)
+    private async Task DropOnHead()
     {
         if (_drag is null) { EndDrag(); return; }
-        if ((key == TopKey && _drag.Kind != SessionTreeRowKind.Folder) || (key == UnfiledKey && _drag.Kind != SessionTreeRowKind.Session))
+        if (_drag.Kind == SessionTreeRowKind.Folder)
         {
-            EndDrag();
+            EndDrag(); // folders can't leave their project
             return;
         }
         await DropAsync(null);
     }
 
-    private async Task DropAsync(string? targetFolderId)
+    /// <summary>Drops the dragged row on a project or folder row (<paramref name="target"/>), or on the "No project" heading (null).</summary>
+    private async Task DropAsync(SessionTreeRow? target)
     {
         var drag = _drag!;
-        var refusal = RefusalFor(targetFolderId);
+        var refusal = target is null ? null : RefusalFor(target);
         EndDrag();
-        if (refusal is not null || drag.FolderId == targetFolderId)
-            return; // refused while dragging, or a no-op drop on its current folder
+        if (refusal is not null)
+            return; // refused while dragging
+
+        var targetProject = target is null ? null : target.ProjectId;
+        var targetFolder = target is { Kind: SessionTreeRowKind.Folder } ? target.Id : null;
+        if (drag.Kind == SessionTreeRowKind.Session && drag.ProjectId == targetProject && drag.FolderId == targetFolder)
+            return; // a no-op drop on where it already is
+        if (drag.Kind == SessionTreeRowKind.Folder && drag.FolderId == targetFolder)
+            return;
+
         await Run(async () =>
         {
             if (drag.Kind == SessionTreeRowKind.Folder)
-                await Folders.MoveFolderAsync(Me, drag.Id, targetFolderId);
-            else
-                await Folders.MoveSessionAsync(Me, drag.Id, targetFolderId);
-            if (targetFolderId is not null)
             {
-                _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, targetFolderId));
+                await Folders.MoveFolderAsync(Me, drag.Id, targetFolder);
+            }
+            else if (_moveDialog is not null)
+            {
+                // A move that would let more people read it asks first (the dialog shows the choice).
+                await _moveDialog.MoveOrAskAsync(drag.Id, drag.Text, drag.ProjectId, drag.FolderId, targetProject, targetFolder);
+            }
+            if (target is not null)
+            {
+                _expanded.Add(target.Kind == SessionTreeRowKind.Project ? target.Id : target.ProjectId ?? string.Empty);
+                if (targetFolder is not null)
+                    _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, targetFolder));
                 await SaveExpandedAsync();
             }
         });
@@ -496,8 +728,11 @@
     {
         ActiveContext.OnDataChanged += OnDataChanged;
         ActiveContext.OnChanged += OnContextChanged;
+        ActiveContext.OnNewProjectRequested += OnNewProjectRequested;
         ActiveSessions.OnChanged += OnActiveSessionsChanged;
     }
+
+    private void OnNewProjectRequested() => _ = InvokeAsync(NewProject);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -519,14 +754,23 @@
     {
         try
         {
-            var snapshot = await Folders.LoadAsync(Me);
+            var workspaceId = ActiveContext.WorkspaceId;
+            var snapshot = await Folders.LoadAsync(Me, workspaceId);
             _folders = snapshot.Folders;
             _sessions = snapshot.Sessions;
+            _projects = snapshot.VisibleProjects;
+            _loadedWorkspace = workspaceId;
+            _loaded = !string.IsNullOrEmpty(workspaceId);
 
-            // Keep the open conversation visible: expand the folders it lives in.
+            // Keep the open conversation visible: expand its project and the folders it lives in.
             var current = _sessions.FirstOrDefault(s => s.SessionId == ActiveContext.CurrentSessionId);
-            if (current?.FolderId is { } folderId)
-                _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, folderId));
+            if (current is not null)
+            {
+                if (current.ProjectId is { } pid && _projects.Any(p => p.ProjectId == pid))
+                    _expanded.Add(pid);
+                if (current.FolderId is { } folderId)
+                    _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, folderId));
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -549,7 +793,14 @@
         });
     }
 
-    private void OnContextChanged() => InvokeAsync(StateHasChanged);
+    private void OnContextChanged() =>
+        InvokeAsync(async () =>
+        {
+            // A different workspace has different projects: reload. Anything else (scope, model…) only needs a repaint.
+            if (_loadedWorkspace != ActiveContext.WorkspaceId)
+                await LoadAsync();
+            StateHasChanged();
+        });
 
     private void OnActiveSessionsChanged()
     {
@@ -567,7 +818,7 @@
             {
                 if (needsAttention)
                     // A browser tab title is plain text, so this dot cannot be a SovrantIcon. icon-scan:allow
-                    await JS.InvokeVoidAsync("sovrantInterop.setTabTitlePrefix", "\u25CF ");
+                    await JS.InvokeVoidAsync("sovrantInterop.setTabTitlePrefix", "● ");
                 else
                     await JS.InvokeVoidAsync("sovrantInterop.clearTabTitlePrefix");
             }
@@ -601,14 +852,19 @@
     {
         ActiveContext.OnDataChanged -= OnDataChanged;
         ActiveContext.OnChanged -= OnContextChanged;
+        ActiveContext.OnNewProjectRequested -= OnNewProjectRequested;
         ActiveSessions.OnChanged -= OnActiveSessionsChanged;
         StopTimer();
         CancelHoverExpand();
     }
 
-    private async Task ResumeSession(string sessionId)
+    private async Task ResumeSession(string sessionId, string? projectId)
     {
         try { await JS.InvokeVoidAsync("sovrantInterop.clearTabTitlePrefix"); } catch { }
+        // Opening a conversation selects its project (or "No project"); there is no separate switch step.
+        var known = projectId is not null && _projects.Any(p => p.ProjectId == projectId);
+        if (projectId is not null || Scope.Kind != SidebarScopeKind.All)
+            ActiveContext.SetScope(known ? SidebarScope.Of(projectId!) : SidebarScope.None, known ? ProjectName(projectId) : null);
         ActiveContext.ResumeSession(sessionId);
         await OnNavigate.InvokeAsync("/");
     }

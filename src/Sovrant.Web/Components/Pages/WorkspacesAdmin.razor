@@ -21,6 +21,19 @@
         <span class="item-count">@TeamWorkspaces.Count() team · @PersonalWorkspaces.Count() personal</span>
     </div>
 
+    @* Phase 149 — one Workspaces page, two tabs: models and integrations, and members and admin. *@
+    <div class="pj-tabs" role="tablist">
+        <button role="tab" class="pj-tab @(_tab != "members" ? "on" : "")" aria-selected="@(_tab != "members" ? "true" : "false")" @onclick='() => _tab = "models"'>Models &amp; integrations</button>
+        <button role="tab" class="pj-tab @(_tab == "members" ? "on" : "")" aria-selected="@(_tab == "members" ? "true" : "false")" @onclick='() => _tab = "members"'>Members &amp; admin</button>
+    </div>
+
+    @if (_tab == "members")
+    {
+        <WorkspaceMembersPanel />
+    }
+    else
+    {
+
     @if (!string.IsNullOrEmpty(_status))
     {
         <div class="status-message">@_status</div>
@@ -310,11 +323,21 @@
             </div>
         }
     </div>
+    }
 </div>
 
 <DeleteConfirmModal @ref="_deleteModal" />
 
 @code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? TabParam { get; set; }
+
+    private string _tab = "models";
+
+    protected override void OnParametersSet()
+    {
+        if (TabParam == "members") _tab = "members";
+    }
+
     private DeleteConfirmModal _deleteModal = default!;
     private string _status = string.Empty;
     private string _error = string.Empty;

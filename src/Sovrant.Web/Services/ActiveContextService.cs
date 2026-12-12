@@ -1,4 +1,13 @@
+using Sovrant.Runtime.Session;
+
 namespace Sovrant.Web.Services;
+
+/// <summary>Phase 149 — which list the rail shows under the nav: projects and conversations, or the agent library and sessions.</summary>
+public enum SidebarMode
+{
+    Chat,
+    Agents,
+}
 
 /// <summary>
 /// Shared state for the active workspace, project, model, and provider.
@@ -12,6 +21,16 @@ public sealed class ActiveContextService
     public string WorkspaceRole { get; private set; } = string.Empty;
     public string ProjectId { get; private set; } = string.Empty;
     public string ProjectName { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Phase 149 — what the sidebar is showing: all conversations, those in no project, or one project. Clicking a project,
+    /// one of its folders or one of its conversations selects that project (there is no separate project switcher); a project
+    /// scope is also <see cref="ProjectId"/>, which new chats, agent runs and workflows start in.
+    /// </summary>
+    public SidebarScope Scope { get; private set; } = SidebarScope.All;
+
+    /// <summary>Phase 149 — the rail's Chat | Agents toggle.</summary>
+    public SidebarMode Mode { get; private set; } = SidebarMode.Chat;
     public string Model { get; private set; } = string.Empty;
     public string Provider { get; private set; } = string.Empty;
 
@@ -35,6 +54,18 @@ public sealed class ActiveContextService
 
     /// <summary>Fires when a session should be resumed in the chat page.</summary>
     public event Action<string>? OnSessionResume;
+
+    /// <summary>Phase 149 — asks the sidebar to open its New project dialog (the first-project explainer and the palette use it).</summary>
+    public event Action? OnNewProjectRequested;
+
+    /// <summary>Phase 149 - asks the open conversation's header to open its Move dialog ("G M").</summary>
+    public event Action? OnMoveCurrentRequested;
+
+    /// <summary>Opens the Move dialog for the open conversation, if one is open.</summary>
+    public void RequestMoveCurrent() => OnMoveCurrentRequested?.Invoke();
+
+    /// <summary>Opens the New project dialog.</summary>
+    public void RequestNewProject() => OnNewProjectRequested?.Invoke();
 
     /// <summary>Fires when the user wants to start a fresh chat (chat rail icon click).</summary>
     public event Action? OnNewSession;
@@ -69,6 +100,7 @@ public sealed class ActiveContextService
         // Clear project when workspace changes
         ProjectId = string.Empty;
         ProjectName = string.Empty;
+        Scope = SidebarScope.All;
         OnChanged?.Invoke();
     }
 
@@ -76,6 +108,28 @@ public sealed class ActiveContextService
     {
         ProjectId = id;
         ProjectName = name;
+        Scope = string.IsNullOrEmpty(id) ? SidebarScope.All : SidebarScope.Of(id);
+        OnChanged?.Invoke();
+    }
+
+    /// <summary>Selects "All conversations", "No project" or a project in the sidebar (Phase 149).</summary>
+    public void SetScope(SidebarScope scope, string? projectName = null)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        if (scope == Scope && (scope.Kind != SidebarScopeKind.Project || ProjectId == scope.ProjectId))
+            return;
+        Scope = scope;
+        ProjectId = scope.Kind == SidebarScopeKind.Project ? scope.ProjectId ?? string.Empty : string.Empty;
+        ProjectName = scope.Kind == SidebarScopeKind.Project ? projectName ?? ProjectName : string.Empty;
+        OnChanged?.Invoke();
+    }
+
+    /// <summary>Switches the rail between the Chat list and the Agents list (Phase 149).</summary>
+    public void SetMode(SidebarMode mode)
+    {
+        if (Mode == mode)
+            return;
+        Mode = mode;
         OnChanged?.Invoke();
     }
 

@@ -39,7 +39,7 @@ public partial class MainWindow : Window
         if (visible <= 0)
             return;
         // nav rows + their margin (12) + divider (1) + "CONVERSATIONS" label (~24)
-        var needed = NavRows.Bounds.Height + 12 + 1 + 24 + MinConversationsHeight;
+        var needed = ModeToggle.Bounds.Height + 8 + NavRows.Bounds.Height + 12 + 1 + 24 + MinConversationsHeight;
         RailGrid.Height = Math.Max(visible, needed);
     }
 
@@ -52,6 +52,13 @@ public partial class MainWindow : Window
                 vm.CommandPalette.ToggleCommand.Execute(null);
                 e.Handled = true;
             }
+        }
+
+        // Phase 149: Ctrl N starts a new chat (a new agent in Agents mode).
+        if (e.Key == Key.N && e.KeyModifiers == KeyModifiers.Control && DataContext is MainViewModel main)
+        {
+            main.SelectGroupCommand.Execute(main.IsAgentsMode ? "agents" : "chat");
+            e.Handled = true;
         }
 
         base.OnKeyDown(e);

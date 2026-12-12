@@ -167,6 +167,7 @@ public partial class SidebarViewModel : ViewModelBase
         };
         UnconfiguredProviders.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasUnconfiguredProviders));
         ActiveContext.ContextChanged += OnWorkspaceContextChanged;
+        ActiveContext.ScopeChanged += () => Dispatcher.UIThread.Post(() => { Scope = ActiveContext.Scope; RebuildRows(); });
         LoadFromConfig(config);
         _ = LoadProviderProfilesAsync().ContinueWith(
             t => System.Diagnostics.Debug.WriteLine($"[SidebarViewModel] LoadProviderProfilesAsync failed: {t.Exception}"),

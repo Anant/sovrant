@@ -39,7 +39,28 @@ public partial class AdminViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(IsUsersSection));
         OnPropertyChanged(nameof(IsWorkspacesSection));
+        OnPropertyChanged(nameof(ShowWorkspacesModels));
+        OnPropertyChanged(nameof(ShowWorkspacesMembers));
     }
+
+    // Phase 149 - one Workspaces page, two tabs: "Models & integrations" and "Members & admin".
+    [ObservableProperty] private string _workspacesTab = "models";
+    public bool ShowWorkspacesModels => IsWorkspacesSection && WorkspacesTab != "members";
+    public bool ShowWorkspacesMembers => IsWorkspacesSection && WorkspacesTab == "members";
+
+    partial void OnWorkspacesTabChanged(string value)
+    {
+        OnPropertyChanged(nameof(ShowWorkspacesModels));
+        OnPropertyChanged(nameof(ShowWorkspacesMembers));
+    }
+
+    [RelayCommand]
+    private void SelectWorkspacesTab(string tab) => WorkspacesTab = tab == "members" ? "members" : "models";
+
+    /// <summary>The members and admin tab: the same view model the Workspaces page uses.</summary>
+#pragma warning disable CA1822 // bound from XAML, so it must be an instance member
+    public WorkspacesViewModel? MembersPanel => App.Services?.GetService(typeof(WorkspacesViewModel)) as WorkspacesViewModel;
+#pragma warning restore CA1822
 
     // Sub-tab state within the Users section (0 = Users, 1 = Registration, 2 = Password Reset).
     [ObservableProperty] private int _selectedTab;

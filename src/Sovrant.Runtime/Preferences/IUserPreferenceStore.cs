@@ -40,6 +40,9 @@ public static class UserPreferenceKeys
     /// <summary>Phase 140: "true" once the user has opened a Knowledge page (ticks the member checklist).</summary>
     public const string KnowledgeVisited = "onboarding.knowledge_visited";
 
+    /// <summary>Phase 149 — "true" once the person skipped the first-project explainer on the empty chat.</summary>
+    public const string ProjectIntroDismissed = "onboarding.project_intro_dismissed";
+
     /// <summary>Phase 141 — "true" once the user dismissed Home's "All set" line.</summary>
     public const string GetStartedDismissed = "onboarding.get_started_dismissed";
 

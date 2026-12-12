@@ -36,6 +36,7 @@ public static class IconNames
     public const string Close = "close";
     public const string More = "more";
     public const string Rename = "rename";
+    public const string Compose = "compose";
     public const string Delete = "delete";
     public const string Send = "send";
     public const string Attach = "attach";
@@ -87,7 +88,7 @@ public static class IconNames
     [
         Dashboard, Chat, Knowledge, Agents, Projects, Admin, Workflow, Orchestration, Swarm, Team,
         Sequential, Parallel, Integrations, Workspace, Model, Trust, Diagnostics, RailCollapse, RailExpand,
-        Search, Add, Close, More, Rename, Delete, Send, Attach, Allow, AllowAll, Deny, Expand, Refresh, Stop, Dropdown, Back, SortAscending, SortDescending,
+        Search, Add, Close, More, Rename, Compose, Delete, Send, Attach, Allow, AllowAll, Deny, Expand, Refresh, Stop, Dropdown, Back, SortAscending, SortDescending,
         Folder, NewFolder, Tool, Package, Image, Automation, Brand, File, FilePdf, FileWord, FileSheet,
         FileSlides, FileMarkdown,
         Private, Public, Done, Failed, Warning,

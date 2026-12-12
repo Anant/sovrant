@@ -20,6 +20,25 @@ public partial class CommandPaletteViewModel : ViewModelBase
 
     public ObservableCollection<CommandItem> FilteredCommands { get; } = [];
 
+    /// <summary>Phase 149 - projects, conversations and actions matching the search ("Go to").</summary>
+    public ObservableCollection<PaletteTarget> Targets { get; } = [];
+
+    /// <summary>Supplies the targets for a query; set by the main view model.</summary>
+    public Func<string, IReadOnlyList<PaletteTarget>>? TargetProvider { get; set; }
+
+    /// <summary>Raised when a project, conversation or action is chosen.</summary>
+    public event EventHandler<PaletteTarget>? TargetChosen;
+
+    public bool HasTargets => Targets.Count > 0;
+
+    [RelayCommand]
+    private void ChooseTarget(PaletteTarget? target)
+    {
+        if (target is null) return;
+        IsOpen = false;
+        TargetChosen?.Invoke(this, target);
+    }
+
     public event EventHandler<SlashCommandResult>? CommandExecuted;
 
     public CommandPaletteViewModel(IEnumerable<ISlashCommand> commands)
@@ -58,6 +77,10 @@ public partial class CommandPaletteViewModel : ViewModelBase
     {
         FilteredCommands.Clear();
         var query = SearchText.Trim();
+        Targets.Clear();
+        foreach (var target in TargetProvider?.Invoke(query) ?? [])
+            Targets.Add(target);
+        OnPropertyChanged(nameof(HasTargets));
 
         foreach (var cmd in _allCommands)
         {
@@ -90,3 +113,6 @@ public partial class CommandItem : ViewModelBase
     [ObservableProperty]
     private string _category = string.Empty;
 }
+
+/// <summary>Phase 149 - one "Go to" entry in the palette: a project, a conversation, or an action such as New project.</summary>
+public sealed record PaletteTarget(string Kind, string Id, string Title, string Detail);

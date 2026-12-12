@@ -35,6 +35,61 @@ window.sovrantInterop = {
         });
     },
 
+    // Phase 149 — "?" (when you aren't typing) opens the keyboard shortcuts sheet.
+    registerShortcutHelp: function (dotNetRef) {
+        if (window.__sovrantShortcutHelp) return;
+        window.__sovrantShortcutHelp = true;
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) return;
+            const t = e.target;
+            const tag = t && t.tagName ? t.tagName.toLowerCase() : '';
+            if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+            e.preventDefault();
+            dotNetRef.invokeMethodAsync('OnShowShortcuts');
+        });
+    },
+
+    // Phase 149 — "/" focuses the top-bar search unless you're already typing somewhere.
+    registerSlashSearch: function () {
+        if (window.__sovrantSlashSearch) return;
+        window.__sovrantSlashSearch = true;
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+            const t = e.target;
+            const tag = t && t.tagName ? t.tagName.toLowerCase() : '';
+            if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+            const el = document.getElementById('global-search');
+            if (!el) return;
+            e.preventDefault();
+            el.focus();
+            el.select();
+        });
+    },
+
+    // Phase 149 - two-key sequences that start with G ("G P" switch project, "G M" move, "G A" Chat/Agents, "G H" Home).
+    // Only when you aren't typing; the second key must come within 1.2 seconds.
+    registerGoSequences: function (dotNetRef) {
+        if (window.__sovrantGoSeq) return;
+        window.__sovrantGoSeq = true;
+        let armedAt = 0;
+        document.addEventListener('keydown', function (e) {
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            const t = e.target;
+            const tag = t && t.tagName ? t.tagName.toLowerCase() : '';
+            if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) { armedAt = 0; return; }
+            const key = e.key.toLowerCase();
+            if (armedAt && Date.now() - armedAt < 1200) {
+                armedAt = 0;
+                if (key === 'p' || key === 'm' || key === 'a' || key === 'h') {
+                    e.preventDefault();
+                    dotNetRef.invokeMethodAsync('OnGoSequence', key);
+                }
+                return;
+            }
+            armedAt = key === 'g' && !e.shiftKey ? Date.now() : 0;
+        });
+    },
+
     registerCtrlK: function (dotNetRef) {
         document.addEventListener('keydown', function (e) {
             if ((e.ctrlKey || e.metaKey) && e.key === 'k') {

@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:views="using:Sovrant.Desktop.Views"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrl="using:Sovrant.Desktop.Controls"
              xmlns:ui="using:Sovrant.Api.Ui"
@@ -394,7 +395,12 @@
             <!-- ═══════════════════════════════════════════════ -->
             <!-- WORKSPACES section                              -->
             <!-- ═══════════════════════════════════════════════ -->
-            <StackPanel Spacing="12" IsVisible="{Binding IsWorkspacesSection}">
+            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsWorkspacesSection}" Margin="0,0,0,8">
+                <Button Content="Models &amp; integrations" Command="{Binding SelectWorkspacesTabCommand}" CommandParameter="models" Padding="12,7" CornerRadius="8" />
+                <Button Content="Members &amp; admin" Command="{Binding SelectWorkspacesTabCommand}" CommandParameter="members" Padding="12,7" CornerRadius="8" />
+            </StackPanel>
+            <views:WorkspacesView DataContext="{Binding MembersPanel}" IsVisible="{Binding $parent[UserControl].((vm:AdminViewModel)DataContext).ShowWorkspacesMembers}" />
+            <StackPanel Spacing="12" IsVisible="{Binding ShowWorkspacesModels}">
 
                 <!-- Phase 148: personal workspaces as one grid by person; their models come from the default set -->
                 <TextBlock Text="{Binding PersonalWorkspacesTitle}" FontSize="15" FontWeight="SemiBold"

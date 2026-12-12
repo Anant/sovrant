@@ -61,6 +61,11 @@ import type {
   SessionFolder,
   CreateSessionFolderRequest,
   UpdateSessionFolderRequest,
+  MoveSessionToProjectRequest,
+  MoveImpact,
+  SetProjectVisibilityRequest,
+  ProjectVisibilityPreview,
+  ProjectDeleteImpact,
   SkillDetail,
   SkillSummary,
   SovrantClientOptions,
@@ -376,6 +381,25 @@ export class SovrantClient {
       method: "PUT",
       body: JSON.stringify({ folder_id: folderId }),
     });
+  }
+
+  /**
+   * Phase 149 — move one of your conversations into a project (and optionally one of your folders in it).
+   * A move that lets more people read the conversation rejects with a 409 (`code: "confirmation_required"`, with `impact`)
+   * unless `confirm_widening` is true; `make_private` sets it Private in the same call. Never changes its Private flag otherwise.
+   */
+  async moveSessionToProject(sessionId: string, request: MoveSessionToProjectRequest): Promise<void> {
+    await this.fetchWithRetry(`/v1/sessions/${encodeURIComponent(sessionId)}/project`, {
+      method: "PUT",
+      body: JSON.stringify(request),
+    });
+  }
+
+  /** Phase 149 — what moving the conversation into `projectId` (omit for "No project") would change. Changes nothing. */
+  async getSessionMoveImpact(sessionId: string, projectId?: string | null): Promise<MoveImpact> {
+    const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
+    const res = await this.fetchWithRetry(`/v1/sessions/${encodeURIComponent(sessionId)}/move-impact${qs}`);
+    return (await res.json()) as MoveImpact;
   }
 
   /** Get session-level config overrides (model, permission mode). */
@@ -903,7 +927,45 @@ export class SovrantClient {
     return (await res.json()) as Project;
   }
 
-  /** Delete a project (admin only). */
+  /**
+   * Phase 149 — switch a project between Team and Private. Only the project's Lead can (403 `not_lead`; 409 `no_lead`
+   * when a workspace admin still has to appoint one). Going Private keeps exactly `keep_user_ids` plus the Leads.
+   */
+  async setProjectVisibility(projectId: string, request: SetProjectVisibilityRequest): Promise<Project> {
+    const res = await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/visibility`, {
+      method: "PUT",
+      body: JSON.stringify(request),
+    });
+    return (await res.json()) as Project;
+  }
+
+  /** Phase 149 — who would lose access if the project went Private keeping only `keep_user_ids`. Changes nothing. */
+  async previewProjectVisibility(projectId: string, request: SetProjectVisibilityRequest): Promise<ProjectVisibilityPreview> {
+    const res = await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/visibility/preview`, {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+    return (await res.json()) as ProjectVisibilityPreview;
+  }
+
+  /** Phase 149 — appoint a Lead (a workspace admin, or an existing Lead). The person must be in the project's workspace. */
+  async appointProjectLead(projectId: string, userId: string): Promise<void> {
+    await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/lead`, {
+      method: "POST",
+      body: JSON.stringify({ user_id: userId }),
+    });
+  }
+
+  /** Phase 149 — what deleting the project removes or moves, so a confirm step can say exactly what will happen. */
+  async getProjectDeleteImpact(projectId: string): Promise<ProjectDeleteImpact> {
+    const res = await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/delete-impact`);
+    return (await res.json()) as ProjectDeleteImpact;
+  }
+
+  /**
+   * Delete a project (its Lead or a workspace admin). Its conversations move to "No project"; its folders, members,
+   * project memory, artifacts and documents are deleted. Call `getProjectDeleteImpact` first to show what that is.
+   */
   async deleteProject(projectId: string): Promise<void> {
     await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}`, {
       method: "DELETE",
@@ -930,7 +992,7 @@ export class SovrantClient {
     return (await res.json()) as { members: ProjectMember[] };
   }
 
-  /** Add a member to a project (admin only). */
+  /** Add a member to a project (a workspace admin or the project's Lead). */
   async addProjectMember(projectId: string, request: AddProjectMemberRequest): Promise<void> {
     await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/members`, {
       method: "POST",
@@ -938,7 +1000,7 @@ export class SovrantClient {
     });
   }
 
-  /** Remove a member from a project (admin only). */
+  /** Remove a member from a project (a workspace admin or the project's Lead). */
   async removeProjectMember(projectId: string, userId: string): Promise<void> {
     await this.fetchWithRetry(
       `/v1/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`,

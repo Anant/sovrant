@@ -19,7 +19,7 @@ The destinations behind the nav are not 23 designs. They're five patterns plus d
 
 | Pattern | Screens | What it is |
 |---|---|---|
-| **Browse** | 15 | Searchable list beside a detail pane. Artifacts, Code Templates, Documents, Memory, Skills, Tools, Agents Library, Orchestration, Workflows, Projects, Users, Workspaces, Providers, Platform Integrations, System Integrations. |
+| **Browse** | 15 | Searchable list beside a detail pane. Artifacts, Code Templates, Documents, Memory, Skills, Tools, Agents Library, Orchestration, Workflows, Project page (Phase 149: with a tab strip), Users, Workspaces, Providers, Platform Integrations, System Integrations. |
 | **Overview** | 2 | Stat tiles over an activity table. Dashboard (scoped to you), Command Center (scoped to everyone). |
 | **Settings** | 4 | Sectioned cards of labelled rows, each row one control plus the sentence explaining it. Settings, Governance, Trust Boundary, Diagnostics. |
 | **Conversation** | 1 | Chat. Genuinely its own shape — welcome state, thread, collapsed work strips, composer. |
@@ -438,6 +438,41 @@ Members have no providers, keys or models of their own: admins configure them, a
 The member's model picker (top bar) is unchanged; it lists only what the current workspace allows.
 
 **Verified:** rendered in headless Edge, both mocks, both toggles. The first render was blank (an extra bracket in the new detail function); fixed. Parity diff still 49 chrome-only lines.
+
+## Projects, folders and navigation (2026-12-11, design-only, Phase 149)
+
+Roadmap Phase 149. Mocked here first per this folder's usual process, identically in `web.html` and `desktop.html`; no `src/` changes yet. The screen count stays at 23: the Projects list becomes the **Project page** (still Browse, now with a tab strip) and no new pattern is added.
+
+**Sidebar** (`railHTML`, expanded rail only; the collapsed rail keeps its icons and flyouts, and Projects' flyout now lists projects):
+- **No project switcher** (decided 2026-12-11, option A): the project list below is how you pick a project: clicking a project, one of its folders or one of its chats makes that project current (it scopes New chat and the Recent list), and clicking a no-project chat clears it. The only top control is a **workspace picker**, shown only to people in more than one workspace (toggle *Single workspace* hides it, and the sidebar then starts at Chat | Agents). **All conversations** is the first row of the Projects section; the Recent list below it follows the selection.
+- **Chat | Agents** toggle, then *New chat* (starts in the current project) with search, then Home / Knowledge / Admin as before (one group open at a time). Projects is no longer a nav group.
+- **Chat mode:** a *Projects* section; each project row has an expand chevron (its name opens the project page), a lock when Private, a count of your conversations, and a "+" and "⋯" on hover. A project's own conversations sit beneath it, with **optional per-person folders collapsed by default** (the folder holding the open conversation is open). *New project* row at the end. Below: date-grouped recents. With a project selected they are the "No project" bucket; with *All conversations* they cover everything and carry a project tag.
+- **Agents mode:** *Library* (Agents, Orchestration, Workflows) and **agent sessions grouped by status** (Needs you, Running, Done). Orchestration and Workflows stay reachable.
+- **States** (toggles on Chat): Workspace picker, Project menu, Folder menu, Bulk select, Dragging (a conversation onto a folder; dropping on a project row is the same "Move to project" gesture), Refused drop (a folder onto its own subfolder), First project.
+
+**Chat header:** `Project › Folder › Conversation`, a Team/Private project chip, and a **Shared / Private** button for the conversation's own flag (toggle *Private conversation*), then *Move*.
+
+**Dialogs:** *New project* (name, Team or Private, "you'll be its Lead"); *Move* is a project-and-folder picker, and **moving somewhere more people can open asks first** (*Move: widens access*): it names who gains access and offers "Move and make it Private" or "Move and keep it Shared"; the flag never changes silently. *Command palette* lists every project plus container actions. *Keyboard shortcuts* sheet.
+
+**Project page** (`#project`): header with a Team/Private badge, Lead, counts, last activity, **New conversation** and a "⋯" menu (new conversation, pin, rename, archive, delete behind a confirm that lists what will be removed; toggle *Delete confirm*, `#project&delete`). Tabs with counts: Conversations (yours plus teammates' Shared ones; All / Mine / Pinned / Archived; folder names are shown only on your own rows), Artifacts, Documents, Memory, Settings (general, **Team ↔ Private**, members, archive and delete). Only the **Lead** can switch Team ↔ Private (toggles *Lead* / *Contributor*); the switch to Private opens a **confirm step listing who keeps access** (nothing is added silently); switching back to Team is immediate.
+
+**Workspaces** is one screen with two tabs, *Models & integrations* (the existing screen) and *Members & admin*; the top-bar dropdown is gone.
+
+**First-project onboarding:** an empty sidebar card plus a full-pane explainer (Team vs Private, a name field, one-step create, "Skip — keep chatting without a project").
+
+**Top bar and chat level (revised 2026-12-11):** the sidebar's New chat button and Search box are gone, and so is the compose "+". The sidebar starts with the Chat | Agents toggle, then Home, then a **New chat** nav row (New agent in Agents mode) that starts a conversation in the current project, with its `Ctrl N` hint. It uses a new icon name, **`compose`** (Lucide `SquarePen`, added to `IconNames`, the Web and Desktop maps and the mock's `VOCAB`, now 63 names). The top bar is the **workspace picker** (left, only for people in more than one workspace) followed by one wide **global search** with `/` to focus. The **model and integrations chips move to the chat or agent level**: in the chat composer (so they show in the welcome state too, with the integrations menu opening upward), and beside *Run Team* on Orchestration, *Run now* on Workflows and the Agents detail. Pages with no run or chat (Knowledge, Admin) carry neither. The Phase 139 integrations warning now shows on the composer chip; the Platform Integrations toggle is **Chat menu** and jumps to Chat.
+
+**Keyboard** (proposed): two-key sequences starting with `G`, active only when focus isn't in a text field: `G P` switch project (opens the command palette), `G M` move, `G A` Chat ↔ Agents, `G H` Home; `/` focuses the top-bar search; `?` opens the sheet. Existing keys stay: `Ctrl+K` palette, `Ctrl+N` new conversation (now in the current project), `Ctrl+L`, `Ctrl+Shift+C`, `Esc`. No sequence uses AltGr or a browser-reserved chord; **check international layouts at build time**.
+
+**Review links:** `web.html#chat` (also `&switcher`, `&projmenu`, `&menu`, `&bulk`, `&drag`, `&dragno`, `&empty`, `&create`, `&move`, `&movewarn`, `&palette`, `&keys`, `&all`, `&none`, `&single`, `&tall`), `#project` (`&projsettings`, `&confirm`, `&contrib`, `&private`, `&projmenu2`), `#agentsmode`, `#wsadmin`.
+
+**Not modeled, deliberately:** hover timing, inline rename, the Archived list itself, the Owner role (Phase 151), and pin / archive / keyboard glyphs (the icon vocabulary has none; pin and archive are text for now, to be added to Phase 136's list at build time). At the default 700px frame the project list scrolls; use *Maximized* (or `&tall`) to see Projects and recents together.
+
+**Open for review:**
+- Delete project (decided 2026-12-11): it simply warns what will be removed. The mock lists artifacts, documents, memory, members and settings as deleted; conversations are shown moving to "No project" (an assumption: they belong to their authors; confirm at build time).
+- The keyboard scheme above.
+
+**Verified:** rendered in headless Edge, both mocks, all states in dark; no console errors in either mock across all deep links; `MockVocabularyTests` pass (no icon names added). Parity diff unchanged: the same chrome hunks as before.
 
 ## Open decisions
 

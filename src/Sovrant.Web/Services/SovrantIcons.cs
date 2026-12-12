@@ -44,6 +44,7 @@ internal static class SovrantIcons
         [IconNames.Close] = Lucide.X,
         [IconNames.More] = Lucide.Ellipsis,
         [IconNames.Rename] = Lucide.Pencil,
+        [IconNames.Compose] = Lucide.SquarePen,
         [IconNames.Delete] = Lucide.Trash2,
         [IconNames.Send] = Lucide.Send,
         [IconNames.Attach] = Lucide.Paperclip,

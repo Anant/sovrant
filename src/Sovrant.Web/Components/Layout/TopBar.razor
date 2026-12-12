@@ -1,0 +1,293 @@
+@using Sovrant.Runtime.Session
+@using Sovrant.Runtime.Workspaces
+@using Sovrant.Web.Services
+@inject NavigationManager Nav
+@implements IDisposable
+
+@*
+    Phase 149 — the top bar is a workspace picker (only for people in more than one workspace) followed by one global
+    search. The model and integrations pickers moved to the chat composer and the agent run panels (ChatContextChips),
+    and choosing a project is done in the sidebar: clicking a project, one of its folders or one of its conversations
+    makes that project current.
+*@
+<div class="top-context-bar top-bar">
+    @if (_workspaces.Count > 1)
+    {
+        <div class="tb-ws">
+            <button class="tb-ws-btn @(_wsOpen ? "open" : "")" aria-haspopup="dialog" aria-expanded="@_wsOpen" title="Switch workspace"
+                    @onclick="() => _wsOpen = !_wsOpen">
+                <SovrantIcon Name="@IconNames.Workspace" Size="15" />
+                <span class="tb-ws-name">@ActiveContext.WorkspaceName</span>
+                <span class="tb-chev"><SovrantIcon Name="@IconNames.Dropdown" Size="12" StrokeWidth="2.2" /></span>
+            </button>
+            @if (_wsOpen)
+            {
+                <div class="tb-scrim" @onclick="() => _wsOpen = false"></div>
+                <div class="tb-pop" role="dialog" aria-label="Switch workspace">
+                    <div class="tb-pop-head">Workspace</div>
+                    @foreach (var w in _workspaces)
+                    {
+                        <button class="tb-pop-row @(w.Id == ActiveContext.WorkspaceId ? "on" : "")" @onclick="() => PickWorkspaceAsync(w)">
+                            <SovrantIcon Name="@IconNames.Workspace" Size="15" />
+                            <span class="tb-pop-name">@w.Name</span>
+                            @if (w.Id == ActiveContext.WorkspaceId)
+                            {
+                                <span class="tb-pop-check"><SovrantIcon Name="@IconNames.Allow" Size="14" StrokeWidth="3" /></span>
+                            }
+                        </button>
+                    }
+                    @if (Session.IsAdmin)
+                    {
+                        <div class="tb-pop-sep"></div>
+                        <button class="tb-pop-link" @onclick="ManageWorkspaces">
+                            <SovrantIcon Name="@IconNames.Workspace" Size="15" /> Manage workspaces
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    <div class="tb-search">
+        <span class="tb-search-icon"><SovrantIcon Name="@IconNames.Search" Size="15" /></span>
+        <input id="global-search" type="text" autocomplete="off" aria-label="Search conversations and projects"
+               placeholder="Search conversations and projects…"
+               value="@_query" @oninput="OnQueryAsync" @onkeydown="OnSearchKey" @onfocus="() => _searchOpen = HasQuery" />
+        <kbd class="tb-kbd" title="Press / to search">/</kbd>
+        @if (_searchOpen && HasQuery)
+        {
+            <div class="tb-scrim" @onclick="CloseSearch"></div>
+            <div class="tb-results" role="listbox" aria-label="Search results">
+                @if (_projectHits.Count == 0 && _sessionHits.Count == 0)
+                {
+                    <div class="tb-empty">@(_searching ? "Searching…" : "No matches")</div>
+                }
+                @if (_projectHits.Count > 0)
+                {
+                    <div class="tb-pop-head">Projects</div>
+                    @foreach (var p in _projectHits)
+                    {
+                        <button class="tb-pop-row" role="option" @onclick="() => OpenProject(p)">
+                            <SovrantIcon Name="@IconNames.Projects" Size="15" />
+                            <span class="tb-pop-name">@p.Name</span>
+                            @if (p.IsPrivate)
+                            {
+                                <span class="tb-pop-meta"><SovrantIcon Name="@IconNames.Private" Size="11" StrokeWidth="2.2" /> Private</span>
+                            }
+                        </button>
+                    }
+                }
+                @if (_sessionHits.Count > 0)
+                {
+                    <div class="tb-pop-head">Conversations</div>
+                    @foreach (var s in _sessionHits)
+                    {
+                        <button class="tb-pop-row" role="option" @onclick="() => OpenSession(s)">
+                            <SovrantIcon Name="@IconNames.Chat" Size="15" />
+                            <span class="tb-pop-name">@SessionFolderTree.DisplayTitle(s)</span>
+                            <span class="tb-pop-meta">@s.UpdatedAt.ToLocalTime().ToString("MMM d", System.Globalization.CultureInfo.CurrentCulture)</span>
+                        </button>
+                    }
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Inject] private IWorkspaceService WorkspaceService { get; set; } = default!;
+    [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
+    [Inject] private WebSessionService Session { get; set; } = default!;
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+
+    private record WorkspaceItem(string Id, string Name, string Type);
+
+    private List<WorkspaceItem> _workspaces = [];
+    private bool _wsOpen;
+
+    private string _query = string.Empty;
+    private bool _searchOpen;
+    private bool _searching;
+    private int _searchVersion;
+    private List<SidebarProject> _projectHits = [];
+    private List<SessionListItem> _sessionHits = [];
+
+    private bool HasQuery => !string.IsNullOrWhiteSpace(_query);
+    private string Me => Session.UserId ?? string.Empty;
+
+    protected override void OnInitialized()
+    {
+        ActiveContext.OnDataChanged += OnDataChanged;
+        // Recheck which workspaces you're in on every page change — cheap, and it picks up a workspace
+        // someone else added you to (the picker only shows with more than one, so it can't refresh on click).
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await Sovrant.Web.Program.RuntimeReady.Task;
+        await LoadWorkspacesAsync();
+        StateHasChanged();
+    }
+
+    // ── workspaces ──────────────────────────────────────────────────────────
+
+    private async Task LoadWorkspacesAsync()
+    {
+        try
+        {
+            var list = await WorkspaceService.ListForUserAsync(Session.UserId!);
+            _workspaces = list.Select(w => new WorkspaceItem(w.WorkspaceId, w.Name, w.Type.ToString())).ToList();
+            var personal = _workspaces.FirstOrDefault(w => w.Type.Equals("Personal", StringComparison.OrdinalIgnoreCase));
+            var current = ActiveContext.WorkspaceId;
+
+            // The active workspace was deleted (or you were removed from it): back to your personal one.
+            if (!string.IsNullOrEmpty(current) && _workspaces.All(w => w.Id != current))
+            {
+                current = string.Empty;
+                if (personal is not null)
+                    await SelectAsync(personal);
+            }
+            else if (string.IsNullOrEmpty(current) && personal is not null)
+            {
+                await SelectAsync(personal);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Console.WriteLine($"[TopBar] LoadWorkspacesAsync failed: {ex.Message}");
+        }
+    }
+
+    private async Task SelectAsync(WorkspaceItem w)
+    {
+        var role = await GetWorkspaceRoleAsync(w.Id);
+        ActiveContext.SetWorkspace(w.Id, w.Name, role);
+    }
+
+    private async Task PickWorkspaceAsync(WorkspaceItem w)
+    {
+        _wsOpen = false;
+        if (w.Id != ActiveContext.WorkspaceId)
+            await SelectAsync(w);
+    }
+
+    private async Task<string?> GetWorkspaceRoleAsync(string workspaceId)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(Session.UserId)) return null;
+            var role = await WorkspaceService.GetMemberRoleAsync(workspaceId, Session.UserId);
+            return role.HasValue ? role.Value.ToString().ToLower(System.Globalization.CultureInfo.InvariantCulture) : null;
+        }
+        catch { return null; }
+    }
+
+    private void ManageWorkspaces()
+    {
+        _wsOpen = false;
+        Nav.NavigateTo("/admin/workspaces");
+    }
+
+    private void OnDataChanged() =>
+        _ = InvokeAsync(async () =>
+        {
+            await LoadWorkspacesAsync();
+            StateHasChanged();
+        });
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        _ = InvokeAsync(async () =>
+        {
+            var before = string.Join(',', _workspaces.Select(w => w.Id + w.Name));
+            await LoadWorkspacesAsync();
+            if (before != string.Join(',', _workspaces.Select(w => w.Id + w.Name)))
+                StateHasChanged();
+        });
+
+    // ── global search ───────────────────────────────────────────────────────
+
+    private async Task OnQueryAsync(ChangeEventArgs e)
+    {
+        _query = e.Value?.ToString() ?? string.Empty;
+        _searchOpen = HasQuery;
+        var version = ++_searchVersion;
+        if (!HasQuery)
+        {
+            _projectHits = [];
+            _sessionHits = [];
+            _searching = false;
+            return;
+        }
+
+        _searching = true;
+        await Task.Delay(220); // wait for a pause in typing; a newer keystroke supersedes this search
+        if (version != _searchVersion) return;
+
+        var term = _query.Trim();
+        try
+        {
+            var snapshot = await SessionSidebarService.From(Services).LoadAsync(Me, ActiveContext.WorkspaceId);
+            _projectHits = snapshot.VisibleProjects
+                .Where(p => p.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .Take(5).ToList();
+            var hits = await Services.GetRequiredService<ISessionStore>().SearchAsync(term, Me, limit: 8);
+            _sessionHits = hits.Where(s => !SessionLabels.IsSystemSession(s.SessionId)).ToList();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _projectHits = [];
+            _sessionHits = [];
+        }
+        if (version == _searchVersion)
+            _searching = false;
+    }
+
+    private void OnSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+            CloseSearch();
+        else if (e.Key == "Enter")
+        {
+            if (_sessionHits.FirstOrDefault() is { } first)
+                OpenSession(first);
+            else if (_projectHits.FirstOrDefault() is { } project)
+                OpenProject(project);
+        }
+    }
+
+    private void CloseSearch()
+    {
+        _searchOpen = false;
+        _searchVersion++;
+    }
+
+    private void ClearSearch()
+    {
+        _query = string.Empty;
+        _projectHits = [];
+        _sessionHits = [];
+        CloseSearch();
+    }
+
+    private void OpenSession(SessionListItem s)
+    {
+        ClearSearch();
+        ActiveContext.ResumeSession(s.SessionId);
+        Nav.NavigateTo("/");
+    }
+
+    private void OpenProject(SidebarProject p)
+    {
+        ClearSearch();
+        ActiveContext.SetScope(SidebarScope.Of(p.ProjectId), p.Name);
+        Nav.NavigateTo($"/projects/{p.ProjectId}");
+    }
+
+    public void Dispose()
+    {
+        ActiveContext.OnDataChanged -= OnDataChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

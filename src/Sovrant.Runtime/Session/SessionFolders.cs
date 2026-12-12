@@ -4,7 +4,9 @@ namespace Sovrant.Runtime.Session;
 
 /// <summary>
 /// Phase 133 — one folder in a user's conversation-folder tree. Folders are
-/// per user, span every workspace, and hold conversations (sessions) only.
+/// per user and hold conversations (sessions) only. Since Phase 149 a folder lives inside a project:
+/// <see cref="ProjectId"/> is <c>null</c> for the built-in "No project" bucket (every folder that existed before
+/// Phase 149), and a folder's subfolders always share its project.
 /// <see cref="ParentFolderId"/> is <c>null</c> for a top-level folder.
 /// </summary>
 public sealed record SessionFolder(
@@ -14,7 +16,8 @@ public sealed record SessionFolder(
     string Name,
     int SortOrder,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string? ProjectId = null);
 
 /// <summary>Why a folder operation was refused.</summary>
 public enum SessionFolderError
@@ -33,6 +36,9 @@ public enum SessionFolderError
 
     /// <summary>A folder can't be moved into itself or one of its own subfolders.</summary>
     Cycle,
+
+    /// <summary>The parent folder, or the destination folder, belongs to a different project.</summary>
+    WrongProject,
 }
 
 /// <summary>Thrown by <see cref="ISessionFolderStore"/> when a tree rule refuses an operation.</summary>
@@ -89,6 +95,22 @@ public interface ISessionFolderStore
     /// </summary>
     /// <exception cref="SessionFolderException">NotFound when the target folder isn't the user's.</exception>
     Task<bool> MoveSessionAsync(string ownerUserId, string sessionId, string? folderId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Phase 149 — creates a folder inside a project (<c>null</c> = the "No project" bucket). Names are unique per project and
+    /// parent; a parent folder must belong to the same project.
+    /// </summary>
+    /// <exception cref="SessionFolderException">NotFound, InvalidName, DuplicateName, TooDeep, or WrongProject.</exception>
+    Task<SessionFolder> CreateInProjectAsync(string ownerUserId, string name, string? parentFolderId, string? projectId, CancellationToken ct = default) =>
+        throw new NotSupportedException("Project folders aren't available on this storage provider yet.");
+
+    /// <summary>
+    /// Phase 149 — moves a conversation into a project and, optionally, one of the user's folders in it, setting both together.
+    /// Never changes the conversation's own Private flag. Returns <c>false</c> if the conversation isn't the user's.
+    /// </summary>
+    /// <exception cref="SessionFolderException">NotFound when the folder isn't the user's; WrongProject when it isn't in <paramref name="projectId"/>.</exception>
+    Task<bool> MoveConversationAsync(string ownerUserId, string sessionId, string? projectId, string? folderId, CancellationToken ct = default) =>
+        throw new NotSupportedException("Project folders aren't available on this storage provider yet.");
 }
 
 /// <summary>
@@ -219,8 +241,16 @@ public static class SessionFolderRules
         SessionFolderError.DuplicateName => "A folder with that name already exists here.",
         SessionFolderError.TooDeep => $"Folders can only nest {MaxDepth} levels deep.",
         SessionFolderError.Cycle => "Can't move a folder into its own subfolder.",
+        SessionFolderError.WrongProject => "That folder belongs to a different project.",
         _ => "That folder change isn't allowed.",
     };
+
+    /// <summary>The folders that live in <paramref name="projectId"/> (<c>null</c> = "No project"): the tree the rules above apply to.</summary>
+    public static IReadOnlyList<SessionFolder> InProject(IReadOnlyList<SessionFolder> folders, string? projectId)
+    {
+        ArgumentNullException.ThrowIfNull(folders);
+        return folders.Where(f => string.Equals(f.ProjectId, projectId, StringComparison.Ordinal)).ToList();
+    }
 
     private static Dictionary<string, SessionFolder> Index(IReadOnlyList<SessionFolder> folders) =>
         folders.ToDictionary(f => f.FolderId, StringComparer.Ordinal);

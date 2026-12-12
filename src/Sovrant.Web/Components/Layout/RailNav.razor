@@ -16,7 +16,7 @@
 <div class="rail-icons-row">
     @foreach (var group in AppNavModel.Groups.Where(g => !g.AdminOnly || Session.IsAdmin))
     {
-        var hasFlyout = group.IsCollapsible || group.Key == "chat";
+        var hasFlyout = group.IsCollapsible || group.Key == "chat" || group.Key == "projects";
         var open = _flyout == group.Key;
         <div class="rail-icon-wrap"
              @onmouseenter="() => Hover(group, hasFlyout)"
@@ -32,7 +32,21 @@
             {
                 <div class="rail-flyout" role="menu" aria-label="@group.Label">
                     <div class="rail-flyout-head">@group.Label</div>
-                    @if (group.Key == "chat")
+                    @if (group.Key == "projects")
+                    {
+                        @* Phase 149 — the project list, one click to select a project (the expanded rail has the full tree). *@
+                        @foreach (var p in _projects)
+                        {
+                            <button class="rail-flyout-item @(ActiveContext.Scope.ProjectId == p.ProjectId ? "active" : "")" role="menuitem" @onclick="() => SelectProject(p)">@p.Name</button>
+                        }
+                        @if (_projects.Count == 0)
+                        {
+                            <div class="rail-flyout-empty">No projects yet</div>
+                        }
+                        <div class="rail-flyout-sep"></div>
+                        <button class="rail-flyout-item rail-flyout-all" role="menuitem" @onclick="ShowAll">Show all projects</button>
+                    }
+                    else if (group.Key == "chat")
                     {
                         @foreach (var c in _recent)
                         {
@@ -72,6 +86,7 @@
 
     private string? _flyout;
     private IReadOnlyList<SessionListItem> _recent = [];
+    private IReadOnlyList<SidebarProject> _projects = [];
 
     private string Path => "/" + Nav.ToBaseRelativePath(Nav.Uri);
     private string? CurrentGroupKey => AppNavModel.GroupForPath(Path)?.Key;
@@ -118,6 +133,12 @@
     private async Task OpenFlyoutAsync(string key)
     {
         _flyout = key;
+        if (key == "projects")
+        {
+            try { _projects = (await SessionSidebarService.From(Services).LoadAsync(Me, ActiveContext.WorkspaceId)).VisibleProjects; }
+            catch (Exception ex) when (ex is not OperationCanceledException) { _projects = []; }
+            return;
+        }
         if (key != "chat")
             return;
         try
@@ -135,6 +156,13 @@
     {
         _flyout = null;
         Nav.NavigateTo(href);
+    }
+
+    private void SelectProject(SidebarProject p)
+    {
+        _flyout = null;
+        ActiveContext.SetScope(SidebarScope.Of(p.ProjectId), p.Name);
+        Nav.NavigateTo("/");
     }
 
     private void OpenConversation(string sessionId)
