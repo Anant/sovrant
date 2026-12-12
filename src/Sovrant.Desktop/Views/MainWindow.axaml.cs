@@ -38,8 +38,8 @@ public partial class MainWindow : Window
         var visible = RailScroll.Bounds.Height;
         if (visible <= 0)
             return;
-        // nav rows + their margin (12) + divider (1) + "CONVERSATIONS" label (~24)
-        var needed = ModeToggle.Bounds.Height + 8 + NavRows.Bounds.Height + 12 + 1 + 24 + MinConversationsHeight;
+        // nav rows + their margin (12) + divider (1)
+        var needed = ModeToggle.Bounds.Height + 8 + NavRows.Bounds.Height + 12 + 1 + MinConversationsHeight;
         RailGrid.Height = Math.Max(visible, needed);
     }
 

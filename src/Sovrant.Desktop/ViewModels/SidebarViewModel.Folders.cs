@@ -305,6 +305,14 @@ public partial class SidebarViewModel
     [RelayCommand]
     private void OpenProjectRow(SessionTreeRowViewModel row) => OpenProject(row.Id);
 
+    /// <summary>Top-bar workspace picker: choose a workspace (the popover closes itself).</summary>
+    [RelayCommand]
+    private void PickWorkspace(WorkspaceOption option) => ActiveContext.SelectedWorkspace = option;
+
+    /// <summary>Top-bar workspace picker footer: "Manage workspaces".</summary>
+    [RelayCommand]
+    private void ManageWorkspaces() => NavigationRequested?.Invoke(this, "Workspaces");
+
     [RelayCommand]
     private async Task TogglePinRowAsync(SessionTreeRowViewModel row)
     {

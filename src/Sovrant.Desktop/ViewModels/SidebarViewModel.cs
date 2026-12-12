@@ -184,6 +184,9 @@ public partial class SidebarViewModel : ViewModelBase
     private void OnWorkspaceContextChanged()
     {
         _ = Dispatcher.UIThread.InvokeAsync(LoadProviderProfilesAsync);
+        // The workspace is only known once the runtime is ready (after this view-model's first load), so the
+        // Projects list has to be loaded again here, and again when the person switches workspace.
+        _ = LoadSessionsAsync();
     }
 
     partial void OnSelectedTreeGroupChanged(ProviderTreeGroup? value)

@@ -238,7 +238,11 @@
                 ActiveContext.RequestMoveCurrent();
                 break;
             case "a": // Chat <-> Agents sidebar
-                ActiveContext.SetMode(ActiveContext.Mode == SidebarMode.Agents ? SidebarMode.Chat : SidebarMode.Agents);
+                // The mode follows the page you're on, so switching has to navigate, as the Chat | Agents toggle does.
+                var current = AppNavModel.ModeFor("/" + Nav.ToBaseRelativePath(Nav.Uri), ActiveContext.Mode);
+                var next = current == SidebarMode.Agents ? SidebarMode.Chat : SidebarMode.Agents;
+                ActiveContext.SetMode(next);
+                Nav.NavigateTo(next == SidebarMode.Agents ? "/agents" : "/");
                 break;
             case "h":
                 Nav.NavigateTo("/");

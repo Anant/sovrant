@@ -173,13 +173,16 @@ public sealed class DesktopProjectSidebarTests
             window.CaptureRenderedFrame()?.Dispose();
             var texts = window.GetLogicalDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text!).ToList();
             Assert.Contains("Search conversations and projects...", texts);
-            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<ComboBox>(), c => c.IsEffectivelyVisible); // one workspace: no picker, no project picker
+            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "Switch workspace"); // one workspace: no picker
+            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<ComboBox>(), c => c.IsEffectivelyVisible); // and no project picker
             Assert.False(context.HasMultipleWorkspaces);
             context.Workspaces.Add(new WorkspaceOption { Id = "a", Name = "Personal", Type = "Personal" });
             context.Workspaces.Add(new WorkspaceOption { Id = "b", Name = "Acme", Type = "Team" });
             Dispatcher.UIThread.RunJobs();
             Assert.True(context.HasMultipleWorkspaces);
-            Assert.Single(window.GetLogicalDescendants().OfType<ComboBox>(), c => c.IsEffectivelyVisible);
+            // Two workspaces: the mock's picker button (workspace name + chevron, popover on click) sits beside the search.
+            Assert.Single(window.GetLogicalDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "Switch workspace");
+            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<ComboBox>(), c => c.IsEffectivelyVisible);
         }
         finally
         {

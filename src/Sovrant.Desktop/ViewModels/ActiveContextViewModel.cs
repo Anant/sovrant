@@ -161,6 +161,7 @@ public partial class ActiveContextViewModel : ViewModelBase
         if (value is null) return;
         ActiveWorkspaceId = value.Id;
         ActiveWorkspaceName = value.Name;
+        MarkCurrentWorkspace(value);
         ActiveProjectId = string.Empty;
         ActiveProjectName = "No Project";
         HasActiveProject = false;
@@ -307,7 +308,13 @@ public partial class ActiveContextViewModel : ViewModelBase
         if (ReferenceEquals(_selectedWorkspace, option)) return;
         _selectedWorkspace = option;
 #pragma warning restore MVVMTK0034
+        MarkCurrentWorkspace(option);
         OnPropertyChanged(nameof(SelectedWorkspace));
+    }
+
+    private void MarkCurrentWorkspace(WorkspaceOption current)
+    {
+        foreach (var w in Workspaces) w.IsCurrent = ReferenceEquals(w, current);
     }
 
     private async Task LoadProjectsAsync()
@@ -435,11 +442,14 @@ public partial class ActiveContextViewModel : ViewModelBase
     }
 }
 
-public sealed class WorkspaceOption
+public sealed partial class WorkspaceOption : ObservableObject
 {
     public string Id { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
     public string Type { get; init; } = string.Empty;
+
+    /// <summary>True for the workspace you're in; the top-bar picker ticks it.</summary>
+    [ObservableProperty] private bool _isCurrent;
 }
 
 public sealed class ProjectOption

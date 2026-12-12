@@ -3,7 +3,7 @@
 @if (_open)
 {
     <div class="palette-backdrop" @onclick="Close"></div>
-    <div class="sf-dialog sf-dialog-wide" role="dialog" aria-label="Keyboard shortcuts" @onkeydown="OnKey">
+    <div @ref="_dialog" tabindex="-1" class="sf-dialog sf-dialog-wide" role="dialog" aria-label="Keyboard shortcuts" @onkeydown="OnKey">
         <h3>Keyboard shortcuts</h3>
         <p class="sf-dialog-sub">None of these uses AltGr or a browser-reserved chord.</p>
         <div class="sf-dlg-body">
@@ -29,6 +29,18 @@
 
 @code {
     private bool _open;
+    private bool _focusPending;
+    private ElementReference _dialog;
+
+    // Focus the sheet when it opens so Escape reaches it (a div only receives keys while focused).
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_open && _focusPending)
+        {
+            _focusPending = false;
+            await _dialog.FocusAsync();
+        }
+    }
 
     private static readonly (string, string[])[] Navigation =
     [
@@ -52,6 +64,7 @@
     public void Toggle()
     {
         _open = !_open;
+        _focusPending = _open;
         StateHasChanged();
     }
 
