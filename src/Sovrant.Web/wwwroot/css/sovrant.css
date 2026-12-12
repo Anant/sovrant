@@ -1081,7 +1081,10 @@ select option, select optgroup {
 .chat-page {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    /* Fill what is left under the top bar (Phase 149). height:100% overflowed by the bar's 50px and pushed the
+       composer, with its model and integrations chips, off the bottom of the window. */
+    flex: 1;
+    min-height: 0;
     background: var(--surface-background);
 }
 
@@ -4667,3 +4670,6 @@ h1:focus, h1[tabindex="-1"]:focus { outline: none; }
 .sf-bulk-n { font-size: 12px; font-weight: 600; color: var(--text-primary); }
 .sf-bulk-sel { font: inherit; font-size: 12px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--surface-border); background: var(--surface-background); color: var(--text-primary); }
 .sf-bulk-note { flex-basis: 100%; font-size: 11px; color: var(--text-secondary); }
+
+/* Phase 149 — divider between the collapsed rail's nav icons and its Projects / Recent icons. */
+.rail-sep { height: 1px; background: var(--surface-border); margin: 6px 2px; }

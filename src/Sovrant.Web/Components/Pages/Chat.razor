@@ -161,8 +161,8 @@
                       readonly="@_isSending"></textarea>
             <div class="composer-bar">
                 @* Phase 149 — the model and integrations belong to this chat, so they sit in its composer. *@
-                <ChatContextChips Placement="up" />
                 <span class="composer-bar-spacer"></span>
+                <ChatContextChips Placement="up" />
                 @if (_isSending)
                 {
                     <button class="composer-send stop" title="Stop generating (Esc)" aria-label="Stop generating" @onclick="StopAsync">

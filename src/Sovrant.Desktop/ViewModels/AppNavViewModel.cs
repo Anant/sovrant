@@ -23,14 +23,14 @@ public partial class AppNavViewModel : ViewModelBase
     [
         new("dashboard", "Home", IconNames.Dashboard, [new("Home", "Dashboard")]),
         new("chat", "Chat", IconNames.Chat, [new("Chat", "Chat")]),
+        new("workspace", "Projects", IconNames.Projects, [new("Projects", "Projects")]),
+        new("agents", "Agents", IconNames.Agents,
+            [new("Library", "Agents"), new("Orchestration", "Orchestration"), new("Workflows", "Workflows")]),
         new("knowledge", "Knowledge", IconNames.Knowledge,
         [
             new("Artifacts", "Artifacts"), new("Code Templates", "Guidelines"), new("Documents", "Documents"),
             new("Memory", "Memory"), new("Skills", "Skills"), new("Tools", "Tools"),
         ]),
-        new("agents", "Agents", IconNames.Agents,
-            [new("Library", "Agents"), new("Orchestration", "Orchestration"), new("Workflows", "Workflows")]),
-        new("workspace", "Projects", IconNames.Projects, [new("Projects", "Projects")]),
         new("admin", "Admin", IconNames.Admin,
         [
             new("Command Center", "CommandCenter", "Overview"),
@@ -131,21 +131,41 @@ public partial class AppNavViewModel : ViewModelBase
         foreach (var item in agents.Items)
             AgentRows.Add(AppNavRowViewModel.ForItem("agents", item.Label, item.Page, isActive: item.Page == page));
 
+        // Phase 149: the collapsed rail mirrors the expanded one - mode switch, Home, New chat, Knowledge, Admin, then
+        // Projects and Recent (Agent pages and Agent sessions in Agents mode).
         Groups.Clear();
-        foreach (var g in visible)
+        var agentsMode = _main.IsAgentsMode;
+        Groups.Add(AppNavRowViewModel.ForGroup("mode", agentsMode ? "Switch to Chat" : "Switch to Agents",
+            agentsMode ? IconNames.Chat : IconNames.Agents, false, false, false));
+        Groups.Add(AppNavRowViewModel.ForGroup("dashboard", "Home", IconNames.Dashboard, false, false, current == "dashboard"));
+        Groups.Add(AppNavRowViewModel.ForGroup("new", agentsMode ? "New agent" : "New chat", IconNames.Compose, false, false, false));
+        foreach (var g in visible.Where(g => g.Key is "knowledge" or "admin"))
+            Groups.Add(FlyoutGroup(g, g.Label, page, current));
+        Groups.Add(AppNavRowViewModel.ForGroup("sep", string.Empty, IconNames.Dashboard, false, false, false));
+        if (agentsMode)
         {
-            var row = AppNavRowViewModel.ForGroup(g.Key, g.Label, g.IconName, g.IsCollapsible, false, g.Key == current);
-            if (g.IsCollapsible)
-            {
-                foreach (var item in g.Items)
-                {
-                    if (item.Section is not null)
-                        row.FlyoutItems.Add(AppNavRowViewModel.ForSection(item.Section));
-                    row.FlyoutItems.Add(AppNavRowViewModel.ForItem(g.Key, item.Label, item.Page, item.Page == page));
-                }
-            }
-            Groups.Add(row);
+            Groups.Add(FlyoutGroup(s_groups.First(g => g.Key == "agents"), "Agent pages", page, current));
+            var sessions = AppNavRowViewModel.ForGroup("sessions", "Agent sessions", IconNames.Chat, false, false, false);
+            sessions.FlyoutItems.Add(AppNavRowViewModel.ForItem("agents", "Workflows", "Workflows", page == "Workflows"));
+            Groups.Add(sessions);
         }
+        else
+        {
+            Groups.Add(AppNavRowViewModel.ForGroup("workspace", "Projects", IconNames.Projects, false, false, current == "workspace"));
+            Groups.Add(AppNavRowViewModel.ForGroup("chat", "Recent conversations", IconNames.Chat, false, false, current == "chat"));
+        }
+    }
+
+    private static AppNavRowViewModel FlyoutGroup(Group g, string label, string? page, string? current)
+    {
+        var row = AppNavRowViewModel.ForGroup(g.Key, label, g.IconName, g.IsCollapsible, false, g.Key == current);
+        foreach (var item in g.Items)
+        {
+            if (item.Section is not null)
+                row.FlyoutItems.Add(AppNavRowViewModel.ForSection(item.Section));
+            row.FlyoutItems.Add(AppNavRowViewModel.ForItem(g.Key, item.Label, item.Page, item.Page == page));
+        }
+        return row;
     }
 
     /// <summary>Activates a row: toggles a section, follows a plain group link, or opens a page.</summary>
@@ -157,6 +177,9 @@ public partial class AppNavViewModel : ViewModelBase
             case AppNavRowKind.Group when row.IsCollapsible:
                 _openOverride = OpenKey == row.GroupKey ? string.Empty : row.GroupKey;
                 Rebuild();
+                break;
+            case AppNavRowKind.Group when row.GroupKey == "mode":
+                _main.SelectGroupCommand.Execute(_main.IsAgentsMode ? "chat" : "agents");
                 break;
             case AppNavRowKind.Group when row.GroupKey == "new":
                 // New chat starts a fresh conversation in the selected project; New agent opens the agent library.
@@ -200,14 +223,18 @@ public partial class AppNavRowViewModel : ViewModelBase
     public bool IsSection => Kind == AppNavRowKind.Section;
     public bool IsItem => Kind == AppNavRowKind.Item;
     public bool IsChatGroup => IsGroup && GroupKey == "chat";
+    /// <summary>Phase 149 - the collapsed Projects icon's flyout lists projects (the Projects group key is "workspace").</summary>
+    public bool IsSeparator => IsGroup && GroupKey == "sep";
+    public bool IsSessionsGroup => IsGroup && GroupKey == "sessions";
+    public bool IsProjectsGroup => IsGroup && GroupKey == "workspace";
 
     /// <summary>Collapsed rail: whether clicking the icon opens a flyout (multi-page groups and Chat).</summary>
-    public bool HasFlyout => IsCollapsible || IsChatGroup;
+    public bool HasFlyout => IsCollapsible || IsChatGroup || IsProjectsGroup || IsSessionsGroup;
     public double ChevronAngle => IsOpen ? 90 : 0;
 
     /// <summary>Collapsed rail only: the group's pages (and Admin's section labels).</summary>
     public ObservableCollection<AppNavRowViewModel> FlyoutItems { get; } = [];
-    public bool HasFlyoutItems => IsCollapsible;
+    public bool HasFlyoutItems => IsCollapsible || FlyoutItems.Count > 0;
 
     public static AppNavRowViewModel ForGroup(string key, string label, string iconName, bool collapsible, bool open, bool isActive, string? shortcut = null) =>
         new() { Kind = AppNavRowKind.Group, GroupKey = key, Label = label, IconName = iconName, IsCollapsible = collapsible, IsOpen = open, IsActive = isActive, Shortcut = shortcut };

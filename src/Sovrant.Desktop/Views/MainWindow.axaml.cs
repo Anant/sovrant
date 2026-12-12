@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -71,8 +72,12 @@ public partial class MainWindow : Window
 
     private void OnRailIconPointerEntered(object? sender, PointerEventArgs e)
     {
-        if (sender is Control c && c.DataContext is AppNavRowViewModel { HasFlyout: true })
+        if (sender is not Control c || c.DataContext is not AppNavRowViewModel row)
+            return;
+        if (row.HasFlyout)
             ShowFlyout(c);
+        else
+            HideFlyout(); // hovering Home / New chat / the mode switch closes the open flyout
     }
 
     private void OnRailIconClick(object? sender, RoutedEventArgs e)
@@ -92,6 +97,10 @@ public partial class MainWindow : Window
         HideFlyout();
         if (owner.DataContext is AppNavRowViewModel { IsChatGroup: true } && DataContext is MainViewModel vm)
             _ = vm.Sidebar.RefreshFromOtherSurfacesAsync(); // fresh "recent conversations"
+        // Let pointer input reach the other rail icons while a flyout is open, so hovering moves between flyouts
+        // instead of needing a click to dismiss the overlay first.
+        if (FlyoutBase.GetAttachedFlyout(owner) is Flyout attached)
+            attached.OverlayInputPassThroughElement = owner.FindAncestorOfType<ItemsControl>();
         FlyoutBase.ShowAttachedFlyout(owner);
         _openFlyoutOwner = owner;
         if (FlyoutBase.GetAttachedFlyout(owner) is { } flyout)
@@ -106,6 +115,13 @@ public partial class MainWindow : Window
     }
 
     private void OnFlyoutItemClick(object? sender, RoutedEventArgs e) => HideFlyout();
+
+    private void OnFlyoutProjectClick(object? sender, RoutedEventArgs e)
+    {
+        HideFlyout();
+        if (sender is Control { Tag: string id } && DataContext is MainViewModel vm)
+            vm.Sidebar.OpenProject(id);
+    }
 
     private void OnShowAllConversationsClick(object? sender, RoutedEventArgs e)
     {

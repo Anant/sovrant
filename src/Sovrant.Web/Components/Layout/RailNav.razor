@@ -1,7 +1,7 @@
 @*
-    Phase 135 — collapsed (icon-only) rail. Groups with several pages open a
-    flyout listing them; Chat's flyout lists recent conversations plus "Show all
-    conversations" (expands the rail). Flyouts open on hover, click, or
+    Phase 135 / 149 — collapsed (icon-only) rail, mirroring the expanded one: mode switch, Home, New chat, Knowledge, Admin,
+    then Projects and Recent. Multi-page groups open a flyout listing their pages; Recent's flyout lists recent conversations
+    plus "Show all conversations" (expands the rail). Flyouts open on hover, click, or
     Enter/Space and close on Esc or when the pointer leaves — never hover-only.
     The expanded rail uses AppNav instead; both read AppNavModel.
 *@
@@ -14,27 +14,30 @@
 @implements IDisposable
 
 <div class="rail-icons-row">
-    @foreach (var group in AppNavModel.Groups.Where(g => !g.AdminOnly || Session.IsAdmin))
+    @foreach (var e in Entries)
     {
-        var hasFlyout = group.IsCollapsible || group.Key == "chat" || group.Key == "projects";
-        var open = _flyout == group.Key;
+        if (e.Sep)
+        {
+            <div class="rail-sep" role="separator"></div>
+            continue;
+        }
+        var open = _flyout == e.Key;
         <div class="rail-icon-wrap"
-             @onmouseenter="() => Hover(group, hasFlyout)"
-             @onmouseleave="() => Leave(group.Key)"
+             @onmouseenter="() => Hover(e)"
+             @onmouseleave="() => Leave(e.Key)"
              @onkeydown="OnKey">
-            <button class="rail-icon @(group.Key == CurrentGroupKey ? "active" : "") @(open ? "flyopen" : "")"
-                    title="@group.Label" aria-label="@group.Label"
-                    aria-haspopup="@(hasFlyout ? "menu" : null)" aria-expanded="@(hasFlyout ? (open ? "true" : "false") : null)"
-                    @onclick="() => Click(group, hasFlyout)">
-                <span class="rail-icon-glyph"><SovrantIcon Name="@group.IconName" /></span>
+            <button class="rail-icon @(e.Key == ActiveKey ? "active" : "") @(open ? "flyopen" : "")"
+                    title="@e.Label" aria-label="@e.Label"
+                    aria-haspopup="@(e.Fly ? "menu" : null)" aria-expanded="@(e.Fly ? (open ? "true" : "false") : null)"
+                    @onclick="() => Click(e)">
+                <span class="rail-icon-glyph"><SovrantIcon Name="@e.Icon" /></span>
             </button>
             @if (open)
             {
-                <div class="rail-flyout" role="menu" aria-label="@group.Label">
-                    <div class="rail-flyout-head">@group.Label</div>
-                    @if (group.Key == "projects")
+                <div class="rail-flyout" role="menu" aria-label="@e.Label">
+                    <div class="rail-flyout-head">@e.Label</div>
+                    @if (e.Key == "projects")
                     {
-                        @* Phase 149 — the project list, one click to select a project (the expanded rail has the full tree). *@
                         @foreach (var p in _projects)
                         {
                             <button class="rail-flyout-item @(ActiveContext.Scope.ProjectId == p.ProjectId ? "active" : "")" role="menuitem" @onclick="() => SelectProject(p)">@p.Name</button>
@@ -46,7 +49,7 @@
                         <div class="rail-flyout-sep"></div>
                         <button class="rail-flyout-item rail-flyout-all" role="menuitem" @onclick="ShowAll">Show all projects</button>
                     }
-                    else if (group.Key == "chat")
+                    else if (e.Key == "recent")
                     {
                         @foreach (var c in _recent)
                         {
@@ -59,9 +62,15 @@
                         <div class="rail-flyout-sep"></div>
                         <button class="rail-flyout-item rail-flyout-all" role="menuitem" @onclick="ShowAll">Show all conversations</button>
                     }
+                    else if (e.Key == "sessions")
+                    {
+                        <button class="rail-flyout-item" role="menuitem" @onclick='() => Go("/workflows")'>Workflows</button>
+                        <div class="rail-flyout-sep"></div>
+                        <button class="rail-flyout-item rail-flyout-all" role="menuitem" @onclick="ShowAll">Show all sessions</button>
+                    }
                     else
                     {
-                        @foreach (var item in group.Items)
+                        @foreach (var item in AppNavModel.Groups.First(g => g.Key == e.Key).Items)
                         {
                             @if (item.Section is not null)
                             {
@@ -89,7 +98,42 @@
     private IReadOnlyList<SidebarProject> _projects = [];
 
     private string Path => "/" + Nav.ToBaseRelativePath(Nav.Uri);
-    private string? CurrentGroupKey => AppNavModel.GroupForPath(Path)?.Key;
+    private SidebarMode Mode => AppNavModel.ModeFor(Path, ActiveContext.Mode);
+
+    private sealed record Entry(string Key, string Label, string Icon, bool Fly = false, bool Sep = false);
+
+    /// <summary>Phase 149 - mirrors the expanded rail: mode switch, Home, New chat, Knowledge, Admin, then Projects and Recent
+    /// (Agent pages and Agent sessions in Agents mode).</summary>
+    private IEnumerable<Entry> Entries
+    {
+        get
+        {
+            var agents = Mode == SidebarMode.Agents;
+            yield return new("mode", agents ? "Switch to Chat" : "Switch to Agents", agents ? IconNames.Chat : IconNames.Agents);
+            yield return new("dashboard", "Home", IconNames.Dashboard);
+            yield return new("new", agents ? "New agent" : "New chat", IconNames.Compose);
+            yield return new("knowledge", "Knowledge", IconNames.Knowledge, Fly: true);
+            if (Session.IsAdmin)
+                yield return new("admin", "Admin", IconNames.Admin, Fly: true);
+            yield return new("", "", "", Sep: true);
+            if (agents)
+            {
+                yield return new("agents", "Agent pages", IconNames.Agents, Fly: true);
+                yield return new("sessions", "Agent sessions", IconNames.Chat, Fly: true);
+            }
+            else
+            {
+                yield return new("projects", "Projects", IconNames.Projects, Fly: true);
+                yield return new("recent", "Recent conversations", IconNames.Chat, Fly: true);
+            }
+        }
+    }
+
+    private string? ActiveKey => AppNavModel.GroupForPath(Path)?.Key switch
+    {
+        "chat" => "recent",
+        var k => k,
+    };
 
     protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
 
@@ -99,10 +143,10 @@
         InvokeAsync(StateHasChanged);
     }
 
-    private async Task Hover(AppNavGroup group, bool hasFlyout)
+    private async Task Hover(Entry e)
     {
-        if (hasFlyout)
-            await OpenFlyoutAsync(group.Key);
+        if (e.Fly)
+            await OpenFlyoutAsync(e.Key);
     }
 
     private void Leave(string key)
@@ -111,17 +155,32 @@
             _flyout = null;
     }
 
-    private async Task Click(AppNavGroup group, bool hasFlyout)
+    private async Task Click(Entry e)
     {
-        if (!hasFlyout)
+        switch (e.Key)
         {
-            Nav.NavigateTo(group.Href);
-            return;
+            case "mode":
+                var next = Mode == SidebarMode.Agents ? SidebarMode.Chat : SidebarMode.Agents;
+                ActiveContext.SetMode(next);
+                Nav.NavigateTo(next == SidebarMode.Agents ? "/agents" : "/");
+                return;
+            case "dashboard":
+                Nav.NavigateTo("/dashboard");
+                return;
+            case "new":
+                if (Mode == SidebarMode.Agents)
+                {
+                    Nav.NavigateTo("/agents?new=1");
+                    return;
+                }
+                ActiveContext.StartNewSession();
+                Nav.NavigateTo("/");
+                return;
         }
-        if (_flyout == group.Key)
+        if (_flyout == e.Key)
             _flyout = null;
         else
-            await OpenFlyoutAsync(group.Key);
+            await OpenFlyoutAsync(e.Key);
     }
 
     private void OnKey(KeyboardEventArgs e)
@@ -139,7 +198,7 @@
             catch (Exception ex) when (ex is not OperationCanceledException) { _projects = []; }
             return;
         }
-        if (key != "chat")
+        if (key != "recent")
             return;
         try
         {

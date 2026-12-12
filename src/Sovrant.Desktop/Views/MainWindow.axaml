@@ -328,7 +328,9 @@
                                       ItemsSource="{Binding AppNav.Groups}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AppNavRowViewModel">
-                                    <Button Classes="navrow railicon" Classes.active="{Binding IsActive}" Height="40" Margin="0,1"
+                                    <Panel>
+                                    <Border IsVisible="{Binding IsSeparator}" Height="1" Margin="4,7" Background="{DynamicResource SurfaceBorder}" />
+                                    <Button IsVisible="{Binding !IsSeparator}" Classes="navrow railicon" Classes.active="{Binding IsActive}" Height="40" Margin="0,1"
                                             HorizontalContentAlignment="Center" ToolTip.Tip="{Binding Label}"
                                             PointerEntered="OnRailIconPointerEntered"
                                             Click="OnRailIconClick">
@@ -375,10 +377,36 @@
                                                                        Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
                                                         </Button>
                                                     </StackPanel>
+                                                    <StackPanel IsVisible="{Binding IsSessionsGroup}">
+                                                        <Border Height="1" Margin="2,4" Background="{DynamicResource SurfaceBorder}" />
+                                                        <Button Classes="navitem flyitem" Height="32" Click="OnShowAllConversationsClick">
+                                                            <TextBlock Text="Show all sessions" FontSize="12.5" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <!-- Projects: the project list + Show all -->
+                                                    <StackPanel IsVisible="{Binding IsProjectsGroup}">
+                                                        <ItemsControl ItemsSource="{Binding $parent[Window].((vm:MainViewModel)DataContext).Sidebar.ActiveContext.Projects}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="vm:ProjectOption">
+                                                                    <Button Classes="navitem flyitem" Height="32" Click="OnFlyoutProjectClick" Tag="{Binding Id}">
+                                                                        <TextBlock Classes="navitemlabel" Text="{Binding Name}" FontSize="12.5"
+                                                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                                    </Button>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                        <Border Height="1" Margin="2,4" Background="{DynamicResource SurfaceBorder}" />
+                                                        <Button Classes="navitem flyitem" Height="32" Click="OnShowAllConversationsClick">
+                                                            <TextBlock Text="Show all projects" FontSize="12.5" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
+                                                        </Button>
+                                                    </StackPanel>
                                                 </StackPanel>
                                             </Flyout>
                                         </FlyoutBase.AttachedFlyout>
                                     </Button>
+                                    </Panel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

@@ -1063,10 +1063,13 @@ function railHTML(s){
     body = `${modeSegHTML(mode)}<div class="navg px">${navs}</div><div class="rdiv"></div>
       <div class="sublist" style="padding-top:0">${mode==='agents'?sbAgentsHTML():sbChatHTML()}</div>`;
   } else {
-    const navs = entries.map(([k,g])=>`<button class="nav${k===s.g?' on':''}${railFlyout&&k===s.g?' flyopen':''}" title="${g.label}" aria-haspopup="menu" style="justify-content:center;gap:0;padding:0">${sv(g.icon)}</button>`).join('');
+    /* Phase 149: the collapsed rail mirrors the expanded one - mode switch, Home, New chat, Knowledge, Admin, then Projects and Recent (Agent pages and sessions in Agents mode). */
+    const ce = colEntries(mode), fk = colActiveKey(s);
+    const navs = ce.map(e=> e.sep ? '<div class="rdiv"></div>' :
+      `<button class="nav${e.k===fk?' on':''}${railFlyout&&e.k===fk&&e.fly?' flyopen':''}" title="${e.label}" ${e.fly?'aria-haspopup="menu"':''} onclick="${e.click||''}" style="justify-content:center;gap:0;padding:0">${sv(e.icon)}</button>`).join('');
     body = `<div class="navg">${navs}</div>`;
   }
-  const fly = !railOpen && railFlyout ? flyoutHTML(s, entries.findIndex(([k])=>k===s.g)) : '';
+  const fly = !railOpen && railFlyout ? flyoutHTML(s, mode) : '';
   return `<div class="rail${railOpen?' open':''}" style="width:${w}px">
     <button class="ctog">${sv(I.chev,2)}</button>
     ${railOpen&&chatState==='menu'?sfFolderMenuHTML():''}
@@ -1081,23 +1084,45 @@ function railHTML(s){
 
 /* Phase 135 — collapsed-rail flyout: a group's sub-pages (or, for Chat, recent conversations).
    Opens on hover or click/Enter/Space on the icon; Esc or moving away closes it. Never hover-only. */
-function flyoutHTML(s, idx){
-  const g = GROUPS[s.g];
+function colEntries(mode){
+  const agents = mode==='agents';
+  const list = [
+    {k:'mode', label: agents?'Switch to Chat':'Switch to Agents', icon: agents?I.chat:I.agents, click:`setMode('${agents?'chat':'agents'}')`},
+    {k:'dashboard', label:'Home', icon:I.dash, click:"go('dashboard')"},
+    {k:'new', label: agents?'New agent':'New chat', icon:ICONS.compose, click: agents?"go('agentlib')":"pickIn(scope)"},
+    {k:'knowledge', label:'Knowledge', icon:I.know, fly:true},
+    {k:'admin', label:'Admin', icon:I.admin, fly:true},
+    {sep:true}];
+  if(agents) list.push({k:'agents', label:'Agent pages', icon:I.agents, fly:true}, {k:'sessions', label:'Agent sessions', icon:I.chat, fly:true});
+  else list.push({k:'projects', label:'Projects', icon:I.proj, fly:true}, {k:'recent', label:'Recent conversations', icon:I.chat, fly:true});
+  return list;
+}
+function colActiveKey(s){ return ({dashboard:'dashboard',knowledge:'knowledge',admin:'admin',projects:'projects',chat:'recent',agents:'agents'})[s.g] || null; }
+function flyoutHTML(s, mode){
+  const fk = colActiveKey(s);
+  const ce = colEntries(mode);
+  const idx = ce.findIndex(e=>e.k===fk);
+  if(idx<0 || !ce[idx].fly) return '';
+  const e = ce[idx];
+  const top = 8 + idx*42 + (idx>ce.findIndex(x=>x.sep) ? 10 : 0);
   let body;
-  if(s.g==='chat'){
+  if(fk==='recent'){
     body = ['Proposal draft v2','Fix OpenRouter 401 fallback bug','Weekly status report','#support triage','Pricing comparison']
       .map(t=>`<button class="sub" role="menuitem">${t}</button>`).join('')
       + `<div class="fsep"></div><button class="sub fall" role="menuitem" onclick="toggleRail()">Show all conversations</button>`;
-  } else if(s.g==='projects'){
+  } else if(fk==='sessions'){
+    body = ['Release notes agent · running','Triage agent · needs input','Weekly digest · done']
+      .map(t=>`<button class="sub" role="menuitem">${t}</button>`).join('')
+      + `<div class="fsep"></div><button class="sub fall" role="menuitem" onclick="toggleRail()">Show all sessions</button>`;
+  } else if(fk==='projects'){
     body = PROJECTS.map(p=>`<button class="sub${p.id===scope?' on':''}" role="menuitem" onclick="openProject('${p.id}')">${p.n}</button>`).join('')
       + `<div class="fsep"></div><button class="sub fall" role="menuitem" onclick="toggleRail()">Show all projects</button>`;
-  } else if(g.subs && g.subs.length>1){
-    body = g.subs.map(sk => (s.g==='admin' && ADMIN_GROUPS[sk] ? `<div class="sgl">${ADMIN_GROUPS[sk]}</div>` : '') +
-      `<button class="sub${sk===cur?' on':''}" role="menuitem" onclick="go('${sk}')">${S[sk].t}</button>`).join('');
   } else {
-    body = `<button class="sub on" role="menuitem">${g.label}</button>`;
+    const g = GROUPS[fk];
+    body = g.subs.map(sk => (fk==='admin' && ADMIN_GROUPS[sk] ? `<div class="sgl">${ADMIN_GROUPS[sk]}</div>` : '') +
+      `<button class="sub${sk===cur?' on':''}" role="menuitem" onclick="go('${sk}')">${S[sk].t}</button>`).join('');
   }
-  return `<div class="flyout" role="menu" aria-label="${g.label}" style="top:${8 + idx*42}px"><div class="fh">${g.label}</div>${body}</div>`;
+  return `<div class="flyout" role="menu" aria-label="${e.label}" style="top:${top}px"><div class="fh">${e.label}</div>${body}</div>`;
 }
 
 function phHTML(s){
