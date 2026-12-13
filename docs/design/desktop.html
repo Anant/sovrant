@@ -1944,10 +1944,8 @@ function activityGridHTML(){
     <td class="mut">${r[6]}</td><td class="num">${ACT_COST(r[0])}</td>
     <td style="text-align:right">${mine?`<button class="rowmenu" aria-label="Actions: Open, Move, Delete">${sv(ICONS.more,2)}</button>`:'<span class="mut" title="Someone else\'s public session: you can open it, not move or delete it">Public</span>'}</td></tr>`;}).join('');
   const chips=kinds.map(([k,t,n])=>`<button class="gchip${histKind===k?' on':''}" onclick="setHistKind('${k}')">${t}<span class="n">${n.toLocaleString()}</span></button>`).join('');
-  const scopeChips=[['mine','Mine'],['everyone','Everyone\'s public']].map(([k,t])=>`<button class="gchip${actScope===k?' on':''}" onclick="setActScope('${k}')">${t}</button>`).join('');
-  return `<div class="gwrap"><div class="gtools"><div class="gchips">${scopeChips}</div><span class="gsp"></span><div class="search">${sv(I.search,2)}<input placeholder="Search sessions…"></div></div>
-    <div class="gtools" style="padding-top:0"><div class="gchips">${chips}</div></div>
-    <div class="gtools" style="padding-top:0"><span class="gsort">Status: Any</span><span class="gsort">Project: All</span>${every?'<span class="gsort">Person: Anyone</span>':''}<span class="gsort">Date: Any time</span></div>
+  return `<div class="gwrap"><div class="gtools"><div class="search">${sv(I.search,2)}<input placeholder="Search sessions…"></div><div class="gchips">${chips}</div></div>
+    <div class="gtools" style="padding-top:0"><span class="gsort" style="cursor:pointer" title="Switch between your sessions and everyone's public ones" onclick="setActScope('${every?'mine':'everyone'}')">Show: ${every?'Everyone\'s public':'Mine'} ▾</span><span class="gsort">Status: Any</span><span class="gsort">Project: All</span>${every?'<span class="gsort">Person: Anyone</span>':''}<span class="gsort">Date: Any time</span></div>
     <div class="ggrid" style="display:block;padding:0"><div class="utbl"><table><thead><tr><th>Session</th><th>Kind</th><th>Project</th><th>Status</th>${every?'<th>Owner</th>':''}<th>Updated</th><th>Cost</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>${pagerHTML(from,cnt,total,pages)}</div>`;
 }
 function openActivity(){ homeTab='activity'; go('dashboard'); }
@@ -2369,13 +2367,10 @@ function homeHTML(s){
     </div>`;
 
   if(homeTab==='activity'){
-    const statKind={'My workflows':'wf','My team runs':'team','My agent runs':'agent','My sessions':'chat'};
-    const statsH=statVals.map(([l,v])=>{ const k=statKind[l]; return `<div class="stat"${k&&!first?` style="cursor:pointer" title="Filter the list below" onclick="actScope='mine';setHistKind('${k}')"`:''}><div class="lab">${l}</div><div class="val${v===0?' zero':''}">${v}</div></div>`; }).join('');
     const table=first
       ? `<div class="tablewrap hempty"><div class="h">Nothing yet</div><div class="p">Start a chat or run an agent — your activity and your teammates' public activity will appear here.</div></div>`
       : activityGridHTML();
-    return `${tabs}<div class="hact-sub">Every chat and run across every workspace you belong to — yours, plus your teammates' public ones. <a>What are these?</a></div>
-      <div class="stats">${statsH}</div>${table}`;
+    return `${tabs}<div class="hact-sub">Every chat and run across every workspace you belong to. <a>What are these?</a></div>${table}`;
   }
 
   const glance=homeGlance
