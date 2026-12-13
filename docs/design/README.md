@@ -509,9 +509,9 @@ Roadmap Phase 149. Mocked here first per this folder's usual process, identicall
 
 
 ### Phase 153 follow-up – Edit provider (mock, 2026-12-13)
-- Providers had Add and Remove but no way to change a configured one. Clicking a provider card now opens the drawer as an **edit form**: *Name*, *Address* (base URL, for a proxy or self-hosted endpoint) and the *Available in* switches (team workspaces plus the personal-workspaces default set) all **save as they change**, like every other setting.
-- **The API key is the one exception:** it is never shown (a "saved" marker only) and is replaced with an explicit **Replace key** button, so a half-typed secret is never stored. A provider whose key was rejected shows the failure on that row and a primary *Replace key*.
-- Footer: *Test connection* and *Remove provider*. The old placeholder *Edit* button is gone. Same drawer on Web and Desktop (select Providers, click a card; `#provadd` still opens Add).
+- Providers had Add and Remove but no way to change a configured one. Clicking a provider card now opens the drawer as an **edit form**: *Name*, *Address* (base URL, for a proxy or self-hosted endpoint) and the *Available in* switches (team workspaces plus the personal-workspaces default set).
+- **An explicit form, not auto-save** (decided 2026-12-13 after review: a form with no Save looked unfinished): the footer is *Save changes*, *Cancel*, *Test connection*, and *Remove provider* at the far right. This is the one exception to "every setting saves immediately", because the form holds an address and a secret and a half-typed value must never be stored.
+- **The API key is never shown** (a "saved" marker only); *Replace key* reveals an empty field that is stored only on *Save changes*. A provider whose key was rejected shows the failure on that row and a primary *Replace key*.
 - Turning a workspace off stops *new* chats there from using the provider; existing conversations keep their history (to confirm at build time).
 
 ### Phase 153 – Agents and Admin (mock)

@@ -1276,9 +1276,9 @@ function personalPeopleHTML(){
     <div class="lhint" style="margin-top:8px">Manage opens that one person's workspace — for the rare exception. Everyone else just uses the default set above.</div>`;
 }
 
-/* Phase 153 follow-up - Edit provider: clicking a provider card opens this in the drawer. Name, address and
-   "Available in" save as you change them (like every other setting). The key is the one exception: it is
-   never shown, and is replaced with an explicit button so a half-typed secret is never stored. */
+/* Phase 153 follow-up - Edit provider: clicking a provider card opens this in the drawer. Unlike the settings
+   screens this is an explicit form (Save changes / Cancel in the footer): it holds an address and a secret, and
+   a half-typed URL or key must never be stored. The key is never shown; "Replace key" reveals an empty field. */
 function providerEditHTML(x){
   const all=['All personal workspaces','Engineering','Marketing'];
   const on=n=>(x.ws||[]).includes(n);
@@ -1287,7 +1287,7 @@ function providerEditHTML(x){
     ? `<div class="frowi"><div class="fl"><div class="ft">API key</div><div class="fd" style="color:var(--fail)">Rejected (401). Chats using this provider fail until you replace it.</div></div><button class="btn pri">Replace key</button></div>`
     : row('API key','Stored encrypted. It is never shown again.','<span class="mut" style="font-size:12px">••••••••  saved</span><button class="btn" style="margin-left:10px">Replace key</button>');
   return `<div style="flex:none"><p class="lead">${x.d}</p>
-    <div class="lhint" style="margin:8px 0 10px">Changes save as you make them.</div>
+    <div class="lhint" style="margin:8px 0 10px">Changes apply when you press Save changes.</div>
     <div class="fsec">
       ${row('Name','Shown in model pickers.',`<input class="inpb" style="min-width:200px" value="${x.n}">`)}
       ${row('Address','Change this for a proxy or a self-hosted endpoint.',`<input class="inpb" style="min-width:200px" value="https://${x.sub}${x.cat==='Local'?'/v1':''}">`)}
@@ -1470,7 +1470,7 @@ function galBody(key,x,g){
 function galFoot(key,x){
   if(key==='agentlib') return `<button class="btn pri">Chat as ${x.n}</button><button class="btn">Run…</button>${gMember?'<span class="note">Managed by your admin</span>':'<button class="btn">Edit</button><button class="btn">Duplicate</button>'}`;
   if(key==='orchestration' && x.members) return `<button class="btn pri">Use this template</button><button class="btn">Preview</button>`;
-  if(key==='providers') return `<button class="btn pri">Test connection</button><button class="btn" style="color:var(--fail)">Remove provider</button>`;
+  if(key==='providers') return `<button class="btn pri">Save changes</button><button class="btn" onclick="closeG()">Cancel</button><button class="btn">Test connection</button><span style="flex:1"></span><button class="btn" style="color:var(--fail)">Remove provider</button>`;
   if(key==='platformint' && x.idx===1) return `<button class="btn">Edit</button><button class="btn">Disconnect</button>`;
   return '';
 }
