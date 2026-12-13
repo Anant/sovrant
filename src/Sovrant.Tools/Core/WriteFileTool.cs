@@ -36,7 +36,7 @@ public sealed class WriteFileTool : ITool
 
         // Prevent writes into the artifact store — those must go through the Artifact tool.
         var fullPath = Path.GetFullPath(filePath);
-        if (fullPath.StartsWith(s_artifactsRoot, StringComparison.OrdinalIgnoreCase))
+        if (Sovrant.Runtime.Config.PathGuard.IsUnder(s_artifactsRoot, fullPath))
             return $"Error: cannot write directly to the artifact store at '{s_artifactsRoot}'. " +
                    "Use the Artifact tool (action='write') instead.";
 

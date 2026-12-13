@@ -53,21 +53,6 @@ public partial class DocumentArtifactViewModel : ViewModelBase
     private void RevealInFolder()
     {
         if (string.IsNullOrWhiteSpace(LocalPath)) return;
-        try
-        {
-            if (OperatingSystem.IsWindows())
-                Process.Start("explorer.exe", $"/select,\"{LocalPath}\"");
-            else if (OperatingSystem.IsMacOS())
-                Process.Start("open", $"-R \"{LocalPath}\"");
-            else
-                Process.Start(new ProcessStartInfo(System.IO.Path.GetDirectoryName(LocalPath) ?? ".")
-                {
-                    UseShellExecute = true,
-                });
-        }
-        catch
-        {
-            // Best-effort.
-        }
+        Sovrant.Desktop.Adapters.FileReveal.Reveal(LocalPath); // best effort
     }
 }

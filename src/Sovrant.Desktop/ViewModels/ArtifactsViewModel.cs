@@ -124,12 +124,7 @@ public partial class ArtifactsViewModel : ViewModelBase
                 includeBaseDirectory: false))
             .ConfigureAwait(false);
 
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = "explorer.exe",
-            Arguments = $"/select,\"{zipPath}\"",
-            UseShellExecute = true,
-        });
+        Sovrant.Desktop.Adapters.FileReveal.Reveal(zipPath);
     }
 
     private bool CanDownloadRunZip =>

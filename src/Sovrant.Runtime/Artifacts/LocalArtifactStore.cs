@@ -316,8 +316,7 @@ public sealed partial class LocalArtifactStore : IArtifactStore
         var fullPath = Path.GetFullPath(Path.Combine(root, normalized));
 
         // Ensure the resolved path is still under the root
-        var normalizedRoot = Path.GetFullPath(root);
-        if (!fullPath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+        if (!Sovrant.Runtime.Config.PathGuard.IsUnder(root, fullPath))
             throw new ArgumentException(
                 $"Path traversal is not allowed: '{relativePath}'", nameof(relativePath));
 

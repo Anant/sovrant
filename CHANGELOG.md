@@ -13,6 +13,8 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **"Is this path inside that folder?" is now exact, and follows the file system's case rule (Linux).** The artifact store, the Web artifact download route and the write-file tool each used a case-insensitive prefix test with no separator boundary, so `/data/artifacts-other/x` counted as inside `/data/artifacts`, and on Linux `Artifacts` matched `artifacts`. A new `PathGuard.IsUnder` resolves `..` and mixed separators, requires the match to end at a separator, and compares ordinally on Linux and ignoring case on Windows and macOS. The Web download was the one a client could reach (it does not reject `..` before the check).
+- **Desktop "Download run zip" works on Linux and macOS.** It always launched `explorer.exe`. A shared `FileReveal` now picks Explorer, Finder or the default file manager, and passes the path as an argument instead of building a quoted string; the document "reveal in folder" command uses it too.
 - **Diagnostics shows each path in one style (Web and Desktop).** Database, artifacts and log paths came from the environment or `.env` exactly as typed, so one screen could mix `C:/Users/me/data` with `C:\Users\me\.sovrant\logs`, or show a relative path or a `~`. A new `DisplayPath.Normalize` turns each into one absolute path with the separators of the machine it runs on (backslashes on Windows, forward slashes on Linux and macOS), expands `~`, resolves `.` and `..` and drops a trailing slash. It is display-only; the stored setting is untouched. The "database not found at …" messages on System Integrations use it too.
 
 ### Added

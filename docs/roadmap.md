@@ -60,6 +60,7 @@ What we are actively working on and shipping next, in priority order.
 | **Approved** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
 | **Approved** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list, with the full searchable list on Home > Activity (it replaced the History page), the same kinds and icons in every rail mode and on the project page; runs get a project and folder |
 | **Proposed** | Phase 155 | Command Center on the shared Activity grid - the admin operations screen reuses the Activity grid (icons, chips, one-line rows, paging) for its session table, keeps Needs attention and masked private rows, and adds person / workspace filters |
+| **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
@@ -4780,4 +4781,27 @@ Governance has an *Audit logging* switch, but `IAuditStore` is write-only: nothi
 
 ### Relationship to other phases
 - **Phase 25** (governance and audit), **Phase 103** (MCP trust gate), **Phase 145** (hosted-server file tools), **Phase 153** (settings patterns), **Phase 155** (Command Center).
+
+## Phase 157 — One place for Sovrant's folders (Linux and service-account safety)
+
+**Status:** Proposed (2026-12-13). Found while checking path handling after Linux users reported odd paths. The two direct bugs (the folder-boundary check and the Windows-only "reveal in folder") are already fixed; this is the wider cause.
+
+### Why
+About 20 places build `~/.sovrant/...` on their own from `Environment.GetFolderPath(UserProfile)`: the database, logs, settings, workspaces, metrics, credentials, evals and more (`SqliteStorageProvider`, `SovrantLogConfig`, `ConfigLoader`, `LocalArtifactStore`, `AesGcmCredentialStore`, `Diagnostics` and others). When `HOME` is unset (Docker, systemd units, some service accounts) that call returns an empty string, so every one of them silently becomes a relative `.sovrant` folder next to wherever the process started, and different pieces can end up in different places. Diagnostics also assumes the default log folder instead of reading the configured one, so it can show a path nothing writes to.
+
+### What ships
+1. **`SovrantPaths`** in Runtime: one resolved home, and from it the data, database, artifacts, logs and settings locations, honouring the existing `SOVRANT_*` overrides (`SOVRANT_DB_PATH`, `SOVRANT_ARTIFACTS_ROOT`, the log setting). Every result is absolute and goes through `DisplayPath` when shown.
+2. **A defined fallback when there is no home.** Try `HOME` / the passwd entry, then the platform data folder (`XDG_DATA_HOME` or `~/.local/share` on Linux, `Application Support` on macOS, `LocalApplicationData` on Windows); if there is still none, fail at startup with a message that names the variable to set, rather than writing into the current directory.
+3. **Move the ~20 sites over**, one project at a time, with the existing locations unchanged wherever a home exists (no data moves for current users).
+4. **Diagnostics reads `SovrantPaths`** (including the real log folder) on Web and Desktop.
+
+### Cautions
+- Do not move anyone's existing data: when a home exists the paths must resolve exactly as today.
+- Keep the file-lock table's case folding as it is for now (harmless); revisit only if it causes a real collision.
+
+### Acceptance criteria
+- [ ] One `SovrantPaths` is the only source of `~/.sovrant` locations; a test fails if a new `GetFolderPath(UserProfile)` + `".sovrant"` appears elsewhere
+- [ ] With `HOME` unset, startup either uses the documented fallback or stops with a clear message; nothing is written relative to the current directory
+- [ ] Diagnostics shows the folders actually in use, including a configured log folder
+- [ ] Tests, docs and CHANGELOG updated
 

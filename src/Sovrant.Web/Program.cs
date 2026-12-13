@@ -400,7 +400,7 @@ public static class Program
             var runDir = FindRunDir(rootFull, ws, proj, run);
             if (runDir is null) return Results.NotFound();
             var fullPath = Path.GetFullPath(Path.Combine(runDir, rel));
-            if (!fullPath.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))
+            if (!Sovrant.Runtime.Config.PathGuard.IsUnder(rootFull, fullPath))
                 return Results.BadRequest();
             if (!File.Exists(fullPath))
                 return Results.NotFound();
