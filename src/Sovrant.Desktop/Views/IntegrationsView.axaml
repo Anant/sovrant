@@ -533,7 +533,7 @@
                                             Command="{Binding RemoveServerCommand}"
                                             CommandParameter="{Binding SelectedServer}"
                                             Padding="12,6" CornerRadius="6"
-                                            Background="#44F44336" Foreground="{DynamicResource StatusFail}"
+                                            Background="#44F44336" Foreground="{DynamicResource StatusFailText}"
                                             FontSize="12" />
                                     <TextBlock Text="{Binding StatusMessage}"
                                                IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -552,9 +552,9 @@
                                         </Border.Styles>
                                         <DockPanel>
                                             <Panel DockPanel.Dock="Left" Margin="0,1,11,0" VerticalAlignment="Top">
-                                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="16" Foreground="{DynamicResource StatusWarn}"
+                                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="16" Foreground="{DynamicResource StatusWarnText}"
                                                                   IsVisible="{Binding SelectedServer.IsNetworkFailure, FallbackValue=False}" />
-                                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="16" Foreground="{DynamicResource StatusFail}"
+                                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="16" Foreground="{DynamicResource StatusFailText}"
                                                                   IsVisible="{Binding SelectedServer.IsCredentialFailure, FallbackValue=False}" />
                                             </Panel>
                                             <StackPanel Spacing="2">
@@ -640,7 +640,7 @@
                                                                 CommandParameter="{Binding}"
                                                                 Padding="6,4" CornerRadius="4"
                                                                 Background="#33F44336"
-                                                                Foreground="{DynamicResource StatusFail}"
+                                                                Foreground="{DynamicResource StatusFailText}"
                                                                 FontSize="10">
                                                             <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Close}" Size="11" />
                                                         </Button>
@@ -709,7 +709,7 @@
                                                         <Button AutomationProperties.Name="Remove rule" ToolTip.Tip="Remove rule" DockPanel.Dock="Right"
                                                                                                                                 Command="{Binding RemoveCommand}"
                                                                 Padding="6,3" CornerRadius="4"
-                                                                Background="#33F44336" Foreground="{DynamicResource StatusFail}"
+                                                                Background="#33F44336" Foreground="{DynamicResource StatusFailText}"
                                                                 FontSize="10">
                                                             <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Close}" Size="11" />
                                                         </Button>

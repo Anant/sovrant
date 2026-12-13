@@ -62,13 +62,13 @@
                 </DockPanel>
 
                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding Error}" IsVisible="{Binding HasError}"
-                           Foreground="{DynamicResource StatusFail}" FontSize="12" TextWrapping="Wrap" Margin="18,8,18,0" />
+                           Foreground="{DynamicResource StatusFailText}" FontSize="12" TextWrapping="Wrap" Margin="18,8,18,0" />
 
                 <!-- Widening confirm: more people would be able to read this conversation -->
                 <Border DockPanel.Dock="Bottom" IsVisible="{Binding HasImpact}" Margin="14,8,14,0" Padding="10" CornerRadius="8"
                         Background="{DynamicResource SurfaceHover}">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="{Binding ImpactText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource StatusWarn}" />
+                        <TextBlock Text="{Binding ImpactText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource StatusWarnText}" />
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Button Classes="pick" Classes.on="{Binding MakePrivate}" Content="Move and make it Private" Padding="10,0"
                                     Command="{Binding ChooseMakePrivateCommand}" />
@@ -142,7 +142,7 @@
                                Text="Team: everyone in the workspace can open it. Private: only the people you add, plus workspace admins. You become its Lead." />
                 </StackPanel>
                 <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}"
-                           Foreground="{DynamicResource StatusFail}" FontSize="12" TextWrapping="Wrap" />
+                           Foreground="{DynamicResource StatusFailText}" FontSize="12" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                     <Button Content="Cancel" Command="{Binding CloseCommand}" CornerRadius="8" Padding="13,7" />
                     <Button Content="Create project" Command="{Binding ConfirmProjectCommand}" IsDefault="True"
@@ -200,7 +200,7 @@
                            Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis" />
                 <TextBox x:Name="NameInput" Text="{Binding NameValue}" PlaceholderText="Name" MaxLength="100" />
                 <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}"
-                           Foreground="{DynamicResource StatusFail}" FontSize="12" TextWrapping="Wrap" />
+                           Foreground="{DynamicResource StatusFailText}" FontSize="12" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                     <Button Content="Cancel" Command="{Binding CloseCommand}" CornerRadius="8" Padding="13,7" />
                     <Button Content="{Binding ActionText}" Command="{Binding ConfirmNameCommand}" IsDefault="True"

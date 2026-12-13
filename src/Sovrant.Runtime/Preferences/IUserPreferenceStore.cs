@@ -34,6 +34,9 @@ public static class UserPreferenceKeys
     /// <summary>Default LLM model id (e.g. <c>gpt-5</c>, <c>claude-opus-4-7</c>).</summary>
     public const string Model = "llm.model";
 
+    /// <summary>The Desktop light or dark choice (<c>light</c> or <c>dark</c>); unset keeps the app default (dark).</summary>
+    public const string Theme = "ui.theme";
+
     /// <summary>Phase 140: "true" once the user has been shown the Welcome page.</summary>
     public const string WelcomeSeen = "onboarding.welcome_seen";
 

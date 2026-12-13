@@ -166,7 +166,7 @@
                 <StackPanel Spacing="14" IsVisible="{Binding IsEditing}">
                             <TextBlock Text="{Binding EditError}"
                                        IsVisible="{Binding EditError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                       Foreground="{DynamicResource StatusFail}" FontSize="12" />
+                                       Foreground="{DynamicResource StatusFailText}" FontSize="12" />
 
                             <!-- Name -->
                             <StackPanel Spacing="4">

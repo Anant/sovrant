@@ -60,7 +60,7 @@
                 <ComboBox ItemsSource="{Binding DateOptions}" SelectedItem="{Binding Range, Mode=TwoWay}" Width="150" CornerRadius="8" />
             </StackPanel>
 
-            <TextBlock Text="{Binding ErrorMessage}" FontSize="13" Foreground="{DynamicResource StatusFail}"
+            <TextBlock Text="{Binding ErrorMessage}" FontSize="13" Foreground="{DynamicResource StatusFailText}"
                        IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Text="{Binding EmptyText}" FontSize="13" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding IsEmpty}" />
         </StackPanel>

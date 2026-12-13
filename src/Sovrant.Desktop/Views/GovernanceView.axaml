@@ -27,8 +27,11 @@
                     <TextBlock Text="Safety switches" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Text="Governance level" FontSize="12" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
-                        <Border Classes="gmeta"><TextBlock Text="{Binding GovernanceLevel}" FontWeight="SemiBold" Foreground="{DynamicResource BrandPrimary}" /></Border>
+                        <ComboBox ItemsSource="{Binding LevelOptions}" SelectedItem="{Binding SelectedLevel, Mode=TwoWay}"
+                                  IsEnabled="{Binding LevelLock.IsEditable}" Width="150" CornerRadius="8" />
                     </StackPanel>
+                    <TextBlock Text="{Binding LevelLock.Note}" IsVisible="{Binding LevelLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondary}" />
                 </StackPanel>
                 <Border Padding="14,12" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
                     <DockPanel>
@@ -92,7 +95,7 @@
                                         IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).BlockedLock.IsEditable}"
                                         CommandParameter="{Binding}" />
                                 <Border Classes="gmeta" HorizontalAlignment="Left">
-                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="{DynamicResource StatusFail}" />
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="{DynamicResource StatusFailText}" />
                                 </Border>
                             </DockPanel>
                         </DataTemplate>
@@ -124,7 +127,7 @@
                                         IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).ProtectedLock.IsEditable}"
                                         CommandParameter="{Binding}" />
                                 <Border Classes="gmeta" HorizontalAlignment="Left">
-                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="{DynamicResource StatusWarn}" />
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="{DynamicResource StatusWarnText}" />
                                 </Border>
                             </DockPanel>
                         </DataTemplate>

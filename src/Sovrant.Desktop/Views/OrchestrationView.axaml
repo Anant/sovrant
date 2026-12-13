@@ -201,7 +201,7 @@
                                                         Command="{Binding $parent[views:OrchestrationView].((vm:OrchestrationViewModel)DataContext).RemoveMemberCommand}"
                                                         CommandParameter="{Binding}"
                                                         Padding="8,2" CornerRadius="4" FontSize="10"
-                                                        Background="#44F44336" Foreground="{DynamicResource StatusFail}" />
+                                                        Background="#44F44336" Foreground="{DynamicResource StatusFailText}" />
                                                 <StackPanel Spacing="3">
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                         <TextBlock Text="{Binding Name}"
@@ -331,9 +331,9 @@
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <TextBlock Text="Swarm Enabled" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextPrimary}" />
-                                            <TextBlock Text="Yes" Foreground="{DynamicResource StatusPass}"
+                                            <TextBlock Text="Yes" Foreground="{DynamicResource StatusPassText}"
                                                        IsVisible="{Binding SwarmEnabled}" />
-                                            <TextBlock Text="No" Foreground="{DynamicResource StatusFail}"
+                                            <TextBlock Text="No" Foreground="{DynamicResource StatusFailText}"
                                                        IsVisible="{Binding !SwarmEnabled}" />
                                         </StackPanel>
                                     </DockPanel>
@@ -346,9 +346,9 @@
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <TextBlock Text="Quality Gate" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextPrimary}" />
-                                            <TextBlock Text="Enabled" Foreground="{DynamicResource StatusPass}"
+                                            <TextBlock Text="Enabled" Foreground="{DynamicResource StatusPassText}"
                                                        IsVisible="{Binding QualityGateEnabled}" />
-                                            <TextBlock Text="Disabled" Foreground="{DynamicResource StatusFail}"
+                                            <TextBlock Text="Disabled" Foreground="{DynamicResource StatusFailText}"
                                                        IsVisible="{Binding !QualityGateEnabled}" />
                                         </StackPanel>
                                     </DockPanel>

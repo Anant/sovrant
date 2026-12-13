@@ -859,6 +859,7 @@ public partial class SettingsViewModel : ViewModelBase
             await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.Provider, SelectedProvider);
             await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.Model, ModelName.Trim());
             await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.PermissionMode, PermissionMode.ToString());
+            await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.Theme, Sovrant.Desktop.Adapters.ThemePreference.Format(IsDarkMode));
 
             if (!string.IsNullOrWhiteSpace(BaseUrl))
                 await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.BaseUrl, BaseUrl.Trim());

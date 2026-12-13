@@ -70,7 +70,7 @@
         </Border>
 
     <TextBlock DockPanel.Dock="Top" Text="{Binding ErrorMessage}" FontSize="11" Margin="32,6,32,0"
-               Foreground="{DynamicResource StatusFail}" TextWrapping="Wrap"
+               Foreground="{DynamicResource StatusFailText}" TextWrapping="Wrap"
                IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
     <!-- Overview: the guide -->

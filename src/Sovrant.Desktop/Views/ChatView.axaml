@@ -815,7 +815,7 @@
                                                         <TextBlock Text="Request failed"
                                                                    FontWeight="SemiBold"
                                                                    FontSize="13"
-                                                                   Foreground="{DynamicResource StatusFail}" />
+                                                                   Foreground="{DynamicResource StatusFailText}" />
                                                         <TextBlock Text="{Binding ErrorMessage}"
                                                                    FontSize="12"
                                                                    Foreground="{DynamicResource TextSecondary}"
@@ -849,7 +849,7 @@
                                                                             BorderThickness="0">
                                                                         <TextBlock Text="{Binding Status}"
                                                                                    FontSize="10" FontWeight="SemiBold"
-                                                                                   Foreground="{DynamicResource StatusWarn}" />
+                                                                                   Foreground="{DynamicResource StatusWarnText}" />
                                                                     </Border>
                                                                 </StackPanel>
                                                                 <SelectableTextBlock Text="{Binding Result}"
@@ -882,7 +882,7 @@
                                                                             Background="Transparent"
                                                                             BorderBrush="{DynamicResource StatusPass}"
                                                                             BorderThickness="1"
-                                                                            Foreground="{DynamicResource StatusPass}"
+                                                                            Foreground="{DynamicResource StatusPassText}"
                                                                             FontSize="11"
                                                                             FontWeight="SemiBold">
                                                                         <StackPanel Orientation="Horizontal" Spacing="5">
@@ -979,7 +979,7 @@
                                                                    IsVisible="{Binding ElapsedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                         <TextBlock Text="{Binding ElapsedText}" FontSize="12"
                                                                    Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
-                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="13" Foreground="{DynamicResource StatusFail}" VerticalAlignment="Center" IsVisible="{Binding HasWorkStripErrors}" />
+                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="13" Foreground="{DynamicResource StatusFailText}" VerticalAlignment="Center" IsVisible="{Binding HasWorkStripErrors}" />
                                                     </StackPanel>
                                                 </Button>
 

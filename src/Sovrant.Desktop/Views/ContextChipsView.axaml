@@ -209,9 +209,9 @@
                             <Panel DockPanel.Dock="Right" Margin="6,0,0,0" VerticalAlignment="Center"
                                    IsVisible="{Binding ActiveContext.HasMcpWarning}"
                                    ToolTip.Tip="{Binding ActiveContext.McpWarningText}">
-                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="13" Foreground="{DynamicResource StatusWarn}"
+                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="13" Foreground="{DynamicResource StatusWarnText}"
                                                   IsVisible="{Binding ActiveContext.McpWarningIsNetwork}" />
-                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="13" Foreground="{DynamicResource StatusFail}"
+                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="13" Foreground="{DynamicResource StatusFailText}"
                                                   IsVisible="{Binding ActiveContext.McpWarningIsCredential}" />
                             </Panel>
                             <TextBlock Text="{Binding McpSummaryLabel}"
@@ -259,9 +259,9 @@
                                                     <Panel DockPanel.Dock="Right" Margin="8,0,2,0" VerticalAlignment="Center"
                                                            Background="Transparent"
                                                            IsVisible="{Binding HasWarning}" ToolTip.Tip="{Binding WarningText}">
-                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="13" Foreground="{DynamicResource StatusWarn}"
+                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="13" Foreground="{DynamicResource StatusWarnText}"
                                                                           IsVisible="{Binding IsNetworkWarning}" />
-                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="13" Foreground="{DynamicResource StatusFail}"
+                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="13" Foreground="{DynamicResource StatusFailText}"
                                                                           IsVisible="{Binding IsCredentialWarning}" />
                                                     </Panel>
                                                     <TextBlock Text="{Binding Name}"

@@ -22,6 +22,10 @@
     <SolidColorBrush x:Key="StatusPass" Color="#4CAF50" />
     <SolidColorBrush x:Key="StatusWarn" Color="#FF9800" />
     <SolidColorBrush x:Key="StatusFail" Color="#F44336" />
+    <!-- Status colours as TEXT: the bright ones are for dots, icons and fills; on the light theme they are only about 2-3:1 as text. -->
+    <SolidColorBrush x:Key="StatusPassText" Color="#1B6B2A" />
+    <SolidColorBrush x:Key="StatusWarnText" Color="#8A5A00" />
+    <SolidColorBrush x:Key="StatusFailText" Color="#B3261E" />
 
     <!-- Chat -->
     <SolidColorBrush x:Key="UserMessageBackground" Color="#6D52C6" />

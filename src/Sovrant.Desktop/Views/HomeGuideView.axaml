@@ -85,7 +85,7 @@
                         CommandParameter="{Binding Page}" />
                 <StackPanel Spacing="4">
                   <DockPanel Margin="0,0,0,2">
-                    <TextBlock DockPanel.Dock="Right" Text="Done" FontSize="11.5" Foreground="{DynamicResource StatusPass}"
+                    <TextBlock DockPanel.Dock="Right" Text="Done" FontSize="11.5" Foreground="{DynamicResource StatusPassText}"
                                VerticalAlignment="Center" IsVisible="{Binding Done}" />
                     <Panel Width="22" Height="22" HorizontalAlignment="Left">
                       <Ellipse Stroke="{DynamicResource TextMuted}" StrokeThickness="1.5" IsVisible="{Binding NotDone}" />

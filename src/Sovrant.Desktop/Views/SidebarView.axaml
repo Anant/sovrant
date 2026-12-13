@@ -44,7 +44,7 @@
             <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
         </Style>
         <Style Selector="TextBlock.sfmeta.active">
-            <Setter Property="Foreground" Value="{DynamicResource StatusPass}" />
+            <Setter Property="Foreground" Value="{DynamicResource StatusPassText}" />
         </Style>
         <Style Selector="Button.sfmore">
             <Setter Property="Opacity" Value="0" />
@@ -111,7 +111,7 @@
                                    TextTrimming="CharacterEllipsis"
                                    Classes.active="{Binding MetaActive}" />
                         <TextBlock Text="{Binding DropRefusal}" IsVisible="{Binding HasDropRefusal}" FontSize="11"
-                                   Foreground="{DynamicResource StatusFail}" TextWrapping="Wrap" />
+                                   Foreground="{DynamicResource StatusFailText}" TextWrapping="Wrap" />
                     </StackPanel>
 
                     <ctrl:SovrantIcon Grid.Column="3" IconName="{x:Static ui:IconNames.Private}" Size="11"
@@ -148,7 +148,7 @@
                                           Command="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).MoveRowCommand}"
                                           CommandParameter="{Binding}" />
                                 <Separator />
-                                <MenuItem Header="Delete folder" IsVisible="{Binding IsFolder}" Foreground="{DynamicResource StatusFail}"
+                                <MenuItem Header="Delete folder" IsVisible="{Binding IsFolder}" Foreground="{DynamicResource StatusFailText}"
                                           Command="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).DeleteFolderCommand}"
                                           CommandParameter="{Binding}" />
                                 <MenuItem IsVisible="{Binding IsFolder}" IsEnabled="False">
@@ -156,7 +156,7 @@
                                         <TextBlock Text="{Binding DeleteHint}" TextWrapping="Wrap" MaxWidth="220" FontSize="11" />
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem Header="Delete conversation" IsVisible="{Binding IsSession}" Foreground="{DynamicResource StatusFail}"
+                                <MenuItem Header="Delete conversation" IsVisible="{Binding IsSession}" Foreground="{DynamicResource StatusFailText}"
                                           Command="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).DeleteRowSessionCommand}"
                                           CommandParameter="{Binding}" />
                             </MenuFlyout>
@@ -179,11 +179,11 @@
                         Background="{DynamicResource SurfaceHover}">
                     <DockPanel>
                         <Button AutomationProperties.Name="Dismiss" ToolTip.Tip="Dismiss" DockPanel.Dock="Right" Padding="4,0" Background="Transparent"
-                                Foreground="{DynamicResource StatusFail}" Command="{Binding DismissFolderErrorCommand}">
+                                Foreground="{DynamicResource StatusFailText}" Command="{Binding DismissFolderErrorCommand}">
                             <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Close}" Size="12" />
                         </Button>
                         <TextBlock Text="{Binding FolderError}" TextWrapping="Wrap" FontSize="12"
-                                   Foreground="{DynamicResource StatusFail}" />
+                                   Foreground="{DynamicResource StatusFailText}" />
                     </DockPanel>
                 </Border>
 
@@ -208,7 +208,7 @@
                                            Foreground="{DynamicResource TextSecondary}" />
                             </DockPanel>
                             <TextBlock Text="{Binding HeadDropRefusal}" IsVisible="{Binding HasTopDropRefusal}"
-                                       FontSize="11" Foreground="{DynamicResource StatusFail}" TextWrapping="Wrap" />
+                                       FontSize="11" Foreground="{DynamicResource StatusFailText}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                     <!-- All conversations: the first row under the heading; there is no project switcher -->

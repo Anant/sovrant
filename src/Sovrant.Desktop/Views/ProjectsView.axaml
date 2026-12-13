@@ -24,7 +24,7 @@
             <TextBox Text="{Binding SearchText}" PlaceholderText="Search projects..." CornerRadius="8" Padding="12,8" />
         </DockPanel>
 
-        <TextBlock DockPanel.Dock="Top" Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource StatusFail}"
+        <TextBlock DockPanel.Dock="Top" Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource StatusFailText}"
                    IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
         <ScrollViewer>

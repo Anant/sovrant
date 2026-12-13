@@ -84,7 +84,7 @@
     </Style>
     <Style Selector="Button.gdanger">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource StatusFail}" />
+        <Setter Property="Foreground" Value="{DynamicResource StatusFailText}" />
     </Style>
     <Style Selector="Button.gdanger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />

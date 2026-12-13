@@ -38,19 +38,19 @@
                 <Border Classes="gsection" Padding="16,12" Margin="5,0">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Healthy" FontSize="11" Foreground="{DynamicResource TextMuted}" />
-                        <TextBlock Text="{Binding PassCount}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource StatusPass}" />
+                        <TextBlock Text="{Binding PassCount}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource StatusPassText}" />
                     </StackPanel>
                 </Border>
                 <Border Classes="gsection" Padding="16,12" Margin="5,0">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Warnings" FontSize="11" Foreground="{DynamicResource TextMuted}" />
-                        <TextBlock Text="{Binding WarnCount}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource StatusWarn}" />
+                        <TextBlock Text="{Binding WarnCount}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource StatusWarnText}" />
                     </StackPanel>
                 </Border>
                 <Border Classes="gsection" Padding="16,12" Margin="5,0">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Failing" FontSize="11" Foreground="{DynamicResource TextMuted}" />
-                        <TextBlock Text="{Binding FailCount}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource StatusFail}" />
+                        <TextBlock Text="{Binding FailCount}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource StatusFailText}" />
                     </StackPanel>
                 </Border>
                 <Border Classes="gsection" Padding="16,12" Margin="5,0">

@@ -109,7 +109,7 @@
                                     Command="{Binding DeleteWorkspaceCommand}"
                                     CommandParameter="{Binding SelectedWorkspace}"
                                     Padding="10,5" CornerRadius="4" FontSize="11"
-                                    Background="#44F44336" Foreground="{DynamicResource StatusFail}"
+                                    Background="#44F44336" Foreground="{DynamicResource StatusFailText}"
                                     IsVisible="{Binding SelectedWorkspace.IsPersonal, Converter={x:Static BoolConverters.Not}, FallbackValue=False}" />
                         </StackPanel>
 
@@ -146,7 +146,7 @@
                                                             Command="{Binding $parent[ItemsControl].((vm:WorkspacesViewModel)DataContext).RemoveMemberCommand}"
                                                             CommandParameter="{Binding}"
                                                             Padding="8,4" CornerRadius="4" FontSize="10"
-                                                            Background="#44F44336" Foreground="{DynamicResource StatusFail}" />
+                                                            Background="#44F44336" Foreground="{DynamicResource StatusFailText}" />
                                                     <StackPanel Spacing="2">
                                                         <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource TextPrimary}" />

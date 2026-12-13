@@ -82,7 +82,7 @@
                             </StackPanel>
                         </Border>
                         <TextBlock Text="Archived" IsVisible="{Binding IsArchived}" FontSize="11" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource StatusWarn}" />
+                                   Foreground="{DynamicResource StatusWarnText}" />
                     </StackPanel>
                     <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
                 </StackPanel>
@@ -209,7 +209,7 @@
                                                         IsVisible="{Binding $parent[UserControl].((vm:ProjectPageViewModel)DataContext).CanManage}">
                                                 <Button Content="Make Lead" IsVisible="{Binding CanMakeLead}" Padding="8,3" CornerRadius="6"
                                                         Command="{Binding $parent[UserControl].((vm:ProjectPageViewModel)DataContext).MakeLeadCommand}" CommandParameter="{Binding}" />
-                                                <Button Content="Remove" Padding="8,3" CornerRadius="6" Foreground="{DynamicResource StatusFail}"
+                                                <Button Content="Remove" Padding="8,3" CornerRadius="6" Foreground="{DynamicResource StatusFailText}"
                                                         Command="{Binding $parent[UserControl].((vm:ProjectPageViewModel)DataContext).RemoveMemberCommand}" CommandParameter="{Binding}" />
                                             </StackPanel>
                                             <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}">
@@ -236,7 +236,7 @@
                             </DockPanel>
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Content="Delete…" Command="{Binding OpenDeleteCommand}" IsEnabled="{Binding CanManage}"
-                                        Padding="12,6" CornerRadius="8" Foreground="{DynamicResource StatusFail}" />
+                                        Padding="12,6" CornerRadius="8" Foreground="{DynamicResource StatusFailText}" />
                                 <TextBlock Text="Shows exactly what will be removed before anything is deleted."
                                            TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
                             </DockPanel>
@@ -257,9 +257,9 @@
                                    TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
-                        <TextBlock Text="{Binding LosingAccessText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource StatusWarn}" />
+                        <TextBlock Text="{Binding LosingAccessText}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource StatusWarnText}" />
                         <TextBlock Text="{Binding DialogError}" IsVisible="{Binding DialogError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                   TextWrapping="Wrap" Foreground="{DynamicResource StatusFail}" />
+                                   TextWrapping="Wrap" Foreground="{DynamicResource StatusFailText}" />
                         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                             <Button Content="Cancel" Command="{Binding ClosePrivateDialogCommand}" Padding="13,7" CornerRadius="8" />
                             <Button Content="Make Private" Command="{Binding MakePrivateCommand}" Padding="13,7" CornerRadius="8"
@@ -290,9 +290,9 @@
                 <StackPanel Spacing="10">
                     <TextBlock Text="Delete this project?" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
                     <TextBlock Text="{Binding DeleteText}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
-                    <TextBlock Text="This can't be undone." FontSize="12" Foreground="{DynamicResource StatusFail}" />
+                    <TextBlock Text="This can't be undone." FontSize="12" Foreground="{DynamicResource StatusFailText}" />
                     <TextBlock Text="{Binding DialogError}" IsVisible="{Binding DialogError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                               TextWrapping="Wrap" Foreground="{DynamicResource StatusFail}" />
+                               TextWrapping="Wrap" Foreground="{DynamicResource StatusFailText}" />
                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                         <Button Content="Cancel" Command="{Binding CloseDeleteDialogCommand}" Padding="13,7" CornerRadius="8" />
                         <Button Content="Delete project" Command="{Binding ConfirmDeleteCommand}" Padding="13,7" CornerRadius="8"

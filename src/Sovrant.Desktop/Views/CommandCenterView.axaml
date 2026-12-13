@@ -44,7 +44,7 @@
 
             <TextBlock Text="{Binding ErrorMessage}"
                        FontSize="11"
-                       Foreground="{DynamicResource StatusFail}"
+                       Foreground="{DynamicResource StatusFailText}"
                        IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        TextWrapping="Wrap" />
 
@@ -232,7 +232,7 @@
                                                        IsVisible="{Binding Preview, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                         </StackPanel>
                                         <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="11"
-                                                   Foreground="{DynamicResource StatusPass}"
+                                                   Foreground="{DynamicResource StatusPassText}"
                                                    VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis" />
                                         <TextBlock Grid.Column="3" Text="{Binding Owner}" FontSize="11"
@@ -272,7 +272,7 @@
             </DockPanel>
 
             <TextBlock Text="{Binding FocusError}"
-                       FontSize="12" Foreground="{DynamicResource StatusFail}"
+                       FontSize="12" Foreground="{DynamicResource StatusFailText}"
                        IsVisible="{Binding FocusError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        TextWrapping="Wrap" />
 
@@ -337,7 +337,7 @@
                                                Foreground="{DynamicResource TextMuted}"
                                                IsVisible="{Binding TokensLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                     <TextBlock Text="error" FontSize="11"
-                                               Foreground="{DynamicResource StatusFail}"
+                                               Foreground="{DynamicResource StatusFailText}"
                                                IsVisible="{Binding IsError}" />
                                 </StackPanel>
                                 <SelectableTextBlock Text="{Binding Content}"

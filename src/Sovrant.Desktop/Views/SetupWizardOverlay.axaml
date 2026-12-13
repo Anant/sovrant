@@ -129,7 +129,7 @@
                     <!-- Status message -->
                     <TextBlock Text="{Binding StatusMessage}"
                                FontSize="12"
-                               Foreground="{DynamicResource StatusFail}"
+                               Foreground="{DynamicResource StatusFailText}"
                                IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
                     <Grid ColumnDefinitions="Auto,*">
@@ -175,7 +175,7 @@
                     <!-- Status message -->
                     <TextBlock Text="{Binding RemoteStatusMessage}"
                                FontSize="12"
-                               Foreground="{DynamicResource StatusFail}"
+                               Foreground="{DynamicResource StatusFailText}"
                                IsVisible="{Binding RemoteStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
                     <TextBlock Text="The app will restart in remote mode. You'll log in with your server credentials."

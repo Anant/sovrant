@@ -270,6 +270,7 @@ public partial class App : Application
             authenticatedUserId = await RunLoginWindowAsync(desktop, _serviceProvider, principalAccessor).ConfigureAwait(true);
         }
         SovrantUserId = authenticatedUserId;
+        await Sovrant.Desktop.Adapters.ThemePreference.ApplySavedAsync(_serviceProvider, authenticatedUserId).ConfigureAwait(true); // the saved light or dark choice
 
         // Update sidebar user chip and chat display name with the authenticated email.
         var emailOrId = principalAccessor.Email ?? authenticatedUserId;
@@ -324,6 +325,7 @@ public partial class App : Application
                     MainWindow?.Hide();
                     var userId = await RunLoginWindowAsync(desktop, _serviceProvider, principal).ConfigureAwait(true);
                     SovrantUserId = userId;
+                    await Sovrant.Desktop.Adapters.ThemePreference.ApplySavedAsync(_serviceProvider, userId).ConfigureAwait(true);
                     // Phase 141: a different user starts on Home; the same user re-authenticating keeps their place.
                     if (!string.Equals(previousUser, userId, StringComparison.Ordinal))
                         _serviceProvider.GetRequiredService<MainViewModel>().GoHome();
@@ -425,6 +427,7 @@ public partial class App : Application
 
         var authenticatedUserId = await RunLoginWindowAsync(desktop, Services, principal).ConfigureAwait(true);
         SovrantUserId = authenticatedUserId;
+        await Sovrant.Desktop.Adapters.ThemePreference.ApplySavedAsync(Services, authenticatedUserId).ConfigureAwait(true);
 
         var emailOrId2 = principal.Email ?? authenticatedUserId;
         Services.GetRequiredService<SidebarViewModel>().SetCurrentUser(emailOrId2);

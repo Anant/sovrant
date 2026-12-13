@@ -22,6 +22,24 @@ public partial class GovernanceViewModel : ViewModelBase
     [ObservableProperty]
     private bool _hostFileToolsEnabled;
 
+    /// <summary>The governance levels, in the order Web offers them.</summary>
+    public IReadOnlyList<string> LevelOptions { get; } = ["Minimal", "Standard", "Strict"];
+
+    /// <summary>The level shown in the selector. Picking another one saves it at once, like every other control here (it used to be display-only on Desktop; Web could change it).</summary>
+    [ObservableProperty]
+    private string _selectedLevel = "Standard";
+
+    private bool _loading;
+
+    partial void OnSelectedLevelChanged(string value)
+    {
+        if (_loading || string.IsNullOrEmpty(value) || string.Equals(value, GovernanceLevel, StringComparison.OrdinalIgnoreCase)) return;
+        GovernanceLevel = value;
+        SaveConfig();
+    }
+
+    public Sovrant.Runtime.Config.EnvLock LevelLock { get; } = Sovrant.Runtime.Config.EnvLock.ForSetting(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceLevel);
+
     // Phase 148: controls the server's environment sets while SOVRANT_ENV_OVERRIDE is on.
     public Sovrant.Runtime.Config.EnvLock AuditLogLock { get; } = Sovrant.Runtime.Config.EnvLock.ForSetting(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceAuditLog);
     public Sovrant.Runtime.Config.EnvLock HostToolsLock { get; } = Sovrant.Runtime.Config.EnvLock.ForSetting(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceHostFileTools);
@@ -135,7 +153,10 @@ public partial class GovernanceViewModel : ViewModelBase
     {
         var config = GovernanceConfig.Load(_settings);
 
+        _loading = true;
         GovernanceLevel = config.Level.ToString();
+        SelectedLevel = LevelOptions.FirstOrDefault(l => string.Equals(l, GovernanceLevel, StringComparison.OrdinalIgnoreCase)) ?? "Standard";
+        _loading = false;
         AuditLogEnabled = config.AuditLog;
         MemberFileToolsEnabled = config.MemberFileTools;
         HostFileToolsEnabled = config.HostFileTools;
@@ -165,9 +186,8 @@ public partial class GovernanceViewModel : ViewModelBase
         {
             var config = new GovernanceConfig
             {
-                GovernanceLevelName = GovernanceLevel.Equals("STANDARD", StringComparison.OrdinalIgnoreCase) ? "standard"
-                    : GovernanceLevel.Equals("STRICT", StringComparison.OrdinalIgnoreCase) ? "strict"
-                    : GovernanceLevel.Equals("PERMISSIVE", StringComparison.OrdinalIgnoreCase) ? "permissive"
+                GovernanceLevelName = Enum.TryParse<Sovrant.Runtime.Governance.GovernanceLevel>(GovernanceLevel, ignoreCase: true, out var lvl)
+                    ? lvl.ToString() // the loader parses it ignoring case
                     : "standard",
                 AuditLog = AuditLogEnabled,
                 MemberFileTools = MemberFileToolsEnabled,

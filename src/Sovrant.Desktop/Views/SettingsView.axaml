@@ -101,7 +101,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource StatusPass}" />
+                <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource StatusPassText}" />
 
                 <TextBlock Text="API keys are encrypted with AES-256-GCM and stored in the Sovrant database. Switch between providers from the sidebar dropdown above."
                            FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
@@ -160,7 +160,7 @@
                 <!-- Status message -->
                 <TextBlock Text="{Binding StatusMessage}"
                            FontSize="12"
-                           Foreground="{DynamicResource StatusPass}" />
+                           Foreground="{DynamicResource StatusPassText}" />
 
                 <TextBlock Text="These settings auto-save when changed."
                            FontSize="11" TextWrapping="Wrap"
@@ -224,7 +224,7 @@
                 <!-- Status -->
                 <TextBlock Text="{Binding ConnectionStatusMessage}"
                            FontSize="12"
-                           Foreground="{DynamicResource StatusPass}"
+                           Foreground="{DynamicResource StatusPassText}"
                            IsVisible="{Binding ConnectionStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
                 <Button Content="Save &amp; Restart"
@@ -318,7 +318,7 @@
                     <TextBox Text="{Binding NewProfileName}" PlaceholderText="Display name (or leave blank for auto)"
                              CornerRadius="8" Padding="10,6" FontSize="12" />
                 </StackPanel>
-                <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource StatusFail}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource StatusFailText}" TextWrapping="Wrap" />
             </StackPanel>
         </ctrl:SideDrawer.Body>
         <ctrl:SideDrawer.Footer>
@@ -385,7 +385,7 @@
                                FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
                 </StackPanel>
 
-                <TextBlock Text="{Binding EditMessage}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusFail}">
+                <TextBlock Text="{Binding EditMessage}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusFailText}">
                     <TextBlock.IsVisible>
                         <MultiBinding Converter="{x:Static BoolConverters.And}">
                             <Binding Path="EditMessageIsError" />
@@ -393,7 +393,7 @@
                         </MultiBinding>
                     </TextBlock.IsVisible>
                 </TextBlock>
-                <TextBlock Text="{Binding EditMessage}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusPass}">
+                <TextBlock Text="{Binding EditMessage}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusPassText}">
                     <TextBlock.IsVisible>
                         <MultiBinding Converter="{x:Static BoolConverters.And}">
                             <Binding Path="!EditMessageIsError" />
