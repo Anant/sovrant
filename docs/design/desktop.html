@@ -300,6 +300,8 @@
   .sfrow .ai{display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-right:5px;color:var(--t3)} .sfrow .ai svg{width:13px;height:13px}
   .sfchips{display:flex;flex-wrap:wrap;gap:4px;padding:2px 10px 6px}
   .utbl .badge{white-space:nowrap}
+  /* Home > Activity grid: one line per row, the title takes the spare width and truncates (extra columns used to squeeze it onto four lines) */
+  .actt td{white-space:nowrap} .actt td:first-child{width:100%;max-width:0} .actt .who{min-width:0} .actt .who{gap:8px} .actt .who .uav{flex-shrink:0;width:20px;height:20px;background:none} .actt .who .uav svg{width:15px;height:15px} .actt td{padding:10px} .actt .who div:last-child{overflow:hidden;text-overflow:ellipsis}
   .sfchips button{height:22px;padding:0 9px;border-radius:11px;border:1px solid var(--border);background:transparent;color:var(--t2);font:inherit;font-size:11px;font-weight:600;cursor:pointer}
   .sfchips button.on{background:var(--brand-soft);color:var(--brand);border-color:transparent}
   .needs{display:flex;align-items:center;gap:9px;margin:2px 8px 8px;padding:9px 11px;border-radius:10px;background:color-mix(in srgb,var(--warn) 14%,transparent);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);cursor:pointer}
@@ -1928,7 +1930,6 @@ function setHistKind(k){ histKind=k; gPage=1; render(); }
    paged grid. Scope toggle: Mine / Everyone's public (what the old Activity showed). Move and Delete only on your own rows. */
 let actScope='mine';
 function setActScope(v){ actScope=v; histKind='all'; gPage=1; render(); }
-const ACT_COST=t=>'$'+(((t.length*37)%90)/100+0.02).toFixed(2);
 function activityGridHTML(){
   const every=actScope==='everyone', me='Alex Morgan';
   const kinds=every?[['all','All',3402],['chat','Chats',2250],['agent','Agent runs',520],['team','Team runs',188],['wf','Workflow runs',444]]
@@ -1941,12 +1942,12 @@ function activityGridHTML(){
     return `<tr><td><div class="who"><span class="uav" style="background:var(--inp);color:var(--t2)">${kindIco({ag:r[1]!=='chat',kind:r[1]})}</span><div>${r[0]}</div></div></td>
     <td><span class="badge b-mut" style="margin:0">${KIND_LABEL[r[1]]}</span></td><td class="mut">${r[4]}</td>
     <td>${r[2]?`<span class="badge ${r[3]}" style="margin:0">${r[2]}</span>`:'<span class="mut">—</span>'}</td>${every?`<td class="mut">${r[5]}</td>`:''}
-    <td class="mut">${r[6]}</td><td class="num">${ACT_COST(r[0])}</td>
+    <td class="mut">${r[6]}</td>
     <td style="text-align:right">${mine?`<button class="rowmenu" aria-label="Actions: Open, Move, Delete">${sv(ICONS.more,2)}</button>`:'<span class="mut" title="Someone else\'s public session: you can open it, not move or delete it">Public</span>'}</td></tr>`;}).join('');
   const chips=kinds.map(([k,t,n])=>`<button class="gchip${histKind===k?' on':''}" onclick="setHistKind('${k}')">${t}<span class="n">${n.toLocaleString()}</span></button>`).join('');
   return `<div class="gwrap"><div class="gtools"><div class="search">${sv(I.search,2)}<input placeholder="Search sessions…"></div><div class="gchips">${chips}</div></div>
     <div class="gtools" style="padding-top:0"><span class="gsort" style="cursor:pointer" title="Switch between your sessions and everyone's public ones" onclick="setActScope('${every?'mine':'everyone'}')">Show: ${every?'Everyone\'s public':'Mine'} ▾</span><span class="gsort">Status: Any</span><span class="gsort">Project: All</span>${every?'<span class="gsort">Person: Anyone</span>':''}<span class="gsort">Date: Any time</span></div>
-    <div class="ggrid" style="display:block;padding:0"><div class="utbl"><table><thead><tr><th>Session</th><th>Kind</th><th>Project</th><th>Status</th>${every?'<th>Owner</th>':''}<th>Updated</th><th>Cost</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>${pagerHTML(from,cnt,total,pages)}</div>`;
+    <div class="ggrid" style="display:block;padding:0"><div class="utbl actt"><table><thead><tr><th>Session</th><th>Kind</th><th>Project</th><th>Status</th>${every?'<th>Owner</th>':''}<th>Updated</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>${pagerHTML(from,cnt,total,pages)}</div>`;
 }
 function openActivity(){ homeTab='activity'; go('dashboard'); }
 
