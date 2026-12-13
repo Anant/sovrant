@@ -4342,9 +4342,9 @@ Agents generate documents (DocumentGenerate, templates, packages) as PDFs, Word 
 
 ### Edit provider (Web and Desktop)
 
-**Status:** Designed in the mocks (2026-12-13), not built.
+**Status:** Built (2026-12-13) on Web and Desktop; shared logic in `ProviderEditing` (Runtime, 12 tests).
 
-Admins can add and remove providers but not change one. Clicking a provider card opens a drawer with an edit form: Name, Address (base URL) and "Available in" per workspace, with **Save**, **Cancel**, **Test** and **Delete** in the footer. The API key is never shown; "Replace key" reveals an empty field that is stored only on Save. No data change is needed (`IProviderProfileStore.UpdateAsync` exists). To confirm when building: turning a workspace off stops new chats there from using the provider and keeps existing conversations.
+Admins could add and remove providers but not change one. Clicking a provider card opens a drawer with an edit form: Name, Address (base URL) and "Available in" per workspace, with **Save**, **Cancel**, **Test** and **Delete** in the footer. The API key is never shown; "Replace key" reveals an empty field that is stored only on Save. No data change is needed (`IProviderProfileStore.UpdateAsync` exists). To confirm when building: turning a workspace off stops new chats there from using the provider and keeps existing conversations.
 
 ### Detail window width standard
 

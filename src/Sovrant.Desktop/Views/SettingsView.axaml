@@ -79,28 +79,24 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="vm:ProviderProfile">
-                            <Border Padding="16,14" CornerRadius="12" BorderThickness="1"
-                                    Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource SurfaceBorder}">
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right" Classes="gdanger" Content="Remove" Height="30" Padding="10,0" FontSize="12"
-                                            VerticalAlignment="Top"
-                                            Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).DeleteProfileCommand}"
-                                            CommandParameter="{Binding}" />
-                                    <StackPanel Orientation="Horizontal" Spacing="12">
-                                        <Border Classes="gtile">
-                                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.ProviderCloud}" Size="17"
-                                                              Foreground="{DynamicResource BrandPrimary}"
-                                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        </Border>
-                                        <StackPanel VerticalAlignment="Center" Spacing="1">
-                                            <TextBlock Text="{Binding Provider}" FontSize="14" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextPrimary}" />
-                                            <TextBlock Text="{Binding BaseUrl}" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="170"
-                                                       Foreground="{DynamicResource TextMuted}" />
-                                        </StackPanel>
+                            <Button Classes="gcard"
+                                    Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).OpenEditCommand}"
+                                    CommandParameter="{Binding}">
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <Border Classes="gtile">
+                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.ProviderCloud}" Size="17"
+                                                          Foreground="{DynamicResource BrandPrimary}"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimary}" />
+                                        <TextBlock Text="{Binding Provider}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                                        <TextBlock Text="{Binding BaseUrl}" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="200"
+                                                   Foreground="{DynamicResource TextMuted}" />
                                     </StackPanel>
-                                </DockPanel>
-                            </Border>
+                                </StackPanel>
+                            </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -249,7 +245,7 @@
 
     <!-- Phase 153: Add provider opens in the drawer -->
     <ctrl:SideDrawer IsOpen="{Binding IsAddProviderOpen}" Title="Add provider" Subtitle="Keys are encrypted in the Sovrant database"
-                     IconName="{x:Static ui:IconNames.ProviderCloud}" DrawerWidth="460" CloseCommand="{Binding CloseAddProviderCommand}">
+                     IconName="{x:Static ui:IconNames.ProviderCloud}" DrawerWidth="720" CloseCommand="{Binding CloseAddProviderCommand}">
         <ctrl:SideDrawer.Body>
             <StackPanel Spacing="16">
                 <!-- Provider selection -->
@@ -330,6 +326,94 @@
                 <Button Classes="gpri" Content="Add provider" Command="{Binding AddProviderCommand}" />
                 <Button Classes="gsec" Content="Cancel" Command="{Binding CloseAddProviderCommand}" />
             </StackPanel>
+        </ctrl:SideDrawer.Footer>
+    </ctrl:SideDrawer>
+    <!-- Phase 153 follow-up: Edit provider (Save / Cancel / Test / Delete) -->
+    <ctrl:SideDrawer IsOpen="{Binding IsEditOpen}" Title="{Binding EditTitle}" Subtitle="{Binding EditingProfile.Provider}"
+                     IconName="{x:Static ui:IconNames.ProviderCloud}" DrawerWidth="720" CloseCommand="{Binding CloseEditCommand}">
+        <ctrl:SideDrawer.Body>
+            <StackPanel Spacing="18">
+                <TextBlock Text="Changes apply when you press Save." FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                <Grid ColumnDefinitions="*,16,*">
+                    <StackPanel Grid.Column="0" Spacing="6">
+                        <TextBlock Text="Name" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                        <TextBox Text="{Binding EditName}" CornerRadius="8" Padding="10,8" />
+                        <TextBlock Text="Shown in model pickers." FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="6">
+                        <TextBlock Text="Address" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                        <TextBox Text="{Binding EditUrl}" PlaceholderText="https://api.openai.com/v1" CornerRadius="8" Padding="10,8" />
+                        <TextBlock Text="Change this for a proxy or self-hosted endpoint." FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="API key" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                    <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsKeepingKey}">
+                        <TextBlock Text="{Binding EditKeyNote}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" />
+                        <Button Classes="gsec" Content="Replace key" Command="{Binding ReplaceKeyCommand}" />
+                    </StackPanel>
+                    <StackPanel Spacing="6" IsVisible="{Binding IsReplacingKey}">
+                        <TextBox Text="{Binding EditKey}" PasswordChar="*" PlaceholderText="sk-..." CornerRadius="8" Padding="10,8" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="Stored encrypted when you press Save." FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextMuted}" />
+                            <Button Classes="gghost" Content="Keep the current key" Command="{Binding KeepKeyCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Spacing="6" IsVisible="{Binding !!EditWorkspaces.Count}">
+                    <TextBlock Text="Available in" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                    <Border CornerRadius="8" BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
+                            Background="{DynamicResource SurfaceBackground}">
+                        <ItemsControl ItemsSource="{Binding EditWorkspaces}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:WorkspaceSelectItem">
+                                    <Border Padding="12,8" Background="Transparent">
+                                        <DockPanel>
+                                            <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding IsSelected}" OnContent="" OffContent="" />
+                                            <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextPrimary}" />
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock Text="Turning a workspace off stops new chats there from using this provider; existing conversations keep their history."
+                               FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                </StackPanel>
+
+                <TextBlock Text="{Binding EditMessage}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusFail}">
+                    <TextBlock.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="EditMessageIsError" />
+                            <Binding Path="EditMessage" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                        </MultiBinding>
+                    </TextBlock.IsVisible>
+                </TextBlock>
+                <TextBlock Text="{Binding EditMessage}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusPass}">
+                    <TextBlock.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="!EditMessageIsError" />
+                            <Binding Path="EditMessage" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                        </MultiBinding>
+                    </TextBlock.IsVisible>
+                </TextBlock>
+            </StackPanel>
+        </ctrl:SideDrawer.Body>
+        <ctrl:SideDrawer.Footer>
+            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                <Button Grid.Column="0" Classes="gpri" Content="Save" Command="{Binding SaveEditCommand}" IsEnabled="{Binding !EditBusy}" />
+                <Button Grid.Column="1" Classes="gsec" Content="Cancel" Command="{Binding CloseEditCommand}" Margin="14,0,0,0" />
+                <Button Grid.Column="2" Classes="gsec" Content="Test" Command="{Binding TestEditCommand}" IsEnabled="{Binding !EditBusy}" Margin="14,0,0,0" />
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="14">
+                    <Button Classes="gdanger" Content="Delete" Command="{Binding AskDeleteCommand}" IsVisible="{Binding !IsConfirmingDelete}" />
+                    <Button Classes="gdanger" Content="Delete for good" Command="{Binding ConfirmDeleteCommand}" IsVisible="{Binding IsConfirmingDelete}" />
+                    <Button Classes="gsec" Content="Keep it" Command="{Binding CancelDeleteCommand}" IsVisible="{Binding IsConfirmingDelete}" />
+                </StackPanel>
+            </Grid>
         </ctrl:SideDrawer.Footer>
     </ctrl:SideDrawer>
     </Grid>

@@ -235,6 +235,183 @@ public partial class SettingsViewModel : ViewModelBase
     /// <summary>Providers is a card grid (wider); General and Connection stay a narrow form.</summary>
     public double PageMaxWidth => IsProvidersTab ? 880 : 640;
 
+    // ── Phase 153 follow-up: Edit provider ──────────────────────────────────────
+    // An explicit form (Save / Cancel / Test / Delete): it holds an address and a secret, and a half-typed
+    // value must never be stored. The key is never shown; "Replace key" reveals an empty field.
+    [ObservableProperty] private ProviderProfile? _editingProfile;
+    [ObservableProperty] private string _editName = string.Empty;
+    [ObservableProperty] private string _editUrl = string.Empty;
+    [ObservableProperty] private string _editKey = string.Empty;
+    [ObservableProperty] private bool _isReplacingKey;
+    [ObservableProperty] private string _editMessage = string.Empty;
+    [ObservableProperty] private bool _editMessageIsError;
+    [ObservableProperty] private bool _editBusy;
+    [ObservableProperty] private bool _isConfirmingDelete;
+
+    public ObservableCollection<WorkspaceSelectItem> EditWorkspaces { get; } = [];
+
+    public bool IsEditOpen => EditingProfile is not null;
+    public string EditTitle => EditingProfile is null ? string.Empty
+        : (string.IsNullOrWhiteSpace(EditingProfile.Name) ? EditingProfile.Provider : EditingProfile.Name);
+    public string EditKeyNote => EditingProfile is not null && string.IsNullOrEmpty(EditingProfile.ApiKey)
+        ? "No key saved" : "•••••••• saved. It is never shown again.";
+    public bool IsKeepingKey => !IsReplacingKey;
+
+    partial void OnEditingProfileChanged(ProviderProfile? value)
+    {
+        OnPropertyChanged(nameof(IsEditOpen));
+        OnPropertyChanged(nameof(EditTitle));
+        OnPropertyChanged(nameof(EditKeyNote));
+    }
+
+    partial void OnIsReplacingKeyChanged(bool value) => OnPropertyChanged(nameof(IsKeepingKey));
+
+    private IEnumerable<string> EditTeamWorkspaceIds =>
+        WorkspaceItems.Where(w => w.WorkspaceId != PersonalDefaultSetId).Select(w => w.WorkspaceId);
+
+    [RelayCommand]
+    private async Task OpenEditAsync(ProviderProfile profile)
+    {
+        if (profile is null) return;
+        EditName = profile.Name;
+        EditUrl = profile.BaseUrl;
+        EditKey = string.Empty;
+        IsReplacingKey = false;
+        IsConfirmingDelete = false;
+        EditMessage = string.Empty;
+        EditMessageIsError = false;
+        StatusMessage = string.Empty;
+        EditWorkspaces.Clear();
+        foreach (var w in WorkspaceItems)
+            EditWorkspaces.Add(new WorkspaceSelectItem { WorkspaceId = w.WorkspaceId, Name = w.Name, IsSelected = false });
+        EditingProfile = profile;
+
+        if (_wsSettings is null) return;
+        try
+        {
+            var availability = await ProviderEditing.GetAvailabilityAsync(_wsSettings, profile.ProfileId, EditTeamWorkspaceIds);
+            foreach (var w in EditWorkspaces)
+                w.IsSelected = w.WorkspaceId == PersonalDefaultSetId
+                    ? availability.InPersonalDefaultSet
+                    : availability.TeamWorkspaceIds.Contains(w.WorkspaceId);
+        }
+        catch (Exception ex)
+        {
+            EditMessage = $"Could not read where this provider is available: {ex.Message}";
+            EditMessageIsError = true;
+        }
+    }
+
+    [RelayCommand]
+    private void CloseEdit()
+    {
+        EditingProfile = null;
+        IsConfirmingDelete = false;
+    }
+
+    [RelayCommand]
+    private void ReplaceKey() => IsReplacingKey = true;
+
+    [RelayCommand]
+    private void KeepKey()
+    {
+        IsReplacingKey = false;
+        EditKey = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task SaveEditAsync()
+    {
+        var profile = EditingProfile;
+        if (profile is null) return;
+        if (!_sidebar.CanManageProviders) { EditMessage = "Only admins can change providers."; EditMessageIsError = true; return; }
+        EditBusy = true;
+        try
+        {
+            if (IsReplacingKey && string.IsNullOrWhiteSpace(EditKey) && !IsLocalProvider(profile.Provider))
+            {
+                EditMessage = "Type the new API key, or choose \"Keep the current key\".";
+                EditMessageIsError = true;
+                return;
+            }
+
+            var result = await ProviderEditing.SaveAsync(_profileStore, _credentials,
+                new ProviderEdit(profile.ProfileId, EditName, EditUrl, IsReplacingKey ? EditKey : null));
+            if (!result.Saved)
+            {
+                EditMessage = result.Problem ?? "Could not save.";
+                EditMessageIsError = true;
+                return;
+            }
+
+            if (_wsSettings is not null)
+            {
+                var team = EditWorkspaces.Where(w => w.WorkspaceId != PersonalDefaultSetId && w.IsSelected).Select(w => w.WorkspaceId);
+                await ProviderEditing.SetAvailabilityAsync(_wsSettings, profile.ProfileId, EditTeamWorkspaceIds,
+                    new ProviderAvailability(new HashSet<string>(team, StringComparer.Ordinal),
+                        EditWorkspaces.Any(w => w.WorkspaceId == PersonalDefaultSetId && w.IsSelected)));
+            }
+
+            // If this is the provider in use, the running connection must follow the new address and key.
+            var activeId = await _prefs.GetAsync(App.SovrantUserId, UserPreferenceKeys.ActiveProviderProfileId);
+            if (string.Equals(activeId, profile.ProfileId, StringComparison.Ordinal))
+            {
+                var key = await _credentials.RetrieveAsync(profile.CredentialId) ?? string.Empty;
+                var url = EditUrl.Trim();
+                var parsed = string.IsNullOrWhiteSpace(url) ? null : new Uri(url);
+                _config.ApiKey = key;
+                _config.BaseUrl = parsed;
+                _authProvider.ApiKey = key;
+                _authProvider.BaseUrl = parsed;
+            }
+
+            var shown = EditName.Trim();
+            EditingProfile = null;
+            await LoadProfilesAsync();
+            await _sidebar.LoadProviderProfilesAsync();
+            StatusMessage = $"'{shown}' saved.";
+        }
+        catch (Exception ex)
+        {
+            EditMessage = $"Could not save: {ex.Message}";
+            EditMessageIsError = true;
+        }
+        finally { EditBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task TestEditAsync()
+    {
+        var profile = EditingProfile;
+        if (profile is null) return;
+        EditBusy = true;
+        EditMessage = string.Empty;
+        try
+        {
+            using var http = _httpFactory.CreateClient("ProviderProbe");
+            var result = await ProviderEditing.TestAsync(http, EditUrl, IsReplacingKey ? EditKey : profile.ApiKey);
+            EditMessage = result.Message;
+            EditMessageIsError = !result.Ok;
+        }
+        finally { EditBusy = false; }
+    }
+
+    [RelayCommand]
+    private void AskDelete() => IsConfirmingDelete = true;
+
+    [RelayCommand]
+    private void CancelDelete() => IsConfirmingDelete = false;
+
+    [RelayCommand]
+    private async Task ConfirmDeleteAsync()
+    {
+        var profile = EditingProfile;
+        if (profile is null) return;
+        EditingProfile = null;
+        IsConfirmingDelete = false;
+        await DeleteProfileAsync(profile);
+    }
+
     /// <summary>Phase 153 - "Add provider" opens in the drawer.</summary>
     [ObservableProperty] private bool _isAddProviderOpen;
 
