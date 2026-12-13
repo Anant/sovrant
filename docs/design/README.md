@@ -508,6 +508,12 @@ Roadmap Phase 149. Mocked here first per this folder's usual process, identicall
 - Web's `.rail-icon` dropped 42px → 40px to match Desktop, closing the one real parity gap.
 
 
+### Phase 153 follow-up – Edit provider (mock, 2026-12-13)
+- Providers had Add and Remove but no way to change a configured one. Clicking a provider card now opens the drawer as an **edit form**: *Name*, *Address* (base URL, for a proxy or self-hosted endpoint) and the *Available in* switches (team workspaces plus the personal-workspaces default set) all **save as they change**, like every other setting.
+- **The API key is the one exception:** it is never shown (a "saved" marker only) and is replaced with an explicit **Replace key** button, so a half-typed secret is never stored. A provider whose key was rejected shows the failure on that row and a primary *Replace key*.
+- Footer: *Test connection* and *Remove provider*. The old placeholder *Edit* button is gone. Same drawer on Web and Desktop (select Providers, click a card; `#provadd` still opens Add).
+- Turning a workspace off stops *new* chats there from using the provider; existing conversations keep their history (to confirm at build time).
+
 ### Phase 153 – Agents and Admin (mock)
 - **Gallery + drawer** now also covers Agents (role-coloured cards, tool badges, *Chat as* / *Run…*), Orchestration (teams + starter templates), Workflows (status chips: Running / Needs you / Done), Providers (status cards; *Add provider* opens in the drawer), Workspaces and Platform/System Integrations (empty state offers *Add the first one*).
 - **Users** is a table (person, role, status, signed-in, joined, "⋯" menu); a row opens the drawer, *Invite* opens an invite form.

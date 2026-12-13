@@ -1279,6 +1279,28 @@ function personalPeopleHTML(){
     <div class="lhint" style="margin-top:8px">Manage opens that one person's workspace — for the rare exception. Everyone else just uses the default set above.</div>`;
 }
 
+/* Phase 153 follow-up - Edit provider: clicking a provider card opens this in the drawer. Name, address and
+   "Available in" save as you change them (like every other setting). The key is the one exception: it is
+   never shown, and is replaced with an explicit button so a half-typed secret is never stored. */
+function providerEditHTML(x){
+  const all=['All personal workspaces','Engineering','Marketing'];
+  const on=n=>(x.ws||[]).includes(n);
+  const row=(t,d,c)=>`<div class="frowi"><div class="fl"><div class="ft">${t}</div>${d?`<div class="fd">${d}</div>`:''}</div>${c}</div>`;
+  const keyRow=x.bad
+    ? `<div class="frowi"><div class="fl"><div class="ft">API key</div><div class="fd" style="color:var(--fail)">Rejected (401). Chats using this provider fail until you replace it.</div></div><button class="btn pri">Replace key</button></div>`
+    : row('API key','Stored encrypted. It is never shown again.','<span class="mut" style="font-size:12px">••••••••  saved</span><button class="btn" style="margin-left:10px">Replace key</button>');
+  return `<div style="flex:none"><p class="lead">${x.d}</p>
+    <div class="lhint" style="margin:8px 0 10px">Changes save as you make them.</div>
+    <div class="fsec">
+      ${row('Name','Shown in model pickers.',`<input class="inpb" style="min-width:200px" value="${x.n}">`)}
+      ${row('Address','Change this for a proxy or a self-hosted endpoint.',`<input class="inpb" style="min-width:200px" value="https://${x.sub}${x.cat==='Local'?'/v1':''}">`)}
+      ${keyRow}
+    </div>
+    <h4 style="margin:18px 0 8px;font-size:13px">Available in</h4>
+    <div class="fsec">${all.map(n=>`<div class="frowi"><div class="fl"><div class="ft">${n}</div></div><div class="sw${on(n)?' on':''}" onclick="this.classList.toggle('on')"></div></div>`).join('')}</div>
+    <div class="lhint" style="margin-top:8px">Turning a workspace off stops new chats there from using this provider; existing conversations keep their history.</div></div>`;
+}
+
 /* Phase 148 item 10 — Add provider: team workspaces plus one "Personal workspaces" option, unticked. */
 function addProviderHTML(){
   const ws=[['Engineering','Team · 12 members',false],['Marketing','Team · 5 members',false],['Personal workspaces (default set)','Adds it to the default set every personal workspace uses — 14 people',false]];
@@ -1437,6 +1459,7 @@ function newFormHTML(key,g){
 function galBody(key,x,g){
   if(key==='workflows') return workflowDetailHTML(S.workflows.items[x.idx]);
   if(key==='workspaces') return workspaceModelsHTML(S.workspaces.items[x.idx]);
+  if(key==='providers') return providerEditHTML(x);
   if(key==='platformint' && x.idx===0) return mcpDetailHTML();
   if(key==='orchestration' && x.idx===0) return orchTeamDetailHTML(S.orchestration.items[0]);
   let h=`<p class="lead">${x.d}</p>`;
@@ -1450,7 +1473,7 @@ function galBody(key,x,g){
 function galFoot(key,x){
   if(key==='agentlib') return `<button class="btn pri">Chat as ${x.n}</button><button class="btn">Run…</button>${gMember?'<span class="note">Managed by your admin</span>':'<button class="btn">Edit</button><button class="btn">Duplicate</button>'}`;
   if(key==='orchestration' && x.members) return `<button class="btn pri">Use this template</button><button class="btn">Preview</button>`;
-  if(key==='providers') return `<button class="btn pri">Test connection</button><button class="btn">${x.bad?'Replace key':'Edit'}</button><button class="btn">Remove</button>`;
+  if(key==='providers') return `<button class="btn pri">Test connection</button><button class="btn" style="color:var(--fail)">Remove provider</button>`;
   if(key==='platformint' && x.idx===1) return `<button class="btn">Edit</button><button class="btn">Disconnect</button>`;
   return '';
 }
