@@ -82,7 +82,37 @@ public partial class TrustBoundaryViewModel : ViewModelBase
         _settings = settings;
         _liveSettings = liveSettings;
         LoadConfig();
+
+        // Phase 153: every change saves as it is made (no Save button).
+        CorporateDomains.CollectionChanged += (_, _) => ScheduleSave();
+        AllowList.CollectionChanged += (_, _) => ScheduleSave();
+        ExemptProviders.CollectionChanged += (_, _) => ScheduleSave();
+        CustomPatterns.CollectionChanged += (_, _) => ScheduleSave();
     }
+
+    private bool _loading;
+    private int _saveVersion;
+
+    /// <summary>Waits a moment so a burst of edits is one save, then saves.</summary>
+    private void ScheduleSave()
+    {
+        if (_loading) return;
+        _ = SaveSoonAsync(++_saveVersion);
+    }
+
+    private async Task SaveSoonAsync(int version)
+    {
+        await Task.Delay(300).ConfigureAwait(true);
+        if (version == _saveVersion) await SaveAsync().ConfigureAwait(true); // a newer edit replaces this save
+    }
+
+    partial void OnEnabledChanged(bool value) => ScheduleSave();
+    partial void OnSanitizerEnabledChanged(bool value) => ScheduleSave();
+    partial void OnSanitizerModeChanged(string value) => ScheduleSave();
+    partial void OnLogRedactionsChanged(bool value) => ScheduleSave();
+    partial void OnIntentEnabledChanged(bool value) => ScheduleSave();
+    partial void OnClarifyAmbiguousChanged(bool value) => ScheduleSave();
+    partial void OnBlockHarmfulChanged(bool value) => ScheduleSave();
 
     [RelayCommand]
     private void Refresh() => LoadConfig();
@@ -153,9 +183,9 @@ public partial class TrustBoundaryViewModel : ViewModelBase
                 },
             };
 
-            await config.SaveToStoreAsync(_settings).ConfigureAwait(false);
+            await config.SaveToStoreAsync(_settings).ConfigureAwait(true);
             _liveSettings?.ReloadAll();
-            StatusMessage = "Trust boundary saved.";
+            StatusMessage = "Saved.";
         }
         catch (Exception ex)
         {
@@ -172,6 +202,13 @@ public partial class TrustBoundaryViewModel : ViewModelBase
     }
 
     private void LoadConfig()
+    {
+        _loading = true;
+        try { LoadConfigCore(); }
+        finally { _loading = false; }
+    }
+
+    private void LoadConfigCore()
     {
         var resolved = TrustBoundaryConfig.Resolve(_config.TrustBoundary, _settings);
 
