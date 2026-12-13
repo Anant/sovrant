@@ -4723,7 +4723,7 @@ Chats live in Recent and project folders, agent runs in a separate "Agent sessio
 ### Acceptance criteria
 - [x] All four kinds appear in the rail, the project tab and Home > Activity, sharing one session item model and one set of kind icons, labels and status dots, defined once per frontend (reworded 2026-12-13 from "one list component"; `SessionKindDisplay` on Web and on Desktop, with parity tests)
 - [x] Home > Activity replaces the separate History page on Web and Desktop (built 2026-12-13: Show Mine / Everyone's public, one line per row, `/history` redirects)
-- [ ] A run started from a library page lands in the current folder
+- [ ] A run started from a library page lands in the current folder (Desktop and, since 2026-12-13, Web pass the project and folder; the Web folder state has tests; not yet checked by starting a real run and finding it in the folder)
 - [ ] Grouping, filtering and filing covered by tests; migration additive and noted in the CHANGELOG
 - [ ] Docs updated; Web and Desktop behave the same
 
