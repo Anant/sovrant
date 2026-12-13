@@ -151,7 +151,7 @@
                 }
             </select>
             <button class="btn-sm" disabled="@(_picked.Count == 0 || string.IsNullOrEmpty(_bulkTarget))" @onclick="BulkMoveAsync">Move</button>
-            <button class="btn-sm btn-danger" disabled="@(_picked.Count == 0)" @onclick="BulkDeleteAsync">Delete</button>
+            <button class="btn-sm btn-danger" disabled="@(_picked.Count == 0)" @onclick="AskBulkDelete">Delete</button>
             @if (!string.IsNullOrEmpty(_bulkStatus))
             {
                 <span class="sf-bulk-note">@_bulkStatus</span>
@@ -185,7 +185,7 @@
                 <button @onclick="() => MoveSession(menuRow)"><SovrantIcon Name="@IconNames.Folder" /> Move to…</button>
                 <button @onclick="() => RenameSession(menuRow)"><SovrantIcon Name="@IconNames.Rename" /> Rename</button>
                 <div class="sf-sep"></div>
-                <button class="danger" @onclick="() => DeleteSession(menuRow.Id)"><SovrantIcon Name="@IconNames.Delete" /> Delete conversation</button>
+                <button class="danger" @onclick="() => AskDeleteSession(menuRow)"><SovrantIcon Name="@IconNames.Delete" /> Delete conversation</button>
             }
         </div>
     }
@@ -195,7 +195,10 @@
 <FolderNameDialog @ref="_nameDialog" />
 <ProjectCreateDialog @ref="_createDialog" OnCreated="OnProjectCreated" />
 
+<DeleteConfirmModal @ref="_deleteModal" />
+
 @code {
+    private DeleteConfirmModal _deleteModal = default!;
     [Parameter] public EventCallback<string> OnNavigate { get; set; }
 
     /// <summary>Agents mode shows the library above the session list; the list itself is identical in both modes.</summary>
@@ -345,6 +348,23 @@
     }
 
     /// <summary>Deletes every picked conversation (the sidebar only ever lists the person's own).</summary>
+    /// <summary>Phase 154 - deleting conversations always asks first; nothing is removed until the person confirms.</summary>
+    private void AskBulkDelete()
+    {
+        var count = _picked.Count;
+        if (count == 0) return;
+        _deleteModal.Show(count == 1 ? "conversation" : "conversations",
+            count == 1 ? "the selected conversation" : $"the {count} selected conversations",
+            BulkDeleteAsync, requireTypeName: false);
+    }
+
+    private void AskDeleteSession(SessionTreeRow row)
+    {
+        CloseMenu();
+        _deleteModal.Show("conversation", string.IsNullOrWhiteSpace(row.Text) ? SessionFolderTree.UntitledText : row.Text,
+            () => DeleteSession(row.Id), requireTypeName: false);
+    }
+
     private async Task BulkDeleteAsync()
     {
         var ids = _picked.ToList();

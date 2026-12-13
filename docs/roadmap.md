@@ -4725,6 +4725,7 @@ Chats live in Recent and project folders, agent runs in a separate "Agent sessio
 - [x] Home > Activity replaces the separate History page on Web and Desktop (built 2026-12-13: Show Mine / Everyone's public, one line per row, `/history` redirects)
 - [ ] A run started from a library page lands in the current folder (Desktop and, since 2026-12-13, Web pass the project and folder; the Web folder state has tests; not yet checked by starting a real run and finding it in the folder)
 - [ ] Grouping, filtering and filing covered by tests; migration additive and noted in the CHANGELOG
+- [x] Deleting a session asks first, everywhere it can be deleted (Activity, rail, bulk; Web and Desktop; built 2026-12-13). Folder delete still has no confirmation.
 - [ ] Docs updated; Web and Desktop behave the same
 
 ### Relationship to other phases

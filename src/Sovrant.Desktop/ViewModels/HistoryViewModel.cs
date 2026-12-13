@@ -136,10 +136,26 @@ public sealed partial class HistoryViewModel : ViewModelBase
     [RelayCommand]
     private void Move(HistoryRow row) { if (row is not null) MoveRequested?.Invoke(row); }
 
+    /// <summary>
+    /// Phase 154 - set by the host to show its "Delete this conversation?" dialog (heading, message, then the action to run on confirm).
+    /// Without a host the delete goes straight through, as it did before.
+    /// </summary>
+    public Action<string, string, Func<Task>>? ConfirmDelete { get; set; }
+
     [RelayCommand]
     private async Task DeleteAsync(HistoryRow row)
     {
         if (row is null) return;
+        if (ConfirmDelete is { } ask)
+        {
+            ask($"Delete “{row.Title}”?", "This conversation and its messages will be deleted. It can't be undone.", () => DeleteNowAsync(row));
+            return;
+        }
+        await DeleteNowAsync(row).ConfigureAwait(false);
+    }
+
+    private async Task DeleteNowAsync(HistoryRow row)
+    {
         try
         {
             await _sessions.DeleteAsync(row.SessionId, ownerUserId: Me).ConfigureAwait(false);

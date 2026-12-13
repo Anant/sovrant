@@ -1075,6 +1075,7 @@ let cur='dashboard', railOpen=true, chatState='thread', orchView='team';
 /* Phase 149 — sidebar mode (chat | agents), conversation scope (all | none | a project id), the switcher popover,
    which projects are expanded, the project page tab / role / overlay, the Workspaces tab, and the open conversation's Private flag. */
 let sbMode='chat', scope='q3', swOpen=false, multiWs=true, wsCur='Engineering', projOpen=new Set();
+let delSess=null; /* Phase 154: Delete confirmation for sessions (one, or n picked) */
 let projTab='conversations', projRole='lead', projOverlay=null, wsTab='models', convPriv=false;
 function setMode(m){ sbMode=m; if(m==='agents') go('agentlib'); else go('chat'); }
 function toggleSw(){ if(chatState==='switcher'){ chatState='thread'; swOpen=false; } else swOpen=!swOpen; render(); }
@@ -1089,7 +1090,8 @@ function setProjOverlay(v){ projOverlay = projOverlay===v ? null : v; render(); 
 function setProjRole(v){ projRole=v; render(); }
 function setProjVis(v){ projById('q3').vis=v; render(); }
 function confirmPrivate(){ projById('q3').vis='private'; projOverlay=null; render(); }
-function closeOv(){ if(cur==='chat') chatState='thread'; else projOverlay=null; render(); }
+function openDelSess(title,n){ delSess={title,n:n||1}; render(); }
+function closeOv(){ if(delSess){ delSess=null; render(); return; } if(cur==='chat') chatState='thread'; else projOverlay=null; render(); }
 function toggleConvPriv(){ convPriv=!convPriv; render(); }
 function setWsTab(k){ wsTab=k; render(); }
 function toggleMultiWs(){ multiWs=!multiWs; render(); }
@@ -1946,7 +1948,7 @@ function activityGridHTML(){
     <td><span class="badge b-mut" style="margin:0">${KIND_LABEL[r[1]]}</span></td><td class="mut">${r[4]}</td>
     <td>${r[2]?`<span class="badge ${r[3]}" style="margin:0">${r[2]}</span>`:'<span class="mut">—</span>'}</td>${every?`<td class="mut">${r[5]}</td>`:''}
     <td class="mut">${r[6]}</td>
-    <td style="text-align:right">${mine?`<button class="rowmenu" aria-label="Actions: Open, Move, Delete">${sv(ICONS.more,2)}</button>`:'<span class="mut" title="Someone else\'s public session: you can open it, not move or delete it">Public</span>'}</td></tr>`;}).join('');
+    <td style="text-align:right">${mine?`<button class="rowmenu" aria-label="Actions: Open, Move, Delete" onclick="openDelSess(this.closest('tr').querySelector('.who div:last-child').textContent)">${sv(ICONS.more,2)}</button>`:'<span class="mut" title="Someone else\'s public session: you can open it, not move or delete it">Public</span>'}</td></tr>`;}).join('');
   const chips=kinds.map(([k,t,n])=>`<button class="gchip${histKind===k?' on':''}" onclick="setHistKind('${k}')">${t}<span class="n">${n.toLocaleString()}</span></button>`).join('');
   return `<div class="gwrap"><div class="gtools"><div class="search">${sv(I.search,2)}<input placeholder="Search sessions…"></div><div class="gchips">${chips}</div></div>
     <div class="gtools" style="padding-top:0"><span class="gsort" style="cursor:pointer" title="Switch between your sessions and everyone's public ones" onclick="setActScope('${every?'mine':'everyone'}')">Show: ${every?'Everyone\'s public':'Mine'} ▾</span><span class="gsort">Status: Any</span><span class="gsort">Project: All</span>${every?'<span class="gsort">Person: Anyone</span>':''}<span class="gsort">Date: Any time</span></div>
@@ -1991,7 +1993,7 @@ function sbChatHTML(){
     h += `<div class="sbnew-row" onclick="setChatState('create')">${sv(I.plus,2.4)}New project</div>`;
   }
   h += sessListHTML('chat');
-  if(chatState==='bulk') h += `<div class="bulkbar"><span>${BULK_PICKED.length} selected</span><span class="sp"></span><button class="btn">Move…</button><button class="btn danger">Delete</button><button class="btn ghost" onclick="setChatState('thread')">Done</button></div>`;
+  if(chatState==='bulk') h += `<div class="bulkbar"><span>${BULK_PICKED.length} selected</span><span class="sp"></span><button class="btn">Move…</button><button class="btn danger" onclick="openDelSess(null,BULK_PICKED.length)">Delete</button><button class="btn ghost" onclick="setChatState('thread')">Done</button></div>`;
   return h;
 }
 function sbAgentsHTML(){
@@ -2242,7 +2244,18 @@ function deleteDialogHTML(){
     <div class="ft"><span style="flex:1"></span><button class="btn" onclick="closeOv()">Cancel</button><button class="btn danger">Delete project</button></div>
   </div></div>`;
 }
+function delSessHTML(){
+  const many=delSess.n>1;
+  const head=many?`Delete ${delSess.n} conversations?`:`Delete “${delSess.title}”?`;
+  const body=many?`These ${delSess.n} conversations and their messages will be deleted.`:`This conversation and its messages will be deleted.`;
+  return `<div class="sfscrim"><div class="sfdlg" role="alertdialog" aria-label="${head}">
+    <h3>${head}</h3>
+    <div class="sd">${body} It can't be undone.</div>
+    <div class="ft"><span style="flex:1"></span><button class="btn" onclick="closeOv()" autofocus>Cancel</button><button class="btn danger" onclick="closeOv()">${many?`Delete ${delSess.n}`:'Delete'}</button></div>
+  </div></div>`;
+}
 function overlaysHTML(){
+  if(delSess) return delSessHTML();
   if(cur==='chat'){
     if(chatState==='move'||chatState==='movewarn') return moveDialogHTML();
     if(chatState==='create') return createDialogHTML();
@@ -2599,6 +2612,8 @@ function buildIconRef(){
   if(h.has('projsettings')) { cur='projects'; projTab='settings'; }
   if(h.has('projmenu2')) { cur='projects'; projOverlay='menu'; }
   if(h.has('delete')) { cur='projects'; projOverlay='delete'; }
+  if(h.has('delsession')) { cur='dashboard'; homeTab='activity'; delSess={title:'Weekly status report #5',n:1}; }
+  if(h.has('delbulk')) { cur='chat'; chatState='bulk'; delSess={title:'',n:BULK_PICKED.length||3}; }
   if(h.has('confirm')) { cur='projects'; projTab='settings'; projOverlay='confirm'; }
   if(h.has('contrib')) { cur='projects'; projTab='settings'; projRole='contrib'; }
   if(h.has('private')) { cur='projects'; projById('q3').vis='private'; }

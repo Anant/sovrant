@@ -446,7 +446,8 @@ public partial class SidebarViewModel
         });
 
     [RelayCommand]
-    private async Task DeleteRowSessionAsync(SessionTreeRowViewModel row) => await DeleteSessionAsync(row.Id);
+    private void DeleteRowSession(SessionTreeRowViewModel row) =>
+        FolderDialog.OpenConfirm($"Delete “{row.Text}”?", "This conversation and its messages will be deleted. It can't be undone.", "Delete", () => DeleteSessionAsync(row.Id));
 
     /// <summary>"Conversations and subfolders inside move up to …" — the delete-folder hint.</summary>
     private string DeleteHintFor(string? parentFolderId) =>
@@ -817,12 +818,22 @@ public partial class SessionFolderDialogViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsOpen))]
     private bool _isShortcutsOpen;
 
+    /// <summary>Phase 154 - the "Delete this conversation?" confirmation (one dialog for every delete).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOpen))]
+    private bool _isConfirmOpen;
+
+    [ObservableProperty] private string _confirmHeading = string.Empty;
+    [ObservableProperty] private string _confirmMessage = string.Empty;
+    [ObservableProperty] private string _confirmButton = "Delete";
+    private Func<Task>? _confirmed;
+
     [ObservableProperty]
     private bool _projectIsPrivate;
 
     private Func<string, bool, Task>? _createProject;
 
-    public bool IsOpen => IsMoveOpen || IsNameOpen || IsProjectOpen || IsShortcutsOpen;
+    public bool IsOpen => IsMoveOpen || IsNameOpen || IsProjectOpen || IsShortcutsOpen || IsConfirmOpen;
 
     /// <summary>The keyboard shortcuts sheet's rows (key, what it does).</summary>
     public IReadOnlyList<string> Shortcuts { get; } =
@@ -846,8 +857,32 @@ public partial class SessionFolderDialogViewModel : ViewModelBase
         IsProjectOpen = true;
     }
 
+    /// <summary>Asks before something is removed. Nothing happens until the person presses the button; Cancel (the default) and Esc leave everything alone.</summary>
+    public void OpenConfirm(string heading, string message, string button, Func<Task> confirmed)
+    {
+        ConfirmHeading = heading;
+        ConfirmMessage = message;
+        ConfirmButton = button;
+        _confirmed = confirmed;
+        IsMoveOpen = false;
+        IsNameOpen = false;
+        IsProjectOpen = false;
+        IsShortcutsOpen = false;
+        IsConfirmOpen = true;
+    }
+
+    [RelayCommand]
+    private async Task ConfirmAsync()
+    {
+        var go = _confirmed;
+        IsConfirmOpen = false;
+        _confirmed = null;
+        if (go is not null) await go().ConfigureAwait(true);
+    }
+
     public void OpenShortcuts()
     {
+        IsConfirmOpen = false;
         IsMoveOpen = false;
         IsNameOpen = false;
         IsProjectOpen = false;
@@ -1109,6 +1144,8 @@ public partial class SessionFolderDialogViewModel : ViewModelBase
     [RelayCommand]
     private void Close()
     {
+        IsConfirmOpen = false;
+        _confirmed = null;
         IsMoveOpen = false;
         IsNameOpen = false;
         IsProjectOpen = false;

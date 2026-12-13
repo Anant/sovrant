@@ -339,6 +339,7 @@ public partial class MainViewModel : ViewModelBase
         activity.OpenSessionRequested += id => { SelectedGroup = "chat"; OnSessionResumeRequested(this, id); };
         activity.MoveRequested += r => sidebar.MoveSession(r.SessionId, r.Title, r.ProjectId, r.FolderId);
         sidebar.SessionMoved += activity.Reload;
+        activity.ConfirmDelete = (heading, message, go) => sidebar.FolderDialog.OpenConfirm(heading, message, "Delete", go);
     }
 
     /// <summary>"All activity →" (and the old History page name): Home, opened on its Activity tab.</summary>
