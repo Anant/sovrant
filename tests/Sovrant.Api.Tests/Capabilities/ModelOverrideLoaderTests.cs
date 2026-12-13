@@ -41,13 +41,12 @@ public sealed class ModelOverrideLoaderTests
 
         loader.LoadAll();
 
-        // The bundled model-overrides.json keeps the Ollama gemma4:* glob (the OpenRouter google/gemma-4-* one was
-        // retired once OpenRouter began advertising tool support).
-        var caps = _registry.GetCapabilities("gemma4:27b");
+        // The bundled model-overrides.json has a google/gemma-4-* glob
+        var caps = _registry.GetCapabilities("google/gemma-4-27b");
         Assert.Equal(CapabilitySource.Bundled, caps.Source);
         Assert.True(caps.NativeTools);
         Assert.True(caps.ThinkingMode);
-        Assert.True(caps.OllamaTemplateWorkaround);
+        Assert.False(caps.OllamaTemplateWorkaround);
         Assert.Equal("gemma-4", caps.Family);
         Assert.Equal(262144, caps.MaxContext);
     }
