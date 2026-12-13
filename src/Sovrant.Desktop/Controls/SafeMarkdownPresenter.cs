@@ -84,14 +84,30 @@ public class SafeMarkdownPresenter : ContentControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        ActualThemeVariantChanged -= OnThemeChanged;
+        ActualThemeVariantChanged += OnThemeChanged;
         if (Content is null && !string.IsNullOrEmpty(Markdown))
             RenderMarkdownAsync();
     }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        ActualThemeVariantChanged -= OnThemeChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    // The brushes are looked up when the text is built, so a light/dark switch needs a rebuild.
+    private void OnThemeChanged(object? sender, EventArgs e) => RenderMarkdownAsync();
 
     private IBrush ThemeBrush(string resourceKey, string fallbackHex)
     {
         if (this.TryFindResource(resourceKey, out var val) && val is IBrush brush)
             return brush;
+        // Rendering can run before the control is in the tree (a drawer body, say): ask the app for the current theme's brush
+        // rather than using a hard-coded dark-theme colour, which is invisible on the light theme.
+        var app = Application.Current;
+        if (app is not null && app.TryGetResource(resourceKey, app.ActualThemeVariant, out var appVal) && appVal is IBrush appBrush)
+            return appBrush;
         return new SolidColorBrush(Color.Parse(fallbackHex));
     }
 

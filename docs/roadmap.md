@@ -4656,7 +4656,7 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 
 ## Phase 153 — Screen-by-screen UI modernization
 
-**Status:** Approved (2026-12-12). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 153" in `docs/design/README.md`); design approved 2026-12-12; Web built 2026-12-12 except as noted under "Web status"; Desktop not started.
+**Status:** Approved (2026-12-12). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 153" in `docs/design/README.md`); design approved 2026-12-12; built on Web and Desktop (2026-12-12 and 2026-12-13); the one exception is Platform Integrations (see below).
 
 ### Why
 The user pages (Knowledge especially) use a list-and-detail split that suits developers more than everyday users, and most Admin pages centre narrow controls in a wide window. Agents looked plain next to what people expect from a modern app.
@@ -4681,7 +4681,8 @@ The user pages (Knowledge especially) use a list-and-detail split that suits dev
 - **Checked in a running window:** Desktop was built and launched against a scratch database and driven with UI Automation; screenshots of Skills (grid, drawer, editor) and Tools (drawer with the parameter table) match the Web layout.
 - **Admin converted so far:** Users (table with search, status chips and a row drawer; Disable/Delete hidden for your own account) Providers (cards, with Add provider in the drawer) and Workspaces (team workspace cards; the drawer has General / Members / Providers / MCP tabs and every change saves immediately, with no Save buttons). Governance and Diagnostics already read as settings screens.
 - **Done since:** Governance and Trust Boundary (section grid, every change saves immediately, no save bar; Web too), Diagnostics (status summary first), System Integrations (wider layout).
-- **Not yet converted:** Platform Integrations (master-detail, left as is for now), (the Phase 154 Desktop work is built). The wide tabbed drawer (`Rich`) and the settings grid with a save bar are not built yet.
+- **Not converted:** Platform Integrations (master-detail, left as is until it can be tested against a real provider account). The settings grid has no save bar on purpose: every setting saves as soon as it changes (decided 2026-12-13). Agents, Skills and Tools use the drawer with pill tabs rather than the wide tabbed panel.
+- **Checked in a running Desktop window (2026-12-13, light theme, 1280x800):** Home, Activity, the six Knowledge screens, Library, Orchestration, Workflows and the nine Admin screens: no horizontal scrolling, paging works. This found and fixed text in the agent, skill and tool drawers that was invisible on the light theme. Not checked on Desktop: the dark theme after these changes, a member's view.
 - Users search and paging are client-side (the user list is small); Memory pages in SQL.
 
 ### Cautions
@@ -4690,10 +4691,10 @@ The user pages (Knowledge especially) use a list-and-detail split that suits dev
 - A cross-app "needs attention" surface is out of scope; it stays on Command Center until designed.
 
 ### Acceptance criteria
-- [ ] Each screen in the mock is built on Web and Desktop with the same structure (Web: most done, see "Web status"; Desktop: not started)
-- [ ] Paging works for lists over one page; filters and search keep working
-- [ ] No screen needs horizontal scrolling at a 1280px window; no control stretches across a wide window
-- [ ] Tests, docs and CHANGELOG updated
+- [ ] Each screen in the mock is built on Web and Desktop with the same structure (both built except Platform Integrations, left as list-and-detail on purpose until it can be tested against a real provider account)
+- [x] Paging works for lists over one page; filters and search keep working (checked 2026-12-13 in the Desktop window: Skills, Tools, Documents, Memory, Agents and Activity; Web covered by tests)
+- [x] No screen needs horizontal scrolling at a 1280px window; no control stretches across a wide window (Web: 26 routes; Desktop, 2026-12-13, light theme: Home, Activity, Knowledge x6, Agents x3, Admin x9)
+- [x] Tests, docs and CHANGELOG updated
 
 ## Phase 154 — One session list (chats, agent runs, team runs, workflow runs)
 
@@ -4728,7 +4729,7 @@ Chats live in Recent and project folders, agent runs in a separate "Agent sessio
 - [ ] A run started from a library page lands in the current folder (Desktop and, since 2026-12-13, Web pass the project and folder; the Web folder state has tests; not yet checked by starting a real run and finding it in the folder)
 - [ ] Grouping, filtering and filing covered by tests; migration additive and noted in the CHANGELOG
 - [x] Deleting a session asks first, everywhere it can be deleted (Activity, rail, bulk; Web and Desktop; built 2026-12-13). Folder delete still has no confirmation.
-- [ ] Docs updated; Web and Desktop behave the same
+- [x] Docs updated; Web and Desktop behave the same (Activity tab, filters, kind labels, delete confirmation, Make public/private on both; checked in running Web and Desktop windows 2026-12-13)
 
 ### Relationship to other phases
 - **Phase 149** (containers and navigation), **Phase 153** (UI patterns), **Phase 134** (Postgres parity).
