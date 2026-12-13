@@ -29,7 +29,7 @@ public sealed class ModelOverrideLoaderTests
 
         loader.LoadAll();
 
-        var caps = _registry.GetCapabilities("google/gemma-4-27b");
+        var caps = _registry.GetCapabilities("gemma4:12b");
         Assert.NotEqual(CapabilitySource.Bundled, caps.Source);
         Assert.NotEqual("gemma-4", caps.Family);
     }
@@ -41,12 +41,13 @@ public sealed class ModelOverrideLoaderTests
 
         loader.LoadAll();
 
-        // The bundled model-overrides.json has a google/gemma-4-* glob
-        var caps = _registry.GetCapabilities("google/gemma-4-27b");
+        // The bundled model-overrides.json keeps the Ollama gemma4:* glob. (The OpenRouter google/gemma-4-* one was
+        // retired once OpenRouter advertised tool support, and Ollama tags no longer alias to OpenRouter ids.)
+        var caps = _registry.GetCapabilities("gemma4:27b");
         Assert.Equal(CapabilitySource.Bundled, caps.Source);
         Assert.True(caps.NativeTools);
         Assert.True(caps.ThinkingMode);
-        Assert.False(caps.OllamaTemplateWorkaround);
+        Assert.True(caps.OllamaTemplateWorkaround);
         Assert.Equal("gemma-4", caps.Family);
         Assert.Equal(262144, caps.MaxContext);
     }
@@ -58,8 +59,9 @@ public sealed class ModelOverrideLoaderTests
 
         loader.LoadAll();
 
-        Assert.Equal("google/gemma-4-27b", _registry.Normalize("gemma4:27b"));
-        Assert.Equal("google/gemma-4-27b", _registry.Normalize("gemma4:latest"));
+        Assert.Equal("google/gemma-4-26b", _registry.Normalize("gemma-4-26b-a4b-it"));
+        // Ollama tags are not aliased to OpenRouter ids: they keep the Ollama template workaround.
+        Assert.Equal("gemma4:27b", _registry.Normalize("gemma4:27b"));
     }
 
     [Fact]

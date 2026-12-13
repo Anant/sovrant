@@ -3,20 +3,6 @@
 
   "overrides": [
     {
-      "pattern": "google/gemma-4-*",
-      "capabilities": {
-        "native_tools": true,
-        "structured_output": true,
-        "thinking_mode": true,
-        "ollama_template_workaround": false,
-        "family": "gemma-4",
-        "max_context": 262144,
-        "max_tools": 15
-      },
-      "reason": "OpenRouter /api/v1/models does not yet populate supported_parameters with tools/tool_choice for Gemma 4 entries. Max tools capped at 15 — Gemma 4 is prone to tool-call hallucination loops with large tool sets.",
-      "expires": "2027-03-31"
-    },
-    {
       "pattern": "gemma4:*",
       "capabilities": {
         "native_tools": true,
@@ -120,9 +106,6 @@
 
   "aliases": {
     "gemma-4-26b-a4b-it": "google/gemma-4-26b",
-    "google/gemma-4-26b-a4b-it": "google/gemma-4-26b",
-    "gemma4:27b": "google/gemma-4-27b",
-    "gemma4:31b-instruct": "google/gemma-4-31b",
-    "gemma4:latest": "google/gemma-4-27b"
+    "google/gemma-4-26b-a4b-it": "google/gemma-4-26b"
   }
 }
