@@ -209,7 +209,7 @@
                             BorderThickness="1" Padding="20,16"
                             IsVisible="{Binding SelectedCatalogEntry, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <ScrollViewer>
-                            <StackPanel Spacing="16" MaxWidth="520">
+                            <StackPanel Spacing="16" MaxWidth="880">
                                 <!-- Status -->
                                 <Border IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                         Padding="12,8" CornerRadius="6"
@@ -378,7 +378,7 @@
                             BorderThickness="1" Padding="20,16"
                             IsVisible="{Binding !SelectedServer}">
                         <ScrollViewer>
-                            <StackPanel Spacing="14" MaxWidth="520">
+                            <StackPanel Spacing="14" MaxWidth="880">
                                 <!-- Status -->
                                 <Border IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                         Padding="12,8" CornerRadius="6"

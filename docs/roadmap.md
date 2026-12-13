@@ -4348,7 +4348,7 @@ Admins could add and remove providers but not change one. Clicking a provider ca
 
 ### Detail window width standard
 
-**Status:** Built 2026-12-13 for the drawers on Web and Desktop. Standard: 720px to view, 880px to edit or for tabbed drawers (Web rich drawers stay at 1040px), always capped at 94% of the window so nothing clips. Platform Integrations' 520px detail pane is the one left as is.
+**Status:** Built 2026-12-13 for the drawers on Web and Desktop. Standard: 720px to view, 880px to edit or for tabbed drawers (Web rich drawers stay at 1040px), always capped at 94% of the window so nothing clips. Platform Integrations' detail pane now fills its width too.
 
 Detail drawers and windows should use the width available instead of squeezing fields into a narrow column. Interim step in the mocks: the standard drawer is 720px (was 560px) and side-by-side fields use two columns; rich items keep the 1040px tabbed panel. To settle: when a window goes wide or full width, how fields reflow at narrower sizes, and an audit of every Desktop and Web drawer against the rule.
 
