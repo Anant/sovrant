@@ -18,6 +18,9 @@ public partial class OrchestrationViewModel : ViewModelBase
     private readonly AgentTemplateRegistry _templateRegistry;
     private readonly ActiveContextViewModel _activeContext;
 
+    /// <summary>Phase 154: where a run started here is filed (the project and folder you are working in).</summary>
+    public string FilingText => _activeContext.FilingText;
+
     [ObservableProperty] private int _teamCount;
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private TeamItemViewModel? _selectedTeam;
@@ -164,6 +167,7 @@ public partial class OrchestrationViewModel : ViewModelBase
         _orchestrator = orchestrator;
         _templateRegistry = templateRegistry;
         _activeContext = activeContext;
+        _activeContext.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ActiveContextViewModel.FilingText)) OnPropertyChanged(nameof(FilingText)); };
         Paging.Changed += (_, _) => ApplyFilter(resetPage: false);
         LoadSwarmConfig();
         LoadTemplateOptions();
@@ -324,6 +328,8 @@ public partial class OrchestrationViewModel : ViewModelBase
                 WorkspaceId = _activeContext.ActiveWorkspaceId ?? string.Empty,
                 UserId = App.SovrantUserId,
                 Permissions = "ask",
+                ProjectId = string.IsNullOrEmpty(_activeContext.ActiveProjectId) ? null : _activeContext.ActiveProjectId,
+                FolderId = _activeContext.ActiveFolderId,
             };
 
             var result = await _orchestrator.RunAsync(request).ConfigureAwait(false);

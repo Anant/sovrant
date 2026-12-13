@@ -92,12 +92,32 @@ public partial class ActiveContextViewModel : ViewModelBase
     /// <summary>Raised when <see cref="Scope"/> changes.</summary>
     public event Action? ScopeChanged;
 
+    /// <summary>
+    /// Phase 154: the folder the person is working in (the last folder or conversation they clicked in the rail), or
+    /// <c>null</c> for the project's top level. Runs started from Agents, Orchestration or Workflows are filed here.
+    /// </summary>
+    public string? ActiveFolderId { get; private set; }
+
+    /// <summary>Sets the folder runs are filed in; call after <see cref="SetScope"/> so a project change doesn't clear it.</summary>
+    public void SetActiveFolder(string? folderId)
+    {
+        ActiveFolderId = string.IsNullOrEmpty(folderId) ? null : folderId;
+        OnPropertyChanged(nameof(FilingText));
+    }
+
+    /// <summary>"Runs are filed in Pricing review / Q4" or "Runs are filed in No project" (shown beside the run button).</summary>
+    public string FilingText => HasActiveProject
+        ? $"Runs are filed in {ActiveProjectName}" + (ActiveFolderId is null ? string.Empty : " (current folder)")
+        : "Runs are filed in No project";
+
     /// <summary>Selects what the sidebar shows and makes that project current for new chats.</summary>
     public void SetScope(SidebarScope scope)
     {
         ArgumentNullException.ThrowIfNull(scope);
         if (Scope == scope) return;
         Scope = scope;
+        ActiveFolderId = null; // a different project: back to its top level
+        OnPropertyChanged(nameof(FilingText));
         if (scope.Kind == SidebarScopeKind.Project && scope.ProjectId is { } id && Projects.FirstOrDefault(p => p.Id == id) is { } option)
             SelectedProjectChoice = option;
         else if (scope.Kind != SidebarScopeKind.Project)
@@ -107,6 +127,8 @@ public partial class ActiveContextViewModel : ViewModelBase
 
     /// <summary>Raised when the active context changes (workspace or project).</summary>
     public event Action? ContextChanged;
+
+    partial void OnHasActiveProjectChanged(bool value) => OnPropertyChanged(nameof(FilingText));
 
     public string ContextDisplay => HasActiveProject
         ? $"{ActiveWorkspaceName} > {ActiveProjectName}"

@@ -99,6 +99,7 @@
                     <views:ContextChipsView HorizontalAlignment="Left" />
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <Button Classes="gpri" Content="Run now" Command="{Binding RunNowCommand}" IsEnabled="{Binding !IsRunning}" />
+                        <TextBlock Text="{Binding FilingText}" FontSize="11" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding LastRunStatus}" VerticalAlignment="Center" FontSize="11"
                                    Foreground="{DynamicResource TextSecondary}" />
                     </StackPanel>

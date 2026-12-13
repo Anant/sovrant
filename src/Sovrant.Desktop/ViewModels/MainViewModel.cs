@@ -362,6 +362,7 @@ public partial class MainViewModel : ViewModelBase
     {
         var history = _services.GetRequiredService<HistoryViewModel>();
         history.OpenSessionRequested += id => { SelectedGroup = "chat"; OnSessionResumeRequested(this, id); };
+        history.MoveRequested += r => Sidebar.MoveSession(r.SessionId, r.Title, r.ProjectId, r.FolderId);
         return history;
     }
 

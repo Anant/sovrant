@@ -56,6 +56,9 @@ public sealed partial class HistoryViewModel : ViewModelBase
     /// <summary>Opens one of the person's sessions in Chat.</summary>
     public event Action<string>? OpenSessionRequested;
 
+    /// <summary>Asks the shell to open the Move dialog (project and folder picker) for a session.</summary>
+    public event Action<HistoryRow>? MoveRequested;
+
     public GalleryPaging Paging { get; }
     public ObservableCollection<GalleryChip> Chips { get; } = [];
     public ObservableCollection<HistoryRow> Rows { get; } = [];
@@ -98,6 +101,9 @@ public sealed partial class HistoryViewModel : ViewModelBase
 
     [RelayCommand]
     private void Open(HistoryRow row) { if (row is not null) OpenSessionRequested?.Invoke(row.SessionId); }
+
+    [RelayCommand]
+    private void Move(HistoryRow row) { if (row is not null) MoveRequested?.Invoke(row); }
 
     [RelayCommand]
     private async Task DeleteAsync(HistoryRow row)
@@ -187,7 +193,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
         KindIcon(s.Kind), KindLabel(s.Kind),
         s.ProjectId is not null && _projectNames.TryGetValue(s.ProjectId, out var n) ? n : "No project",
         s.RunStatus is { Length: > 0 } rs ? StatusLabel(rs) : "—",
-        s.IsPrivate, When(s.UpdatedAt));
+        s.IsPrivate, When(s.UpdatedAt), s.ProjectId, s.FolderId);
 
     public static string KindIcon(string kind) => kind switch
     {
@@ -234,4 +240,4 @@ public sealed record HistoryOption(string Key, string Label)
 }
 
 /// <summary>One row of the History table.</summary>
-public sealed record HistoryRow(string SessionId, string Title, string Icon, string Kind, string Project, string Status, bool IsPrivate, string Updated);
+public sealed record HistoryRow(string SessionId, string Title, string Icon, string Kind, string Project, string Status, bool IsPrivate, string Updated, string? ProjectId = null, string? FolderId = null);

@@ -296,6 +296,8 @@ public partial class SidebarViewModel
     {
         // Clicking anything makes its project current: there is no project switcher.
         ActiveContext.SetScope(SidebarScope.For(row.Row.ProjectId));
+        // Phase 154: runs started next are filed in the folder you just clicked (or the folder a conversation sits in).
+        ActiveContext.SetActiveFolder(row.IsFolder ? row.Id : row.IsSession ? row.FolderId : null);
         if (row.IsProject || row.IsFolder)
             await ToggleFolderAsync(row);
         else
@@ -419,6 +421,10 @@ public partial class SidebarViewModel
     [RelayCommand]
     private void MoveRow(SessionTreeRowViewModel row) =>
         OpenMoveDialog(row.IsFolder ? row.Id : null, row.IsSession ? row.Id : null, row.Text, row.Row.ProjectId, row.FolderId);
+
+    /// <summary>Phase 154: the same Move dialog for a session picked elsewhere (History, a project's Sessions tab).</summary>
+    public void MoveSession(string sessionId, string title, string? projectId, string? folderId) =>
+        OpenMoveDialog(null, sessionId, title, projectId, folderId);
 
     [RelayCommand]
     private void MoveCurrentSession()

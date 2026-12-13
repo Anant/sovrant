@@ -21,6 +21,9 @@ public partial class AgentsViewModel : ViewModelBase
     private readonly IAgentRunStore _runStore;
     private readonly IAuditStore _auditStore;
     private readonly ActiveContextViewModel _activeContext;
+
+    /// <summary>Phase 154: where a run started here is filed (the project and folder you are working in).</summary>
+    public string FilingText => _activeContext.FilingText;
     private readonly IPrincipalAccessor _principal;
     private readonly Action<string, string?>? _launchChat;
     private readonly List<AgentTemplateItemViewModel> _allTemplates = [];
@@ -133,6 +136,7 @@ public partial class AgentsViewModel : ViewModelBase
         _runStore = runStore;
         _auditStore = auditStore;
         _activeContext = activeContext;
+        _activeContext.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ActiveContextViewModel.FilingText)) OnPropertyChanged(nameof(FilingText)); };
         _principal = principal;
         _launchChat = launchChat;
         Paging.Changed += (_, _) => ApplyFilter(resetPage: false);
@@ -303,7 +307,8 @@ public partial class AgentsViewModel : ViewModelBase
                 prompt: RunPrompt,
                 workspaceId: _activeContext.ActiveWorkspaceId,
                 projectId: string.IsNullOrEmpty(_activeContext.ActiveProjectId) ? null : _activeContext.ActiveProjectId,
-                userId: App.SovrantUserId).ConfigureAwait(false);
+                userId: App.SovrantUserId,
+                folderId: _activeContext.ActiveFolderId).ConfigureAwait(false);
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {

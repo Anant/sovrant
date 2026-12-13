@@ -460,6 +460,7 @@
                             Command="{Binding SaveTeamProfileCommand}" CommandParameter="{Binding SelectedTeam}" />
                     <Button Classes="gpri" Content="Run team" IsVisible="{Binding IsRunTab}"
                             Command="{Binding RunTeamCommand}" />
+                    <TextBlock Text="{Binding FilingText}" IsVisible="{Binding IsRunTab}" FontSize="11" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                     <Button Classes="gdanger" Content="Delete team"
                             Command="{Binding RemoveTeamCommand}" CommandParameter="{Binding SelectedTeam}" />
                 </StackPanel>

@@ -20,6 +20,9 @@ public partial class WorkflowsViewModel : ViewModelBase
     private readonly IArtifactStore _artifactStore;
     private readonly ActiveContextViewModel _activeContext;
 
+    /// <summary>Phase 154: where a run started here is filed (the project and folder you are working in).</summary>
+    public string FilingText => _activeContext.FilingText;
+
     /// <summary>Raised when the user asks to open the workflow's linked chat session — MainViewModel wires this to the same resume-session flow used elsewhere.</summary>
     public event EventHandler<string>? OpenSessionRequested;
 
@@ -149,6 +152,7 @@ public partial class WorkflowsViewModel : ViewModelBase
         _sessionNotifier = sessionNotifier;
         _artifactStore = artifactStore;
         _activeContext = activeContext;
+        _activeContext.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ActiveContextViewModel.FilingText)) OnPropertyChanged(nameof(FilingText)); };
         Paging.Changed += (_, _) => ApplyFilter(resetPage: false);
         LoadAll();
     }
@@ -195,7 +199,7 @@ public partial class WorkflowsViewModel : ViewModelBase
             workspaceId: _activeContext.ActiveWorkspaceId,
             projectId: string.IsNullOrEmpty(_activeContext.ActiveProjectId) ? null : _activeContext.ActiveProjectId,
             ownerUserId: App.SovrantUserId).ConfigureAwait(true);
-        await _sessionNotifier.NotifyCreatedAsync(workflow).ConfigureAwait(true);
+        await _sessionNotifier.NotifyCreatedAsync(workflow, _activeContext.ActiveFolderId).ConfigureAwait(true);
 
         IsCreating = false;
         StatusMessage = "Workflow created — the scheduler will pick it up on its next poll tick.";
@@ -219,7 +223,8 @@ public partial class WorkflowsViewModel : ViewModelBase
                 goal,
                 workspaceId: _activeContext.ActiveWorkspaceId,
                 projectId: string.IsNullOrEmpty(_activeContext.ActiveProjectId) ? null : _activeContext.ActiveProjectId,
-                ownerUserId: App.SovrantUserId).ConfigureAwait(true);
+                ownerUserId: App.SovrantUserId,
+                folderId: _activeContext.ActiveFolderId).ConfigureAwait(true);
 
             IsCreating = false;
             StatusMessage = "Plan generated — review the steps below, then Save or Resume to run.";

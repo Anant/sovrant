@@ -52,7 +52,7 @@
             <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
                     Background="{DynamicResource SurfaceCard}" ClipToBounds="True" IsVisible="{Binding !IsEmpty}">
                 <StackPanel>
-                    <Grid ColumnDefinitions="*,110,150,110,110,90" Margin="16,10">
+                    <Grid ColumnDefinitions="*,110,150,110,110,150" Margin="16,10">
                         <TextBlock Grid.Column="0" Text="SESSION" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
                         <TextBlock Grid.Column="1" Text="KIND" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
                         <TextBlock Grid.Column="2" Text="PROJECT" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
@@ -62,14 +62,14 @@
                     <ItemsControl ItemsSource="{Binding Rows}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="vm:HistoryRow">
-                                <Grid ColumnDefinitions="*,90" Height="48" Background="Transparent">
+                                <Grid ColumnDefinitions="*,150" Height="48" Background="Transparent">
                                     <Button Grid.Column="0" Grid.ColumnSpan="2"
                                             Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).OpenCommand}"
                                             CommandParameter="{Binding}" Padding="16,0" CornerRadius="0"
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                             VerticalAlignment="Stretch" VerticalContentAlignment="Center" Background="Transparent"
                                             BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" Cursor="Hand">
-                                        <Grid ColumnDefinitions="*,110,150,110,110,90">
+                                        <Grid ColumnDefinitions="*,110,150,110,110,150">
                                             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                                 <ctrl:SovrantIcon IconName="{Binding Icon}" Size="15" Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
                                                 <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -84,10 +84,14 @@
                                             <TextBlock Grid.Column="4" Text="{Binding Updated}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" />
                                         </Grid>
                                     </Button>
-                                    <Button Grid.Column="1" Classes="gghost" Content="Delete" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                            Margin="0,1,6,0" Padding="6,4"
-                                            Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).DeleteCommand}"
-                                            CommandParameter="{Binding}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,1,6,0">
+                                        <Button Classes="gghost" Content="Move" FontSize="11" Padding="6,4"
+                                                Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).MoveCommand}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Classes="gghost" Content="Delete" FontSize="11" Padding="6,4"
+                                                Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).DeleteCommand}"
+                                                CommandParameter="{Binding}" />
+                                    </StackPanel>
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
