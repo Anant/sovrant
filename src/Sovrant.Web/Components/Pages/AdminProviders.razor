@@ -42,7 +42,8 @@
         }
         @foreach (var profile in _savedProfiles)
         {
-            <div class="gcard" style="cursor:default;min-height:0">
+            <div class="gcard" style="min-height:0" role="button" tabindex="0" aria-label="Edit @profile.Name"
+                 @onclick="() => OpenEdit(profile)" @onkeydown="e => OnCardKey(e, profile)">
                 <div class="gtop">
                     <span class="gic c-ok"><SovrantIcon Name="@IconNames.Model" StrokeWidth="2" /></span>
                     <div class="gtt">
@@ -53,7 +54,6 @@
                 <div class="gdesc">@profile.BaseUrl</div>
                 <div class="gmeta">
                     <span class="gm">@(IsLocalProvider(profile.Provider) ? "Local endpoint" : "Key stored encrypted")</span>
-                    <button class="gdel" @onclick="() => RequestDeleteProfile(profile)">Delete</button>
                 </div>
             </div>
         }
@@ -116,10 +116,210 @@
     </form>
 </SideDrawer>
 
+<SideDrawer Open="_editing is not null" Wide="true" Title="@(_editing is null ? "" : (string.IsNullOrWhiteSpace(_editing.Name) ? _editing.Provider : _editing.Name))"
+            Subtitle="@(_editing?.Provider)" Icon="@IconNames.Model" OnClose="CloseEdit">
+    <ChildContent>
+        @if (_editing is not null)
+        {
+            <form autocomplete="off" @onsubmit:preventDefault>
+                <p class="text-muted text-sm" style="margin:0 0 12px">Changes apply when you press Save.</p>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+                    <div class="form-field">
+                        <label>Name</label>
+                        <input type="text" @bind="_editName" />
+                        <span class="text-muted text-sm">Shown in model pickers.</span>
+                    </div>
+                    <div class="form-field">
+                        <label>Address</label>
+                        <input type="text" @bind="_editUrl" placeholder="https://api.openai.com/v1" />
+                        <span class="text-muted text-sm">Change this for a proxy or self-hosted endpoint.</span>
+                    </div>
+                </div>
+
+                <div class="form-field" style="margin-top:18px">
+                    <label>API key</label>
+                    @if (_replacingKey)
+                    {
+                        <input type="password" @bind="_editKey" placeholder="@(IsLocalProvider(_editing.Provider) ? "Optional for local providers" : "sk-...")" autocomplete="off" data-lpignore="true" data-1p-ignore />
+                        <span class="text-muted text-sm">Stored encrypted when you press Save. <a href="javascript:void(0)" @onclick="CancelReplaceKey">Keep the current key</a></span>
+                    }
+                    else
+                    {
+                        <div style="display:flex;align-items:center;gap:12px">
+                            <span class="text-muted text-sm">@(string.IsNullOrEmpty(_editing.ApiKey) ? "No key saved" : "•••••••• saved. It is never shown again.")</span>
+                            <button type="button" class="btn-outline" @onclick="() => _replacingKey = true">Replace key</button>
+                        </div>
+                    }
+                </div>
+
+                <div class="form-field" style="margin-top:18px">
+                    <label>Available in</label>
+                    <div class="multi-select-box">
+                        @foreach (var ws in _allWorkspaces.Where(w => w.Type != Sovrant.Runtime.Workspaces.WorkspaceType.Personal))
+                        {
+                            <label>
+                                <input type="checkbox" checked="@_editTeamIds.Contains(ws.WorkspaceId)"
+                                       @onchange="e => ToggleEditWorkspace(ws.WorkspaceId, (bool)(e.Value ?? false))" />
+                                @ws.Name
+                            </label>
+                        }
+                        <label>
+                            <input type="checkbox" checked="@_editInDefaultSet" @onchange="e => _editInDefaultSet = (bool)(e.Value ?? false)" />
+                            Personal workspaces (default set)
+                        </label>
+                    </div>
+                    <span class="text-muted text-sm">Turning a workspace off stops new chats there from using this provider; existing conversations keep their history.</span>
+                </div>
+
+                @if (!string.IsNullOrEmpty(_editMessage))
+                {
+                    <div class="status-message" style="@(_editMessageIsError ? "color:var(--status-fail,#ef4444)" : "")">@_editMessage</div>
+                }
+            </form>
+        }
+    </ChildContent>
+    <Footer>
+        <div style="display:flex;gap:14px;align-items:center;width:100%">
+            <button class="btn-primary" type="button" @onclick="SaveEdit" disabled="@_editBusy">Save</button>
+            <button class="btn-outline" type="button" @onclick="CloseEdit">Cancel</button>
+            <button class="btn-outline" type="button" @onclick="TestEdit" disabled="@_editBusy">@(_editBusy ? "Testing…" : "Test")</button>
+            <span style="flex:1"></span>
+            <button class="btn-outline" type="button" style="color:var(--status-fail,#ef4444)" @onclick="DeleteFromEdit">Delete</button>
+        </div>
+    </Footer>
+</SideDrawer>
+
 <DeleteConfirmModal @ref="_deleteModal" />
 
 @code {
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private IHttpClientFactory HttpFactory { get; set; } = default!;
+
+    // Phase 153 follow-up: Edit provider. An explicit form (Save / Cancel / Test / Delete): it holds an address
+    // and a secret, and a half-typed value must never be stored. The key is never shown.
+    private ProviderProfileVm? _editing;
+    private string _editName = string.Empty;
+    private string _editUrl = string.Empty;
+    private string _editKey = string.Empty;
+    private bool _replacingKey;
+    private HashSet<string> _editTeamIds = [];
+    private bool _editInDefaultSet;
+    private string _editMessage = string.Empty;
+    private bool _editMessageIsError;
+    private bool _editBusy;
+
+    private IEnumerable<string> TeamWorkspaceIds =>
+        _allWorkspaces.Where(w => w.Type != Sovrant.Runtime.Workspaces.WorkspaceType.Personal).Select(w => w.WorkspaceId);
+
+    private void OnCardKey(KeyboardEventArgs e, ProviderProfileVm profile)
+    {
+        if (e.Key is "Enter" or " ") _ = OpenEdit(profile);
+    }
+
+    private async Task OpenEdit(ProviderProfileVm profile)
+    {
+        _editing = profile;
+        _editName = profile.Name;
+        _editUrl = profile.BaseUrl;
+        _editKey = string.Empty;
+        _replacingKey = false;
+        _editMessage = string.Empty;
+        _editMessageIsError = false;
+        _statusMessage = string.Empty;
+        _editTeamIds = [];
+        _editInDefaultSet = false;
+        try
+        {
+            var availability = await ProviderEditing.GetAvailabilityAsync(WsSettings, profile.ProfileId, TeamWorkspaceIds);
+            _editTeamIds = [.. availability.TeamWorkspaceIds];
+            _editInDefaultSet = availability.InPersonalDefaultSet;
+        }
+        catch (Exception ex) { _editMessage = $"Could not read where this provider is available: {ex.Message}"; _editMessageIsError = true; }
+    }
+
+    private void CloseEdit() => _editing = null;
+
+    private void CancelReplaceKey() { _replacingKey = false; _editKey = string.Empty; }
+
+    private void ToggleEditWorkspace(string workspaceId, bool on)
+    {
+        if (on) _editTeamIds.Add(workspaceId);
+        else _editTeamIds.Remove(workspaceId);
+    }
+
+    private async Task SaveEdit()
+    {
+        if (_editing is null) return;
+        var profile = _editing;
+        _editBusy = true;
+        try
+        {
+            var newKey = _replacingKey ? _editKey : null;
+            if (_replacingKey && string.IsNullOrWhiteSpace(_editKey) && !IsLocalProvider(profile.Provider))
+            {
+                _editMessage = "Type the new API key, or choose \"Keep the current key\".";
+                _editMessageIsError = true;
+                return;
+            }
+
+            var result = await ProviderEditing.SaveAsync(ProfileStore, Credentials,
+                new ProviderEdit(profile.ProfileId, _editName, _editUrl, newKey));
+            if (!result.Saved)
+            {
+                _editMessage = result.Problem ?? "Could not save.";
+                _editMessageIsError = true;
+                return;
+            }
+
+            await ProviderEditing.SetAvailabilityAsync(WsSettings, profile.ProfileId, TeamWorkspaceIds,
+                new ProviderAvailability(_editTeamIds, _editInDefaultSet));
+
+            // Remote mode keeps one process-wide connection; if this is the active provider, refresh it.
+            var userId = Session.UserId!;
+            if (Sovrant.Web.Program.IsRemoteMode
+                && string.Equals(await Prefs.GetAsync(userId, UserPreferenceKeys.ActiveProviderProfileId), profile.ProfileId, StringComparison.Ordinal))
+            {
+                var key = await Credentials.RetrieveAsync(profile.CredentialId) ?? string.Empty;
+                var url = _editUrl.Trim();
+                var parsed = string.IsNullOrWhiteSpace(url) ? null : new Uri(url);
+                Config.ApiKey = key;
+                Config.BaseUrl = parsed;
+                AuthProvider.ApiKey = key;
+                AuthProvider.BaseUrl = parsed;
+            }
+
+            var shown = _editName.Trim();
+            _editing = null;
+            await LoadProfilesAsync();
+            _statusMessage = $"'{shown}' saved.";
+        }
+        catch (Exception ex) { _editMessage = $"Could not save: {ex.Message}"; _editMessageIsError = true; }
+        finally { _editBusy = false; }
+    }
+
+    private async Task TestEdit()
+    {
+        if (_editing is null) return;
+        _editBusy = true;
+        _editMessage = string.Empty;
+        try
+        {
+            var key = _replacingKey ? _editKey : _editing.ApiKey;
+            using var http = HttpFactory.CreateClient("ProviderProbe");
+            var result = await ProviderEditing.TestAsync(http, _editUrl, key);
+            _editMessage = result.Message;
+            _editMessageIsError = !result.Ok;
+        }
+        finally { _editBusy = false; }
+    }
+
+    private void DeleteFromEdit()
+    {
+        if (_editing is null) return;
+        var profile = _editing;
+        _editing = null;
+        RequestDeleteProfile(profile);
+    }
 
     private DeleteConfirmModal _deleteModal = default!;
     private bool _adding;
@@ -279,7 +479,7 @@
     }
 
     private void RequestDeleteProfile(ProviderProfileVm profile) =>
-        _deleteModal.Show("Provider", profile.Provider, () => DeleteProfile(profile), requireTypeName: false);
+        _deleteModal.Show("Provider", string.IsNullOrWhiteSpace(profile.Name) ? profile.Provider : profile.Name, () => DeleteProfile(profile), requireTypeName: false);
 
     private async Task DeleteProfile(ProviderProfileVm profile)
     {
