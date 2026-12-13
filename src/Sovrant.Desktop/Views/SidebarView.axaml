@@ -90,7 +90,15 @@
                           Size="15" Margin="0,0,7,0"
                           Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"
                           IsVisible="{Binding IsFolder}" />
-                    <Panel Grid.Column="1" IsVisible="{Binding IsSession}" Margin="4,0,10,0" VerticalAlignment="Center">
+                    <!-- Phase 154: a run shows its kind icon with a status dot (green running, amber needs you, red failed, grey done) -->
+                    <Panel Grid.Column="1" IsVisible="{Binding IsRunSession}" Margin="0,0,7,0" VerticalAlignment="Center">
+                        <ctrl:SovrantIcon IconName="{Binding KindIcon}" Size="14" Foreground="{DynamicResource TextMuted}" Margin="1,1,3,3" />
+                        <Ellipse Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource StatusPass}" IsVisible="{Binding IsLive}" />
+                        <Ellipse Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource StatusWarn}" IsVisible="{Binding IsWaiting}" />
+                        <Ellipse Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource StatusFail}" IsVisible="{Binding IsFailed}" />
+                        <Ellipse Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource TextMuted}" IsVisible="{Binding IsDone}" />
+                    </Panel>
+                    <Panel Grid.Column="1" IsVisible="{Binding IsChatSession}" Margin="4,0,10,0" VerticalAlignment="Center">
                         <Ellipse Width="6" Height="6" Fill="{DynamicResource TextMuted}" IsVisible="{Binding !IsRunning}" />
                         <Ellipse Width="6" Height="6" Fill="{DynamicResource StatusPass}" IsVisible="{Binding IsRunning}" />
                     </Panel>

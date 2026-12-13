@@ -87,7 +87,7 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
     public bool IsMemoryTab => Tab == "memory";
     public bool IsSettingsTab => Tab == "settings";
 
-    public string ConversationsLabel => $"Conversations ({Conversations.Count})";
+    public string ConversationsLabel => $"Sessions ({Conversations.Count})";
     public string ArtifactsLabel => $"Artifacts ({Files.Count})";
     public string DocumentsLabel => $"Documents ({Documents.Count})";
     public string MemoryLabel => $"Memory ({Memory.Count})";
@@ -198,7 +198,9 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
                 if (!mine && s.IsPrivate) continue; // teammates' Private conversations never show
                 var where = mine && s.FolderId is not null ? SessionFolderTree.PathOf(folders, s.FolderId) : null;
                 convs.Add(new ProjectConversationRow(s.SessionId, SessionFolderTree.DisplayTitle(s), mine,
-                    mine ? "You" : Short(s.OwnerUserId ?? "teammate"), s.IsPrivate, string.IsNullOrEmpty(where) ? "—" : where, Ago(s.UpdatedAt), s.UpdatedAt));
+                    mine ? "You" : Short(s.OwnerUserId ?? "teammate"), s.IsPrivate, string.IsNullOrEmpty(where) ? "—" : where, Ago(s.UpdatedAt), s.UpdatedAt,
+                    HistoryViewModel.KindIcon(s.Kind), HistoryViewModel.KindLabel(s.Kind),
+                    s.RunStatus is { Length: > 0 } rs ? HistoryViewModel.StatusLabel(rs) : string.Empty));
             }
             var files = await ProjectArtifacts.ListAsync(_artifacts, project, _workspaces).ConfigureAwait(false);
             var memory = (await _projects.GetMemoryAsync(_projectId).ConfigureAwait(false)).Where(m => m.ProjectId == _projectId).ToList();
@@ -435,8 +437,11 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
     }
 }
 
-public sealed record ProjectConversationRow(string SessionId, string Title, bool Mine, string Who, bool IsPrivate, string Folder, string Updated, DateTimeOffset UpdatedAt)
+public sealed record ProjectConversationRow(string SessionId, string Title, bool Mine, string Who, bool IsPrivate, string Folder, string Updated, DateTimeOffset UpdatedAt,
+    string KindIcon, string KindLabel, string RunStatus)
 {
+    /// <summary>"Agent run · Done" for a run, "Chat" for a chat.</summary>
+    public string Type => RunStatus.Length > 0 ? $"{KindLabel} · {RunStatus}" : KindLabel;
     public string Visibility => IsPrivate ? "Private" : "Shared";
     public string Action => Mine ? "Open" : $"Shared by {Who}";
 }
