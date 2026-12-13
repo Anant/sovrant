@@ -4754,6 +4754,11 @@ h1:focus, h1[tabindex="-1"]:focus { outline: none; }
 :root[data-theme="light"] .gchip.on { color: #4F37A6; } /* the brand colour is about 3.8:1 on its own tint */
 .gchip .n { opacity: .6; margin-left: 5px; font-weight: 500; }
 
+/* Phase 153 - a small label above a group of cards (Platform Integrations > Gallery groups by tier) */
+.gsec-label { padding: 14px 22px 2px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+/* One scroll area holding several grouped grids; each grid then sizes to its cards. */
+.gsections { flex: 1; min-height: 0; overflow: auto; padding-bottom: 24px; }
+.ggrid.flow { flex: none; overflow: visible; padding-bottom: 8px; }
 .ggrid { flex: 1; min-height: 0; overflow: auto; padding: 2px 22px 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; align-content: start; }
 .gcard { border: 1px solid var(--surface-border); border-radius: 12px; background: var(--surface-card); padding: 14px 15px; cursor: pointer; display: flex; flex-direction: column; gap: 9px; transition: border-color .12s, box-shadow .12s; min-height: 136px; }
 .gcard:hover, .gcard:focus-visible { border-color: color-mix(in srgb, var(--brand-primary) 50%, var(--surface-border)); box-shadow: 0 4px 14px rgba(0, 0, 0, .08); outline: none; }
