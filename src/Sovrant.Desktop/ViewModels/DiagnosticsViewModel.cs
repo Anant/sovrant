@@ -66,6 +66,20 @@ public partial class DiagnosticsViewModel : ViewModelBase
     // Health checks
     public ObservableCollection<HealthCheckItem> HealthChecks { get; } = [];
 
+    // Phase 153: a status summary leads the page.
+    [ObservableProperty] private int _passCount;
+    [ObservableProperty] private int _warnCount;
+    [ObservableProperty] private int _failCount;
+    [ObservableProperty] private string _lastChecked = "not yet";
+
+    private void UpdateSummary()
+    {
+        PassCount = HealthChecks.Count(h => h.Status == "PASS");
+        WarnCount = HealthChecks.Count(h => h.Status == "WARN");
+        FailCount = HealthChecks.Count(h => h.Status == "FAIL");
+        LastChecked = DateTime.Now.ToString("t", System.Globalization.CultureInfo.CurrentCulture);
+    }
+
     public DiagnosticsViewModel(ISmartRouter router, SovrantConfig config, BootstrapConfig bootstrap, IHttpClientFactory httpFactory)
     {
         _router = router;
@@ -275,6 +289,7 @@ public partial class DiagnosticsViewModel : ViewModelBase
             Providers.Add(item);
         }
 
+        UpdateSummary();
         IsRunning = false;
     }
 }

@@ -11,8 +11,8 @@
         <conv:StatusTextToBrushConverter x:Key="StatusTextConv" />
     </UserControl.Resources>
 
-    <ScrollViewer Padding="32,24">
-        <StackPanel MaxWidth="800" Spacing="20">
+    <ScrollViewer Padding="32,24" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="880" Spacing="20">
             <!-- Header -->
             <DockPanel>
                 <Button DockPanel.Dock="Right"
@@ -32,6 +32,34 @@
                                Foreground="{DynamicResource TextSecondary}" />
                 </StackPanel>
             </DockPanel>
+
+            <!-- Phase 153: status summary first -->
+            <UniformGrid Columns="4" Margin="-5,0" IsVisible="{Binding !IsRunning}">
+                <Border Classes="gsection" Padding="16,12" Margin="5,0">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Healthy" FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Text="{Binding PassCount}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource StatusPass}" />
+                    </StackPanel>
+                </Border>
+                <Border Classes="gsection" Padding="16,12" Margin="5,0">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Warnings" FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Text="{Binding WarnCount}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource StatusWarn}" />
+                    </StackPanel>
+                </Border>
+                <Border Classes="gsection" Padding="16,12" Margin="5,0">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Failing" FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Text="{Binding FailCount}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource StatusFail}" />
+                    </StackPanel>
+                </Border>
+                <Border Classes="gsection" Padding="16,12" Margin="5,0">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Last checked" FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Text="{Binding LastChecked}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
 
             <!-- Connection status banner -->
             <Border Padding="14,10" CornerRadius="10"
