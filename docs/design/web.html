@@ -1067,8 +1067,8 @@ const S = {
     acts:[['Add',1]], empty:1,
     note:'Slack, Teams, Discord, webhooks. Empty until one is configured.'},
   settings:{g:null,p:'Settings',t:'Settings',url:'/settings',
-    secs:[['Appearance',[['Theme','Follow the system, or pick one.','sel:Dark'],['Reduce motion','Minimise animation.','sw:0']]],['Model',[['Active provider','Which provider new chats use.','sel:OpenRouter'],['Max tokens','Ceiling for a single response.','n:32000']]]],
-    note:'Reached from the footer, not the rail — so it has no group and no sub-nav.'}
+    secs:[['Profile',[['Display name','Shown on your sessions and to teammates.','txt:Alex Morgan'],['Email','Your sign-in. Ask an admin to change it.','ro:alex.morgan@example.com'],['Role','Set by your admins.','ro:Admin']]],['Appearance',[['Theme','Follow the system, or pick one.','sel:Dark'],['Reduce motion','Minimise animation.','sw:0']]],['Chat defaults',[['Model','Used by new chats. You can still switch in a chat.','sel:OpenRouter / gpt-5-mini'],['Max tokens','Ceiling for a single response.','n:32000'],['Check what you ask for','Let Sovrant read the intent of each message before it is sent.','sw:1'],['Web search','Which search a chat may use.','sel:Auto']]],['Permissions',[['Permission mode','Whether the tools ask first. Ask each time is the safest.','sel:Ask each time']]],['Security',[['Password','Change the password you sign in with.','btn:Change password'],['Sign out','End this session on this device.','btn:Sign out']]],['About',[['Version','Sovrant 2.1.0','ro:2.1.0'],['Your data','Where this install keeps its database and files.','ro:C:\\Users\\alex\\.sovrant']]]],
+    note:'Phase 158. One page of sections in the shared settings grid; every control saves as soon as it changes, except the password, which has its own dialog. Reached from the footer, not the rail.'}
 };
 
 let cur='dashboard', railOpen=true, chatState='thread', orchView='team';
@@ -1602,12 +1602,15 @@ function fsecHTML(secs){
   return secs.map(([h,rows])=>`<div class="fsec">${h?`<h4>${h}</h4>`:''}${rows.map(([t,d,ctl0])=>{
     /* Phase 148: "@SOVRANT_X" on a control = set by the server's environment with SOVRANT_ENV_OVERRIDE on:
        the control is disabled and the row says why and how to change it. */
-    const [ctl,lockVar]=ctl0.split('@');
+    const lm=ctl0.match(/^(.*)@(SOVRANT_\w+)$/); const ctl=lm?lm[1]:ctl0, lockVar=lm?lm[2]:undefined;
     const [kind,val]=ctl.split(':');
     let c='';
     if(kind==='sw') c=`<div class="sw${val==='1'?' on':''}"></div>`;
     if(kind==='n') c=`<input class="inpb" style="min-width:110px;text-align:right" value="${val}">`;
     if(kind==='sel') c=`<select class="inpb"><option>${val}</option></select>`;
+    if(kind==='txt') c=`<input class="inpb" style="min-width:180px" value="${val}">`;
+    if(kind==='ro') c=`<span class="fd" style="margin:0">${val}</span>`;
+    if(kind==='btn') c=`<button class="btn">${val}</button>`;
     if(kind==='st'){const m={ok:['b-ok','Healthy'],fail:['b-warn','Failing'],mut:['b-mut','Offline']}[val];c=`<span class="badge ${m[0]}" style="margin:0">${m[1]}</span>`;}
     const note=lockVar?`<div class="fenv">Set by the server's environment (<code>${lockVar}</code>). To change it here, turn off <code>SOVRANT_ENV_OVERRIDE</code>.</div>`:'';
     return `<div class="frowi${lockVar?' locked':''}"><div class="fl"><div class="ft">${t}</div>${d?`<div class="fd">${d}</div>`:''}${note}</div>${c}</div>`;
@@ -2588,6 +2591,7 @@ function buildIconRef(){
 }
 /* Deep links for reviews: #home&glance&member&activity&first … opens Home in that state. */
 (function(){ const h=new Set(location.hash.slice(1).split('&').filter(Boolean));
+  if(h.has('settings')) cur='settings';
   if(h.has('home')) cur='dashboard';
   if(h.has('glance')) homeGlance=true;
   if(h.has('member')) welcomeRole='member';

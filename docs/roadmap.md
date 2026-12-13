@@ -4805,3 +4805,29 @@ About 20 places build `~/.sovrant/...` on their own from `Environment.GetFolderP
 - [ ] Diagnostics shows the folders actually in use, including a configured log folder
 - [ ] Tests, docs and CHANGELOG updated
 
+## Phase 158 — Settings: a page worth opening
+
+**Status:** Approved (2026-12-13), mock first. Settings is three bare sections (permission mode, a dark-mode switch, log out), while several things a person owns already exist in the code and have no screen.
+
+### Why
+A person cannot change their password, see or edit their display name, set their own chat defaults or see which version they run. The identity service and the server route for changing a password exist (`ChangePassword`); the preference keys for model, provider, max tokens, intent routing and web search exist; nothing shows them.
+
+### What ships
+1. **One Settings page on the shared settings grid** (Web and Desktop), sections: Profile, Appearance, Chat defaults, Permissions, Security, About. Desktop keeps its Connection tab.
+2. **Profile:** edit the display name; email and role shown read-only.
+3. **Security:** change password in its own dialog (current password, new, confirm; wired to the existing identity service); sign out.
+4. **Chat defaults:** default model, max tokens, intent check and web search, stored as the person's own preferences and read by new chats.
+5. **About:** version, and where this install keeps its data (from Diagnostics' path display).
+6. Every control saves as soon as it changes; only the password uses a dialog. Same layout and behaviour on both frontends.
+
+### Not included
+Two-factor sign-in, personal access tokens, data export, usage or cost view and a list of active sign-ins: nothing exists for them today, so they would be new features and need their own plan.
+
+### Acceptance criteria
+- [ ] Mock updated first for Web and Desktop
+- [ ] Display name editable and shown where the person's name appears
+- [ ] Password change works end to end, with clear errors for a wrong current password and a weak new one
+- [ ] Chat defaults saved per person and used by a new chat
+- [ ] About shows the real version and data folder
+- [ ] No horizontal scroll at 1280px, readable in light and dark
+- [ ] Tests, docs and CHANGELOG updated
