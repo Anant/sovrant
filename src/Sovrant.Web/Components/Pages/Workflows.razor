@@ -355,7 +355,7 @@
             workspaceId: ActiveContext.WorkspaceId,
             projectId: string.IsNullOrEmpty(ActiveContext.ProjectId) ? null : ActiveContext.ProjectId,
             ownerUserId: Session.UserId);
-        await SessionNotifier.NotifyCreatedAsync(workflow);
+        await SessionNotifier.NotifyCreatedAsync(workflow, ActiveContext.FolderId);
 
         _isCreating = false;
         _status = "Workflow created — the scheduler will pick it up on its next poll tick.";
@@ -378,7 +378,8 @@
                 goal,
                 workspaceId: ActiveContext.WorkspaceId,
                 projectId: string.IsNullOrEmpty(ActiveContext.ProjectId) ? null : ActiveContext.ProjectId,
-                ownerUserId: Session.UserId);
+                ownerUserId: Session.UserId,
+                folderId: ActiveContext.FolderId);
 
             _isCreating = false;
             _status = "Plan generated — review the steps below, then Save or Resume to run.";

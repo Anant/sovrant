@@ -423,16 +423,19 @@
             case SessionTreeRowKind.Project:
                 // A project's name opens its page (the chevron expands it); either way it becomes the current project.
                 ActiveContext.SetScope(SidebarScope.Of(row.Id), row.Text);
+                ActiveContext.SetFolder(null);
                 if (_expanded.Add(row.Id))
                     await SaveExpandedAsync();
                 Nav.NavigateTo($"/projects/{row.Id}");
                 break;
             case SessionTreeRowKind.Folder:
                 ActiveContext.SetScope(SidebarScope.For(row.ProjectId), ProjectName(row.ProjectId));
+                ActiveContext.SetFolder(row.Id); // runs started from a library page are filed here (Phase 154)
                 await ToggleRow(row);
                 break;
             default:
                 await ResumeSession(row.Id, row.ProjectId);
+                ActiveContext.SetFolder(row.FolderId);
                 break;
         }
     }

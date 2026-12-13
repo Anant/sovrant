@@ -92,6 +92,21 @@ public sealed class ActiveContextService
         OnChanged?.Invoke();
     }
 
+    /// <summary>
+    /// Phase 154 - the conversation folder you are working in (set by clicking a folder or a conversation in the rail).
+    /// Runs started from a library page are filed in the current project and this folder. Empty means the project's top level.
+    /// </summary>
+    public string? FolderId { get; private set; }
+
+    /// <summary>Makes <paramref name="folderId"/> the current folder (or none).</summary>
+    public void SetFolder(string? folderId)
+    {
+        var next = string.IsNullOrEmpty(folderId) ? null : folderId;
+        if (next == FolderId) return;
+        FolderId = next;
+        OnChanged?.Invoke();
+    }
+
     public void SetWorkspace(string id, string name, string? role = null)
     {
         WorkspaceId = id;
@@ -100,6 +115,7 @@ public sealed class ActiveContextService
         // Clear project when workspace changes
         ProjectId = string.Empty;
         ProjectName = string.Empty;
+        FolderId = null;
         Scope = SidebarScope.All;
         OnChanged?.Invoke();
     }
@@ -108,6 +124,7 @@ public sealed class ActiveContextService
     {
         ProjectId = id;
         ProjectName = name;
+        FolderId = null;
         Scope = string.IsNullOrEmpty(id) ? SidebarScope.All : SidebarScope.Of(id);
         OnChanged?.Invoke();
     }
@@ -119,6 +136,7 @@ public sealed class ActiveContextService
         if (scope == Scope && (scope.Kind != SidebarScopeKind.Project || ProjectId == scope.ProjectId))
             return;
         Scope = scope;
+        FolderId = null;
         ProjectId = scope.Kind == SidebarScopeKind.Project ? scope.ProjectId ?? string.Empty : string.Empty;
         ProjectName = scope.Kind == SidebarScopeKind.Project ? projectName ?? ProjectName : string.Empty;
         OnChanged?.Invoke();

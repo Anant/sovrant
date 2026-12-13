@@ -472,7 +472,8 @@
                 prompt: _runPrompt,
                 workspaceId: ActiveContext.WorkspaceId,
                 projectId: string.IsNullOrEmpty(ActiveContext.ProjectId) ? null : ActiveContext.ProjectId,
-                userId: Me);
+                userId: Me,
+                folderId: ActiveContext.FolderId);
 
             if (result.Success)
             {
