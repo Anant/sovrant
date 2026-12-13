@@ -48,7 +48,7 @@ public partial class GuidelinesViewModel : ViewModelBase
     private string _subtitle = string.Empty;
 
     /// <summary>The drawer is wider while editing, to give the body box room.</summary>
-    public double DrawerWidth => IsEditing ? 820 : 640;
+    public double DrawerWidth => IsEditing ? 880 : 720;
 
     public GuidelinesViewModel(IKnowledgeStore store)
     {

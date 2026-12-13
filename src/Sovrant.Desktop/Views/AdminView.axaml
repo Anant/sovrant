@@ -516,7 +516,7 @@
 
     <!-- Phase 153: the selected person opens in the drawer (Users section) -->
     <ctrl:SideDrawer IsOpen="{Binding IsUserDrawerOpen}" Title="{Binding UserDrawerTitle}" Subtitle="{Binding UserDrawerSubtitle}"
-                     IconName="{x:Static ui:IconNames.Admin}" DrawerWidth="440" CloseCommand="{Binding CloseUserDrawerCommand}">
+                     IconName="{x:Static ui:IconNames.Admin}" DrawerWidth="560" CloseCommand="{Binding CloseUserDrawerCommand}">
         <ctrl:SideDrawer.Body>
             <StackPanel Spacing="12">
                 <Border Classes="gmeta" HorizontalAlignment="Left"><TextBlock Text="{Binding SelectedUser.Status}" /></Border>
@@ -543,7 +543,7 @@
     </ctrl:SideDrawer>
     <!-- Phase 153: a workspace opens in a drawer with tabs; every change saves immediately -->
     <ctrl:SideDrawer IsOpen="{Binding IsConfigPanelVisible}" Title="{Binding ConfigWorkspace.Name}" Subtitle="{Binding ConfigDrawerSubtitle}"
-                     IconName="{x:Static ui:IconNames.Workspace}" DrawerWidth="560" CloseCommand="{Binding CloseConfigCommand}">
+                     IconName="{x:Static ui:IconNames.Workspace}" DrawerWidth="880" CloseCommand="{Binding CloseConfigCommand}">
         <ctrl:SideDrawer.Body>
             <StackPanel Spacing="14">
                 <WrapPanel>
@@ -662,7 +662,7 @@
     </ctrl:SideDrawer>
 
     <ctrl:SideDrawer IsOpen="{Binding IsCreateWorkspaceOpen}" Title="New team workspace" Subtitle="People you add share its models and integrations"
-                     IconName="{x:Static ui:IconNames.Workspace}" DrawerWidth="440" CloseCommand="{Binding CloseCreateWorkspaceCommand}">
+                     IconName="{x:Static ui:IconNames.Workspace}" DrawerWidth="560" CloseCommand="{Binding CloseCreateWorkspaceCommand}">
         <ctrl:SideDrawer.Body>
             <StackPanel Spacing="6">
                 <TextBlock Text="Name" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />

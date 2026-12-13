@@ -14,7 +14,7 @@
                       Items="{Binding FilteredArtifacts}" Paging="{Binding Paging}" IsEmpty="{Binding IsEmpty}"
                       EmptyText="No artifacts yet" RefreshCommand="{Binding LoadCommand}"
                       IsDrawerOpen="{Binding IsDrawerOpen}" CloseDrawerCommand="{Binding CloseDrawerCommand}"
-                      DrawerWidth="760"
+                      DrawerWidth="880"
                       DrawerTitle="{Binding DrawerTitle}" DrawerSubtitle="{Binding DrawerSubtitle}"
                       DrawerIcon="{x:Static ui:IconNames.File}">
 

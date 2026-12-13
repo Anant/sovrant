@@ -63,7 +63,7 @@ public partial class SkillsViewModel : ViewModelBase
     private string _category = "all";
 
     /// <summary>The drawer is wider while editing, to give the source box room.</summary>
-    public double DrawerWidth => IsEditing ? 820 : 520;
+    public double DrawerWidth => IsEditing ? 880 : 720;
 
     public SkillsViewModel(SkillRegistry registry, IPrincipalAccessor principal)
     {

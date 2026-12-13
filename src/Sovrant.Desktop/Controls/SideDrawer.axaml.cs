@@ -25,6 +25,8 @@ public partial class SideDrawer : UserControl
     public SideDrawer()
     {
         InitializeComponent();
+        // Width standard: never wider than the window (94%), so a fixed width cannot overflow or clip.
+        SizeChanged += (_, e) => this.FindControl<Border>("Panel")!.MaxWidth = Math.Max(320, e.NewSize.Width * 0.94);
         this.FindControl<Border>("Scrim")!.PointerPressed += (_, _) => Close();
         this.FindControl<Button>("CloseButton")!.Click += (_, _) => Close();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel | RoutingStrategies.Bubble);

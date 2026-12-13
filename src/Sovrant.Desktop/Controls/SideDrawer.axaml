@@ -10,7 +10,7 @@
     <Grid>
         <!-- Scrim: a click outside the drawer closes it. -->
         <Border x:Name="Scrim" Background="#66000000" />
-        <Border HorizontalAlignment="Right" Width="{Binding #Root.DrawerWidth}"
+        <Border x:Name="Panel" HorizontalAlignment="Right" Width="{Binding #Root.DrawerWidth}"
                 Background="{DynamicResource SurfaceCard}"
                 BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1,0,0,0"
                 BoxShadow="-8 0 24 0 #55000000">

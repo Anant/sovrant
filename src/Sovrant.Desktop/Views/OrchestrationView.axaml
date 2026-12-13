@@ -16,7 +16,7 @@
                       Items="{Binding PageTeams}" Paging="{Binding Paging}" IsEmpty="{Binding IsEmpty}"
                       EmptyText="No teams yet - click + New team to create one" RefreshCommand="{Binding RefreshCommand}"
                       IsDrawerOpen="{Binding IsDrawerOpen}" CloseDrawerCommand="{Binding CloseDrawerCommand}"
-                      DrawerWidth="700"
+                      DrawerWidth="880"
                       DrawerTitle="{Binding DrawerTitle}" DrawerSubtitle="{Binding DrawerSubtitle}"
                       DrawerIcon="{x:Static ui:IconNames.Orchestration}">
 

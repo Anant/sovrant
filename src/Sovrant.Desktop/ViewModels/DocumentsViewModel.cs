@@ -91,7 +91,7 @@ public partial class DocumentsViewModel : ViewModelBase
     private string _category = "all";
 
     /// <summary>The drawer is wider while editing, to give the source box room.</summary>
-    public double DrawerWidth => IsEditing ? 820 : 640;
+    public double DrawerWidth => IsEditing ? 880 : 720;
 
     partial void OnIsEditingChanged(bool value) => OnPropertyChanged(nameof(DrawerWidth));
 

@@ -14,7 +14,7 @@
                       Items="{Binding Rows}" Paging="{Binding Paging}" IsEmpty="{Binding IsEmpty}"
                       EmptyText="{Binding EmptyText}" RefreshCommand="{Binding RefreshCommand}"
                       IsDrawerOpen="{Binding IsDrawerOpen}" CloseDrawerCommand="{Binding CloseDrawerCommand}"
-                      DrawerWidth="520"
+                      DrawerWidth="720"
                       DrawerTitle="{Binding DrawerTitle}" DrawerSubtitle="{Binding DrawerSubtitle}"
                       DrawerIcon="{x:Static ui:IconNames.Knowledge}">
 

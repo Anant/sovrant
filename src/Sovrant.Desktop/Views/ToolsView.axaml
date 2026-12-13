@@ -13,7 +13,7 @@
                       Items="{Binding FilteredTools}" Paging="{Binding Paging}" IsEmpty="{Binding IsEmpty}"
                       EmptyText="No tools match" RefreshCommand="{Binding RefreshCommand}"
                       IsDrawerOpen="{Binding IsDrawerOpen}" CloseDrawerCommand="{Binding CloseDrawerCommand}"
-                      DrawerWidth="680"
+                      DrawerWidth="720"
                       DrawerTitle="{Binding SelectedTool.Name}" DrawerSubtitle="Runtime tool - read-only"
                       DrawerIcon="{x:Static ui:IconNames.Tool}">
 

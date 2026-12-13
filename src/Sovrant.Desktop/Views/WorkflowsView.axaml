@@ -16,7 +16,7 @@
                       Items="{Binding PageWorkflows}" Paging="{Binding Paging}" IsEmpty="{Binding IsEmpty}"
                       EmptyText="No workflows yet - click + New workflow to create one" RefreshCommand="{Binding RefreshCommand}"
                       IsDrawerOpen="{Binding IsDrawerOpen}" CloseDrawerCommand="{Binding CloseDrawerCommand}"
-                      DrawerWidth="720"
+                      DrawerWidth="880"
                       DrawerTitle="{Binding DrawerTitle}" DrawerSubtitle="{Binding DrawerSubtitle}"
                       DrawerIcon="{x:Static ui:IconNames.Workflow}">
 

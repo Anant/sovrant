@@ -85,7 +85,7 @@ public partial class AgentsViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsRunsTab));
     }
 
-    public double DrawerWidth => IsEditing ? 760 : 700;
+    public double DrawerWidth => IsEditing ? 880 : 720;
 
     public string DrawerTitle => IsEditing ? (IsNew ? "New agent" : "Edit agent") : SelectedTemplate?.Name ?? string.Empty;
     public string DrawerSubtitle => IsEditing
