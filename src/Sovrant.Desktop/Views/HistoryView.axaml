@@ -1,21 +1,35 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:ui="using:Sovrant.Api.Ui"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
              x:Class="Sovrant.Desktop.Views.HistoryView"
              x:DataType="vm:HistoryViewModel"
              Background="{DynamicResource SurfaceBackground}">
 
-    <!-- Phase 154: every chat and run in one searchable, paged table. -->
-    <DockPanel MaxWidth="880" Margin="32,24,32,16">
-        <StackPanel DockPanel.Dock="Top" Spacing="14" Margin="0,0,0,14">
+    <!-- Phase 154: the Home > Activity list. Search and the kind chips on one row, a filter row (Show, Status, Project, Date),
+         then the paged table. The header, filters and pager stay put; only the table scrolls. -->
+    <DockPanel MaxWidth="880" Margin="32,12,32,16">
+        <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,12">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Classes="gsec" Content="Refresh" Command="{Binding RefreshCommand}" VerticalAlignment="Top" />
-                <StackPanel Spacing="3">
-                    <TextBlock Text="History" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
-                    <TextBlock Text="{Binding Subtitle}" FontSize="13" Foreground="{DynamicResource TextSecondary}" />
-                </StackPanel>
+                <Button DockPanel.Dock="Right" Command="{Binding ToggleHelpCommand}" VerticalAlignment="Top"
+                        Padding="10,0,0,0" Background="Transparent" BorderThickness="0"
+                        Foreground="{DynamicResource BrandPrimary}" FontSize="12" Cursor="Hand">
+                    <TextBlock Text="{Binding HelpToggleLabel}" TextDecorations="Underline" />
+                </Button>
+                <TextBlock FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"
+                           Text="Every chat and run across every workspace you belong to." />
             </DockPanel>
+
+            <Border IsVisible="{Binding ShowHelp}" Background="{DynamicResource SurfaceCard}"
+                    BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1" CornerRadius="8" Padding="16,12">
+                <StackPanel Spacing="8">
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                               Text="Chats are conversations you started. Agent, Team and Swarm runs come from Agents and Orchestration; Workflow runs are your long-running goals." />
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                               Text="Mine is everything you started. Everyone's public is your teammates' sessions that they made public, in workspaces you belong to. Private sessions never appear." />
+                </StackPanel>
+            </Border>
 
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <TextBox Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="Search sessions…"
@@ -40,9 +54,10 @@
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" Spacing="10">
-                <ComboBox ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding Status, Mode=TwoWay}" Width="170" CornerRadius="8" />
-                <ComboBox ItemsSource="{Binding ProjectOptions}" SelectedItem="{Binding Project, Mode=TwoWay}" Width="200" CornerRadius="8" />
-                <ComboBox ItemsSource="{Binding DateOptions}" SelectedItem="{Binding Range, Mode=TwoWay}" Width="170" CornerRadius="8" />
+                <ComboBox ItemsSource="{Binding ScopeOptions}" SelectedItem="{Binding Scope, Mode=TwoWay}" Width="170" CornerRadius="8" />
+                <ComboBox ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding Status, Mode=TwoWay}" Width="150" CornerRadius="8" />
+                <ComboBox ItemsSource="{Binding ProjectOptions}" SelectedItem="{Binding Project, Mode=TwoWay}" Width="180" CornerRadius="8" />
+                <ComboBox ItemsSource="{Binding DateOptions}" SelectedItem="{Binding Range, Mode=TwoWay}" Width="150" CornerRadius="8" />
             </StackPanel>
 
             <TextBlock Text="{Binding ErrorMessage}" FontSize="13" Foreground="{DynamicResource StatusFail}"
@@ -52,50 +67,68 @@
 
         <ctrl:GalleryPager DockPanel.Dock="Bottom" DataContext="{Binding Paging}" Margin="0,12,0,0" />
 
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-            <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEmpty}">
+            <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}" VerticalAlignment="Top"
                     Background="{DynamicResource SurfaceCard}" ClipToBounds="True" IsVisible="{Binding !IsEmpty}">
                 <StackPanel>
-                    <Grid ColumnDefinitions="*,110,150,110,110,150" Margin="16,10">
+                    <Grid ColumnDefinitions="*,110,150,110,Auto,110,44" Margin="16,10">
                         <TextBlock Grid.Column="0" Text="SESSION" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
                         <TextBlock Grid.Column="1" Text="KIND" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
                         <TextBlock Grid.Column="2" Text="PROJECT" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
                         <TextBlock Grid.Column="3" Text="STATUS" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
-                        <TextBlock Grid.Column="4" Text="UPDATED" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Grid.Column="4" Text="OWNER" Width="150" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}"
+                                   IsVisible="{Binding IsShared}" />
+                        <TextBlock Grid.Column="5" Text="UPDATED" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Rows}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="vm:HistoryRow">
-                                <Grid ColumnDefinitions="*,150" Height="48" Background="Transparent">
+                                <Grid ColumnDefinitions="*,44" Height="46" Background="Transparent">
                                     <Button Grid.Column="0" Grid.ColumnSpan="2"
                                             Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).OpenCommand}"
                                             CommandParameter="{Binding}" Padding="16,0" CornerRadius="0"
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                             VerticalAlignment="Stretch" VerticalContentAlignment="Center" Background="Transparent"
                                             BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" Cursor="Hand">
-                                        <Grid ColumnDefinitions="*,110,150,110,110,150">
+                                        <Grid ColumnDefinitions="*,110,150,110,Auto,110,44">
                                             <Grid Grid.Column="0" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center" Margin="0,0,12,0">
-                                                <ctrl:SovrantIcon Grid.Column="0" IconName="{Binding Icon}" Size="15" Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                <ctrl:SovrantIcon Grid.Column="0" IconName="{Binding Icon}" Size="14" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,10,0" />
                                                 <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
                                                 <TextBlock Grid.Column="2" Text="Private" FontSize="11" IsVisible="{Binding IsPrivate}" Margin="8,0,0,0"
                                                            Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                                             </Grid>
-                                            <TextBlock Grid.Column="1" Text="{Binding Kind}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Kind}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextSecondary}" />
                                             <TextBlock Grid.Column="2" Text="{Binding Project}" FontSize="12" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextSecondary}" />
-                                            <TextBlock Grid.Column="3" Text="{Binding Status}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" />
-                                            <TextBlock Grid.Column="4" Text="{Binding Updated}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" />
+                                            <TextBlock Grid.Column="3" Text="{Binding Status}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextSecondary}" />
+                                            <TextBlock Grid.Column="4" Text="{Binding Owner}" Width="150" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource TextSecondary}"
+                                                       IsVisible="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).IsShared}" />
+                                            <TextBlock Grid.Column="5" Text="{Binding Updated}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMuted}" />
                                         </Grid>
                                     </Button>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,1,6,0">
-                                        <Button Classes="gghost" Content="Move" FontSize="11" Padding="6,4"
-                                                Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).MoveCommand}"
-                                                CommandParameter="{Binding}" />
-                                        <Button Classes="gghost" Content="Delete" FontSize="11" Padding="6,4"
-                                                Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).DeleteCommand}"
-                                                CommandParameter="{Binding}" />
-                                    </StackPanel>
+                                    <!-- Your own rows: Open, Move…, Make public/private (chats), Delete. Someone else's public row: Open only (the row itself opens it). -->
+                                    <Button Grid.Column="1" Classes="gghost" Width="30" Height="30" Padding="0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            IsVisible="{Binding IsOwn}" ToolTip.Tip="Actions">
+                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.More}" Size="15" Foreground="{DynamicResource TextMuted}" StrokeWidth="2.4" />
+                                        <Button.Flyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                <MenuItem Header="Open"
+                                                          Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).OpenCommand}"
+                                                          CommandParameter="{Binding}" />
+                                                <MenuItem Header="Move…"
+                                                          Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).MoveCommand}"
+                                                          CommandParameter="{Binding}" />
+                                                <MenuItem Header="{Binding PrivacyText}" IsVisible="{Binding CanTogglePrivacy}"
+                                                          Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).TogglePrivacyCommand}"
+                                                          CommandParameter="{Binding}" />
+                                                <MenuItem Header="Delete"
+                                                          Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).DeleteCommand}"
+                                                          CommandParameter="{Binding}" />
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

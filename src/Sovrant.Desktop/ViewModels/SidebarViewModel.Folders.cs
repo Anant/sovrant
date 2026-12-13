@@ -740,7 +740,7 @@ public partial class SessionTreeRowViewModel : ViewModelBase
     // Phase 154 - the row icon by kind and a status dot for runs (the same vocabulary as Web's rail).
     public bool IsRunSession => IsSession && Row.SessionKind is not (SessionKind.Chat or SessionKind.Webhook);
     public bool IsChatSession => IsSession && !IsRunSession;
-    public string KindIcon => HistoryViewModel.KindIcon(Row.SessionKind);
+    public string KindIcon => SessionKindDisplay.Icon(Row.SessionKind);
     public bool IsLive => IsRunSession && (IsRunning || Row.RunStatus == SessionRunStatus.Running);
     public bool IsWaiting => IsRunSession && !IsLive && Row.RunStatus == SessionRunStatus.Waiting;
     public bool IsFailed => IsRunSession && !IsLive && Row.RunStatus == SessionRunStatus.Failed;

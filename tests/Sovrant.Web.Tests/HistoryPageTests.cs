@@ -4,7 +4,7 @@ using Sovrant.Web.Services;
 
 namespace Sovrant.Web.Tests;
 
-/// <summary>Phase 154 — the History page over HTTP: it lists the signed-in person's own sessions and nobody else's.</summary>
+/// <summary>Phase 154 — Home > Activity (the old History page) over HTTP: it lists the signed-in person's own sessions and nobody else's.</summary>
 [Collection(WebCollection.Name)]
 public sealed class HistoryPageTests(WebFixture web)
 {
@@ -17,7 +17,7 @@ public sealed class HistoryPageTests(WebFixture web)
     }
 
     private static async Task<string> HistoryHtmlAsync(HttpClient browser) =>
-        await browser.GetStringAsync(new Uri("/history", UriKind.Relative));
+        await browser.GetStringAsync(new Uri("/dashboard?tab=activity", UriKind.Relative));
 
     [Fact]
     public async Task History_ListsMyRuns_WithKindAndStatus_AndNeverSomeoneElses()
@@ -39,14 +39,23 @@ public sealed class HistoryPageTests(WebFixture web)
     }
 
     [Fact]
-    public async Task RailHasTheHistoryLink_InBothModes()
+    public async Task OldHistoryAddress_RedirectsToHomeActivity()
+    {
+        var alex = await web.SignedInAsync("alex.redirect@example.com");
+        using var response = await alex.GetAsync(new Uri("/history", UriKind.Relative));
+        Assert.True((int)response.StatusCode is >= 300 and < 400);
+        Assert.Contains("/dashboard?tab=activity", response.Headers.Location?.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RailHasTheAllActivityLink_InBothModes()
     {
         var alex = await web.SignedInAsync("alex.rail@example.com");
 
         foreach (var path in new[] { "/dashboard", "/agents" })
         {
             var html = await alex.GetStringAsync(new Uri(path, UriKind.Relative));
-            Assert.Contains("History →", html, StringComparison.Ordinal);
+            Assert.Contains("All activity →", html, StringComparison.Ordinal);
         }
     }
 

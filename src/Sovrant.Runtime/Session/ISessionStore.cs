@@ -136,7 +136,7 @@ public interface ISessionStore
 
     /// <summary>
     /// Phase 154 - one page of the History list: the caller's conversations (never anyone else's, so a private session
-    /// stays private), filtered by <paramref name="filter"/>, searched by title and agent in <paramref name="page"/>,
+    /// stays private; or, with <see cref="SessionHistoryFilter.Shared"/>, other people's public sessions in the caller's workspaces and nothing else), filtered by <paramref name="filter"/>, searched by title and agent in <paramref name="page"/>,
     /// newest first, with the per-kind counts for the chips. The default pages the full list in memory; providers that
     /// can override it to count, filter and slice in the query.
     /// </summary>
@@ -144,7 +144,7 @@ public interface ISessionStore
     {
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(page);
-        var all = await ListWithTitlesAsync(ownerUserId, ct).ConfigureAwait(false);
+        var all = await ListWithTitlesAsync(filter.Shared is null ? ownerUserId : null, ct).ConfigureAwait(false);
         static string Text(SessionListItem i) => $"{i.Title} {i.AgentName}";
         var searched = PagedResult<SessionListItem>.FromList(all.Where(filter.WithoutKind().Matches), new PageRequest(0, PageRequest.MaxLimit, page.Search), Text).Items;
         // FromList caps at MaxLimit; History over that many matches needs the SQL override, but stay correct here.

@@ -4890,7 +4890,7 @@ h1:focus, h1[tabindex="-1"]:focus { outline: none; }
 .hist-filters select { background: var(--surface-card); color: var(--text-primary); border: 1px solid var(--surface-border); border-radius: 6px; padding: 5px 8px; font-size: 12.5px; }
 .hist-row { cursor: pointer; }
 .hist-row .who { display: flex; align-items: center; gap: 10px; }
-.hist-ico { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; border-radius: 7px; background: var(--surface-hover); color: var(--text-secondary); flex-shrink: 0; }
+.hist-ico { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; color: var(--text-secondary); flex-shrink: 0; }
 .hist-lock { display: inline-flex; color: var(--text-muted); }
 
 /* Phase 153 - System Integrations: backend cards side by side on wide windows. */
@@ -4899,4 +4899,9 @@ h1:focus, h1[tabindex="-1"]:focus { outline: none; }
 
 .pj-main .outcome-badge { margin-left: 8px; }
 .gscroll { overflow-x: auto; }
-@media (max-width: 900px) { .hist-kind, .hist-proj { display: none; } }
+@media (max-width: 900px) { .hist-kind, .hist-proj, .hist-owner { display: none; } }
+/* One line per row: the title takes the spare width and truncates (Home > Activity). */
+.hist-row td { white-space: nowrap; }
+.hist-row .who { min-width: 0; }
+.hist-row td:first-child { max-width: 0; width: 100%; }
+.hist-row .gnm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

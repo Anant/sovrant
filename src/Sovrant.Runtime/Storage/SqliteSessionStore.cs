@@ -338,7 +338,20 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
     {
         var parts = new List<string> { "1 = 1" };
         var binds = new List<(string Name, object Value)>();
-        if (ownerUserId is not null) { parts.Add("user_id = $uid"); binds.Add(("$uid", ownerUserId)); }
+        if (ownerUserId is not null && filter.Shared is null) { parts.Add("user_id = $uid"); binds.Add(("$uid", ownerUserId)); }
+        if (filter.Shared is { } shared)
+        {
+            // Other people's public sessions in the viewer's workspaces (see SessionSharedScope); a private or workspace-less row never matches.
+            parts.Add("(user_id IS NULL OR user_id <> $viewer) AND COALESCE(is_private, 0) = 0");
+            binds.Add(("$viewer", shared.ViewerUserId));
+            if (shared.WorkspaceIds.Count == 0) parts.Add("1 = 0");
+            else
+            {
+                var names = shared.WorkspaceIds.Select((w, i) => $"$ws{i}").ToList();
+                parts.Add($"workspace_id IN ({string.Join(", ", names)})");
+                for (var i = 0; i < shared.WorkspaceIds.Count; i++) binds.Add((names[i], shared.WorkspaceIds[i]));
+            }
+        }
         if (filter.Status is { } status) { parts.Add("LOWER(run_status) = LOWER($status)"); binds.Add(("$status", status)); }
         if (filter.ProjectId is { } project)
         {

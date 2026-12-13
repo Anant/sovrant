@@ -104,7 +104,7 @@ public partial class MainViewModel : ViewModelBase
 
         var dashboard = services.GetRequiredService<UserDashboardViewModel>();
         _currentPage = dashboard;
-        dashboard.RowSelected += OnDashboardRowSelected;
+        WireActivity(dashboard.Activity, sidebar);
 
         sidebar.CanManageProviders = principal.IsAdmin;
         sidebar.NavigationRequested += OnNavigationRequested;
@@ -149,30 +149,6 @@ public partial class MainViewModel : ViewModelBase
                 CurrentPage = _services.GetRequiredService<OrchestrationViewModel>();
                 break;
             // workflow/claw — no dedicated detail view yet; keep cockpit visible.
-            default:
-                break;
-        }
-    }
-
-    private async void OnDashboardRowSelected(object? sender, CommandCenterRowSelectedEventArgs e)
-    {
-        switch (e.Kind)
-        {
-            case "session":
-                SelectedGroup = "chat";
-                OnSelectedGroupChanged("chat");
-                OnSessionResumeRequested(this, e.Id); // re-attaches a conversation still running in the background
-                break;
-            case "agent-run":
-                var cockpit = _services.GetRequiredService<CommandCenterViewModel>();
-                CurrentPage = cockpit;
-                SelectedGroup = "dashboard"; // stay on dashboard group visually but show cockpit content
-                await cockpit.OpenRunAsync(e.Id);
-                break;
-            case "team-run":
-                CurrentPage = _services.GetRequiredService<OrchestrationViewModel>();
-                break;
-            // workflow/claw — no dedicated detail view yet
             default:
                 break;
         }
@@ -331,7 +307,7 @@ public partial class MainViewModel : ViewModelBase
             "Diagnostics" => _services.GetRequiredService<DiagnosticsViewModel>(),
             "Integrations" => _services.GetRequiredService<IntegrationsViewModel>(),
             "Artifacts" => _services.GetRequiredService<ArtifactsViewModel>(),
-            "History" => CreateHistoryViewModel(),
+            "History" => OpenActivity(),
             "Documents" => GetOrCreateDocumentsViewModel(),
 
             "Tools" => _services.GetRequiredService<ToolsViewModel>(),
@@ -357,22 +333,21 @@ public partial class MainViewModel : ViewModelBase
         };
     }
 
-    private HistoryViewModel? _history;
-    private bool _historyWired;
-
-    /// <summary>Phase 154 - the History page; opening a session there switches to Chat and loads it.</summary>
-    private HistoryViewModel CreateHistoryViewModel()
+    /// <summary>Phase 154 - Home's Activity tab (the old History page): opening a session switches to Chat and loads it; Move uses the rail's dialog.</summary>
+    private void WireActivity(HistoryViewModel activity, SidebarViewModel sidebar)
     {
-        var history = _services.GetRequiredService<HistoryViewModel>();
-        history.OpenSessionRequested += id => { SelectedGroup = "chat"; OnSessionResumeRequested(this, id); };
-        history.MoveRequested += r => Sidebar.MoveSession(r.SessionId, r.Title, r.ProjectId, r.FolderId);
-        _history = history;
-        if (!_historyWired)
-        {
-            _historyWired = true;
-            Sidebar.SessionMoved += () => _history?.Reload();
-        }
-        return history;
+        activity.OpenSessionRequested += id => { SelectedGroup = "chat"; OnSessionResumeRequested(this, id); };
+        activity.MoveRequested += r => sidebar.MoveSession(r.SessionId, r.Title, r.ProjectId, r.FolderId);
+        sidebar.SessionMoved += activity.Reload;
+    }
+
+    /// <summary>"All activity →" (and the old History page name): Home, opened on its Activity tab.</summary>
+    private UserDashboardViewModel OpenActivity()
+    {
+        var home = _services.GetRequiredService<UserDashboardViewModel>();
+        home.IsOverview = false;
+        home.Activity.Reload();
+        return home;
     }
 
     /// <summary>Phase 149 - a project's own page. A fresh view model per visit so it always shows current data.</summary>

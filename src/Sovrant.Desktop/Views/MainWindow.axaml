@@ -101,9 +101,6 @@
         <DataTemplate DataType="vm:IntegrationsViewModel">
             <views:IntegrationsView />
         </DataTemplate>
-        <DataTemplate DataType="vm:HistoryViewModel">
-            <views:HistoryView />
-        </DataTemplate>
         <DataTemplate DataType="vm:ArtifactsViewModel">
             <views:ArtifactsView />
         </DataTemplate>

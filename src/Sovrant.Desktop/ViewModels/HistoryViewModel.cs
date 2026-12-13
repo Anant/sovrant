@@ -5,6 +5,8 @@ using CommunityToolkit.Mvvm.Input;
 using Avalonia.Threading;
 using Sovrant.Api.Ui;
 using Sovrant.Runtime.Auth;
+using Sovrant.Runtime.Governance;
+using Sovrant.Runtime.Workspaces;
 using Sovrant.Runtime.Paging;
 using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Session;
@@ -12,21 +14,27 @@ using Sovrant.Runtime.Session;
 namespace Sovrant.Desktop.ViewModels;
 
 /// <summary>
-/// Phase 154 - History: every chat, agent run, team run and workflow run of the signed-in person in one searchable, paged
-/// table. Search, filters and paging run in the store (<see cref="ISessionStore.PageHistoryAsync"/>), so the total and the
-/// page always agree. Only the person's own sessions are listed, so a private session never shows for anyone else.
+/// Phase 154 - the Home > Activity list (it replaced the separate History page): every chat, agent run, team run and workflow run
+/// in one searchable, paged table. Search, filters and paging run in the store (<see cref="ISessionStore.PageHistoryAsync"/>), so
+/// the total and the page always agree. "Mine" lists the signed-in person's own sessions; "Everyone's public" lists other people's
+/// public sessions in their workspaces (<see cref="SessionSharedScope"/>), so a private session never shows for anyone else.
 /// </summary>
 public sealed partial class HistoryViewModel : ViewModelBase
 {
     private readonly ISessionStore _sessions;
     private readonly IProjectService _projects;
     private readonly ActiveContextViewModel _activeContext;
+    private readonly IWorkspaceService _workspaces;
+    private readonly IAuditStore _audit;
     private Dictionary<string, string> _projectNames = [];
+    private string? _projectsWorkspaceId;
     private int _loadVersion;
     private string _kind = string.Empty;
 
-    public HistoryViewModel(ISessionStore sessions, IProjectService projects, ActiveContextViewModel activeContext)
+    public HistoryViewModel(ISessionStore sessions, IProjectService projects, ActiveContextViewModel activeContext, IWorkspaceService workspaces, IAuditStore audit)
     {
+        _workspaces = workspaces;
+        _audit = audit;
         _sessions = sessions;
         _projects = projects;
         _activeContext = activeContext;
@@ -37,8 +45,11 @@ public sealed partial class HistoryViewModel : ViewModelBase
                      (SessionKind.Team, "Team runs"), (SessionKind.Swarm, "Swarm runs"), (SessionKind.Workflow, "Workflow runs") })
             Chips.Add(new GalleryChip(key, label) { IsSelected = key.Length == 0 });
 
+        ScopeOptions.Add(new HistoryOption("mine", "Mine"));
+        ScopeOptions.Add(new HistoryOption("shared", "Everyone's public"));
+        _scope = ScopeOptions[0];
         StatusOptions.Add(new HistoryOption(string.Empty, "Any status"));
-        foreach (var s in SessionRunStatus.All) StatusOptions.Add(new HistoryOption(s, StatusLabel(s)));
+        foreach (var s in SessionRunStatus.All) StatusOptions.Add(new HistoryOption(s, SessionKindDisplay.StatusLabel(s)));
         ProjectOptions.Add(new HistoryOption(string.Empty, "All projects"));
         ProjectOptions.Add(new HistoryOption(SessionHistoryFilter.NoProject, "No project"));
         DateOptions.Add(new HistoryOption(string.Empty, "Any time"));
@@ -62,11 +73,14 @@ public sealed partial class HistoryViewModel : ViewModelBase
     public GalleryPaging Paging { get; }
     public ObservableCollection<GalleryChip> Chips { get; } = [];
     public ObservableCollection<HistoryRow> Rows { get; } = [];
+    public ObservableCollection<HistoryOption> ScopeOptions { get; } = [];
     public ObservableCollection<HistoryOption> StatusOptions { get; } = [];
     public ObservableCollection<HistoryOption> ProjectOptions { get; } = [];
     public ObservableCollection<HistoryOption> DateOptions { get; } = [];
 
     [ObservableProperty] private string _searchText = string.Empty;
+    [ObservableProperty] private HistoryOption _scope;
+    [ObservableProperty] private bool _showHelp;
     [ObservableProperty] private HistoryOption _status;
     [ObservableProperty] private HistoryOption _project;
     [ObservableProperty] private HistoryOption _range;
@@ -78,6 +92,23 @@ public sealed partial class HistoryViewModel : ViewModelBase
 
     private bool Filtering => _kind.Length > 0 || Status.Key.Length > 0 || Project.Key.Length > 0 || Range.Key.Length > 0
                               || !string.IsNullOrWhiteSpace(SearchText);
+
+    /// <summary>True while listing other people's public sessions: the Owner column shows and the row actions go.</summary>
+    public bool IsShared => Scope.Key == "shared";
+    public bool IsMine => !IsShared;
+    public string HelpToggleLabel => ShowHelp ? "Hide guide" : "What are these?";
+    partial void OnShowHelpChanged(bool value) => OnPropertyChanged(nameof(HelpToggleLabel));
+
+    [RelayCommand] private void ToggleHelp() => ShowHelp = !ShowHelp;
+
+    partial void OnScopeChanged(HistoryOption value)
+    {
+        OnPropertyChanged(nameof(IsShared));
+        OnPropertyChanged(nameof(IsMine));
+        _kind = string.Empty;
+        foreach (var c in Chips) c.IsSelected = c.Key.Length == 0;
+        ResetAndLoad();
+    }
 
     partial void OnSearchTextChanged(string value) => ResetAndLoad();
     partial void OnStatusChanged(HistoryOption value) => ResetAndLoad();
@@ -121,31 +152,53 @@ public sealed partial class HistoryViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Make one of the person's own chats public or private again (runs set theirs on their own page).</summary>
+    [RelayCommand]
+    private async Task TogglePrivacyAsync(HistoryRow row)
+    {
+        if (row is null || !row.CanTogglePrivacy) return;
+        try
+        {
+            var now = !row.IsPrivate;
+            await _sessions.UpdatePrivacyAsync(row.SessionId, Me, now).ConfigureAwait(false);
+            await _audit.LogPrivacyChangeAsync(Me, "session", row.SessionId, now).ConfigureAwait(false);
+            await LoadAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => ErrorMessage = $"Couldn't change privacy: {ex.Message}");
+        }
+    }
+
     [RelayCommand]
     private Task RefreshAsync() => LoadAsync();
 
     /// <summary>Reload the current page, e.g. after a session was moved elsewhere in the app.</summary>
     public void Reload() => _ = LoadAsync();
 
-    private async Task InitAsync()
+    private async Task InitAsync() => await LoadAsync().ConfigureAwait(false);
+
+    /// <summary>
+    /// Loads the project names (for the Project column and filter) whenever the active workspace is known and differs from the one
+    /// last loaded. The list lives on Home for the whole session, so it is created before the workspace is chosen and again when it changes.
+    /// </summary>
+    private async Task EnsureProjectsAsync()
     {
+        var workspaceId = _activeContext.ActiveWorkspaceId;
+        if (string.IsNullOrEmpty(workspaceId) || string.Equals(workspaceId, _projectsWorkspaceId, StringComparison.Ordinal)) return;
         try
         {
-            await App.RuntimeReady.Task.ConfigureAwait(false);
-            var workspaceId = _activeContext.ActiveWorkspaceId;
-            if (!string.IsNullOrEmpty(workspaceId))
+            var list = (await _projects.ListVisibleAsync(workspaceId, Me).ConfigureAwait(false))
+                .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            _projectNames = list.ToDictionary(p => p.ProjectId, p => p.Name);
+            _projectsWorkspaceId = workspaceId;
+            await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                var list = (await _projects.ListVisibleAsync(workspaceId, Me).ConfigureAwait(false))
-                    .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
-                _projectNames = list.ToDictionary(p => p.ProjectId, p => p.Name);
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    foreach (var p in list) ProjectOptions.Add(new HistoryOption(p.ProjectId, p.Name));
-                });
-            }
+                while (ProjectOptions.Count > 2) ProjectOptions.RemoveAt(ProjectOptions.Count - 1);
+                foreach (var p in list) ProjectOptions.Add(new HistoryOption(p.ProjectId, p.Name));
+            });
         }
-        catch (Exception ex) when (ex is NotSupportedException or ProjectException) { /* history still works without names */ }
-        await LoadAsync().ConfigureAwait(false);
+        catch (Exception ex) when (ex is NotSupportedException or ProjectException) { /* the list still works without names */ }
     }
 
     private async Task LoadAsync()
@@ -156,18 +209,21 @@ public sealed partial class HistoryViewModel : ViewModelBase
             await App.RuntimeReady.Task.ConfigureAwait(false);
             await Task.Delay(150).ConfigureAwait(false); // a burst of typing is one search
             if (version != _loadVersion) return;
+            await EnsureProjectsAsync().ConfigureAwait(false);
             var query = SearchText;
             var status = Status.Key;
             var project = Project.Key;
             var range = Range.Key;
             var since = int.TryParse(range, NumberStyles.None, CultureInfo.InvariantCulture, out var days)
                 ? DateTimeOffset.UtcNow.AddDays(-days) : (DateTimeOffset?)null;
+            var shared = Scope.Key == "shared";
             var filter = new SessionHistoryFilter(
                 Kind: _kind.Length == 0 ? null : _kind,
                 Status: status.Length == 0 ? null : status,
                 ProjectId: project.Length == 0 ? null : project,
-                Since: since);
-            var result = await _sessions.PageHistoryAsync(filter, PageRequest.ForPage(Paging.Page, Paging.PageSize, query), Me).ConfigureAwait(false);
+                Since: since,
+                Shared: shared ? new SessionSharedScope(Me, await WorkspaceIdsAsync().ConfigureAwait(false)) : null);
+            var result = await _sessions.PageHistoryAsync(filter, PageRequest.ForPage(Paging.Page, Paging.PageSize, query), shared ? null : Me).ConfigureAwait(false);
             if (version != _loadVersion) return;
             var rows = result.Page.Items.Select(s => ToRow(s)).ToList();
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -179,7 +235,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
                 var all = result.KindCounts.Values.Sum();
                 Subtitle = $"{all:N0} session{(all == 1 ? "" : "s")} across every project";
                 IsEmpty = rows.Count == 0;
-                EmptyText = Filtering ? "No sessions match. Try a different search or clear the filters." : "No sessions yet";
+                EmptyText = Filtering ? "No sessions match. Try a different search or clear the filters." : shared ? "Nothing shared yet" : "No sessions yet";
                 ErrorMessage = string.Empty;
                 IsLoading = false;
             });
@@ -190,41 +246,20 @@ public sealed partial class HistoryViewModel : ViewModelBase
         }
     }
 
+    private async Task<IReadOnlyList<string>> WorkspaceIdsAsync()
+    {
+        try { return (await _workspaces.ListForUserAsync(Me).ConfigureAwait(false)).Select(w => w.WorkspaceId).ToList(); }
+        catch (NotSupportedException) { return []; }
+    }
+
     private HistoryRow ToRow(SessionListItem s) => new(
         s.SessionId,
         string.IsNullOrWhiteSpace(s.Title) ? SessionFolderTree.UntitledText : s.Title!,
-        KindIcon(s.Kind), KindLabel(s.Kind),
+        SessionKindDisplay.Icon(s.Kind), SessionKindDisplay.Label(s.Kind),
         s.ProjectId is not null && _projectNames.TryGetValue(s.ProjectId, out var n) ? n : "No project",
-        s.RunStatus is { Length: > 0 } rs ? StatusLabel(rs) : "—",
-        s.IsPrivate, When(s.UpdatedAt), s.ProjectId, s.FolderId);
-
-    public static string KindIcon(string kind) => kind switch
-    {
-        "agent" => IconNames.Agents,
-        "team" or "swarm" => IconNames.Orchestration,
-        "workflow" => IconNames.Workflow,
-        _ => IconNames.Chat,
-    };
-
-    public static string KindLabel(string kind) => kind switch
-    {
-        "agent" => "Agent run",
-        "team" => "Team run",
-        "swarm" => "Swarm run",
-        "workflow" => "Workflow run",
-        "webhook" => "Webhook",
-        _ => "Chat",
-    };
-
-    public static string StatusLabel(string s) => s switch
-    {
-        SessionRunStatus.Running => "Running",
-        SessionRunStatus.Waiting => "Needs review",
-        SessionRunStatus.Done => "Done",
-        SessionRunStatus.Failed => "Failed",
-        SessionRunStatus.Cancelled => "Cancelled",
-        _ => s,
-    };
+        s.RunStatus is { Length: > 0 } rs ? SessionKindDisplay.StatusLabel(rs) : "—",
+        s.IsPrivate, When(s.UpdatedAt), s.ProjectId, s.FolderId,
+        Owner: s.OwnerUserId ?? "—", IsOwn: string.Equals(s.OwnerUserId, Me, StringComparison.Ordinal));
 
     private static string When(DateTimeOffset at)
     {
@@ -243,4 +278,9 @@ public sealed record HistoryOption(string Key, string Label)
 }
 
 /// <summary>One row of the History table.</summary>
-public sealed record HistoryRow(string SessionId, string Title, string Icon, string Kind, string Project, string Status, bool IsPrivate, string Updated, string? ProjectId = null, string? FolderId = null);
+public sealed record HistoryRow(string SessionId, string Title, string Icon, string Kind, string Project, string Status, bool IsPrivate, string Updated, string? ProjectId = null, string? FolderId = null, string Owner = "", bool IsOwn = true)
+{
+    /// <summary>Only the person's own chats can be flipped here; a run's privacy is set on the run itself.</summary>
+    public bool CanTogglePrivacy => IsOwn && Icon == IconNames.Chat;
+    public string PrivacyText => IsPrivate ? "Make public" : "Make private";
+}

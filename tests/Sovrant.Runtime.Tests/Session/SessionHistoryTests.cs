@@ -160,6 +160,65 @@ public sealed class SessionHistoryTests : IAsyncDisposable
         Assert.Empty(other.Page.Items);
     }
 
+    private void Share(string id, string? workspace, bool isPrivate)
+    {
+        using var conn = _factory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE sessions SET workspace_id = $ws, is_private = $p WHERE session_id = $id";
+        cmd.Parameters.AddWithValue("$ws", (object?)workspace ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$p", isPrivate ? 1 : 0);
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.ExecuteNonQuery();
+    }
+
+    [Fact]
+    public async Task SharedScope_ListsOnlyOthersPublicSessionsInTheViewersWorkspaces()
+    {
+        await Add("pub", "Sam public", owner: Sam); Share("pub", "ws1", false);
+        await Add("priv", "Sam private", owner: Sam); Share("priv", "ws1", true);
+        await Add("elsewhere", "Sam, another workspace", owner: Sam); Share("elsewhere", "ws2", false);
+        await Add("nowhere", "Sam, no workspace", owner: Sam); Share("nowhere", null, false);
+        await Add("mine", "Alex public", owner: Alex); Share("mine", "ws1", false);
+        await Add("run", "Sam run", SessionKind.Agent, SessionRunStatus.Done, owner: Sam); Share("run", "ws1", false);
+
+        var shared = new SessionHistoryFilter(Shared: new SessionSharedScope(Alex, ["ws1"]));
+        var r = await Page(shared, owner: null);
+
+        Assert.Equal(["pub", "run"], r.Page.Items.Select(i => i.SessionId).Order(StringComparer.Ordinal));
+        Assert.Equal(2, r.Page.Total);
+        Assert.Equal(1, r.KindCounts[SessionKind.Agent]);
+        Assert.DoesNotContain(r.Page.Items, i => i.IsPrivate || i.OwnerUserId == Alex);
+
+        // The kind chip filter and the search work inside the shared scope too.
+        var agents = await Page(shared with { Kind = SessionKind.Agent }, owner: null);
+        Assert.Equal(["run"], agents.Page.Items.Select(i => i.SessionId));
+        var found = await Page(shared, search: "public", owner: null);
+        Assert.Equal(["pub"], found.Page.Items.Select(i => i.SessionId));
+    }
+
+    [Fact]
+    public async Task SharedScope_WithNoWorkspaces_ListsNothing_AndIgnoresTheOwnerFilter()
+    {
+        await Add("pub", "Sam public", owner: Sam); Share("pub", "ws1", false);
+        Assert.Empty((await Page(new SessionHistoryFilter(Shared: new SessionSharedScope(Alex, [])), owner: null)).Page.Items);
+        // Passing an owner as well must not turn "others'" into "mine": the shared scope wins.
+        var r = await Page(new SessionHistoryFilter(Shared: new SessionSharedScope(Alex, ["ws1"])), owner: Alex);
+        Assert.Equal(["pub"], r.Page.Items.Select(i => i.SessionId));
+    }
+
+    [Fact]
+    public void SharedScope_Admits_IsTheInMemoryTwin()
+    {
+        var scope = new SessionSharedScope(Alex, ["ws1"]);
+        SessionListItem Item(string? owner, string? ws, bool priv) => new("x", "T", DateTimeOffset.UtcNow, owner, ws, priv);
+        Assert.True(scope.Admits(Item(Sam, "ws1", false)));
+        Assert.False(scope.Admits(Item(Sam, "ws1", true)));
+        Assert.False(scope.Admits(Item(Sam, "ws2", false)));
+        Assert.False(scope.Admits(Item(Sam, null, false)));
+        Assert.False(scope.Admits(Item(Alex, "ws1", false)));
+        Assert.False(new SessionHistoryFilter(Shared: scope).Matches(Item(Alex, "ws1", false)));
+    }
+
     [Fact]
     public void Matches_IsTheInMemoryTwinOfTheSql()
     {

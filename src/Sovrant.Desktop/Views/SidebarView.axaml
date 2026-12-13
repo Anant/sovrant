@@ -249,7 +249,7 @@
                     <!-- RECENT, in date groups (UnfiledHead is kept as a non-droppable heading for the code-behind) -->
                     <Border x:Name="UnfiledHead" Classes="sfhead">
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Classes="gghost" Content="History →" FontSize="11" Padding="6,2"
+                            <Button DockPanel.Dock="Right" Classes="gghost" Content="All activity →" FontSize="11" Padding="6,2"
                                     Command="{Binding NavigateCommand}" CommandParameter="History" />
                             <TextBlock Text="{Binding RecentHeader}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextSecondary}" />

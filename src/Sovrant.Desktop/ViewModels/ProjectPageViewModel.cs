@@ -199,8 +199,8 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
                 var where = mine && s.FolderId is not null ? SessionFolderTree.PathOf(folders, s.FolderId) : null;
                 convs.Add(new ProjectConversationRow(s.SessionId, SessionFolderTree.DisplayTitle(s), mine,
                     mine ? "You" : Short(s.OwnerUserId ?? "teammate"), s.IsPrivate, string.IsNullOrEmpty(where) ? "—" : where, Ago(s.UpdatedAt), s.UpdatedAt,
-                    HistoryViewModel.KindIcon(s.Kind), HistoryViewModel.KindLabel(s.Kind),
-                    s.RunStatus is { Length: > 0 } rs ? HistoryViewModel.StatusLabel(rs) : string.Empty));
+                    SessionKindDisplay.Icon(s.Kind), SessionKindDisplay.Label(s.Kind),
+                    s.RunStatus is { Length: > 0 } rs ? SessionKindDisplay.StatusLabel(rs) : string.Empty));
             }
             var files = await ProjectArtifacts.ListAsync(_artifacts, project, _workspaces).ConfigureAwait(false);
             var memory = (await _projects.GetMemoryAsync(_projectId).ConfigureAwait(false)).Where(m => m.ProjectId == _projectId).ToList();

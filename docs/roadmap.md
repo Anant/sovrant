@@ -58,7 +58,8 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
 | **Proposed** | Phase 152 | Chat and workflow polish - diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
 | **Approved** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
-| **Approved** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list with a History page, identical in every rail mode and on the project page; runs get a project and folder |
+| **Approved** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list, with the full searchable list on Home > Activity (it replaced the History page), the same kinds and icons in every rail mode and on the project page; runs get a project and folder |
+| **Proposed** | Phase 155 | Command Center on the shared Activity grid - the admin operations screen reuses the Activity grid (icons, chips, one-line rows, paging) for its session table, keeps Needs attention and masked private rows, and adds person / workspace filters |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
@@ -4709,6 +4710,7 @@ Chats live in Recent and project folders, agent runs in a separate "Agent sessio
 
 ### Web status (2026-12-12)
 - **Built:** the History page (`/history`): search over title and agent, kind chips with counts (Chats, Agent, Team, Swarm and Workflow runs), status, project and date filters, and a pager, all applied in the store (`ISessionStore.PageHistoryAsync`, with an in-memory default for the remote and Postgres stores; SQLite counts, filters and slices in SQL). It lists the signed-in person's own sessions only, so a private session never shows for anyone else - the "person" filter from the mock is therefore not offered. The rail is now one list in both modes (Agents mode adds the library above the same projects, folders and recents); run conversations show a kind icon and a status dot (running, needs review, failed, done) and every list ends in "History →". The project page's Conversations tab is now **Sessions**, with kind icons, status badges and kind chips. Runs are filed where they start: a single-agent run is now stamped as an agent conversation (`RunConversationService.StampAsync`) in the current project, Web team runs pass the project, and `POST /v1/workflows/plan` honours `X-Folder-Id`.
+- **Merged into Home > Activity (2026-12-13), Web and Desktop:** the History list now lives on Home's Activity tab with a Show filter (Mine / Everyone's public, an Owner column for the latter), one line per row, and a ⋯ menu per own row (Open, Move on Desktop, Make public or private for chats, Delete). The stat tiles, Cost column and the per-run privacy toggle were dropped from Activity. The store gained `SessionHistoryFilter.Shared`. The earlier History notes below still describe the list itself.
 - **Desktop (2026-12-13):** the History page is built (search, kind chips with counts, status/project/date filters, table, pager, open and delete, all in the store) with a "History →" link in the rail's Recent header. Also built on Desktop: kind icons and status dots in the rail (chats keep the plain dot; runs show their kind icon with a green/amber/red/grey dot), and the project page's tab renamed **Sessions** with a kind icon and type/status column. The Desktop project Sessions tab was built but not seen in a running window. **Filing (2026-12-13):** Desktop runs from Agents, Orchestration and Workflows are filed in the current project and folder (the last folder or conversation clicked in the rail; Orchestration previously filed nowhere), with "Runs are filed in …" beside the run button; History rows have a Move button that opens the same Move dialog as the rail. **Rail (2026-12-13):** Agents mode on Desktop now shows the same project and session list as Chat mode, under the Agents library pages (the separate "Agent sessions" list is gone from the rail). It does not yet open filtered to Agent runs.
 - **Not yet:** a folder is not "current" on Web (the rail's scope is a project), so Web-started runs file at the project's top level; History has no person filter; its search is over titles and agent names, not message text.
 
@@ -4718,11 +4720,34 @@ Chats live in Recent and project folders, agent runs in a separate "Agent sessio
 - Large histories need server-side paging and search.
 
 ### Acceptance criteria
-- [ ] All four kinds appear in the rail, the project tab and Home > Activity, sharing one session item model and one set of kind icons, labels and status dots, defined once per frontend (reworded 2026-12-13 from "one list component"; Web already has `SessionKindDisplay`, Desktop still has three copies to consolidate)
-- [ ] Home > Activity replaces the separate History page on Web and Desktop (design mocked 2026-12-13; not built)
+- [x] All four kinds appear in the rail, the project tab and Home > Activity, sharing one session item model and one set of kind icons, labels and status dots, defined once per frontend (reworded 2026-12-13 from "one list component"; `SessionKindDisplay` on Web and on Desktop, with parity tests)
+- [x] Home > Activity replaces the separate History page on Web and Desktop (built 2026-12-13: Show Mine / Everyone's public, one line per row, `/history` redirects)
 - [ ] A run started from a library page lands in the current folder
 - [ ] Grouping, filtering and filing covered by tests; migration additive and noted in the CHANGELOG
 - [ ] Docs updated; Web and Desktop behave the same
 
 ### Relationship to other phases
 - **Phase 149** (containers and navigation), **Phase 153** (UI patterns), **Phase 134** (Postgres parity).
+
+## Phase 155 — Command Center on the shared Activity grid
+
+**Status:** Proposed (2026-12-13). Decided with Phase 154's Activity merge: Command Center stays a separate, admin-only screen, but its session table stops being a third bespoke list.
+
+### Why
+Phase 154 merged History into **Home > Activity** (search, kind chips, filters, a one-line-per-row grid, and a Mine / Everyone's public scope). Command Center ("What is Sovrant doing right now?") is the same pattern scoped to everyone, plus a *Needs attention* panel, so today there would be three differently built session lists with different columns and icons.
+
+### What ships
+1. **Same grid.** Command Center's session table uses the Activity grid: the same kind icons, labels, status dots, chips, one-line rows and paging. Web and Desktop.
+2. **What stays different.** The scope is every person in the admin's workspaces, not only public sessions; private sessions show as masked rows ("Private - content hidden", no title, no open); the *Needs attention* panel and claws stay; admin filters add Person and Workspace.
+3. **Visibility stays server-side.** The masking and the admin check are decided in the store query, never in the UI. Activity's "Everyone's public" never shows masked rows.
+4. **Check before building.** Compare Command Center's current columns (cost, live run output, claws) with the Activity grid and decide which belong in the shared grid and which stay admin-only.
+
+### Acceptance criteria
+- [ ] Command Center's session table is the Activity grid with an admin scope (Web and Desktop)
+- [ ] Private sessions appear masked and cannot be opened; non-admins cannot reach the screen
+- [ ] Needs attention and claws behave as before
+- [ ] Person and Workspace filters; covered by tests; docs and CHANGELOG updated
+
+### Relationship to other phases
+- **Phase 154** (the Activity grid it reuses), **Phase 89** (Command Center), **Phase 151** (Admin role).
+

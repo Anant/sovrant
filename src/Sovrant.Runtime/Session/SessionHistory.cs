@@ -10,7 +10,8 @@ namespace Sovrant.Runtime.Session;
 /// <param name="Status">A <see cref="SessionRunStatus"/> value, or <c>null</c>. Chats have no status, so a status filter hides them.</param>
 /// <param name="ProjectId">A project id, <see cref="NoProject"/> for the built-in "No project" bucket, or <c>null</c> for every project.</param>
 /// <param name="Since">Only sessions updated at or after this moment, or <c>null</c>.</param>
-public sealed record SessionHistoryFilter(string? Kind = null, string? Status = null, string? ProjectId = null, DateTimeOffset? Since = null)
+/// <param name="Shared">When set, the list is other people's public sessions in the viewer's workspaces instead of the caller's own (see <see cref="SessionSharedScope"/>).</param>
+public sealed record SessionHistoryFilter(string? Kind = null, string? Status = null, string? ProjectId = null, DateTimeOffset? Since = null, SessionSharedScope? Shared = null)
 {
     /// <summary><see cref="ProjectId"/> value that selects sessions filed in no project.</summary>
     public const string NoProject = "none";
@@ -23,6 +24,7 @@ public sealed record SessionHistoryFilter(string? Kind = null, string? Status = 
     {
         ArgumentNullException.ThrowIfNull(item);
         if (Kind is not null && !string.Equals(item.Kind, Kind, StringComparison.OrdinalIgnoreCase)) return false;
+        if (Shared is { } shared && !shared.Admits(item)) return false;
         if (Status is not null && !string.Equals(item.RunStatus, Status, StringComparison.OrdinalIgnoreCase)) return false;
         if (ProjectId is not null)
         {
@@ -30,6 +32,26 @@ public sealed record SessionHistoryFilter(string? Kind = null, string? Status = 
             if (none ? item.ProjectId is not null : !string.Equals(item.ProjectId, ProjectId, StringComparison.Ordinal)) return false;
         }
         return Since is null || item.UpdatedAt >= Since;
+    }
+}
+
+/// <summary>
+/// Home &gt; Activity "Everyone's public" (Phase 154): other people's sessions the viewer may see. The rule is the one Activity has always
+/// used: the session is public (not private) and sits in a workspace the viewer belongs to. Nobody's private session ever matches, so
+/// there is nothing to mask here (the admin Command Center, Phase 155, has its own wider scope).
+/// </summary>
+/// <param name="ViewerUserId">The person looking; their own sessions are excluded (they are under "Mine").</param>
+/// <param name="WorkspaceIds">The workspaces the viewer belongs to; a session in any other workspace, or in none, never matches.</param>
+public sealed record SessionSharedScope(string ViewerUserId, IReadOnlyList<string> WorkspaceIds)
+{
+    /// <summary>True when <paramref name="item"/> is someone else's public session in one of the viewer's workspaces.</summary>
+    public bool Admits(SessionListItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return !item.IsPrivate
+            && !string.Equals(item.OwnerUserId, ViewerUserId, StringComparison.Ordinal)
+            && item.WorkspaceId is { Length: > 0 } ws
+            && WorkspaceIds.Contains(ws, StringComparer.Ordinal);
     }
 }
 
