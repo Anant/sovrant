@@ -31,8 +31,8 @@
     --surface-border: #D0D0D0;
     --surface-hover: #E0E0E0;
     --text-primary: #1A1A1A;
-    --text-secondary: #666666;
-    --text-muted: #999999;
+    --text-secondary: #4D4D4D;
+    --text-muted: #5F5F5F; /* 5.3:1 on the #EBEBEB rail and 4.6:1 on hover grey (was #999999, 2.4:1) */
     --assistant-message-bg: #FFFFFF;
     --tool-use-bg: #F0F0FA;
     --tool-use-border: #D0D0E0;
@@ -2465,6 +2465,9 @@ select option, select optgroup {
 .health-badge.warn { background: rgba(255, 152, 0, 0.2); color: var(--status-warn); }
 .health-badge.fail { background: rgba(244, 67, 54, 0.2); color: var(--status-fail); }
 .health-badge.skip { background: var(--surface-hover); color: var(--text-muted); }
+:root[data-theme="light"] .health-badge.pass { color: #1B6B2A; }
+:root[data-theme="light"] .health-badge.warn { color: #8A5A00; }
+:root[data-theme="light"] .health-badge.fail { color: #B3261E; }
 
 .health-name {
     font-size: 13px;
@@ -2855,6 +2858,15 @@ details[open] .doc-advanced-toggle::before { transform: rotate(45deg); }
 .outcome-badge.warn, .outcome-badge.warning { background: rgba(217, 154, 0, 0.2); color: var(--status-warn, #d99a00); }
 .outcome-badge.info { background: rgba(33, 150, 243, 0.18); color: var(--brand-primary); }
 .outcome-badge.fail, .outcome-badge.danger { background: rgba(244, 67, 54, 0.2); color: var(--status-fail); }
+
+/* Light theme: the bright status colours read as icon and dot fills but fail as small text on their own tint (about 2:1), so the
+   badge text uses deeper shades of the same hues (4.5:1 or better on the tint). */
+:root[data-theme="light"] .outcome-badge.success { color: #1B6B2A; }
+:root[data-theme="light"] .outcome-badge.failure,
+:root[data-theme="light"] .outcome-badge.fail,
+:root[data-theme="light"] .outcome-badge.danger { color: #B3261E; }
+:root[data-theme="light"] .outcome-badge.warn,
+:root[data-theme="light"] .outcome-badge.warning { color: #8A5A00; }
 
 /* ===== Command palette ===== */
 .palette-backdrop {
@@ -3926,6 +3938,7 @@ details[open] .doc-advanced-toggle::before { transform: rotate(45deg); }
 .sf-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sf-meta { font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sf-meta.active { color: var(--status-pass); }
+:root[data-theme="light"] .sf-meta.active { color: #1B6B2A; } /* the bright green is about 2.3:1 on the light rail */
 .sf-count { font-size: 11px; color: var(--text-muted); padding: 0 4px; }
 .sf-more {
     width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0; opacity: 0;
@@ -4081,6 +4094,7 @@ details[open] .doc-advanced-toggle::before { transform: rotate(45deg); }
     color: var(--brand-primary);
     font-weight: 600;
 }
+:root[data-theme="light"] .app-nav-item.active { color: #4F37A6; } /* brand colour on its own tint is about 3.3:1 */
 .app-nav-item.active::before {
     content: "";
     position: absolute;
@@ -4737,6 +4751,7 @@ h1:focus, h1[tabindex="-1"]:focus { outline: none; }
 .gchip { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--surface-border); background: transparent; color: var(--text-secondary); font-size: 12.5px; font-weight: 500; }
 .gchip:hover { background: var(--surface-hover); color: var(--text-primary); }
 .gchip.on { background: var(--brand-soft); border-color: color-mix(in srgb, var(--brand-primary) 45%, transparent); color: var(--brand-primary); font-weight: 600; }
+:root[data-theme="light"] .gchip.on { color: #4F37A6; } /* the brand colour is about 3.8:1 on its own tint */
 .gchip .n { opacity: .6; margin-left: 5px; font-weight: 500; }
 
 .ggrid { flex: 1; min-height: 0; overflow: auto; padding: 2px 22px 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; align-content: start; }
@@ -4882,6 +4897,7 @@ h1:focus, h1[tabindex="-1"]:focus { outline: none; }
 .rmenu-pop button { background: transparent; border: none; text-align: left; padding: 7px 10px; border-radius: 7px; font-size: 12.5px; color: var(--text-primary); width: 100%; }
 .rmenu-pop button:hover { background: var(--surface-hover); }
 .rmenu-pop button.danger { color: var(--status-fail); }
+:root[data-theme="light"] .rmenu-pop button.danger { color: #B3261E; } /* the bright red is about 3.7:1 on white */
 .gdbody .admin-config-panel h5 { margin: 20px 0 6px; }
 
 /* Phase 154 - History page */

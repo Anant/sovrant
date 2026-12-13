@@ -15,8 +15,8 @@
 
     <!-- Text -->
     <SolidColorBrush x:Key="TextPrimary" Color="#1A1A1A" />
-    <SolidColorBrush x:Key="TextSecondary" Color="#666666" />
-    <SolidColorBrush x:Key="TextMuted" Color="#999999" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#4D4D4D" />
+    <SolidColorBrush x:Key="TextMuted" Color="#5F5F5F" />
 
     <!-- Status -->
     <SolidColorBrush x:Key="StatusPass" Color="#4CAF50" />
