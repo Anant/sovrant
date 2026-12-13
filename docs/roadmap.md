@@ -4340,6 +4340,18 @@ Agents generate documents (DocumentGenerate, templates, packages) as PDFs, Word 
 - **Constraints:** no host file access on hosted servers (Phase 145 Part D); renditions must not need tools installed on the server unless an admin opts in.
 - **Decided 2026-10-07:** Web shows no "Open folder" (it can't open a folder on the server for you; Download .zip is the Web way). Desktop keeps "Open folder", standard for desktop apps.
 
+### Edit provider (Web and Desktop)
+
+**Status:** Designed in the mocks (2026-12-13), not built.
+
+Admins can add and remove providers but not change one. Clicking a provider card opens a drawer with an edit form: Name, Address (base URL) and "Available in" per workspace, with **Save**, **Cancel**, **Test** and **Delete** in the footer. The API key is never shown; "Replace key" reveals an empty field that is stored only on Save. No data change is needed (`IProviderProfileStore.UpdateAsync` exists). To confirm when building: turning a workspace off stops new chats there from using the provider and keeps existing conversations.
+
+### Detail window width standard
+
+**Status:** Proposed (2026-12-13), needs its own plan and mock.
+
+Detail drawers and windows should use the width available instead of squeezing fields into a narrow column. Interim step in the mocks: the standard drawer is 720px (was 560px) and side-by-side fields use two columns; rich items keep the 1040px tabbed panel. To settle: when a window goes wide or full width, how fields reflow at narrower sizes, and an audit of every Desktop and Web drawer against the rule.
+
 ---
 
 ## Phase 148 — 2.1.0 technical debt and improvements

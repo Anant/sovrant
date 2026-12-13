@@ -272,7 +272,7 @@
 
   /* Phase 153 - Agents + Admin: shared drawer variants, users table, settings grid, overview side panel */
   .gdrawer.embed .dhead{display:none}
-  .gdrawer.wide{width:min(560px,94%)}
+  .gdrawer.wide{width:min(720px,94%)}
   .gic.c-info{background:color-mix(in srgb,#3B82C4 15%,transparent);color:#3B82C4}
   .gic.c-fail{background:color-mix(in srgb,var(--fail) 15%,transparent);color:var(--fail)}
   .gform{display:flex;flex-direction:column;gap:12px}
@@ -332,7 +332,7 @@
   .gdbody .lead{font-size:13.5px;line-height:1.6;color:var(--t1);margin:0}
   .gdbody h5{margin:0 0 7px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3)}
   .gdbody .pre{font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.55;background:var(--inp);border:1px solid var(--inpb);border-radius:9px;padding:11px 12px;color:var(--t2);white-space:pre-wrap}
-  .gdfoot{display:flex;gap:8px;padding:14px 20px;border-top:1px solid var(--border);align-items:center}
+  .gdfoot{display:flex;gap:14px;padding:14px 20px;border-top:1px solid var(--border);align-items:center}
   .gdfoot .note{font-size:11.5px;color:var(--t3);margin-left:auto}
 
   /* pattern: OVERVIEW (stats + activity) */
@@ -1290,10 +1290,12 @@ function providerEditHTML(x){
     ? `<div class="frowi"><div class="fl"><div class="ft">API key</div><div class="fd" style="color:var(--fail)">Rejected (401). Chats using this provider fail until you replace it.</div></div><button class="btn pri">Replace key</button></div>`
     : row('API key','Stored encrypted. It is never shown again.','<span class="mut" style="font-size:12px">••••••••  saved</span><button class="btn" style="margin-left:10px">Replace key</button>');
   return `<div style="flex:none"><p class="lead">${x.d}</p>
-    <div class="lhint" style="margin:8px 0 10px">Changes apply when you press Save changes.</div>
+    <div class="lhint" style="margin:8px 0 10px">Changes apply when you press Save.</div>
     <div class="fsec">
-      ${row('Name','Shown in model pickers.',`<input class="inpb" style="min-width:200px" value="${x.n}">`)}
-      ${row('Address','Change this for a proxy or a self-hosted endpoint.',`<input class="inpb" style="min-width:200px" value="https://${x.sub}${x.cat==='Local'?'/v1':''}">`)}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0">
+        <div class="frowi" style="flex-direction:column;align-items:stretch;gap:6px;border-right:1px solid var(--border)"><div class="ft">Name</div><div class="fd">Shown in model pickers.</div><input class="inpb" style="width:100%;box-sizing:border-box" value="${x.n}"></div>
+        <div class="frowi" style="flex-direction:column;align-items:stretch;gap:6px"><div class="ft">Address</div><div class="fd">Change this for a proxy or self-hosted endpoint.</div><input class="inpb" style="width:100%;box-sizing:border-box" value="https://${x.sub}${x.cat==='Local'?'/v1':''}"></div>
+      </div>
       ${keyRow}
     </div>
     <h4 style="margin:18px 0 8px;font-size:13px">Available in</h4>
@@ -1473,7 +1475,7 @@ function galBody(key,x,g){
 function galFoot(key,x){
   if(key==='agentlib') return `<button class="btn pri">Chat as ${x.n}</button><button class="btn">Run…</button>${gMember?'<span class="note">Managed by your admin</span>':'<button class="btn">Edit</button><button class="btn">Duplicate</button>'}`;
   if(key==='orchestration' && x.members) return `<button class="btn pri">Use this template</button><button class="btn">Preview</button>`;
-  if(key==='providers') return `<button class="btn pri">Save changes</button><button class="btn" onclick="closeG()">Cancel</button><button class="btn">Test connection</button><span style="flex:1"></span><button class="btn" style="color:var(--fail)">Remove provider</button>`;
+  if(key==='providers') return `<button class="btn pri">Save</button><button class="btn" onclick="closeG()">Cancel</button><button class="btn">Test</button><span style="flex:1"></span><button class="btn" style="color:var(--fail)">Delete</button>`;
   if(key==='platformint' && x.idx===1) return `<button class="btn">Edit</button><button class="btn">Disconnect</button>`;
   return '';
 }
@@ -1519,7 +1521,7 @@ function galleryHTML(s){
     if(KRICH.has(key)){
       drawer=richDrawer(key,x,g,knowFoot(key,x));
     } else if(g.admin || key==='workflows' || x.embed){
-      drawer=RICH[key] ? richDrawer(key,x,g,galFoot(key,x)) : drawerShell((x.embed?'embed wide':''),ICONS[x.ic]||ICONS.knowledge,x.tone,x.n,x.sub,galBody(key,x,g),galFoot(key,x));
+      drawer=RICH[key] ? richDrawer(key,x,g,galFoot(key,x)) : drawerShell((x.embed?'embed wide':(key==='providers'?'wide':'')),ICONS[x.ic]||ICONS.knowledge,x.tone,x.n,x.sub,galBody(key,x,g),galFoot(key,x));
     } else {
       drawer=`<div class="gscrim" onclick="closeG()"></div><aside class="gdrawer" role="dialog" aria-label="${x.n}">
         <div class="gdhead"><span class="gic">${sv(ICONS[x.ic]||ICONS.knowledge,2)}</span><div><h3>${x.n}</h3><div class="gsub${x.sub&&x.sub[0]==='/'?'':' plain'}">${x.sub}</div></div><button class="gdclose" onclick="closeG()" aria-label="Close">${sv(ICONS.close,2)}</button></div>
