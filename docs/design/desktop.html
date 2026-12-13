@@ -1023,7 +1023,6 @@ const S = {
        events:[{t:'Jun 10, 08:00:02',ty:'workflow_created'},{t:'Jun 10, 08:00:03',ty:'plan_revised'},{t:'Jun 10, 08:00:41',ty:'run_started'},{t:'Jun 10, 08:02:15',ty:'run_completed'},{t:'Jun 10, 08:02:15',ty:'acceptance_approved'},{t:'Jun 10, 08:02:15',ty:'completed'}]}
     ],
     note:'The scheduler advances Planning/Running workflows on its own now, so "Run" here means "do it right now" or "resume from Awaiting human" — not "the only way anything happens." Awaiting human is the acceptance gate pausing for a decision it won\'t make alone, same as the running example\'s three-section detail (goal, plan, journal) makes the shell richer than a generic Browse detail — same reason Orchestration\'s detail pane is richer, not a new pattern.'},
-  history:{g:'chat',p:'Browse',t:'History',url:'/history',sub:'Every session',acts:[],items:[],note:'Phase 154 - every chat, agent run, team run and workflow run in one searchable, paged list. Opened from History → under the session list in the rail (Chat and Agents modes alike).'},
   projects:{g:'projects',p:'Browse',t:'Project',url:'/projects/q3-launch',
     note:'Phase 149 — replaces the flat Projects list and the Projects nav group; it opens from the sidebar (the project name), the chat header or the command palette. Browse shell with a tab strip: Conversations, Artifacts, Documents, Memory and Settings, each with a count. Conversations lists yours plus teammates\' Shared ones (folder names stay owner-only); filters are All / Mine / Pinned / Archived. Settings holds general, visibility (Team / Private, Lead only, with a confirm step that lists who keeps access), members and archive / delete; destructive actions sit behind the ⋯ menu. Toggles: view as Lead or Contributor, Team or Private project, project menu, the Team → Private confirm, the New project dialog.'},
   command:{g:'admin',p:'Overview',t:'Command Center',url:'/command',sub:'What is Sovrant doing right now?',
@@ -1539,7 +1538,6 @@ function galleryHTML(s){
     <div class="ggrid">${cards||empty}</div>${all.length?pagerHTML(from,cnt,catTotal,pages):''}${drawer}</div>`;
 }
 function browseHTML(s){
-  if(s.t==='History') return historyHTML(s);
   if(s.t==='Users') return usersTableHTML(s);
   if(GALMAP[s.t] && !(s.t==='Workspaces'&&wsTab==='admin') && !(s.t==='Orchestration'&&orchView==='defaults')) { if(s.t==='Providers'&&provAdd) gNew=true; return galleryHTML(s); }
   if(s.t==='Platform Integrations') s=mcpScreen(s);
@@ -1808,7 +1806,7 @@ function sessListHTML(mode){
     const r2 = rows.filter(ok);
     return r2.length ? `<div class="sgl" style="margin-top:6px;padding-bottom:3px">${g}</div>`+r2.map(r=>sfRowHTML({k:'s',d:0,...r})).join('') : '';
   }).join('');
-  return `<div class="sbh" style="padding-top:12px"><span>${title}</span></div><div class="sfchips">${chips}</div>${body}<div class="sbnew-row" onclick="go('history')">History →</div>`;
+  return `<div class="sbh" style="padding-top:12px"><span>${title}</span></div><div class="sfchips">${chips}</div>${body}<div class="sbnew-row" onclick="openActivity()">All activity →</div>`;
 }
 function setGTab(i){ gTab=i; render(); }
 function toggleGFull(){ gFull=!gFull; render(); }
@@ -1926,20 +1924,33 @@ const HIST_ROWS=[
   ['#support triage','chat','','','Support triage','Priya Shah','Dec 4']];
 let histKind='all';
 function setHistKind(k){ histKind=k; gPage=1; render(); }
-function historyHTML(s){
-  const total=1284, kinds=[['all','All',1284],['chat','Chats',902],['agent','Agent runs',214],['team','Team runs',61],['wf','Workflow runs',107]];
+/* Phase 154 (merged 2026-12-13): History is no longer its own page. Home > Activity carries the search, kind chips, filters and the
+   paged grid. Scope toggle: Mine / Everyone's public (what the old Activity showed). Move and Delete only on your own rows. */
+let actScope='mine';
+function setActScope(v){ actScope=v; histKind='all'; gPage=1; render(); }
+const ACT_COST=t=>'$'+(((t.length*37)%90)/100+0.02).toFixed(2);
+function activityGridHTML(){
+  const every=actScope==='everyone', me='Alex Morgan';
+  const kinds=every?[['all','All',3402],['chat','Chats',2250],['agent','Agent runs',520],['team','Team runs',188],['wf','Workflow runs',444]]
+                   :[['all','All',1284],['chat','Chats',902],['agent','Agent runs',214],['team','Team runs',61],['wf','Workflow runs',107]];
+  const total=kinds[0][2];
   const pages=Math.ceil(total/gSize), from=(gPage-1)*gSize, cnt=Math.min(gSize,total-from);
-  const base=HIST_ROWS.filter(r=>histKind==='all'||r[1]===histKind);
-  const rows=Array.from({length:cnt},(_,i)=>base[(from+i)%Math.max(1,base.length)]).filter(Boolean).map(r=>`<tr><td><div class="who"><span class="uav" style="background:var(--inp);color:var(--t2)">${kindIco({ag:r[1]!=='chat',kind:r[1]})}</span><div>${r[0]}</div></div></td>
+  const base=HIST_ROWS.filter(r=>(histKind==='all'||r[1]===histKind)&&(every||r[5]===me));
+  const rows=Array.from({length:cnt},(_,i)=>base[(from+i)%Math.max(1,base.length)]).filter(Boolean).map(r=>{
+    const mine=r[5]===me;
+    return `<tr><td><div class="who"><span class="uav" style="background:var(--inp);color:var(--t2)">${kindIco({ag:r[1]!=='chat',kind:r[1]})}</span><div>${r[0]}</div></div></td>
     <td><span class="badge b-mut" style="margin:0">${KIND_LABEL[r[1]]}</span></td><td class="mut">${r[4]}</td>
-    <td>${r[2]?`<span class="badge ${r[3]}" style="margin:0">${r[2]}</span>`:'<span class="mut">—</span>'}</td><td class="mut">${r[5]}</td><td class="mut">${r[6]}</td>
-    <td style="text-align:right"><button class="rowmenu" aria-label="Actions">${sv(ICONS.more,2)}</button></td></tr>`).join('');
+    <td>${r[2]?`<span class="badge ${r[3]}" style="margin:0">${r[2]}</span>`:'<span class="mut">—</span>'}</td>${every?`<td class="mut">${r[5]}</td>`:''}
+    <td class="mut">${r[6]}</td><td class="num">${ACT_COST(r[0])}</td>
+    <td style="text-align:right">${mine?`<button class="rowmenu" aria-label="Actions: Open, Move, Delete">${sv(ICONS.more,2)}</button>`:'<span class="mut" title="Someone else\'s public session: you can open it, not move or delete it">Public</span>'}</td></tr>`;}).join('');
   const chips=kinds.map(([k,t,n])=>`<button class="gchip${histKind===k?' on':''}" onclick="setHistKind('${k}')">${t}<span class="n">${n.toLocaleString()}</span></button>`).join('');
-  return `<div class="ph"><div><h2>History</h2><div class="sub">${total.toLocaleString()} sessions across every project</div></div><div class="acts"><button class="btn ghost">${sv(I.refresh,2)}Refresh</button></div></div>
-    <div class="gwrap"><div class="gtools"><div class="search">${sv(I.search,2)}<input placeholder="Search sessions…"></div><div class="gchips">${chips}</div></div>
-    <div class="gtools" style="padding-top:0"><span class="gsort">Status: Any</span><span class="gsort">Project: All</span><span class="gsort">Person: Anyone</span><span class="gsort">Date: Any time</span></div>
-    <div class="ggrid" style="display:block;padding:0"><div class="utbl"><table><thead><tr><th>Session</th><th>Kind</th><th>Folder</th><th>Status</th><th>Person</th><th>Started</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>${pagerHTML(from,cnt,total,pages)}</div>`;
+  const scopeChips=[['mine','Mine'],['everyone','Everyone\'s public']].map(([k,t])=>`<button class="gchip${actScope===k?' on':''}" onclick="setActScope('${k}')">${t}</button>`).join('');
+  return `<div class="gwrap"><div class="gtools"><div class="gchips">${scopeChips}</div><span class="gsp"></span><div class="search">${sv(I.search,2)}<input placeholder="Search sessions…"></div></div>
+    <div class="gtools" style="padding-top:0"><div class="gchips">${chips}</div></div>
+    <div class="gtools" style="padding-top:0"><span class="gsort">Status: Any</span><span class="gsort">Project: All</span>${every?'<span class="gsort">Person: Anyone</span>':''}<span class="gsort">Date: Any time</span></div>
+    <div class="ggrid" style="display:block;padding:0"><div class="utbl"><table><thead><tr><th>Session</th><th>Kind</th><th>Project</th><th>Status</th>${every?'<th>Owner</th>':''}<th>Updated</th><th>Cost</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>${pagerHTML(from,cnt,total,pages)}</div>`;
 }
+function openActivity(){ homeTab='activity'; go('dashboard'); }
 
 function sfRowHTML(r){
   const menu = chatState==='menu' && r.id==='proposals';
@@ -2358,15 +2369,13 @@ function homeHTML(s){
     </div>`;
 
   if(homeTab==='activity'){
-    const stats=statVals.map(([l,v])=>`<div class="stat"><div class="lab">${l}</div><div class="val${v===0?' zero':''}">${v}</div></div>`).join('');
-    const rows=[['session','Fix OpenRouter 401 fallback bug','Recent','4h ago'],['agent-run','adhoc-template · architect','succeeded','Jun 10'],['session','Draft v1.5.0 changelog','Recent','1d ago'],
-                ['workflow','Summarize the roadmap in one sentence','Completed','Sep 9'],['session','Workspace provider visibility','Recent','2d ago']]
-      .map(([k,t,st,when])=>`<tr><td><span class="badge b-mut" style="margin:0">${k}</span></td><td><span class="ttl">${t}</span></td><td class="mut">${st}</td><td class="mut">${admin?'alex':'sam'}@example.com</td><td class="num">${when}</td></tr>`).join('');
+    const statKind={'My workflows':'wf','My team runs':'team','My agent runs':'agent','My sessions':'chat'};
+    const statsH=statVals.map(([l,v])=>{ const k=statKind[l]; return `<div class="stat"${k&&!first?` style="cursor:pointer" title="Filter the list below" onclick="actScope='mine';setHistKind('${k}')"`:''}><div class="lab">${l}</div><div class="val${v===0?' zero':''}">${v}</div></div>`; }).join('');
     const table=first
       ? `<div class="tablewrap hempty"><div class="h">Nothing yet</div><div class="p">Start a chat or run an agent — your activity and your teammates' public activity will appear here.</div></div>`
-      : `<div class="tablewrap"><table><thead><tr><th>Kind</th><th>Title</th><th>Status</th><th>Owner</th><th>Last activity</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-    return `${tabs}<div class="hact-sub">Your activity across every workspace you belong to — plus your teammates' public activity. <a>What are these?</a></div>
-      <div class="stats">${stats}</div>${table}`;
+      : activityGridHTML();
+    return `${tabs}<div class="hact-sub">Every chat and run across every workspace you belong to — yours, plus your teammates' public ones. <a>What are these?</a></div>
+      <div class="stats">${statsH}</div>${table}`;
   }
 
   const glance=homeGlance
@@ -2600,7 +2609,8 @@ function buildIconRef(){
   if(h.has('none')) scope='none';
   if(h.has('wsadmin')) { cur='workspaces'; wsTab='admin'; }
   for(const k of ['artifacts','templates','documents','memory','skills','tools']) if(h.has(k)) cur=k;
-  for(const k of ['history','agentlib','orchestration','workflows','users','workspaces','providers','governance','trust','diagnostics','platformint','systemint','command']) if(h.has(k)) cur=k;
+  if(h.has('history')) { cur='dashboard'; homeTab='activity'; }
+  for(const k of ['agentlib','orchestration','workflows','users','workspaces','providers','governance','trust','diagnostics','platformint','systemint','command']) if(h.has(k)) cur=k;
   if(h.has('drawer')) gSel=0;
   if(h.has('member')) gMember=true;
 })();

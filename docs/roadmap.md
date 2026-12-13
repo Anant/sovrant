@@ -4701,7 +4701,7 @@ Chats live in Recent and project folders, agent runs in a separate "Agent sessio
 ### What ships
 0. **Data layer (built 2026-12-12)** — V051 adds `sessions.kind` and `sessions.run_status` (stored on the session row because sessions can be on Postgres while runs and workflows stay in SQLite, so kind can't be a cross-store join). Runs already had a conversation row with a project and folder, so no run-table columns were needed: run conversations are now stamped with their kind, mirror their run's status, and are filed in the project and folder they were started from. Postgres mirrors the columns; status mirroring there is Phase 134.
 1. **One list** — chats, agent runs, team runs and workflow runs, each with its own icon; runs show a status dot. Each session sits in exactly one project folder or "No project". The list is identical in Chat and Agents modes.
-2. **Three sizes, one component** — the rail (project, folder and session tree plus Recent), the project page Sessions tab, and a full **History** page with search and filters (kind, status, project, person, date) and paging. Rail and Workflows "History →" links open it.
+2. **Three sizes, one vocabulary** — the rail (project, folder and session tree plus Recent), the project page Sessions tab, and a full list with search and filters (kind, status, project, person, date) and paging. **Merged 2026-12-13:** that full list is not a separate History page; it lives on **Home > Activity** (design approved in the mocks), which gains History's search, chips, filters and grid, a Mine / Everyone's public toggle, and Owner and Cost columns. The rail link reads "All activity →". The three views share one session item model, one icon set, one label set and one status vocabulary rather than being one component.
 3. **Filing runs** — a run started from Agents, Orchestration or Workflows goes to the current project and folder, or "No project".
 4. **Folders start collapsed** — projects are collapsed the first time (nothing saved yet) so the session history below them is visible and spacing stays tidy; after that the app remembers each person's open and closed folders. Already how the saved-state code behaves (an empty saved set means collapsed); opening a conversation expands only its own project and folders.
 5. **Same menus everywhere** — move, rename, pin, archive, delete and drag-and-drop.
@@ -4718,7 +4718,8 @@ Chats live in Recent and project folders, agent runs in a separate "Agent sessio
 - Large histories need server-side paging and search.
 
 ### Acceptance criteria
-- [ ] One list component renders all four kinds in the rail, the project tab and History (Web: rail, project tab and History share the kind icons, labels and status vocabulary but are three views, not one component; Desktop: not started)
+- [ ] All four kinds appear in the rail, the project tab and Home > Activity, sharing one session item model and one set of kind icons, labels and status dots, defined once per frontend (reworded 2026-12-13 from "one list component"; Web already has `SessionKindDisplay`, Desktop still has three copies to consolidate)
+- [ ] Home > Activity replaces the separate History page on Web and Desktop (design mocked 2026-12-13; not built)
 - [ ] A run started from a library page lands in the current folder
 - [ ] Grouping, filtering and filing covered by tests; migration additive and noted in the CHANGELOG
 - [ ] Docs updated; Web and Desktop behave the same
