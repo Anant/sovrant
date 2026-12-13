@@ -10,8 +10,8 @@
 @inject SovrantConfig Config
 @inject LiveSettingsRegistry LiveSettings
 
-<SettingsPage Title="Trust Boundary" Subtitle="Sanitization, intent verification and provider exemptions for outgoing prompts. Saved values take effect on the next conversation turn."
-              Status="@_status" Dirty="IsDirty" OnSave="SaveConfigAsync" OnDiscard="Discard" SaveLabel="Save">
+<SettingsPage Title="Trust Boundary" Subtitle="Sanitization, intent verification and provider exemptions for outgoing prompts. Every change saves as you make it and takes effect on the next conversation turn."
+              Status="@_status">
     <section class="scard sfull">
     <h2>Pipeline</h2>
     <div class="gov-card">
@@ -253,7 +253,22 @@
         string.Join("\u001e", _corporateDomains), string.Join("\u001e", _allowList), string.Join("\u001e", _exemptProviders),
         string.Join("\u001e", _customPatterns.Select(c => c.ToString())), _intentEnabled, _clarifyAmbiguous, _blockHarmful);
     private bool IsDirty => _baseline.Length > 0 && Snapshot() != _baseline;
-    private void Discard() { ReloadFromStore(); _status = string.Empty; }
+    // Every change saves as it is made (no save bar). A failed save is not retried until something else changes.
+    private bool _autoSaving;
+    private string _failedSnapshot = string.Empty;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_autoSaving || !IsDirty || Snapshot() == _failedSnapshot) return;
+        _autoSaving = true;
+        try
+        {
+            await SaveConfigAsync();
+            if (IsDirty) _failedSnapshot = Snapshot();
+        }
+        finally { _autoSaving = false; }
+        StateHasChanged();
+    }
 
     private void ReloadFromStore()
     {
@@ -325,7 +340,7 @@
             await config.SaveToStoreAsync(SettingsStore);
             LiveSettings.ReloadAll();
             _baseline = Snapshot();
-            _status = "Trust boundary config saved.";
+            _status = "Saved.";
         }
         catch (Exception ex)
         {

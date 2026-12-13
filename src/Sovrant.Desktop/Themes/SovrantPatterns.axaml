@@ -129,4 +129,13 @@
         <Setter Property="CornerRadius" Value="9" />
         <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
     </Style>
+
+    <!-- A settings section: a bordered card that holds rows (Phase 153 settings screens) -->
+    <Style Selector="Border.gsection">
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceCard}" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
 </Styles>

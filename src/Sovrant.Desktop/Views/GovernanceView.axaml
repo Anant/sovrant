@@ -1,244 +1,174 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
              x:Class="Sovrant.Desktop.Views.GovernanceView"
              x:DataType="vm:GovernanceViewModel"
              Background="{DynamicResource SurfaceBackground}">
 
-    <ScrollViewer Padding="32,24">
-        <StackPanel MaxWidth="640" Spacing="20">
-            <!-- Header -->
+    <!-- Phase 153: sections in a responsive grid; every change saves as it is made (no save bar). -->
+    <ScrollViewer Padding="32,24" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="880" Spacing="18">
             <DockPanel>
-                <Button DockPanel.Dock="Right"
-                        Content="Refresh"
-                        Command="{Binding RefreshCommand}"
-                        Padding="12,6" CornerRadius="6"
-                        Background="Transparent"
-                        Foreground="{DynamicResource TextPrimary}" />
-                <StackPanel>
-                    <TextBlock Text="Governance" FontSize="24" FontWeight="Bold"
-                               Foreground="{DynamicResource TextPrimary}" />
-                    <TextBlock Text="{Binding StatusMessage}"
-                               FontSize="11" Foreground="{DynamicResource TextMuted}"
+                <Button DockPanel.Dock="Right" Classes="gsec" Content="Refresh" Command="{Binding RefreshCommand}" VerticalAlignment="Top" />
+                <StackPanel Spacing="3">
+                    <TextBlock Text="Governance" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Rules that apply to everyone in this workspace. Every change saves as you make it."
+                               FontSize="13" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="{DynamicResource TextMuted}"
                                IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
             </DockPanel>
 
-            <!-- Level + Audit -->
-            <Border Padding="14,10" CornerRadius="8"
-                    Background="{DynamicResource SurfaceCard}"
-                    BorderBrush="{DynamicResource SurfaceBorder}"
-                    BorderThickness="1">
-                <StackPanel Spacing="8">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <TextBlock Text="Governance Level:" FontWeight="SemiBold" FontSize="14"
-                                   Foreground="{DynamicResource TextPrimary}" />
-                        <TextBlock Text="{Binding GovernanceLevel}" FontSize="14"
-                                   Foreground="{DynamicResource BrandPrimary}" FontWeight="Bold" />
+            <ctrl:AutoGridPanel MinItemWidth="400" Spacing="16">
+        <Border Classes="gsection">
+            <StackPanel>
+                <StackPanel Margin="14,12,14,4" Spacing="3">
+                    <TextBlock Text="Safety switches" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Governance level" FontSize="12" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                        <Border Classes="gmeta"><TextBlock Text="{Binding GovernanceLevel}" FontWeight="SemiBold" Foreground="{DynamicResource BrandPrimary}" /></Border>
                     </StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right"
-                                Content="Toggle"
-                                Command="{Binding ToggleAuditLogCommand}" IsEnabled="{Binding AuditLogLock.IsEditable}"
-                                Padding="8,4" CornerRadius="4" FontSize="11"
-                                Background="Transparent" Foreground="{DynamicResource TextSecondary}" />
-                        <StackPanel Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <TextBlock Text="Audit Logging:" FontWeight="SemiBold" FontSize="14"
-                                           Foreground="{DynamicResource TextPrimary}" />
-                                <TextBlock Text="Enabled" FontSize="14"
-                                           Foreground="{DynamicResource StatusPass}"
-                                           IsVisible="{Binding AuditLogEnabled}" />
-                                <TextBlock Text="Disabled" FontSize="14"
-                                           Foreground="{DynamicResource StatusFail}"
-                                           IsVisible="{Binding !AuditLogEnabled}" />
-                            </StackPanel>
-                            <TextBlock Text="{Binding AuditLogLock.Note}" IsVisible="{Binding AuditLogLock.IsLocked}"
-                                       FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="480" />
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right"
-                                Content="Toggle"
-                                Command="{Binding ToggleHostFileToolsCommand}" IsEnabled="{Binding HostToolsLock.IsEditable}"
-                                Padding="8,4" CornerRadius="4" FontSize="11"
-                                Background="Transparent" Foreground="{DynamicResource TextSecondary}" />
-                        <StackPanel Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <TextBlock Text="Allow file and shell tools on Web and Server:" FontWeight="SemiBold" FontSize="14"
-                                           Foreground="{DynamicResource TextPrimary}" />
-                                <TextBlock Text="Allowed" FontSize="14"
-                                           Foreground="{DynamicResource StatusWarn}"
-                                           IsVisible="{Binding HostFileToolsEnabled}" />
-                                <TextBlock Text="Off" FontSize="14"
-                                           Foreground="{DynamicResource StatusPass}"
-                                           IsVisible="{Binding !HostFileToolsEnabled}" />
-                            </StackPanel>
-                            <TextBlock Text="For everyone, admins included. They run as the server's own account with no folder limits, so an agent could reach other people's files, the database and the server's settings. Leave off unless one trusted team uses the server. Doesn't affect this desktop app."
-                                       FontSize="12" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextSecondary}" />
-                            <TextBlock Text="{Binding HostToolsLock.Note}" IsVisible="{Binding HostToolsLock.IsLocked}"
-                                       FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="480" />
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right"
-                                Content="Toggle"
-                                Command="{Binding ToggleMemberFileToolsCommand}" IsEnabled="{Binding MemberToolsLock.IsEditable}"
-                                Padding="8,4" CornerRadius="4" FontSize="11"
-                                Background="Transparent" Foreground="{DynamicResource TextSecondary}" />
-                        <StackPanel Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <TextBlock Text="Let members use file and shell tools (Web):" FontWeight="SemiBold" FontSize="14"
-                                           Foreground="{DynamicResource TextPrimary}" />
-                                <TextBlock Text="Allowed" FontSize="14"
-                                           Foreground="{DynamicResource StatusWarn}"
-                                           IsVisible="{Binding MemberFileToolsEnabled}" />
-                                <TextBlock Text="Off" FontSize="14"
-                                           Foreground="{DynamicResource StatusPass}"
-                                           IsVisible="{Binding !MemberFileToolsEnabled}" />
-                            </StackPanel>
-                            <TextBlock Text="These tools run as the server's account with no folder limits, so a member's agent could reach other people's files. Only applies when the switch above is on; otherwise nobody can use them on Web or Server."
-                                       FontSize="12" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextSecondary}" />
-                            <TextBlock Text="{Binding MemberToolsLock.Note}" IsVisible="{Binding MemberToolsLock.IsLocked}"
-                                       FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="480" />
-                        </StackPanel>
-                    </DockPanel>
                 </StackPanel>
-            </Border>
-
-            <!-- Blocked Commands -->
-            <StackPanel Spacing="8">
-                <TextBlock Text="Blocked Commands" FontSize="16" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimary}" />
-                <TextBlock Text="{Binding BlockedLock.Note}" IsVisible="{Binding BlockedLock.IsLocked}"
-                           FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="480" />
-                <DockPanel>
-                    <Button DockPanel.Dock="Right"
-                            Content="Add"
-                            Command="{Binding AddBlockedCommandCommand}" IsEnabled="{Binding BlockedLock.IsEditable}"
-                            Padding="10,6" CornerRadius="6" Margin="8,0,0,0"
-                            Background="{DynamicResource BrandPrimary}" Foreground="White" FontSize="12" />
-                    <TextBox Text="{Binding NewBlockedCommand}" IsEnabled="{Binding BlockedLock.IsEditable}"
-                             PlaceholderText="e.g. rm -rf /"
-                             FontSize="12" Padding="8,6" CornerRadius="6" />
-                </DockPanel>
-                <ItemsControl ItemsSource="{Binding BlockedCommands}">
+                <Border Padding="14,12" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
+                    <DockPanel>
+                        <ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0" OnContent="" OffContent=""
+                                      IsChecked="{Binding AuditLogEnabled, Mode=OneWay}"
+                                      Command="{Binding ToggleAuditLogCommand}" IsEnabled="{Binding AuditLogLock.IsEditable}" />
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Audit logging" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="{Binding AuditLogLock.Note}" IsVisible="{Binding AuditLogLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Padding="14,12" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
+                    <DockPanel>
+                        <ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0" OnContent="" OffContent=""
+                                      IsChecked="{Binding HostFileToolsEnabled, Mode=OneWay}"
+                                      Command="{Binding ToggleHostFileToolsCommand}" IsEnabled="{Binding HostToolsLock.IsEditable}" />
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Allow file and shell tools on Web and Server" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="For everyone, admins included. They run as the server's own account with no folder limits, so an agent could reach other people's files, the database and the server's settings. Leave off unless one trusted team uses the server. Doesn't affect this desktop app." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            <TextBlock Text="{Binding HostToolsLock.Note}" IsVisible="{Binding HostToolsLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Padding="14,12" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
+                    <DockPanel>
+                        <ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0" OnContent="" OffContent=""
+                                      IsChecked="{Binding MemberFileToolsEnabled, Mode=OneWay}"
+                                      Command="{Binding ToggleMemberFileToolsCommand}" IsEnabled="{Binding MemberToolsLock.IsEditable}" />
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Let members use file and shell tools (Web)" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="These tools run as the server's account with no folder limits, so a member's agent could reach other people's files. Only applies when the switch above is on; otherwise nobody can use them on Web or Server." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            <TextBlock Text="{Binding MemberToolsLock.Note}" IsVisible="{Binding MemberToolsLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+        <Border Classes="gsection">
+            <StackPanel>
+                <StackPanel Margin="14,12,14,8" Spacing="3">
+                    <TextBlock Text="Blocked commands" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Commands agents are never allowed to run." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="{Binding BlockedLock.Note}" IsVisible="{Binding BlockedLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" Margin="14,0,14,10">
+                    <TextBox Grid.Column="0" Text="{Binding NewBlockedCommand}" IsEnabled="{Binding BlockedLock.IsEditable}" PlaceholderText="e.g. rm -rf /"
+                             FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                    <Button Grid.Column="1" Classes="gpri" Content="Add" Margin="10,0,0,0" Command="{Binding AddBlockedCommandCommand}" IsEnabled="{Binding BlockedLock.IsEditable}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding BlockedCommands}" Margin="14,0,14,6">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Margin="0,2" Padding="10,6" CornerRadius="6"
-                                    Background="{DynamicResource SurfaceCard}"
-                                    BorderBrush="{DynamicResource StatusFail}"
-                                    BorderThickness="1">
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right"
-                                            Content="Remove"
-                                            Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveBlockedCommandCommand}" IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).BlockedLock.IsEditable}"
-                                            CommandParameter="{Binding}"
-                                            Padding="6,2" CornerRadius="4" FontSize="10"
-                                            Background="#44F44336" Foreground="{DynamicResource StatusFail}" />
-                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace"
-                                               FontSize="13" Foreground="{DynamicResource StatusFail}"
-                                               VerticalAlignment="Center" />
-                                </DockPanel>
-                            </Border>
+                            <DockPanel Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Classes="gghost" Content="Remove" FontSize="11"
+                                        Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveBlockedCommandCommand}"
+                                        IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).BlockedLock.IsEditable}"
+                                        CommandParameter="{Binding}" />
+                                <Border Classes="gmeta" HorizontalAlignment="Left">
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="{DynamicResource StatusFail}" />
+                                </Border>
+                            </DockPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="No blocked commands configured"
-                           FontSize="12" Foreground="{DynamicResource TextMuted}"
+                <TextBlock Text="No blocked commands configured" FontSize="12" Margin="14,0,14,14" Foreground="{DynamicResource TextMuted}"
                            IsVisible="{Binding !BlockedCommands.Count}" />
             </StackPanel>
-
-            <!-- Protected Files -->
-            <StackPanel Spacing="8">
-                <TextBlock Text="Protected Files" FontSize="16" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimary}" />
-                <TextBlock Text="{Binding ProtectedLock.Note}" IsVisible="{Binding ProtectedLock.IsLocked}"
-                           FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="480" />
-                <DockPanel>
-                    <Button DockPanel.Dock="Right"
-                            Content="Add"
-                            Command="{Binding AddProtectedFileCommand}" IsEnabled="{Binding ProtectedLock.IsEditable}"
-                            Padding="10,6" CornerRadius="6" Margin="8,0,0,0"
-                            Background="{DynamicResource BrandPrimary}" Foreground="White" FontSize="12" />
-                    <TextBox Text="{Binding NewProtectedFile}" IsEnabled="{Binding ProtectedLock.IsEditable}"
-                             PlaceholderText="e.g. .env, credentials.json"
-                             FontSize="12" Padding="8,6" CornerRadius="6" />
-                </DockPanel>
-                <ItemsControl ItemsSource="{Binding ProtectedFiles}">
+        </Border>
+        <Border Classes="gsection">
+            <StackPanel>
+                <StackPanel Margin="14,12,14,8" Spacing="3">
+                    <TextBlock Text="Protected files" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Files agents may not read or change." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="{Binding ProtectedLock.Note}" IsVisible="{Binding ProtectedLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" Margin="14,0,14,10">
+                    <TextBox Grid.Column="0" Text="{Binding NewProtectedFile}" IsEnabled="{Binding ProtectedLock.IsEditable}" PlaceholderText="e.g. .env, credentials.json"
+                             FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                    <Button Grid.Column="1" Classes="gpri" Content="Add" Margin="10,0,0,0" Command="{Binding AddProtectedFileCommand}" IsEnabled="{Binding ProtectedLock.IsEditable}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding ProtectedFiles}" Margin="14,0,14,6">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Margin="0,2" Padding="10,6" CornerRadius="6"
-                                    Background="{DynamicResource SurfaceCard}"
-                                    BorderBrush="{DynamicResource StatusWarn}"
-                                    BorderThickness="1">
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right"
-                                            Content="Remove"
-                                            Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveProtectedFileCommand}" IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).ProtectedLock.IsEditable}"
-                                            CommandParameter="{Binding}"
-                                            Padding="6,2" CornerRadius="4" FontSize="10"
-                                            Background="#44F44336" Foreground="{DynamicResource StatusFail}" />
-                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace"
-                                               FontSize="13" Foreground="{DynamicResource StatusWarn}"
-                                               VerticalAlignment="Center" />
-                                </DockPanel>
-                            </Border>
+                            <DockPanel Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Classes="gghost" Content="Remove" FontSize="11"
+                                        Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveProtectedFileCommand}"
+                                        IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).ProtectedLock.IsEditable}"
+                                        CommandParameter="{Binding}" />
+                                <Border Classes="gmeta" HorizontalAlignment="Left">
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="{DynamicResource StatusWarn}" />
+                                </Border>
+                            </DockPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="No protected files configured"
-                           FontSize="12" Foreground="{DynamicResource TextMuted}"
+                <TextBlock Text="No protected files configured" FontSize="12" Margin="14,0,14,14" Foreground="{DynamicResource TextMuted}"
                            IsVisible="{Binding !ProtectedFiles.Count}" />
             </StackPanel>
-
-            <!-- Secret Patterns -->
-            <StackPanel Spacing="8">
-                <TextBlock Text="Secret Detection Patterns" FontSize="16" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimary}" />
-                <TextBlock Text="{Binding SecretsLock.Note}" IsVisible="{Binding SecretsLock.IsLocked}"
-                           FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="480" />
-                <DockPanel>
-                    <Button DockPanel.Dock="Right"
-                            Content="Add"
-                            Command="{Binding AddSecretPatternCommand}" IsEnabled="{Binding SecretsLock.IsEditable}"
-                            Padding="10,6" CornerRadius="6" Margin="8,0,0,0"
-                            Background="{DynamicResource BrandPrimary}" Foreground="White" FontSize="12" />
-                    <TextBox Text="{Binding NewSecretPattern}" IsEnabled="{Binding SecretsLock.IsEditable}"
-                             PlaceholderText="e.g. sk-[a-zA-Z0-9]{32}"
-                             FontSize="12" Padding="8,6" CornerRadius="6" />
-                </DockPanel>
-                <ItemsControl ItemsSource="{Binding SecretPatterns}">
+        </Border>
+        <Border Classes="gsection">
+            <StackPanel>
+                <StackPanel Margin="14,12,14,8" Spacing="3">
+                    <TextBlock Text="Secret detection patterns" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Extra patterns checked for secrets, on top of the built-in ones." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="{Binding SecretsLock.Note}" IsVisible="{Binding SecretsLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" Margin="14,0,14,10">
+                    <TextBox Grid.Column="0" Text="{Binding NewSecretPattern}" IsEnabled="{Binding SecretsLock.IsEditable}" PlaceholderText="e.g. sk-[a-zA-Z0-9]{32}"
+                             FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                    <Button Grid.Column="1" Classes="gpri" Content="Add" Margin="10,0,0,0" Command="{Binding AddSecretPatternCommand}" IsEnabled="{Binding SecretsLock.IsEditable}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding SecretPatterns}" Margin="14,0,14,6">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Margin="0,2" Padding="10,6" CornerRadius="6"
-                                    Background="{DynamicResource SurfaceCard}"
-                                    BorderBrush="{DynamicResource SurfaceBorder}"
-                                    BorderThickness="1">
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right"
-                                            Content="Remove"
-                                            Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveSecretPatternCommand}" IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).SecretsLock.IsEditable}"
-                                            CommandParameter="{Binding}"
-                                            Padding="6,2" CornerRadius="4" FontSize="10"
-                                            Background="#44F44336" Foreground="{DynamicResource StatusFail}" />
-                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace"
-                                               FontSize="13" Foreground="{DynamicResource TextPrimary}"
-                                               VerticalAlignment="Center" />
-                                </DockPanel>
-                            </Border>
+                            <DockPanel Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Classes="gghost" Content="Remove" FontSize="11"
+                                        Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveSecretPatternCommand}"
+                                        IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).SecretsLock.IsEditable}"
+                                        CommandParameter="{Binding}" />
+                                <Border Classes="gmeta" HorizontalAlignment="Left">
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
+                                </Border>
+                            </DockPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="No custom secret patterns (built-in patterns active)"
-                           FontSize="12" Foreground="{DynamicResource TextMuted}"
+                <TextBlock Text="No custom secret patterns (built-in patterns active)" FontSize="12" Margin="14,0,14,14" Foreground="{DynamicResource TextMuted}"
                            IsVisible="{Binding !SecretPatterns.Count}" />
             </StackPanel>
+        </Border>
+            </ctrl:AutoGridPanel>
 
-            <TextBlock Text="Configuration saved to the workspace settings database."
-                       FontSize="11" TextWrapping="Wrap"
+            <TextBlock Text="Configuration is saved to the workspace settings database." FontSize="11" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextMuted}" />
         </StackPanel>
     </ScrollViewer>
