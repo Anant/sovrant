@@ -60,6 +60,7 @@ What we are actively working on and shipping next, in priority order.
 | **Approved** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
 | **Approved** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list, with the full searchable list on Home > Activity (it replaced the History page), the same kinds and icons in every rail mode and on the project page; runs get a project and folder |
 | **Proposed** | Phase 155 | Command Center on the shared Activity grid - the admin operations screen reuses the Activity grid (icons, chips, one-line rows, paging) for its session table, keeps Needs attention and masked private rows, and adds person / workspace filters |
+| **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
@@ -4750,4 +4751,31 @@ Phase 154 merged History into **Home > Activity** (search, kind chips, filters, 
 
 ### Relationship to other phases
 - **Phase 154** (the Activity grid it reuses), **Phase 89** (Command Center), **Phase 151** (Admin role).
+
+## Phase 156 — Governance and Diagnostics gaps
+
+**Status:** Proposed (2026-12-13). Found by comparing both screens with their pre-redesign versions: the redesign removed nothing, but several things the runtime does have no screen. Not mocked yet.
+
+### Why
+Governance has an *Audit logging* switch, but `IAuditStore` is write-only: nothing in the product lists the entries it records (governance verdicts, bash commands, privacy changes, MCP trust decisions). The execution budget (50 tool calls, 20 files, a time limit) pauses sessions but cannot be seen or changed, and the design mock for Governance shows a *Permission mode* and *Allow file writes* that are not workspace settings today (permission mode exists only per run, per swarm and on the CLI). Diagnostics shows system info, health checks, provider health and paths, but not MCP server health, the schema version or recent errors.
+
+### What ships
+1. **Audit log viewer (Web and Desktop, admin-only).** A new read side on `IAuditStore` (paged, newest first, filter by kind, person, session and date, search) and an **Audit log** tab or page under Safety, using the shared grid and side drawer (a row opens the full event). Read-only; no delete or edit. Uses the same visibility rule as the rest of Admin; private session content is never shown, only the event. Export (CSV) as a second step if wanted.
+2. **Execution budget.** Admin-set workspace defaults for max tool calls, files modified and run time, in Governance under *Level and tools*; stored as workspace settings (additive, same locking as the other governance keys). The runtime reads them instead of `ExecutionBudgetConfig.Default`.
+3. **Default permission mode.** A workspace default (ask each time, accept edits, no prompts) that runs and swarms start from, with the existing per-run override kept. "No prompts" is admin-only and carries a warning; on a hosted server it follows the Phase 145 file-tool rules. The mock's *Allow file writes* is dropped (it is the same thing as the mode).
+4. **Diagnostics extras.** MCP server health (connected, last error), schema/migration version, and the last errors from the log, as read-only rows with status pips. Check what the runtime already exposes before adding anything.
+
+### Cautions
+- Audit entries can hold command lines and file paths: show them to admins only, and redact what `SecretDetector` already redacts.
+- Changing the budget or permission default changes what agents may do: every change is itself audited, and the defaults stay as they are today until an admin edits them.
+- Keep the migration additive (an index on the audit table for paging is the only likely schema change); never edit an existing V0XX file.
+
+### Acceptance criteria
+- [ ] Admins can page, filter and search the audit log on Web and Desktop; members cannot reach it
+- [ ] Execution budget and default permission mode are editable, saved immediately, locked by env override like other governance keys, and read by the runtime
+- [ ] Diagnostics shows MCP health, schema version and recent errors
+- [ ] Mock updated first and the Governance mock matches what is built; tests, docs and CHANGELOG updated
+
+### Relationship to other phases
+- **Phase 25** (governance and audit), **Phase 103** (MCP trust gate), **Phase 145** (hosted-server file tools), **Phase 153** (settings patterns), **Phase 155** (Command Center).
 
