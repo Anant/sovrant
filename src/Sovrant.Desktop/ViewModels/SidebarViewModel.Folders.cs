@@ -423,6 +423,9 @@ public partial class SidebarViewModel
         OpenMoveDialog(row.IsFolder ? row.Id : null, row.IsSession ? row.Id : null, row.Text, row.Row.ProjectId, row.FolderId);
 
     /// <summary>Phase 154: the same Move dialog for a session picked elsewhere (History, a project's Sessions tab).</summary>
+    /// <summary>Raised after a move is confirmed, so other lists (History) can reload.</summary>
+    public event Action? SessionMoved;
+
     public void MoveSession(string sessionId, string title, string? projectId, string? folderId) =>
         OpenMoveDialog(null, sessionId, title, projectId, folderId);
 
@@ -527,6 +530,7 @@ public partial class SidebarViewModel
                     _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, folder));
                 await SaveExpandedAsync().ConfigureAwait(false);
                 await LoadSessionsAsync().ConfigureAwait(false);
+                SessionMoved?.Invoke();
             },
             createFolder: async (name, parent, project) =>
             {

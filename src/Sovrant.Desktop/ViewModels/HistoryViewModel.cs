@@ -124,6 +124,9 @@ public sealed partial class HistoryViewModel : ViewModelBase
     [RelayCommand]
     private Task RefreshAsync() => LoadAsync();
 
+    /// <summary>Reload the current page, e.g. after a session was moved elsewhere in the app.</summary>
+    public void Reload() => _ = LoadAsync();
+
     private async Task InitAsync()
     {
         try

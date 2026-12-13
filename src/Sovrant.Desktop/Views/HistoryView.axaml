@@ -7,8 +7,8 @@
              Background="{DynamicResource SurfaceBackground}">
 
     <!-- Phase 154: every chat and run in one searchable, paged table. -->
-    <ScrollViewer Padding="32,24" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel MaxWidth="880" Spacing="14">
+    <DockPanel MaxWidth="880" Margin="32,24,32,16">
+        <StackPanel DockPanel.Dock="Top" Spacing="14" Margin="0,0,0,14">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Classes="gsec" Content="Refresh" Command="{Binding RefreshCommand}" VerticalAlignment="Top" />
                 <StackPanel Spacing="3">
@@ -48,7 +48,11 @@
             <TextBlock Text="{Binding ErrorMessage}" FontSize="13" Foreground="{DynamicResource StatusFail}"
                        IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Text="{Binding EmptyText}" FontSize="13" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding IsEmpty}" />
+        </StackPanel>
 
+        <ctrl:GalleryPager DockPanel.Dock="Bottom" DataContext="{Binding Paging}" Margin="0,12,0,0" />
+
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
                     Background="{DynamicResource SurfaceCard}" ClipToBounds="True" IsVisible="{Binding !IsEmpty}">
                 <StackPanel>
@@ -70,13 +74,13 @@
                                             VerticalAlignment="Stretch" VerticalContentAlignment="Center" Background="Transparent"
                                             BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" Cursor="Hand">
                                         <Grid ColumnDefinitions="*,110,150,110,110,150">
-                                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                                <ctrl:SovrantIcon IconName="{Binding Icon}" Size="15" Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                            <Grid Grid.Column="0" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                <ctrl:SovrantIcon Grid.Column="0" IconName="{Binding Icon}" Size="15" Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
-                                                <TextBlock Text="Private" FontSize="11" IsVisible="{Binding IsPrivate}"
+                                                <TextBlock Grid.Column="2" Text="Private" FontSize="11" IsVisible="{Binding IsPrivate}" Margin="8,0,0,0"
                                                            Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
-                                            </StackPanel>
+                                            </Grid>
                                             <TextBlock Grid.Column="1" Text="{Binding Kind}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" />
                                             <TextBlock Grid.Column="2" Text="{Binding Project}" FontSize="12" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextSecondary}" />
@@ -98,8 +102,6 @@
                     </ItemsControl>
                 </StackPanel>
             </Border>
-
-            <ctrl:GalleryPager DataContext="{Binding Paging}" />
-        </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+    </DockPanel>
 </UserControl>

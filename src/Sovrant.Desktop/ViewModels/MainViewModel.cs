@@ -357,12 +357,21 @@ public partial class MainViewModel : ViewModelBase
         };
     }
 
+    private HistoryViewModel? _history;
+    private bool _historyWired;
+
     /// <summary>Phase 154 - the History page; opening a session there switches to Chat and loads it.</summary>
     private HistoryViewModel CreateHistoryViewModel()
     {
         var history = _services.GetRequiredService<HistoryViewModel>();
         history.OpenSessionRequested += id => { SelectedGroup = "chat"; OnSessionResumeRequested(this, id); };
         history.MoveRequested += r => Sidebar.MoveSession(r.SessionId, r.Title, r.ProjectId, r.FolderId);
+        _history = history;
+        if (!_historyWired)
+        {
+            _historyWired = true;
+            Sidebar.SessionMoved += () => _history?.Reload();
+        }
         return history;
     }
 
