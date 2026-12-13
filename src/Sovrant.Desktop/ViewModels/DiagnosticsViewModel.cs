@@ -121,8 +121,9 @@ public partial class DiagnosticsViewModel : ViewModelBase
 
         // Paths
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        DbPath = _bootstrap.DbPath ?? Path.Combine(home, ".sovrant", "data", "sovrant.db");
-        ArtifactsPath = _bootstrap.ArtifactsRoot ?? Path.Combine(home, ".sovrant", "workspaces");
+        // DisplayPath: one absolute path in this machine's own style, however it was written in the environment or .env.
+        DbPath = DisplayPath.Normalize(_bootstrap.DbPath ?? Path.Combine(home, ".sovrant", "data", "sovrant.db"));
+        ArtifactsPath = DisplayPath.Normalize(_bootstrap.ArtifactsRoot ?? Path.Combine(home, ".sovrant", "workspaces"));
     }
 
     [RelayCommand]

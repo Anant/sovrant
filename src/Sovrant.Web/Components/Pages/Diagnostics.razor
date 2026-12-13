@@ -197,9 +197,10 @@
         _osInfo = $"{RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})";
 
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        _dbPath = Bootstrap.DbPath ?? Path.Combine(home, ".sovrant", "data", "sovrant.db");
-        _artifactsPath = Bootstrap.ArtifactsRoot ?? Path.Combine(home, ".sovrant", "workspaces");
-        _logDir = Path.Combine(home, ".sovrant", "logs");
+        // DisplayPath: one absolute path in this machine's own style, however it was written in the environment or .env.
+        _dbPath = DisplayPath.Normalize(Bootstrap.DbPath ?? Path.Combine(home, ".sovrant", "data", "sovrant.db"));
+        _artifactsPath = DisplayPath.Normalize(Bootstrap.ArtifactsRoot ?? Path.Combine(home, ".sovrant", "workspaces"));
+        _logDir = DisplayPath.Normalize(Path.Combine(home, ".sovrant", "logs"));
     }
 
     private async Task RunAllChecksAsync()

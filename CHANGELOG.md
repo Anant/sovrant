@@ -11,6 +11,10 @@ Versions correspond to tags on the `main` branch.
 
 > **Projects, folders and navigation (Phase 149).** Slices 1 (Runtime), 2 (Server API, SDK, remote client), 3 (Web shell) and 4 (Web pages) are in; slice 5 (Desktop) and slice 6 (keyboard sequences, bulk select, Agents-mode sessions) are in. Design: [docs/design](docs/design/README.md).
 
+### Fixed
+
+- **Diagnostics shows each path in one style (Web and Desktop).** Database, artifacts and log paths came from the environment or `.env` exactly as typed, so one screen could mix `C:/Users/me/data` with `C:\Users\me\.sovrant\logs`, or show a relative path or a `~`. A new `DisplayPath.Normalize` turns each into one absolute path with the separators of the machine it runs on (backslashes on Windows, forward slashes on Linux and macOS), expands `~`, resolves `.` and `..` and drops a trailing slash. It is display-only; the stored setting is untouched. The "database not found at …" messages on System Integrations use it too.
+
 ### Added
 
 - **Deleting a conversation asks first (Phase 154, Web and Desktop).** The rail's *Delete conversation*, the Activity row menu's *Delete* and the rail's bulk *Delete* used to remove the conversation at once. Each now opens one confirmation ("Delete “Title”? This conversation and its messages will be deleted. It can't be undone."; the bulk one names the count). On Desktop Cancel is the default button, so Enter never deletes. Web reuses its existing delete dialog; Desktop gained a confirm dialog in the shared overlay. The Activity row menu on Web now closes when you pick an item. Folder delete still has no confirmation (projects and workspaces already confirm).

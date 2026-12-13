@@ -180,7 +180,7 @@ public partial class SystemIntegrationsViewModel : ViewModelBase
         try
         {
             var home       = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            var sqlitePath = _bootstrap.DbPath ?? Path.Combine(home, ".sovrant", "data", "sovrant.db");
+            var sqlitePath = DisplayPath.Normalize(_bootstrap.DbPath ?? Path.Combine(home, ".sovrant", "data", "sovrant.db"));
 
             if (!File.Exists(sqlitePath))
             {
@@ -302,7 +302,7 @@ public partial class SystemIntegrationsViewModel : ViewModelBase
         try
         {
             var home       = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            var sqlitePath = _bootstrap.DbPath ?? Path.Combine(home, ".sovrant", "data", "sovrant.db");
+            var sqlitePath = DisplayPath.Normalize(_bootstrap.DbPath ?? Path.Combine(home, ".sovrant", "data", "sovrant.db"));
 
             if (!File.Exists(sqlitePath))
             {
