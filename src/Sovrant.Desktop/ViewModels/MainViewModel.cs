@@ -331,6 +331,7 @@ public partial class MainViewModel : ViewModelBase
             "Diagnostics" => _services.GetRequiredService<DiagnosticsViewModel>(),
             "Integrations" => _services.GetRequiredService<IntegrationsViewModel>(),
             "Artifacts" => _services.GetRequiredService<ArtifactsViewModel>(),
+            "History" => CreateHistoryViewModel(),
             "Documents" => GetOrCreateDocumentsViewModel(),
 
             "Tools" => _services.GetRequiredService<ToolsViewModel>(),
@@ -354,6 +355,14 @@ public partial class MainViewModel : ViewModelBase
             "AdminProviders" => ResolveSettings("Settings:Providers"),
             _ => CurrentPage,
         };
+    }
+
+    /// <summary>Phase 154 - the History page; opening a session there switches to Chat and loads it.</summary>
+    private HistoryViewModel CreateHistoryViewModel()
+    {
+        var history = _services.GetRequiredService<HistoryViewModel>();
+        history.OpenSessionRequested += id => { SelectedGroup = "chat"; OnSessionResumeRequested(this, id); };
+        return history;
     }
 
     /// <summary>Phase 149 - a project's own page. A fresh view model per visit so it always shows current data.</summary>
