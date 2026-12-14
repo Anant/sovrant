@@ -4849,11 +4849,21 @@ A card we offer to a new user must work the first time. A prompt only helps if t
 
 ### Acceptance criteria
 - [x] Starter cards hidden on Web and Desktop (one switch)
-- [ ] Inventory and gap check written up, one line per starter
+- [x] Inventory and gap check written up, one line per starter (first pass 2026-12-13, from reading the tool code; nothing run yet; see below)
 - [ ] Each starter has a scripted test of the tool path it needs
 - [ ] Each starter run against a real `:free` model several times, with the pass rate recorded
 - [ ] Starters that pass are switched back on; the rest are fixed or dropped
 - [ ] Docs and CHANGELOG updated
+
+### Gap check, first pass (2026-12-13; read from the tool code, not run)
+| Starter | Tool in chat | What "worked" means | Finding |
+|---|---|---|---|
+| Create a custom agent | `TeamCreate` (adds a member to a team); `Agent` runs a one-off sub-agent | An agent exists in the Agents library | **Gap.** No chat tool saves a library agent; `TeamCreate` makes a team member, not a library agent. |
+| Build a team of agents | `TeamCreate`, `TeamRun`, `TeamDelegate`, `TeamStatus` | A team exists in Orchestration and a run produces the report | Tools exist; not yet checked that the team shows in Orchestration on Web and Desktop. |
+| Design an agent swarm | `Swarm`, `SwarmStatus` | A swarm run completes and appears in Activity | Tool exists; it runs a swarm, it does not save a reusable swarm. Check the wording matches. |
+| Set up a workflow | `Workflow` (create, run, get, events, list) | A workflow exists, can be run, and shows in Workflows | Tool exists; the "daily updates" part needs the scheduler (Phase 129) and a way to send the update; unchecked. |
+| Orchestrate a pipeline | none specific | A multi-agent pipeline exists and runs | **Gap.** Unclear which tool it maps to (team, swarm or workflow); needs a clear meaning or to be dropped. |
+| Connect an MCP server | `McpAuth`, `ListMcpResources`, `ReadMcpResource`, proxy tools | A server is connected, and an agent can use its tools | **Gap.** No chat tool adds an MCP server (admins do it in Platform Integrations), and it also needs the agent gap fixed. |
 
 ### Relationship to other phases
 - **Phase 140** (the welcome), **Phase 141** (Home guide), **Phase 153/154** real-world tests run alongside.
