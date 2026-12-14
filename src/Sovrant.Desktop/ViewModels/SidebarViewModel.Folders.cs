@@ -261,7 +261,11 @@ public partial class SidebarViewModel
         var item = _sessionItems.FirstOrDefault(s => s.SessionId == CurrentSessionId);
         _currentFolderId = item?.FolderId;
         var path = SessionFolderTree.PathOf(_folders, _currentFolderId);
-        CurrentPath = string.IsNullOrEmpty(path) ? "Unfiled" : path;
+        // A chat in a project reads "Project › Folder"; only a chat in no project is "Unfiled".
+        var projectName = item?.ProjectId is { } pid ? _projects.FirstOrDefault(p => p.ProjectId == pid)?.Name : null;
+        CurrentPath = projectName is null
+            ? (string.IsNullOrEmpty(path) ? "Unfiled" : path)
+            : string.IsNullOrEmpty(path) ? projectName : $"{projectName} › {path}";
         CurrentTitle = item is null ? SessionFolderTree.UntitledText : SessionFolderTree.DisplayTitle(item);
         CurrentLabels.Clear();
         foreach (var label in item?.Labels ?? [])

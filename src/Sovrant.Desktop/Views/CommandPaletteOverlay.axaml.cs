@@ -22,7 +22,9 @@ public partial class CommandPaletteOverlay : UserControl
         base.OnPropertyChanged(change);
         if (change.Property == IsVisibleProperty && IsVisible)
         {
-            SearchInput.Focus();
+            // Posted: when the palette is opened by clicking the top-bar button, that button takes focus back
+            // after this runs, so focusing synchronously leaves the box unfocused and typing goes nowhere.
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => SearchInput.Focus(), Avalonia.Threading.DispatcherPriority.Input);
         }
     }
 }

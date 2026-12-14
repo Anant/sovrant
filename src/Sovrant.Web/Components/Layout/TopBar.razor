@@ -52,7 +52,7 @@
         <span class="tb-search-icon"><SovrantIcon Name="@IconNames.Search" Size="15" /></span>
         <input id="global-search" type="text" autocomplete="off" aria-label="Search conversations and projects"
                placeholder="Search conversations and projects…"
-               value="@_query" @oninput="OnQueryAsync" @onkeydown="OnSearchKey" @onfocus="() => _searchOpen = HasQuery" />
+               @oninput="OnQueryAsync" @onkeydown="OnSearchKey" @onfocus="() => _searchOpen = HasQuery" />
         <kbd class="tb-kbd" title="Press / to search">/</kbd>
         @if (_searchOpen && HasQuery)
         {
@@ -99,6 +99,7 @@
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
     [Inject] private WebSessionService Session { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
+    [Inject] private Microsoft.JSInterop.IJSRuntime JS { get; set; } = default!;
 
     private record WorkspaceItem(string Id, string Name, string Type);
 
@@ -232,11 +233,28 @@
             _projectHits = snapshot.VisibleProjects
                 .Where(p => p.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
                 .Take(5).ToList();
-            var hits = await Services.GetRequiredService<ISessionStore>().SearchAsync(term, Me, limit: 8);
-            _sessionHits = hits.Where(s => !SessionLabels.IsSystemSession(s.SessionId)).ToList();
+            // Titles first (substring, so a partial word finds the chat), then chats whose messages contain the term.
+            var byTitle = snapshot.Sessions
+                .Where(s => !SessionLabels.IsSystemSession(s.SessionId)
+                            && SessionFolderTree.DisplayTitle(s).Contains(term, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(s => s.UpdatedAt)
+                .Select(s => new SessionListItem(s.SessionId, SessionFolderTree.DisplayTitle(s), s.UpdatedAt))
+                .ToList();
+            List<SessionListItem> byContent = [];
+            try
+            {
+                var hits = await Services.GetRequiredService<ISessionStore>().SearchAsync(term, Me, limit: 8);
+                byContent = hits.Where(s => !SessionLabels.IsSystemSession(s.SessionId)).ToList();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The message index rejects some characters (quotes, a lone '-'); title matches still stand.
+            }
+            _sessionHits = byTitle.Concat(byContent.Where(c => byTitle.All(t => t.SessionId != c.SessionId))).Take(8).ToList();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            Console.WriteLine($"[TopBar] search failed: {ex}");
             _projectHits = [];
             _sessionHits = [];
         }
@@ -266,6 +284,7 @@
     private void ClearSearch()
     {
         _query = string.Empty;
+        _ = JS.InvokeVoidAsync("sovrantInterop.clearInput", "global-search");
         _projectHits = [];
         _sessionHits = [];
         CloseSearch();

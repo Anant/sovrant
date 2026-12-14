@@ -20,6 +20,8 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Search works on both apps.** Desktop: the top-bar search box did nothing when clicked (only Ctrl K opened it); it now opens the palette, focuses the box, lists New project / New chat and the rest when empty, and keeps a fixed width while you type. Web: letters typed quickly were dropped (the box was re-filled from the server while you typed), and only whole words in message text matched; it now finds chats by any part of the title too.
+- **Desktop: a chat inside a project shows its project in the header** ("test › Chat") instead of "Unfiled".
 - **A new chat started in a folder is filed in that folder (Web and Desktop).** It used to be filed at the project's top level (runs already went to the folder). If the folder has been deleted meanwhile, the chat goes to the project's top level instead of staying unfiled. Checked in running Web and Desktop windows: the chat appears in the folder at once and never under Today / "No project" first.
 
 - **Agents mode: members no longer see a "New agent" row they can't use (Web and Desktop).** Only admins create agents, so the rail's top row says "New agent" for admins and "Agent library" (with the Agents icon) for members, since that is all it opens for them.

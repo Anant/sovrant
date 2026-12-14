@@ -56,6 +56,9 @@ public partial class CommandPaletteViewModel : ViewModelBase
         if (IsOpen)
         {
             SearchText = string.Empty;
+            // Re-read the targets every time it opens: an unchanged empty query would otherwise keep the list
+            // built at startup, before any conversations or projects had loaded.
+            ApplyFilter();
         }
     }
 

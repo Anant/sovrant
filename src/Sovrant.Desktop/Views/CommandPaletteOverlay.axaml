@@ -11,7 +11,8 @@
                 PointerPressed="OnBackdropPressed" />
 
         <!-- Palette card -->
-        <Border MaxWidth="520"
+        <Border Width="520"
+                MaxWidth="520"
                 MaxHeight="400"
                 Margin="0,80,0,0"
                 VerticalAlignment="Top"

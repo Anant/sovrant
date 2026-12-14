@@ -69,6 +69,7 @@
 
             <Button x:Name="GlobalSearch" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                     Padding="12,7" CornerRadius="9"
+                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).CommandPalette.ToggleCommand}"
                     Background="{DynamicResource SurfaceCard}"
                     BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
                     ToolTip.Tip="Search conversations and projects (Ctrl K)"

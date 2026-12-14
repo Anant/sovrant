@@ -16,6 +16,13 @@ window.sovrantInterop = {
         }
     },
 
+    // The top-bar search does not bind its value back from the server (that races with fast typing and eats
+    // letters), so clearing it is done on the element itself.
+    clearInput: function (elementId) {
+        const el = document.getElementById(elementId);
+        if (el) el.value = '';
+    },
+
     scrollToBottom: function (elementId) {
         const el = document.getElementById(elementId);
         if (el) {
