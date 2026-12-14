@@ -65,15 +65,31 @@ public partial class SkillsViewModel : ViewModelBase
     /// <summary>The drawer is wider while editing, to give the source box room.</summary>
     public double DrawerWidth => IsEditing ? 880 : 720;
 
-    public SkillsViewModel(SkillRegistry registry, IPrincipalAccessor principal)
+    private readonly Action<string>? _launchChat;
+
+    public SkillsViewModel(SkillRegistry registry, IPrincipalAccessor principal, Action<string>? launchChat = null)
     {
         _registry = registry;
         _principal = principal;
+        _launchChat = launchChat;
         Paging.Changed += (_, _) => ApplyFilter(resetPage: false);
         LoadSkills();
     }
 
     partial void OnIsEditingChanged(bool value) => OnPropertyChanged(nameof(DrawerWidth));
+
+    /// <summary>The seed for a new chat that uses this skill: its slash trigger and a space, ready to finish typing. Null when there is no trigger.</summary>
+    public static string? ChatSeedFor(string? trigger) =>
+        string.IsNullOrWhiteSpace(trigger) || trigger == "(none)" ? null : trigger.Trim() + " ";
+
+    /// <summary>Everyone (members too) can use a skill in a chat; editing stays with admins.</summary>
+    public bool CanUseInChat => _launchChat is not null && ChatSeedFor(SelectedSkill?.Trigger) is not null;
+
+    [RelayCommand]
+    private void UseInChat()
+    {
+        if (ChatSeedFor(SelectedSkill?.Trigger) is { } seed) _launchChat?.Invoke(seed);
+    }
 
     [RelayCommand]
     private void SelectChip(GalleryChip chip)
@@ -315,6 +331,7 @@ public partial class SkillsViewModel : ViewModelBase
 
     partial void OnSelectedSkillChanged(SkillItemViewModel? value)
     {
+        OnPropertyChanged(nameof(CanUseInChat));
         DetailMarkdown = value is null ? string.Empty : BuildSkillMarkdown(value);
     }
 

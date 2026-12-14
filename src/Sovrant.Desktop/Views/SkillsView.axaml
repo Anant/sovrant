@@ -95,7 +95,8 @@
         <ctrl:GalleryView.DrawerFooter>
             <Panel>
                 <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !IsEditing}">
-                    <Button Classes="gpri" Content="Edit" Command="{Binding EditSkillCommand}" IsVisible="{Binding CanEdit}" />
+                    <Button Classes="gpri" Content="Use in chat" Command="{Binding UseInChatCommand}" IsVisible="{Binding CanUseInChat}" />
+                    <Button Classes="gsec" Content="Edit" Command="{Binding EditSkillCommand}" IsVisible="{Binding CanEdit}" />
                     <Button Classes="gsec" Content="Revert to original" Command="{Binding RevertSkillCommand}"
                             IsVisible="{Binding SelectedSkill.IsUserAuthored}" />
                     <Button Classes="gdanger" Content="Delete" Command="{Binding DeleteSkillCommand}"

@@ -67,7 +67,7 @@
 
         <ctrl:GalleryPager DockPanel.Dock="Bottom" DataContext="{Binding Paging}" Margin="0,12,0,0" />
 
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEmpty}">
+        <ScrollViewer x:Name="RowsScroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEmpty}">
             <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}" VerticalAlignment="Top"
                     Background="{DynamicResource SurfaceCard}" ClipToBounds="True" IsVisible="{Binding !IsEmpty}">
                 <StackPanel>

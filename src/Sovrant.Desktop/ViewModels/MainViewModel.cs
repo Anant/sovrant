@@ -311,7 +311,7 @@ public partial class MainViewModel : ViewModelBase
             "Documents" => GetOrCreateDocumentsViewModel(),
 
             "Tools" => _services.GetRequiredService<ToolsViewModel>(),
-            "Skills" => _services.GetRequiredService<SkillsViewModel>(),
+            "Skills" => GetOrCreateSkillsViewModel(),
             "Guidelines" => _services.GetRequiredService<GuidelinesViewModel>(),
             "Memory" => _services.GetRequiredService<MemoryViewModel>(),
             "Governance" => _services.GetRequiredService<GovernanceViewModel>(),
@@ -464,6 +464,15 @@ public partial class MainViewModel : ViewModelBase
             _services,
             (Action<string, string?>)LaunchAgentChat);
         return _agentsViewModel;
+    }
+
+    private SkillsViewModel? _skillsViewModel;
+
+    private SkillsViewModel GetOrCreateSkillsViewModel()
+    {
+        if (_skillsViewModel is not null) return _skillsViewModel;
+        _skillsViewModel = ActivatorUtilities.CreateInstance<SkillsViewModel>(_services, (Action<string>)LaunchDocumentChat);
+        return _skillsViewModel;
     }
 
     private DocumentsViewModel GetOrCreateDocumentsViewModel()

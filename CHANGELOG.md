@@ -18,6 +18,10 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Desktop History / Activity returns to the top when you change page.** It used to stay scrolled down, so page 2 opened mid-list.
+- **Desktop: members can use a skill in chat.** The skill drawer has *Use in chat* (opens a new chat with the skill's trigger), as on Web; editing stays admin-only.
+- **Low-contrast text on Web (dark and light).** The dark theme's grey text and the brand and status colours used as text were below 4.5:1 in places (Home cards, Activity, rail, badges). Text now uses new `--text-*`/`--brand-text`/`--status-*-text` colours; fills and icons are unchanged. All main pages measure at 4.5:1 or better in both themes.
+
 - **Desktop remembers light or dark.** Dark Mode only switched the theme in memory, so every launch started dark again. The choice is now stored per person and applied at sign-in.
 - **Desktop: agent, skill and tool details are readable in the light theme.** The text in those drawers was drawn in a light grey that is invisible on white; it now follows the theme and redraws when you switch.
 - **Desktop: green, orange and red status text is readable on the light theme** (new `StatusPassText`, `StatusWarnText` and `StatusFailText`; dots, icons and fills keep the bright colours).
