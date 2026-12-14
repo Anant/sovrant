@@ -95,6 +95,9 @@ public partial class AppNavViewModel : ViewModelBase
 
     private string? OpenKey => _openOverride is null ? CurrentGroupKey : (_openOverride.Length == 0 ? null : _openOverride);
 
+    /// <summary>"New chat", or in Agents mode "New agent" for admins (only admins create agents) and "Agent library" for members, since that is all the row opens for them.</summary>
+    private string NewRowLabel(bool agentsMode) => !agentsMode ? "New chat" : _main.IsAdmin ? "New agent" : "Agent library";
+
     private void Rebuild()
     {
         var current = CurrentGroupKey;
@@ -111,7 +114,7 @@ public partial class AppNavViewModel : ViewModelBase
             Rows.Add(AppNavRowViewModel.ForGroup(g.Key, g.Label, g.IconName, g.IsCollapsible, isOpen,
                 isActive: g.Key == current && !isOpen));
             if (g.Key == "dashboard")
-                Rows.Add(AppNavRowViewModel.ForGroup("new", _main.IsAgentsMode ? "New agent" : "New chat", IconNames.Compose, false, false,
+                Rows.Add(AppNavRowViewModel.ForGroup("new", NewRowLabel(_main.IsAgentsMode), _main.IsAgentsMode && !_main.IsAdmin ? IconNames.Agents : IconNames.Compose, false, false,
                     isActive: false, shortcut: "Ctrl N"));
             if (!isOpen)
                 continue;
@@ -138,7 +141,7 @@ public partial class AppNavViewModel : ViewModelBase
         Groups.Add(AppNavRowViewModel.ForGroup("mode", agentsMode ? "Switch to Chat" : "Switch to Agents",
             agentsMode ? IconNames.Chat : IconNames.Agents, false, false, false));
         Groups.Add(AppNavRowViewModel.ForGroup("dashboard", "Home", IconNames.Dashboard, false, false, current == "dashboard"));
-        Groups.Add(AppNavRowViewModel.ForGroup("new", agentsMode ? "New agent" : "New chat", IconNames.Compose, false, false, false));
+        Groups.Add(AppNavRowViewModel.ForGroup("new", NewRowLabel(agentsMode), agentsMode && !_main.IsAdmin ? IconNames.Agents : IconNames.Compose, false, false, false));
         foreach (var g in visible.Where(g => g.Key is "knowledge" or "admin"))
             Groups.Add(FlyoutGroup(g, g.Label, page, current));
         Groups.Add(AppNavRowViewModel.ForGroup("sep", string.Empty, IconNames.Dashboard, false, false, false));

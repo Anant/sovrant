@@ -20,6 +20,8 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Agents mode: members no longer see a "New agent" row they can't use (Web and Desktop).** Only admins create agents, so the rail's top row says "New agent" for admins and "Agent library" (with the Agents icon) for members, since that is all it opens for them.
+
 - **Desktop: "Team" and "Private" are centred on their buttons in the New project dialog.** They were pushed to the left edge.
 
 - **Desktop: a new chat started in a project no longer flashes under "Today" / "No project" first.** It was filed into the project only when the whole reply finished, after the sidebar had already listed it; it is now filed at the first message, before the sidebar refreshes (as Web already did).
