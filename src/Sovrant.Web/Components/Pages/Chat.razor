@@ -45,7 +45,7 @@
                     </div>
                 }
                 <h1 class="hero-title">@(_agentName is not null ? $"Ask {_agentName} anything" : "What are you working on?")</h1>
-                <p class="hero-subtitle">Chat with any model, or put agents, teams and workflows to work. Pick a starting point, or just type below.</p>
+                <p class="hero-subtitle">@StarterPrompts.WelcomeLine</p>
                 @if (_showProjectIntro)
                 {
                     @* Phase 149 — first-project onboarding: what Team and Private mean, and a one-step create. *@
@@ -62,15 +62,18 @@
                         </div>
                     </div>
                 }
-                <div class="hero-suggestions">
-                    @foreach (var s in _suggestions)
-                    {
-                        <button class="suggestion-card" @onclick="() => SendSuggestion(s)">
-                            <span class="suggestion-icon"><SovrantIcon Name="@s.Icon" /></span>
-                            <span>@s.Text</span>
-                        </button>
-                    }
-                </div>
+                @if (StarterPrompts.Enabled)
+                {
+                    <div class="hero-suggestions">
+                        @foreach (var s in _suggestions)
+                        {
+                            <button class="suggestion-card" @onclick="() => SendSuggestion(s)">
+                                <span class="suggestion-icon"><SovrantIcon Name="@s.Icon" /></span>
+                                <span>@s.Text</span>
+                            </button>
+                        }
+                    </div>
+                }
                 @* Phase 140 — a compact "What Sovrant can do" strip; same areas as the Welcome page. *@
                 <div class="hero-caps">
                     <div class="hero-caps-label"><span>What Sovrant can do</span><a href="/dashboard">See everything on Home →</a></div>

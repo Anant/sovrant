@@ -4832,3 +4832,28 @@ Two-factor sign-in, personal access tokens, data export, usage or cost view and 
 - [ ] About shows the real version and data folder
 - [ ] No horizontal scroll at 1280px, readable in light and dark
 - [ ] Tests, docs and CHANGELOG updated
+
+## Phase 159 — Starter prompts: do they actually work?
+
+**Status:** Approved (2026-12-13). The six starter cards on the new-chat welcome (Create a custom agent, Build a team of agents, Design an agent swarm, Set up a workflow, Orchestrate a pipeline, Connect an MCP server) are plain prompts sent to whatever model is selected. None has been run end to end. **Decision:** hide them, on Web and Desktop, until each is proven; do not delete them. Done 2026-12-13: `StarterPrompts.Enabled = false` in `Sovrant.Api.Ui` hides the cards and adjusts the welcome sentence. The "What Sovrant can do" cards are links, not prompts, and stay.
+
+### Why
+A card we offer to a new user must work the first time. A prompt only helps if the model picks the right tool and the result shows up where the user looks (Agents library, Orchestration, Workflows). Models vary, so one lucky run proves nothing.
+
+### What ships
+1. **Inventory** — for each starter, write down what "worked" means (for example: a team exists in Orchestration; a workflow exists and can be run; an agent exists in the library; an MCP server is connected and an agent can use its tools).
+2. **Gap check** — find the starters with no tool to finish the job (a first look found tools for teams, swarms, workflows and skills in chat, but none that saves a custom agent). Add the tool, or change the starter, or drop it. Never offer a prompt that cannot succeed.
+3. **Scripted tests** — run each starter against a scripted stand-in model (repeatable, free): the right tool is called with sensible arguments, and the result appears on Web and Desktop.
+4. **Real-model runs** — run each starter several times against a `:free` model; record the pass rate; reword the prompt for any starter that fails often.
+5. **Pass bar** — a starter is shown again only when it passes. The same bar applies to Home's "Try an agent" and the capability cards that start work rather than open a page.
+
+### Acceptance criteria
+- [x] Starter cards hidden on Web and Desktop (one switch)
+- [ ] Inventory and gap check written up, one line per starter
+- [ ] Each starter has a scripted test of the tool path it needs
+- [ ] Each starter run against a real `:free` model several times, with the pass rate recorded
+- [ ] Starters that pass are switched back on; the rest are fixed or dropped
+- [ ] Docs and CHANGELOG updated
+
+### Relationship to other phases
+- **Phase 140** (the welcome), **Phase 141** (Home guide), **Phase 153/154** real-world tests run alongside.

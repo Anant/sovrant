@@ -13,6 +13,8 @@ Versions correspond to tags on the `main` branch.
 
 ### Changed
 
+- **The six starter cards on the new-chat welcome are hidden (Web and Desktop, Phase 159).** "Create a custom agent", "Build a team", "Design a swarm", "Set up a workflow", "Orchestrate a pipeline" and "Connect an MCP server" are plain prompts that have not been proven end to end, so they are off until each is tested (one switch, `StarterPrompts.Enabled`). The "What Sovrant can do" cards stay.
+
 - **Deleting a folder asks first (Web and Desktop).** The confirmation says where its conversations and subfolders go (up one level) and that no conversation is deleted. Mocks updated (`#delfolder`).
 - **Platform Integrations is a card gallery with a side drawer (Web and Desktop).** Connected servers and the Gallery of integrations are cards (Gallery grouped by tier); a card, or **Add MCP server**, opens the detail in a drawer. The connect, OAuth, retry, environment-variable, trust-rule and remove logic is unchanged and only moved. Adding a server now opens its detail so the connection result and next step are shown. Real OAuth was not exercised (no provider account).
 

@@ -433,14 +433,14 @@
                            FontSize="28" FontWeight="Bold"
                            Foreground="{DynamicResource TextPrimary}"
                            HorizontalAlignment="Center" />
-                <TextBlock Text="Chat with any model, or put agents, teams and workflows to work. Pick a starting point, or just type below."
+                <TextBlock Text="{x:Static ui:StarterPrompts.WelcomeLine}"
                            FontSize="15" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="560"
                            Foreground="{DynamicResource TextSecondary}"
                            HorizontalAlignment="Center"
                            Margin="0,0,0,8" />
 
                 <!-- Suggestion cards — 3 columns (Phase 140) -->
-                <UniformGrid Columns="3" HorizontalAlignment="Stretch">
+                <UniformGrid Columns="3" HorizontalAlignment="Stretch" IsVisible="{x:Static ui:StarterPrompts.Enabled}">
                     <Button Margin="4" Padding="14,10" CornerRadius="10"
                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                             Background="{DynamicResource SurfaceCard}"
