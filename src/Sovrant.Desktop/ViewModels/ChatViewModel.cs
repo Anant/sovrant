@@ -495,7 +495,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
     private bool _projectFilingDone;
 
     /// <summary>
-    /// Files a brand-new conversation in the selected project. New conversations are Private, so this never widens who can
+    /// Files a brand-new conversation in the selected project (and in the selected folder of it, as runs are). New conversations are Private, so this never widens who can
     /// read it; if the project can't be used (hidden, made private, or the storage provider has no projects yet) the chat
     /// simply stays in "No project".
     /// </summary>
@@ -508,7 +508,17 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         try
         {
             if (App.Services?.GetService(typeof(Sovrant.Runtime.Projects.IProjectConversationMover)) is Sovrant.Runtime.Projects.IProjectConversationMover mover)
-                await mover.MoveAsync(App.SovrantUserId, SessionId, projectId, null).ConfigureAwait(false);
+            {
+                try
+                {
+                    await mover.MoveAsync(App.SovrantUserId, SessionId, projectId, _activeContext.ActiveFolderId).ConfigureAwait(false);
+                }
+                catch (Sovrant.Runtime.Session.SessionFolderException) when (_activeContext.ActiveFolderId is not null)
+                {
+                    // the folder was deleted or belongs to another project: file it at the project's top level instead
+                    await mover.MoveAsync(App.SovrantUserId, SessionId, projectId, null).ConfigureAwait(false);
+                }
+            }
         }
         catch (Exception ex) when (ex is Sovrant.Runtime.Projects.ProjectException or Sovrant.Runtime.Session.SessionFolderException or NotSupportedException)
         {

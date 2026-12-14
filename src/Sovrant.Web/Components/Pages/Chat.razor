@@ -807,8 +807,16 @@
             return;
         try
         {
-            await Services.GetRequiredService<Sovrant.Runtime.Projects.IProjectConversationMover>()
-                .MoveAsync(Me, _sessionId, projectId, null);
+            var mover = Services.GetRequiredService<Sovrant.Runtime.Projects.IProjectConversationMover>();
+            try
+            {
+                await mover.MoveAsync(Me, _sessionId, projectId, ActiveContext.FolderId);
+            }
+            catch (Sovrant.Runtime.Session.SessionFolderException) when (ActiveContext.FolderId is not null)
+            {
+                // the folder was deleted or belongs to another project: file it at the project's top level instead
+                await mover.MoveAsync(Me, _sessionId, projectId, null);
+            }
         }
         catch (Exception ex) when (ex is Sovrant.Runtime.Projects.ProjectException or Sovrant.Runtime.Session.SessionFolderException or NotSupportedException)
         {
