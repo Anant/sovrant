@@ -177,7 +177,7 @@
                 <button @onclick="() => RenameFolder(menuRow)"><SovrantIcon Name="@IconNames.Rename" /> Rename</button>
                 <button @onclick="() => MoveFolder(menuRow)"><SovrantIcon Name="@IconNames.Folder" /> Move to…</button>
                 <div class="sf-sep"></div>
-                <button class="danger" @onclick="() => DeleteFolder(menuRow)"><SovrantIcon Name="@IconNames.Delete" /> Delete folder</button>
+                <button class="danger" @onclick="() => AskDeleteFolder(menuRow)"><SovrantIcon Name="@IconNames.Delete" /> Delete folder</button>
                 <div class="sf-hint">Conversations and subfolders inside move up to @ParentLabel(menuRow.FolderId, menuRow.ProjectId). No conversation is ever deleted.</div>
             }
             else
@@ -356,6 +356,14 @@
         _deleteModal.Show(count == 1 ? "conversation" : "conversations",
             count == 1 ? "the selected conversation" : $"the {count} selected conversations",
             BulkDeleteAsync, requireTypeName: false);
+    }
+
+    /// <summary>Deleting a folder asks first and says what happens to what is inside it (it moves up; no conversation is deleted).</summary>
+    private void AskDeleteFolder(SessionTreeRow row)
+    {
+        CloseMenu();
+        _deleteModal.Show("folder", row.Text, () => DeleteFolder(row), requireTypeName: false,
+            note: $"Conversations and subfolders inside move up to {ParentLabel(row.FolderId, row.ProjectId)}. No conversation is deleted.");
     }
 
     private void AskDeleteSession(SessionTreeRow row)

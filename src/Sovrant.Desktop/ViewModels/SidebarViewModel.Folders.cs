@@ -436,7 +436,11 @@ public partial class SidebarViewModel
             OpenMoveDialog(null, id, CurrentTitle, _sessionItems.FirstOrDefault(x => x.SessionId == id)?.ProjectId, _currentFolderId);
     }
 
+    /// <summary>Deleting a folder asks first and says what happens to what is inside it (it moves up; no conversation is deleted).</summary>
     [RelayCommand]
+    private void DeleteFolder(SessionTreeRowViewModel row) =>
+        FolderDialog.OpenConfirm($"Delete the folder “{row.Text}”?", DeleteHintFor(row.FolderId), "Delete folder", () => DeleteFolderAsync(row));
+
     private async Task DeleteFolderAsync(SessionTreeRowViewModel row) =>
         await RunFolderChangeAsync(async () =>
         {

@@ -2245,6 +2245,11 @@ function deleteDialogHTML(){
   </div></div>`;
 }
 function delSessHTML(){
+  if(delSess.folder) return `<div class="sfscrim"><div class="sfdlg" role="alertdialog" aria-label="Delete the folder">
+    <h3>Delete the folder “${delSess.title}”?</h3>
+    <div class="sd">Conversations and subfolders inside move up to “Q3 launch”. No conversation is ever deleted.</div>
+    <div class="ft"><span style="flex:1"></span><button class="btn" onclick="closeOv()" autofocus>Cancel</button><button class="btn danger" onclick="closeOv()">Delete folder</button></div>
+  </div></div>`;
   const many=delSess.n>1;
   const head=many?`Delete ${delSess.n} conversations?`:`Delete “${delSess.title}”?`;
   const body=many?`These ${delSess.n} conversations and their messages will be deleted.`:`This conversation and its messages will be deleted.`;
@@ -2613,6 +2618,7 @@ function buildIconRef(){
   if(h.has('projsettings')) { cur='projects'; projTab='settings'; }
   if(h.has('projmenu2')) { cur='projects'; projOverlay='menu'; }
   if(h.has('delete')) { cur='projects'; projOverlay='delete'; }
+  if(h.has('delfolder')) { cur='chat'; delSess={title:'Pricing drafts',n:1,folder:1}; }
   if(h.has('delsession')) { cur='dashboard'; homeTab='activity'; delSess={title:'Weekly status report #5',n:1}; }
   if(h.has('delbulk')) { cur='chat'; chatState='bulk'; delSess={title:'',n:BULK_PICKED.length||3}; }
   if(h.has('confirm')) { cur='projects'; projTab='settings'; projOverlay='confirm'; }

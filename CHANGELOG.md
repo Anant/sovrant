@@ -13,6 +13,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Changed
 
+- **Deleting a folder asks first (Web and Desktop).** The confirmation says where its conversations and subfolders go (up one level) and that no conversation is deleted. Mocks updated (`#delfolder`).
 - **Platform Integrations is a card gallery with a side drawer (Web and Desktop).** Connected servers and the Gallery of integrations are cards (Gallery grouped by tier); a card, or **Add MCP server**, opens the detail in a drawer. The connect, OAuth, retry, environment-variable, trust-rule and remove logic is unchanged and only moved. Adding a server now opens its detail so the connection result and next step are shown. Real OAuth was not exercised (no provider account).
 
 ### Fixed

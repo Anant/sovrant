@@ -17,6 +17,10 @@
             else
             {
                 <p>Are you sure you want to @_verb.ToLowerInvariant() <strong>@_itemName</strong>? This action cannot be undone.</p>
+                @if (!string.IsNullOrEmpty(_note))
+                {
+                    <p class="delete-modal-hint">@_note</p>
+                }
             }
         </div>
         <div class="delete-modal-footer">
@@ -32,14 +36,16 @@
     private string _itemName = string.Empty;
     private string _verb = "Delete";
     private bool _requireTypeName;
+    private string? _note;
     private string _confirmText = string.Empty;
     private Func<Task>? _onConfirmed;
     private ElementReference _inputRef;
 
     private bool CanConfirm => !_requireTypeName || _confirmText == _itemName;
 
-    public void Show(string itemType, string itemName, Func<Task> onConfirmed, bool requireTypeName = true, string verb = "Delete")
+    public void Show(string itemType, string itemName, Func<Task> onConfirmed, bool requireTypeName = true, string verb = "Delete", string? note = null)
     {
+        _note = note;
         _itemType = itemType;
         _itemName = itemName;
         _onConfirmed = onConfirmed;

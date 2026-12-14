@@ -1,4 +1,5 @@
 using Sovrant.Desktop.ViewModels;
+using Sovrant.Runtime.Session;
 using Xunit;
 
 namespace Sovrant.Ui.Tests;
@@ -49,5 +50,21 @@ public sealed class DeleteConfirmationTests
 
         Assert.False(dialog.IsConfirmOpen);
         Assert.True(dialog.IsShortcutsOpen);
+    }
+
+    [Fact]
+    public void DeletingAFolder_AsksFirst_AndSaysNothingInsideIsDeleted()
+    {
+        var sidebar = new SidebarViewModel(
+            Empty<ISessionStore>.Create(), new Sovrant.Runtime.Config.SovrantConfig(),
+            new ActiveContextViewModel(Empty<Sovrant.Runtime.Workspaces.IWorkspaceService>.Create(), Empty<Sovrant.Runtime.Projects.IProjectService>.Create(), Empty<Sovrant.Runtime.Auth.IPrincipalAccessor>.Create()),
+            Empty<Sovrant.Runtime.Preferences.IUserPreferenceStore>.Create(), Empty<Sovrant.Runtime.Providers.IProviderProfileStore>.Create(), Empty<Sovrant.Runtime.Mcp.ICredentialStore>.Create());
+        var row = new SessionTreeRowViewModel(new SessionTreeRow(SessionTreeRowKind.Folder, "f1", "Pricing drafts", 0, null));
+
+        sidebar.DeleteFolderCommand.Execute(row);
+
+        Assert.True(sidebar.FolderDialog.IsConfirmOpen);
+        Assert.Contains("Pricing drafts", sidebar.FolderDialog.ConfirmHeading, StringComparison.Ordinal);
+        Assert.Contains("No conversation is ever deleted", sidebar.FolderDialog.ConfirmMessage, StringComparison.Ordinal);
     }
 }
