@@ -1096,7 +1096,7 @@ function toggleConvPriv(){ convPriv=!convPriv; render(); }
 function setWsTab(k){ wsTab=k; render(); }
 function toggleMultiWs(){ multiWs=!multiWs; render(); }
 // Phase 135 — navOpen: null = auto (the current page's group is open), '' = none, or a group key. railFlyout demos the collapsed-rail flyout.
-let navOpen=null, railFlyout=false;
+let navOpen=null, railFlyout=false, agentMenu=null; /* agentMenu: null = open while on an agent page; otherwise what the chevron last set */
 
 function buildIndex(){
   const el=document.getElementById('index');
@@ -1111,7 +1111,8 @@ function buildIndex(){
   ).join('');
 }
 
-function go(k){ cur=k; gSel=-1; gCat='All'; gPage=1; gNew=false; navOpen=null; projOverlay=null; const g=S[k].g; if(g==='agents') sbMode='agents'; else if(g==='chat'||g==='projects') sbMode='chat'; buildIndex(); render(); }
+function go(k){ cur=k; gSel=-1; gCat='All'; gPage=1; gNew=false; navOpen=null; agentMenu=null; projOverlay=null; const g=S[k].g; if(g==='agents') sbMode='agents'; else if(g==='chat'||g==='projects') sbMode='chat'; buildIndex(); render(); }
+function toggleAgentMenu(e){ if(e) e.stopPropagation(); const open = agentMenu===null ? S[cur].g==='agents' : agentMenu; agentMenu = !open; render(); }
 function toggleGroup(k){ const open = navOpen===null ? S[cur].g : navOpen; navOpen = open===k ? '' : k; render(); }
 function toggleTall(){ const on=document.body.classList.toggle('tall'); document.getElementById('tallBtn').classList.toggle('on',on); render(); }
 function toggleFlyout(){ railFlyout=!railFlyout; document.getElementById('flyBtn').classList.toggle('on',railFlyout); if(railFlyout&&railOpen) toggleRail(); else render(); }
@@ -1158,7 +1159,7 @@ function setWelcomeRole(v){ welcomeRole=v; render(); }
 function setOrchView(v){ orchView=v; render(); }
 
 /* Phase 149 — expanded rail: one switcher, a Chat | Agents toggle, then Home / Knowledge / Admin and the
-   mode's own list (projects + recents, or the agent library + agent sessions). Projects are no longer a nav group. */
+   mode's own list (projects + recents, or the agent sessions; in Agents mode the New agent row folds the agent pages under it). Projects are no longer a nav group. */
 const NAVX = ['dashboard','knowledge','admin'];
 function railHTML(s){
   if(!s.g) return '';
@@ -1179,13 +1180,18 @@ function railHTML(s){
       if(isOpen) html += g.subs.map(sk =>
         (k==='admin' && ADMIN_GROUPS[sk] ? `<div class="sgl in">${ADMIN_GROUPS[sk]}</div>` : '') +
         `<button class="sub in${sk===cur?' on':''}" onclick="go('${sk}')">${S[sk].t}</button>`).join('');
-      if(k==='dashboard') html += `<button class="nav" title="${mode==='agents'?'New agent':'New chat in '+scopeLabel()}" onclick="${mode==='agents'?"go('agentlib')":"pickIn(scope)"}">${sv(ICONS.compose)}<span>${mode==='agents'?'New agent':'New chat'}</span>${mode==='agents'?'':'<span class="kbd navk">Ctrl N</span>'}</button>`;
+      if(k==='dashboard'){
+        /* Agents mode: the New agent row folds Library, Orchestration and Workflows under it (the chevron toggles; open while you are on one of those pages). */
+        const am = mode==='agents', amOpen = am && (agentMenu===null ? s.g==='agents' : agentMenu);
+        html += `<button class="nav" title="${am?'New agent':'New chat in '+scopeLabel()}" onclick="${am?"go('agentlib')":"pickIn(scope)"}">${sv(ICONS.compose)}<span>${am?'New agent':'New chat'}</span>${am?`<span class="gchev${amOpen?' open':''}" role="button" aria-label="Agent pages" aria-expanded="${amOpen}" onclick="toggleAgentMenu(event)">${sv(I.chev,2.4)}</span>`:'<span class="kbd navk">Ctrl N</span>'}</button>`;
+        if(amOpen) html += GROUPS.agents.subs.map(sk=>`<button class="sub in${sk===cur?' on':''}" onclick="go('${sk}')">${sk==='agentlib'?'Library':S[sk].t}</button>`).join('');
+      }
       return html;
     }).join('');
     body = `${modeSegHTML(mode)}<div class="navg px">${navs}</div><div class="rdiv"></div>
       <div class="sublist" style="padding-top:0">${mode==='agents'?sbAgentsHTML():sbChatHTML()}</div>`;
   } else {
-    /* Phase 149: the collapsed rail mirrors the expanded one - mode switch, Home, New chat, Knowledge, Admin, then Projects and Recent (Agent pages and sessions in Agents mode). */
+    /* Phase 149: the collapsed rail mirrors the expanded one - mode switch, Home, New chat, Knowledge, Admin, then Projects and Recent (Agent sessions in Agents mode; the New agent icon's flyout lists the agent pages). */
     const ce = colEntries(mode), fk = colActiveKey(s);
     const navs = ce.map(e=> e.sep ? '<div class="rdiv"></div>' :
       `<button class="nav${e.k===fk?' on':''}${railFlyout&&e.k===fk&&e.fly?' flyopen':''}" title="${e.label}" ${e.fly?'aria-haspopup="menu"':''} onclick="${e.click||''}" style="justify-content:center;gap:0;padding:0">${sv(e.icon)}</button>`).join('');
@@ -1211,15 +1217,15 @@ function colEntries(mode){
   const list = [
     {k:'mode', label: agents?'Switch to Chat':'Switch to Agents', icon: agents?I.chat:I.agents, click:`setMode('${agents?'chat':'agents'}')`},
     {k:'dashboard', label:'Home', icon:I.dash, click:"go('dashboard')"},
-    {k:'new', label: agents?'New agent':'New chat', icon:ICONS.compose, click: agents?"go('agentlib')":"pickIn(scope)"},
+    {k:'new', label: agents?'New agent':'New chat', icon:ICONS.compose, click: agents?"go('agentlib')":"pickIn(scope)", fly:agents},
     {k:'knowledge', label:'Knowledge', icon:I.know, fly:true},
     {k:'admin', label:'Admin', icon:I.admin, fly:true},
     {sep:true}];
-  if(agents) list.push({k:'agents', label:'Agent pages', icon:I.agents, fly:true}, {k:'sessions', label:'Agent sessions', icon:I.chat, fly:true});
+  if(agents) list.push({k:'sessions', label:'Agent sessions', icon:I.chat, fly:true});
   else list.push({k:'projects', label:'Projects', icon:I.proj, fly:true}, {k:'recent', label:'Recent conversations', icon:I.chat, fly:true});
   return list;
 }
-function colActiveKey(s){ return ({dashboard:'dashboard',knowledge:'knowledge',admin:'admin',projects:'projects',chat:'recent',agents:'agents'})[s.g] || null; }
+function colActiveKey(s){ return ({dashboard:'dashboard',knowledge:'knowledge',admin:'admin',projects:'projects',chat:'recent',agents:'new'})[s.g] || null; }
 function flyoutHTML(s, mode){
   const fk = colActiveKey(s);
   const ce = colEntries(mode);
@@ -1239,6 +1245,8 @@ function flyoutHTML(s, mode){
   } else if(fk==='projects'){
     body = PROJECTS.map(p=>`<button class="sub${p.id===scope?' on':''}" role="menuitem" onclick="openProject('${p.id}')">${p.n}</button>`).join('')
       + `<div class="fsep"></div><button class="sub fall" role="menuitem" onclick="toggleRail()">Show all projects</button>`;
+  } else if(fk==='new'){
+    body = GROUPS.agents.subs.map(sk=>`<button class="sub${sk===cur?' on':''}" role="menuitem" onclick="go('${sk}')">${sk==='agentlib'?'Library':S[sk].t}</button>`).join('');
   } else {
     const g = GROUPS[fk];
     body = g.subs.map(sk => (fk==='admin' && ADMIN_GROUPS[sk] ? `<div class="sgl">${ADMIN_GROUPS[sk]}</div>` : '') +
@@ -2000,9 +2008,9 @@ function sbChatHTML(){
   return h;
 }
 function sbAgentsHTML(){
-  /* Phase 154: the Chat | Agents switch only changes this library nav; the session list below it is the exact same component as in Chat mode. */
-  const lib = [['agentlib','Agents','25'],['orchestration','Orchestration','1'],['workflows','Workflows','3']];
-  return `<div class="sbh"><span>Library</span></div>` + lib.map(([k,t,c])=>`<button class="sub sm${k===cur?' on':''}" onclick="go('${k}')">${t}<span class="cnt">${c}</span></button>`).join('') + sbChatHTML();
+  /* Phase 154: the Chat | Agents switch only changes the New agent row's sub-menu; the session list below it is the exact same component as in Chat mode. */
+  /* The agent pages (Library, Orchestration, Workflows) are the sub-menu of the New agent row in the nav above, not a list here. */
+  return sbChatHTML();
 }
 function sbProjMenuHTML(){
   return `<div class="sfmenu">
