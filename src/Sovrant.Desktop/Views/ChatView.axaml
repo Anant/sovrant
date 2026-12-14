@@ -186,9 +186,9 @@
                                             <DockPanel><TextBlock DockPanel.Dock="Right" Text="Soon" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                                                 <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Knowledge}" Size="15" /><TextBlock Text="Knowledge" FontSize="12.5" VerticalAlignment="Center" /></StackPanel></DockPanel>
                                         </Button>
-                                        <Button Classes="navitem flyitem" Height="32" Click="OnAddMenuItemClick"
-                                                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Sidebar.ToggleMcpDropdownCommand}">
-                                            <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Integrations}" Size="15" /><TextBlock Text="Tools &amp; integrations" FontSize="12.5" VerticalAlignment="Center" /></StackPanel>
+                                        <Button Classes="navitem flyitem" Height="32" IsEnabled="False">
+                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="Soon" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Integrations}" Size="15" /><TextBlock Text="Tools &amp; integrations" FontSize="12.5" VerticalAlignment="Center" /></StackPanel></DockPanel>
                                         </Button>
                                         <StackPanel IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsAdmin}">
                                             <Border Height="1" Margin="2,4" Background="{DynamicResource SurfaceBorder}" />

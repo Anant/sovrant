@@ -8,6 +8,14 @@ window.sovrantInterop = {
         return [r.top, r.bottom, r.left, r.right, window.innerHeight];
     },
 
+    // A list that changes page (Activity) starts again from its top: scroll every scrolling ancestor of the element back up.
+    scrollListToTop: function (elementId) {
+        for (let e = document.getElementById(elementId); e; e = e.parentElement) {
+            const oy = getComputedStyle(e).overflowY;
+            if ((oy === 'auto' || oy === 'scroll') && e.scrollTop > 0) e.scrollTop = 0;
+        }
+    },
+
     scrollToBottom: function (elementId) {
         const el = document.getElementById(elementId);
         if (el) {

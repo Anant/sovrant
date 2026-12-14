@@ -20,6 +20,9 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Web: Home > Activity returns to the top when you change page or page size.** It stayed scrolled down, so page 2 opened mid-list (the same fix as on Desktop).
+- **Desktop: the chat's + menu row "Tools & integrations" did nothing**, so it shows "Soon" like its neighbours; the composer's *Integrations* chip still opens the list. (Web's row works and is unchanged.)
+
 - **Desktop: the new-chat welcome no longer runs under the message box.** At the default window size, and especially with no projects yet (the extra "Keep related work together" card), the "What Sovrant can do" cards were drawn underneath the composer. The welcome now scrolls above it.
 
 - **Desktop History / Activity returns to the top when you change page.** It used to stay scrolled down, so page 2 opened mid-list.

@@ -9,6 +9,7 @@
 @inject WebSessionService Session
 @inject NavigationManager Nav
 @inject IAuditStore AuditStore
+@inject IJSRuntime JS
 @implements IDisposable
 
 @*
@@ -17,7 +18,7 @@
     page always agree. "Show: Mine" lists the signed-in person's own sessions; "Everyone's public" lists other people's
     public sessions in their workspaces (SessionSharedScope), so a private session never shows up for anyone else.
 *@
-<div class="gwrap">
+<div class="gwrap" id="activity-grid">
     <div class="gtools">
         <div class="gsearch">
             <SovrantIcon Name="@IconNames.Search" StrokeWidth="2" />
@@ -274,8 +275,19 @@
 
     private async Task SetKind(string kind) { _kind = kind; _page = 1; await LoadAsync(); }
     private async Task FilterChanged() { _page = 1; await LoadAsync(); }
-    private async Task GoToPage(int page) { _page = page; await LoadAsync(); }
-    private async Task ChangePageSize(int size) { _pageSize = size; _page = 1; await LoadAsync(); }
+    private async Task GoToPage(int page)
+    {
+        _page = page;
+        await LoadAsync();
+        await ScrollToTopAsync();
+    }
+
+    private async Task ScrollToTopAsync()
+    {
+        try { await JS.InvokeVoidAsync("sovrantInterop.scrollListToTop", "activity-grid"); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException) { /* the circuit went away; nothing to scroll */ }
+    }
+    private async Task ChangePageSize(int size) { _pageSize = size; _page = 1; await LoadAsync(); await ScrollToTopAsync(); }
 
     /// <summary>Waits for a pause in typing, then searches from page 1.</summary>
     private async Task OnQueryChanged()

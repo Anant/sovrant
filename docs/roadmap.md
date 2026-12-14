@@ -4865,5 +4865,9 @@ A card we offer to a new user must work the first time. A prompt only helps if t
 | Orchestrate a pipeline | none specific | A multi-agent pipeline exists and runs | **Gap.** Unclear which tool it maps to (team, swarm or workflow); needs a clear meaning or to be dropped. |
 | Connect an MCP server | `McpAuth`, `ListMcpResources`, `ReadMcpResource`, proxy tools | A server is connected, and an agent can use its tools | **Gap.** No chat tool adds an MCP server (admins do it in Platform Integrations), and it also needs the agent gap fixed. |
 
+**Decision (2026-12-13):** the three gaps are recorded here, not fixed now. No new chat tools are being built for them; the starters stay hidden until this phase decides, per starter, whether to add a tool, change the starter to point at the right screen (the Agents creator, Platform Integrations), or drop it.
+
+**Related (2026-12-13):** on Desktop the chat's **+** menu row "Tools & integrations" did nothing (it toggled the old sidebar dropdown), so it now shows "Soon" like Attach files, Agent, Skill and Knowledge; the composer's own *Integrations* chip still opens the list. Web's row opens the integrations list and is unchanged. Making the **+** menu work (attach, pick an agent, a skill, Knowledge or tools for this chat) is the chat composer picker, "Planned, unscheduled".
+
 ### Relationship to other phases
 - **Phase 140** (the welcome), **Phase 141** (Home guide), **Phase 153/154** real-world tests run alongside.
