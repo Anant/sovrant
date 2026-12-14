@@ -1,5 +1,5 @@
 @*
-    Phase 135 / 149 — the expanded rail's top: a Chat | Agents toggle, then Home, a "New chat" (or "New agent") row, and the
+    Phase 135 / 149 — the expanded rail's top: a Chat | Agents toggle, then Home, a "New chat" (or "Agent library") row, and the
     Knowledge and Admin sections with their pages inline (one open at a time — by default the current page's group).
     Projects and conversations (or the agent library and sessions) are the list below, not nav groups. Same model as
     RailNav's collapsed flyouts: both read AppNavModel.
@@ -59,13 +59,13 @@
             </button>
             @if (group.Key == "dashboard")
             {
-                @* New chat (in the current project) or New agent — a menu row, not a button. *@
+                @* New chat (in the current project) or Agent library — a menu row, not a button. *@
                 <button class="rail-icon app-nav-group app-nav-compose"
                         title="@(Mode == SidebarMode.Agents ? "Library, Orchestration, Workflows" : $"New chat in {ScopeLabel} (Ctrl+N)")"
                         aria-expanded="@(Mode == SidebarMode.Agents ? (AgentMenuOpen ? "true" : "false") : null)"
                         @onclick="NewItem">
-                    <span class="rail-icon-glyph"><SovrantIcon Name="@IconNames.Compose" /></span>
-                    <span class="rail-label">@(Mode == SidebarMode.Agents ? "New agent" : "New chat")</span>
+                    <span class="rail-icon-glyph"><SovrantIcon Name="@(Mode == SidebarMode.Agents ? IconNames.Agents : IconNames.Compose)" /></span>
+                    <span class="rail-label">@(Mode == SidebarMode.Agents ? "Agent library" : "New chat")</span>
                     @if (Mode == SidebarMode.Chat)
                     {
                         <kbd class="app-nav-kbd">Ctrl N</kbd>

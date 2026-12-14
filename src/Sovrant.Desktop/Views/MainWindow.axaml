@@ -280,7 +280,7 @@
 
                                 <Border Grid.Row="1" Height="1" Margin="10,0" Background="{DynamicResource SurfaceBorder}" />
 
-                                <!-- Phase 154: one session list in every mode (Agents mode's pages are the New agent row's sub-menu). -->
+                                <!-- Phase 154: one session list in every mode (Agents mode's pages are the Agent library row's sub-menu). -->
                                 <DockPanel Grid.Row="2" MinHeight="160">
                                     <views:SidebarView DataContext="{Binding Sidebar}" />
                                 </DockPanel>

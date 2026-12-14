@@ -902,7 +902,7 @@ const VOCAB = [
   ['close','X','X','Actions','✕ Close · remove · dismiss · clear'],
   ['more','Ellipsis','Ellipsis','Actions','⋯ row menus (FolderIcons dots)'],
   ['rename','Pencil','Pencil','Actions','Rename (FolderIcons pencil)'],
-  ['compose','SquarePen','SquarePen','Actions','New chat · New agent (nav row under Home)'],
+  ['compose','SquarePen','SquarePen','Actions','New chat · Agent library (nav row under Home)'],
   ['delete','Trash2','Trash','Actions','Delete (FolderIcons trash)'],
   ['send','Send','Send','Actions','Composer send'],
   ['attach','Paperclip','Paperclip','Actions','📎 attachments · artifact count'],
@@ -970,7 +970,7 @@ const S = {
   dashboard:{g:'dashboard',p:'Overview',t:'Home',url:'/dashboard',sub:"Your activity across every workspace you belong to.",
     stats:[['My workflows',0],['My team runs',0],['My agent runs',1],['My sessions',14],['Shared (public)',1],['Claws',0]],
     note:'Phase 142 — Home has two tabs: Overview (opens first; the guide, centred like the chat welcome, sized for a laptop screen) and Activity (the stats and activity table). Toggles: Admin / Member, First visit / Returning / All set / Dismissed, Overview / Activity, and At a glance (a compact stats row on Overview, still undecided). Command Center keeps the plain Overview pattern.'},
-  chat:{g:'chat',p:'Conversation',t:'Chat',url:'/',note:'The one genuinely bespoke shape. Welcome state until the first message, then thread + collapsed work strips (Phase 126) + composer. Phase 149 — the rail is a Chat | Agents toggle, then Home with New chat (New agent in Agents mode) under it; the top bar is a workspace picker (only for people in more than one workspace) followed by a global search; the model and integrations chips sit in the composer, then Home / Knowledge / Admin and the list for the chosen mode. Chat mode lists projects with their conversations (+ starts one in that project), per-person folders inside each project (Phase 133, collapsed unless they hold the open conversation), and date-grouped recents for "No project". Use the toggles above for the workspace picker, project menu, folder menu, bulk select, drag-and-drop, the first-project empty state, and the New project, Move (with the access-widening confirm), command palette and shortcut dialogs.'},
+  chat:{g:'chat',p:'Conversation',t:'Chat',url:'/',note:'The one genuinely bespoke shape. Welcome state until the first message, then thread + collapsed work strips (Phase 126) + composer. Phase 149 — the rail is a Chat | Agents toggle, then Home with New chat (Agent library in Agents mode) under it; the top bar is a workspace picker (only for people in more than one workspace) followed by a global search; the model and integrations chips sit in the composer, then Home / Knowledge / Admin and the list for the chosen mode. Chat mode lists projects with their conversations (+ starts one in that project), per-person folders inside each project (Phase 133, collapsed unless they hold the open conversation), and date-grouped recents for "No project". Use the toggles above for the workspace picker, project menu, folder menu, bulk select, drag-and-drop, the first-project empty state, and the New project, Move (with the access-widening confirm), command palette and shortcut dialogs.'},
   artifacts:{g:'knowledge',p:'Browse',t:'Artifacts',url:'/artifacts',sub:'1 artifact',
     items:[{n:'finance-chatbot-customization-plan.md',mono:1,b:['5.0 KB','text/markdown','2026-06-03'],tag:null}],
     acts:[['Download .zip',0],['Open folder',0]],
@@ -1156,7 +1156,7 @@ function setWelcomeRole(v){ welcomeRole=v; render(); }
 function setOrchView(v){ orchView=v; render(); }
 
 /* Phase 149 — expanded rail: one switcher, a Chat | Agents toggle, then Home / Knowledge / Admin and the
-   mode's own list (projects + recents, or the agent sessions; in Agents mode the New agent row folds the agent pages under it). Projects are no longer a nav group. */
+   mode's own list (projects + recents, or the agent sessions; in Agents mode the Agent library row folds the agent pages under it). Projects are no longer a nav group. */
 const NAVX = ['dashboard','knowledge','admin'];
 function railHTML(s){
   if(!s.g) return '';
@@ -1178,9 +1178,9 @@ function railHTML(s){
         (k==='admin' && ADMIN_GROUPS[sk] ? `<div class="sgl in">${ADMIN_GROUPS[sk]}</div>` : '') +
         `<button class="sub in${sk===cur?' on':''}" onclick="go('${sk}')">${S[sk].t}</button>`).join('');
       if(k==='dashboard'){
-        /* Agents mode: the whole New agent row folds Library, Orchestration and Workflows under it (a click anywhere on the row toggles; open while you are on one of those pages). */
+        /* Agents mode: the whole Agent library row folds Library, Orchestration and Workflows under it (a click anywhere on the row toggles; open while you are on one of those pages). */
         const am = mode==='agents', amOpen = am && (agentMenu===null ? s.g==='agents' : agentMenu);
-        html += `<button class="nav" title="${am?'New agent':'New chat in '+scopeLabel()}" onclick="${am?"toggleAgentMenu()":"pickIn(scope)"}"${am?` aria-expanded="${amOpen}"`:''}>${sv(ICONS.compose)}<span>${am?'New agent':'New chat'}</span>${am?`<span class="gchev${amOpen?' open':''}">${sv(I.chev,2.4)}</span>`:'<span class="kbd navk">Ctrl N</span>'}</button>`;
+        html += `<button class="nav" title="${am?'Agent library':'New chat in '+scopeLabel()}" onclick="${am?"toggleAgentMenu()":"pickIn(scope)"}"${am?` aria-expanded="${amOpen}"`:''}>${sv(am?I.agents:ICONS.compose)}<span>${am?'Agent library':'New chat'}</span>${am?`<span class="gchev${amOpen?' open':''}">${sv(I.chev,2.4)}</span>`:'<span class="kbd navk">Ctrl N</span>'}</button>`;
         if(amOpen) html += GROUPS.agents.subs.map(sk=>`<button class="sub in${sk===cur?' on':''}" onclick="go('${sk}')">${sk==='agentlib'?'Library':S[sk].t}</button>`).join('');
       }
       return html;
@@ -1188,7 +1188,7 @@ function railHTML(s){
     body = `${modeSegHTML(mode)}<div class="navg px">${navs}</div><div class="rdiv"></div>
       <div class="sublist" style="padding-top:0">${mode==='agents'?sbAgentsHTML():sbChatHTML()}</div>`;
   } else {
-    /* Phase 149: the collapsed rail mirrors the expanded one - mode switch, Home, New chat, Knowledge, Admin, then Projects and Recent (Agent sessions in Agents mode; the New agent icon's flyout lists the agent pages). */
+    /* Phase 149: the collapsed rail mirrors the expanded one - mode switch, Home, New chat, Knowledge, Admin, then Projects and Recent (Agent sessions in Agents mode; the Agent library icon's flyout lists the agent pages). */
     const ce = colEntries(mode), fk = colActiveKey(s);
     const navs = ce.map(e=> e.sep ? '<div class="rdiv"></div>' :
       `<button class="nav${e.k===fk?' on':''}${railFlyout&&e.k===fk&&e.fly?' flyopen':''}" title="${e.label}" ${e.fly?'aria-haspopup="menu"':''} onclick="${e.click||''}" style="justify-content:center;gap:0;padding:0">${sv(e.icon)}</button>`).join('');
@@ -1214,7 +1214,7 @@ function colEntries(mode){
   const list = [
     {k:'mode', label: agents?'Switch to Chat':'Switch to Agents', icon: agents?I.chat:I.agents, click:`setMode('${agents?'chat':'agents'}')`},
     {k:'dashboard', label:'Home', icon:I.dash, click:"go('dashboard')"},
-    {k:'new', label: agents?'New agent':'New chat', icon:ICONS.compose, click: agents?"":"pickIn(scope)", fly:agents},
+    {k:'new', label: agents?'Agent library':'New chat', icon: agents?I.agents:ICONS.compose, click: agents?"":"pickIn(scope)", fly:agents},
     {k:'knowledge', label:'Knowledge', icon:I.know, fly:true},
     {k:'admin', label:'Admin', icon:I.admin, fly:true},
     {sep:true}];
@@ -2005,8 +2005,8 @@ function sbChatHTML(){
   return h;
 }
 function sbAgentsHTML(){
-  /* Phase 154: the Chat | Agents switch only changes the New agent row's sub-menu; the session list below it is the exact same component as in Chat mode. */
-  /* The agent pages (Library, Orchestration, Workflows) are the sub-menu of the New agent row in the nav above, not a list here. */
+  /* Phase 154: the Chat | Agents switch only changes the Agent library row's sub-menu; the session list below it is the exact same component as in Chat mode. */
+  /* The agent pages (Library, Orchestration, Workflows) are the sub-menu of the Agent library row in the nav above, not a list here. */
   return sbChatHTML();
 }
 function sbProjMenuHTML(){
