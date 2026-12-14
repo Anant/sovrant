@@ -135,8 +135,10 @@
                 <StackPanel Spacing="6">
                     <TextBlock Text="Who can open it" FontSize="12" Foreground="{DynamicResource TextMuted}" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Button Classes="pick" Classes.on="{Binding !ProjectIsPrivate}" Content="Team" Command="{Binding SetProjectTeamCommand}" Padding="14,0" Width="90" />
-                        <Button Classes="pick" Classes.on="{Binding ProjectIsPrivate}" Content="Private" Command="{Binding SetProjectPrivateCommand}" Padding="14,0" Width="90" />
+                        <Button Classes="pick" Classes.on="{Binding !ProjectIsPrivate}" Content="Team" Command="{Binding SetProjectTeamCommand}" Padding="14,0" Width="90"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                        <Button Classes="pick" Classes.on="{Binding ProjectIsPrivate}" Content="Private" Command="{Binding SetProjectPrivateCommand}" Padding="14,0" Width="90"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
                     </StackPanel>
                     <TextBlock FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
                                Text="Team: everyone in the workspace can open it. Private: only the people you add, plus workspace admins. You become its Lead." />
