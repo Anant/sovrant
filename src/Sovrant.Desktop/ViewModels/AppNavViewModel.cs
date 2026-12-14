@@ -25,7 +25,7 @@ public partial class AppNavViewModel : ViewModelBase
         new("chat", "Chat", IconNames.Chat, [new("Chat", "Chat")]),
         new("workspace", "Projects", IconNames.Projects, [new("Projects", "Projects")]),
         new("agents", "Agents", IconNames.Agents,
-            [new("Library", "Agents"), new("Orchestration", "Orchestration"), new("Workflows", "Workflows")]),
+            [new("Agents", "Agents"), new("Orchestration", "Orchestration"), new("Workflows", "Workflows")]),
         new("knowledge", "Knowledge", IconNames.Knowledge,
         [
             new("Artifacts", "Artifacts"), new("Code Templates", "Guidelines"), new("Documents", "Documents"),
@@ -49,7 +49,7 @@ public partial class AppNavViewModel : ViewModelBase
     // null = auto (the current page's group is open); "" = none; otherwise a group key.
     private string? _openOverride;
 
-    // Agents mode's "Agent library" row has a sub-menu (Library, Orchestration, Workflows). null = auto (open while on one of those
+    // Agents mode's "Studio" row has a sub-menu (Agents, Orchestration, Workflows). null = auto (open while on one of those
     // pages); otherwise what the chevron last set.
     private bool? _agentMenuOverride;
 
@@ -97,8 +97,8 @@ public partial class AppNavViewModel : ViewModelBase
 
     private string? OpenKey => _openOverride is null ? CurrentGroupKey : (_openOverride.Length == 0 ? null : _openOverride);
 
-    /// <summary>"New chat", or in Agents mode "Agent library" for everyone (the row folds Library, Orchestration and Workflows; only admins see the create button on the Library page).</summary>
-    private static string NewRowLabel(bool agentsMode) => !agentsMode ? "New chat" : "Agent library";
+    /// <summary>"New chat", or in Agents mode "Studio" for everyone (the row folds Agents, Orchestration and Workflows; only admins see the create button on the Library page).</summary>
+    private static string NewRowLabel(bool agentsMode) => !agentsMode ? "New chat" : "Studio";
 
     private void Rebuild()
     {
@@ -108,7 +108,7 @@ public partial class AppNavViewModel : ViewModelBase
         var visible = s_groups.Where(g => !g.AdminOnly || _main.IsAdmin).ToList();
 
         Rows.Clear();
-        // Phase 149: Home, then "New chat" / "Agent library" (by the Chat | Agents toggle), Knowledge, Admin. Chat, Agents and
+        // Phase 149: Home, then "New chat" / "Studio" (by the Chat | Agents toggle), Knowledge, Admin. Chat, Agents and
         // Projects are not nav groups in the expanded rail: the toggle and the sidebar tree replace them.
         foreach (var g in visible.Where(g => g.Key is not ("chat" or "agents" or "workspace")))
         {
@@ -118,7 +118,7 @@ public partial class AppNavViewModel : ViewModelBase
             if (g.Key == "dashboard")
             {
                 var inAgents = _main.IsAgentsMode;
-                // In Agents mode this row also opens a sub-menu: Library, Orchestration, Workflows (the chevron toggles it).
+                // In Agents mode this row also opens a sub-menu: Agents, Orchestration, Workflows (the chevron toggles it).
                 var menuOpen = inAgents && AgentMenuOpen(page);
                 Rows.Add(AppNavRowViewModel.ForGroup("new", NewRowLabel(inAgents), inAgents ? IconNames.Agents : IconNames.Compose, false, menuOpen,
                     isActive: false, shortcut: inAgents ? null : "Ctrl N", hasSubmenu: inAgents));
@@ -136,7 +136,7 @@ public partial class AppNavViewModel : ViewModelBase
             }
         }
 
-        // Agents mode lists agent sessions (the agent pages are the Agent library row's sub-menu).
+        // Agents mode lists agent sessions (the agent pages are the Studio row's sub-menu).
         if (_main.IsAgentsMode)
             _ = AgentSessions.RefreshAsync();
 
@@ -170,7 +170,7 @@ public partial class AppNavViewModel : ViewModelBase
 
     private bool AgentMenuOpen(string? page) => _agentMenuOverride ?? s_groups.First(g => g.Key == "agents").Items.Any(i => i.Page == page);
 
-    /// <summary>The Agent library row's sub-menu toggle: shows or hides Library, Orchestration and Workflows.</summary>
+    /// <summary>The Studio row's sub-menu toggle: shows or hides Agents, Orchestration and Workflows.</summary>
     [RelayCommand]
     private void ToggleAgentMenu()
     {
@@ -197,7 +197,7 @@ public partial class AppNavViewModel : ViewModelBase
         switch (row.Kind)
         {
             case AppNavRowKind.Group when row.GroupKey == "new" && row.HasSubmenu:
-                // Agents mode: the whole Agent library row folds Library, Orchestration and Workflows (create an agent from the Library page).
+                // Agents mode: the whole Studio row folds Agents, Orchestration and Workflows (create an agent from the Agents page).
                 ToggleAgentMenu();
                 break;
             case AppNavRowKind.Group when row.IsCollapsible:
@@ -208,7 +208,7 @@ public partial class AppNavViewModel : ViewModelBase
                 _main.SelectGroupCommand.Execute(_main.IsAgentsMode ? "chat" : "agents");
                 break;
             case AppNavRowKind.Group when row.GroupKey == "new":
-                // New chat starts a fresh conversation in the selected project; Agent library folds its sub-menu.
+                // New chat starts a fresh conversation in the selected project; Studio folds its sub-menu.
                 _main.SelectGroupCommand.Execute(_main.IsAgentsMode ? "agents" : "chat");
                 break;
             case AppNavRowKind.Group:
@@ -264,7 +264,7 @@ public partial class AppNavRowViewModel : ViewModelBase
     public ObservableCollection<AppNavRowViewModel> FlyoutItems { get; } = [];
     public bool HasFlyoutItems => IsCollapsible || FlyoutItems.Count > 0;
 
-    /// <summary>True for the Agents-mode Agent library row: clicking it folds a sub-menu (Library, Orchestration, Workflows).</summary>
+    /// <summary>True for the Agents-mode Studio row: clicking it folds a sub-menu (Agents, Orchestration, Workflows).</summary>
     public bool HasSubmenu { get; private init; }
 
     public static AppNavRowViewModel ForGroup(string key, string label, string iconName, bool collapsible, bool open, bool isActive, string? shortcut = null, bool hasSubmenu = false) =>

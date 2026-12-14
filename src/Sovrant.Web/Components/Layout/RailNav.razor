@@ -111,7 +111,7 @@
             var agents = Mode == SidebarMode.Agents;
             yield return new("mode", agents ? "Switch to Chat" : "Switch to Agents", agents ? IconNames.Chat : IconNames.Agents);
             yield return new("dashboard", "Home", IconNames.Dashboard);
-            yield return new("new", agents ? "Agent library" : "New chat", agents ? IconNames.Agents : IconNames.Compose);
+            yield return new("new", agents ? "Studio" : "New chat", agents ? IconNames.Agents : IconNames.Compose);
             yield return new("knowledge", "Knowledge", IconNames.Knowledge, Fly: true);
             if (Session.IsAdmin)
                 yield return new("admin", "Admin", IconNames.Admin, Fly: true);

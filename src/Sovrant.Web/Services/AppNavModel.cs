@@ -39,7 +39,7 @@ internal static class AppNavModel
             IconNames.Agents,
             "/agents",
             [
-                new("Library", "/agents"),
+                new("Agents", "/agents"),
                 new("Orchestration", "/orchestration"),
                 new("Workflows", "/workflows"),
             ]),
