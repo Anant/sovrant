@@ -61,7 +61,8 @@
             {
                 @* New chat (in the current project) or New agent — a menu row, not a button. *@
                 <button class="rail-icon app-nav-group app-nav-compose"
-                        title="@(Mode == SidebarMode.Agents ? AgentRowLabel : $"New chat in {ScopeLabel} (Ctrl+N)")"
+                        title="@(Mode == SidebarMode.Agents ? "Library, Orchestration, Workflows" : $"New chat in {ScopeLabel} (Ctrl+N)")"
+                        aria-expanded="@(Mode == SidebarMode.Agents ? (AgentMenuOpen ? "true" : "false") : null)"
                         @onclick="NewItem">
                     <span class="rail-icon-glyph"><SovrantIcon Name="@(Mode == SidebarMode.Agents && !Session.IsAdmin ? IconNames.Agents : IconNames.Compose)" /></span>
                     <span class="rail-label">@(Mode == SidebarMode.Agents ? AgentRowLabel : "New chat")</span>
@@ -71,10 +72,8 @@
                     }
                     else
                     {
-                        @* Agents mode: the chevron opens Library, Orchestration and Workflows right under this row. *@
-                        <span class="app-nav-chev @(AgentMenuOpen ? "open" : "")" role="button" tabindex="0" title="Library, Orchestration, Workflows"
-                              aria-label="Agent pages" aria-expanded="@(AgentMenuOpen ? "true" : "false")"
-                              @onclick="ToggleAgentMenu" @onclick:stopPropagation="true">
+                        @* Agents mode: the whole row opens and closes Library, Orchestration and Workflows right under it. *@
+                        <span class="app-nav-chev @(AgentMenuOpen ? "open" : "")" aria-hidden="true">
                             <SovrantIcon Name="@IconNames.Expand" StrokeWidth="2.4" />
                         </span>
                     }
@@ -154,7 +153,7 @@
     {
         if (Mode == SidebarMode.Agents)
         {
-            Nav.NavigateTo("/agents?new=1");
+            ToggleAgentMenu(); // the whole row folds the agent pages; create an agent from the Library page
             return;
         }
         ActiveContext.StartNewSession();

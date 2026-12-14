@@ -253,7 +253,7 @@
                                                                    VerticalAlignment="Center" />
                                                         <TextBlock Grid.Column="1" Text="{Binding Shortcut}" IsVisible="{Binding HasShortcut}" FontSize="11"
                                                                    Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                                        <ctrl:SovrantIcon Grid.Column="2" IconName="{x:Static ui:IconNames.Expand}" IsVisible="{Binding IsCollapsible}"
+                                                        <ctrl:SovrantIcon Grid.Column="2" IconName="{x:Static ui:IconNames.Expand}" IsVisible="{Binding ShowsChevron}"
                                                               Size="13" Foreground="{DynamicResource TextMuted}" StrokeWidth="2.4"
                                                               VerticalAlignment="Center">
                                                             <ctrl:SovrantIcon.RenderTransform>
@@ -261,18 +261,6 @@
                                                             </ctrl:SovrantIcon.RenderTransform>
                                                         </ctrl:SovrantIcon>
                                                     </Grid>
-                                                </Button>
-                                                <!-- Agents mode, New agent row: the chevron opens Library / Orchestration / Workflows under it -->
-                                                <Button Classes="navchev" IsVisible="{Binding HasSubmenu}" Width="34" Height="30" Padding="0" Margin="0,0,4,0"
-                                                        HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent" CornerRadius="6"
-                                                        ToolTip.Tip="Library, Orchestration, Workflows" AutomationProperties.Name="Agent pages"
-                                                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).AppNav.ToggleAgentMenuCommand}">
-                                                    <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Expand}" Size="13" Foreground="{DynamicResource TextMuted}" StrokeWidth="2.4"
-                                                          HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                        <ctrl:SovrantIcon.RenderTransform>
-                                                            <RotateTransform Angle="{Binding ChevronAngle}" />
-                                                        </ctrl:SovrantIcon.RenderTransform>
-                                                    </ctrl:SovrantIcon>
                                                 </Button>
                                                 <!-- Section label (Admin): Overview / Access / Safety / System -->
                                                 <TextBlock IsVisible="{Binding IsSection}" Text="{Binding Label}" FontSize="10" FontWeight="Bold"

@@ -1181,9 +1181,9 @@ function railHTML(s){
         (k==='admin' && ADMIN_GROUPS[sk] ? `<div class="sgl in">${ADMIN_GROUPS[sk]}</div>` : '') +
         `<button class="sub in${sk===cur?' on':''}" onclick="go('${sk}')">${S[sk].t}</button>`).join('');
       if(k==='dashboard'){
-        /* Agents mode: the New agent row folds Library, Orchestration and Workflows under it (the chevron toggles; open while you are on one of those pages). */
+        /* Agents mode: the whole New agent row folds Library, Orchestration and Workflows under it (a click anywhere on the row toggles; open while you are on one of those pages). */
         const am = mode==='agents', amOpen = am && (agentMenu===null ? s.g==='agents' : agentMenu);
-        html += `<button class="nav" title="${am?'New agent':'New chat in '+scopeLabel()}" onclick="${am?"go('agentlib')":"pickIn(scope)"}">${sv(ICONS.compose)}<span>${am?'New agent':'New chat'}</span>${am?`<span class="gchev${amOpen?' open':''}" role="button" aria-label="Agent pages" aria-expanded="${amOpen}" onclick="toggleAgentMenu(event)">${sv(I.chev,2.4)}</span>`:'<span class="kbd navk">Ctrl N</span>'}</button>`;
+        html += `<button class="nav" title="${am?'New agent':'New chat in '+scopeLabel()}" onclick="${am?"toggleAgentMenu()":"pickIn(scope)"}"${am?` aria-expanded="${amOpen}"`:''}>${sv(ICONS.compose)}<span>${am?'New agent':'New chat'}</span>${am?`<span class="gchev${amOpen?' open':''}">${sv(I.chev,2.4)}</span>`:'<span class="kbd navk">Ctrl N</span>'}</button>`;
         if(amOpen) html += GROUPS.agents.subs.map(sk=>`<button class="sub in${sk===cur?' on':''}" onclick="go('${sk}')">${sk==='agentlib'?'Library':S[sk].t}</button>`).join('');
       }
       return html;
@@ -1217,7 +1217,7 @@ function colEntries(mode){
   const list = [
     {k:'mode', label: agents?'Switch to Chat':'Switch to Agents', icon: agents?I.chat:I.agents, click:`setMode('${agents?'chat':'agents'}')`},
     {k:'dashboard', label:'Home', icon:I.dash, click:"go('dashboard')"},
-    {k:'new', label: agents?'New agent':'New chat', icon:ICONS.compose, click: agents?"go('agentlib')":"pickIn(scope)", fly:agents},
+    {k:'new', label: agents?'New agent':'New chat', icon:ICONS.compose, click: agents?"":"pickIn(scope)", fly:agents},
     {k:'knowledge', label:'Knowledge', icon:I.know, fly:true},
     {k:'admin', label:'Admin', icon:I.admin, fly:true},
     {sep:true}];

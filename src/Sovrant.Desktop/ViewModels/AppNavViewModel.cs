@@ -196,6 +196,10 @@ public partial class AppNavViewModel : ViewModelBase
     {
         switch (row.Kind)
         {
+            case AppNavRowKind.Group when row.GroupKey == "new" && row.HasSubmenu:
+                // Agents mode: the whole New agent row folds Library, Orchestration and Workflows (create an agent from the Library page).
+                ToggleAgentMenu();
+                break;
             case AppNavRowKind.Group when row.IsCollapsible:
                 _openOverride = OpenKey == row.GroupKey ? string.Empty : row.GroupKey;
                 Rebuild();
@@ -235,6 +239,8 @@ public partial class AppNavRowViewModel : ViewModelBase
     /// <summary>An <see cref="IconNames"/> value (group rows only).</summary>
     public string? IconName { get; private init; }
     public bool IsCollapsible { get; private init; }
+    /// <summary>Whether the row shows a chevron: collapsible groups, and the Agents-mode New agent row (its sub-menu).</summary>
+    public bool ShowsChevron => IsCollapsible || HasSubmenu;
     public bool IsOpen { get; private init; }
     public bool IsActive { get; private init; }
     /// <summary>Keyboard shortcut shown at the row's right edge, if any.</summary>
@@ -258,7 +264,7 @@ public partial class AppNavRowViewModel : ViewModelBase
     public ObservableCollection<AppNavRowViewModel> FlyoutItems { get; } = [];
     public bool HasFlyoutItems => IsCollapsible || FlyoutItems.Count > 0;
 
-    /// <summary>True for the Agents-mode New agent row: its chevron toggles a sub-menu while the row itself still opens the library.</summary>
+    /// <summary>True for the Agents-mode New agent row: clicking it folds a sub-menu (Library, Orchestration, Workflows).</summary>
     public bool HasSubmenu { get; private init; }
 
     public static AppNavRowViewModel ForGroup(string key, string label, string iconName, bool collapsible, bool open, bool isActive, string? shortcut = null, bool hasSubmenu = false) =>
