@@ -3,8 +3,8 @@
 @inject ActiveContextService ActiveContext
 @implements IDisposable
 
-@* Phase 149 — the list under the nav: the one session list (projects, folders, conversations and runs), with the agent library above it in Agents mode. *@
-<Sidebar OnNavigate="OnNavigate" ShowLibrary="@(Mode == SidebarMode.Agents)" />
+@* Phase 149 — the list under the nav: the one session list (projects, folders, conversations and runs), the same in Chat and Agents mode (the agent pages are the sub-menu of the New agent row above). *@
+<Sidebar OnNavigate="OnNavigate" />
 
 @code {
     [Parameter] public EventCallback<string> OnNavigate { get; set; }

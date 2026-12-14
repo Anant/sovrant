@@ -22,18 +22,6 @@
             </div>
         }
 
-        @if (ShowLibrary)
-        {
-            @* Agents mode: the agent library on top of the same session list Chat mode shows (Phase 154). *@
-            <div class="nav-section-header">LIBRARY</div>
-            @foreach (var item in AppNavModel.Groups.First(g => g.Key == "agents").Items)
-            {
-                <button class="sf-lib @(AppNavModel.IsActive(item.Href, CurrentPath) ? "on" : "")" @onclick="() => Nav.NavigateTo(item.Href)">
-                    <span>@item.Label</span>
-                </button>
-            }
-        }
-
         <!-- Active background sessions -->
         @if (_activeSessions.Count > 0)
         {
@@ -94,9 +82,10 @@
             </div>
 
             var projectRows = ProjectSidebarTree.ProjectRows(_projects, _folders, _sessions, _expanded);
+            _treeRows = projectRows;
             @foreach (var row in projectRows)
             {
-                @RowMarkup(row)
+                @RowMarkup(row, inTree: true)
             }
             <div class="sf-row sf-newrow" style="--d:0" @onclick="NewProject">
                 <span class="sf-tw"></span>
@@ -201,9 +190,6 @@
     private DeleteConfirmModal _deleteModal = default!;
     [Parameter] public EventCallback<string> OnNavigate { get; set; }
 
-    /// <summary>Agents mode shows the library above the session list; the list itself is identical in both modes.</summary>
-    [Parameter] public bool ShowLibrary { get; set; }
-
     private string CurrentPath => "/" + Nav.ToBaseRelativePath(Nav.Uri);
 
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
@@ -243,7 +229,7 @@
 
     // ── rows ────────────────────────────────────────────────────────────────
 
-    private RenderFragment RowMarkup(SessionTreeRow row) => __builder =>
+    private RenderFragment RowMarkup(SessionTreeRow row, bool inTree = false) => __builder =>
     {
         var isProject = row.Kind == SessionTreeRowKind.Project;
         var isFolder = row.Kind == SessionTreeRowKind.Folder;
@@ -257,9 +243,9 @@
              draggable="@(isProject ? "false" : "true")" data-sf-drag
              title="@(row.Kind == SessionTreeRowKind.Session ? row.Text : null)"
              @ondragstart="() => StartDrag(row)"
-             @ondragenter="() => DragEnterRow(row)"
+             @ondragenter="() => DragEnterRow(DropTargetFor(row, inTree) ?? row)"
              @ondragover:preventDefault="true"
-             @ondrop="() => DropOnRow(row)"
+             @ondrop="() => DropOnRow(DropTargetFor(row, inTree) ?? row)"
              @onclick="() => RowClick(row)">
             @if (_selecting && row.Kind == SessionTreeRowKind.Session)
             {
@@ -649,6 +635,20 @@
     }
 
     // ── drag and drop ───────────────────────────────────────────────────────
+
+    /// <summary>The Projects-tree rows of the last render, so a drop on a conversation inside a folder can find that folder.</summary>
+    private IReadOnlyList<SessionTreeRow> _treeRows = [];
+
+    /// <summary>
+    /// A drop on a conversation inside the Projects tree goes into the folder (or project) that holds it, so a conversation can be
+    /// dropped on a folder or between the conversations inside it. Null for other rows (they are their own target).
+    /// </summary>
+    private SessionTreeRow? DropTargetFor(SessionTreeRow row, bool inTree)
+    {
+        if (!inTree || row.Kind != SessionTreeRowKind.Session) return null;
+        var holder = row.FolderId ?? row.ProjectId;
+        return holder is null ? null : _treeRows.FirstOrDefault(r => r.Kind != SessionTreeRowKind.Session && r.Id == holder);
+    }
 
     private void StartDrag(SessionTreeRow row)
     {

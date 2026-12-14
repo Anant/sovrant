@@ -49,6 +49,10 @@ public partial class AppNavViewModel : ViewModelBase
     // null = auto (the current page's group is open); "" = none; otherwise a group key.
     private string? _openOverride;
 
+    // Agents mode's "New agent" row has a sub-menu (Library, Orchestration, Workflows). null = auto (open while on one of those
+    // pages); otherwise what the chevron last set.
+    private bool? _agentMenuOverride;
+
     public AppNavViewModel(MainViewModel main)
     {
         _main = main;
@@ -62,6 +66,7 @@ public partial class AppNavViewModel : ViewModelBase
             if (e.PropertyName == nameof(SidebarViewModel.SelectedNavItem))
             {
                 _openOverride = null; // navigating opens the new page's group
+                _agentMenuOverride = null;
                 Rebuild();
             }
         };
@@ -73,9 +78,6 @@ public partial class AppNavViewModel : ViewModelBase
 
     /// <summary>Phase 149 - Agents mode's "Agent sessions", grouped by status.</summary>
     public AgentSessionsViewModel AgentSessions { get; } = new();
-
-    /// <summary>Phase 149 - Agents mode's list: Library, Orchestration, Workflows.</summary>
-    public ObservableCollection<AppNavRowViewModel> AgentRows { get; } = [];
 
     /// <summary>Rebuilds the rows (the Chat | Agents toggle changed).</summary>
     public void Refresh() => Rebuild();
@@ -114,8 +116,16 @@ public partial class AppNavViewModel : ViewModelBase
             Rows.Add(AppNavRowViewModel.ForGroup(g.Key, g.Label, g.IconName, g.IsCollapsible, isOpen,
                 isActive: g.Key == current && !isOpen));
             if (g.Key == "dashboard")
-                Rows.Add(AppNavRowViewModel.ForGroup("new", NewRowLabel(_main.IsAgentsMode), _main.IsAgentsMode && !_main.IsAdmin ? IconNames.Agents : IconNames.Compose, false, false,
-                    isActive: false, shortcut: "Ctrl N"));
+            {
+                var inAgents = _main.IsAgentsMode;
+                // In Agents mode this row also opens a sub-menu: Library, Orchestration, Workflows (the chevron toggles it).
+                var menuOpen = inAgents && AgentMenuOpen(page);
+                Rows.Add(AppNavRowViewModel.ForGroup("new", NewRowLabel(inAgents), inAgents && !_main.IsAdmin ? IconNames.Agents : IconNames.Compose, false, menuOpen,
+                    isActive: false, shortcut: inAgents ? null : "Ctrl N", hasSubmenu: inAgents));
+                if (menuOpen)
+                    foreach (var item in s_groups.First(x => x.Key == "agents").Items)
+                        Rows.Add(AppNavRowViewModel.ForItem("agents", item.Label, item.Page, isActive: item.Page == page));
+            }
             if (!isOpen)
                 continue;
             foreach (var item in g.Items)
@@ -126,13 +136,9 @@ public partial class AppNavViewModel : ViewModelBase
             }
         }
 
-        // Agents mode lists the agent pages where Chat mode lists conversations.
+        // Agents mode lists agent sessions (the agent pages are the New agent row's sub-menu).
         if (_main.IsAgentsMode)
             _ = AgentSessions.RefreshAsync();
-        AgentRows.Clear();
-        var agents = s_groups.First(g => g.Key == "agents");
-        foreach (var item in agents.Items)
-            AgentRows.Add(AppNavRowViewModel.ForItem("agents", item.Label, item.Page, isActive: item.Page == page));
 
         // Phase 149: the collapsed rail mirrors the expanded one - mode switch, Home, New chat, Knowledge, Admin, then
         // Projects and Recent (Agent pages and Agent sessions in Agents mode).
@@ -141,13 +147,16 @@ public partial class AppNavViewModel : ViewModelBase
         Groups.Add(AppNavRowViewModel.ForGroup("mode", agentsMode ? "Switch to Chat" : "Switch to Agents",
             agentsMode ? IconNames.Chat : IconNames.Agents, false, false, false));
         Groups.Add(AppNavRowViewModel.ForGroup("dashboard", "Home", IconNames.Dashboard, false, false, current == "dashboard"));
-        Groups.Add(AppNavRowViewModel.ForGroup("new", NewRowLabel(agentsMode), agentsMode && !_main.IsAdmin ? IconNames.Agents : IconNames.Compose, false, false, false));
+        var newRow = AppNavRowViewModel.ForGroup("new", NewRowLabel(agentsMode), agentsMode && !_main.IsAdmin ? IconNames.Agents : IconNames.Compose, false, false, false);
+        if (agentsMode)
+            foreach (var item in s_groups.First(x => x.Key == "agents").Items)
+                newRow.FlyoutItems.Add(AppNavRowViewModel.ForItem("agents", item.Label, item.Page, item.Page == page));
+        Groups.Add(newRow);
         foreach (var g in visible.Where(g => g.Key is "knowledge" or "admin"))
             Groups.Add(FlyoutGroup(g, g.Label, page, current));
         Groups.Add(AppNavRowViewModel.ForGroup("sep", string.Empty, IconNames.Dashboard, false, false, false));
         if (agentsMode)
         {
-            Groups.Add(FlyoutGroup(s_groups.First(g => g.Key == "agents"), "Agent pages", page, current));
             var sessions = AppNavRowViewModel.ForGroup("sessions", "Agent sessions", IconNames.Chat, false, false, false);
             sessions.FlyoutItems.Add(AppNavRowViewModel.ForItem("agents", "Workflows", "Workflows", page == "Workflows"));
             Groups.Add(sessions);
@@ -157,6 +166,16 @@ public partial class AppNavViewModel : ViewModelBase
             Groups.Add(AppNavRowViewModel.ForGroup("workspace", "Projects", IconNames.Projects, false, false, current == "workspace"));
             Groups.Add(AppNavRowViewModel.ForGroup("chat", "Recent conversations", IconNames.Chat, false, false, current == "chat"));
         }
+    }
+
+    private bool AgentMenuOpen(string? page) => _agentMenuOverride ?? s_groups.First(g => g.Key == "agents").Items.Any(i => i.Page == page);
+
+    /// <summary>The chevron on the New agent row: shows or hides Library, Orchestration and Workflows.</summary>
+    [RelayCommand]
+    private void ToggleAgentMenu()
+    {
+        _agentMenuOverride = !AgentMenuOpen(_main.Sidebar.SelectedNavItem);
+        Rebuild();
     }
 
     private static AppNavRowViewModel FlyoutGroup(Group g, string label, string? page, string? current)
@@ -232,15 +251,18 @@ public partial class AppNavRowViewModel : ViewModelBase
     public bool IsProjectsGroup => IsGroup && GroupKey == "workspace";
 
     /// <summary>Collapsed rail: whether clicking the icon opens a flyout (multi-page groups and Chat).</summary>
-    public bool HasFlyout => IsCollapsible || IsChatGroup || IsProjectsGroup || IsSessionsGroup;
+    public bool HasFlyout => IsCollapsible || IsChatGroup || IsProjectsGroup || IsSessionsGroup || FlyoutItems.Count > 0;
     public double ChevronAngle => IsOpen ? 90 : 0;
 
     /// <summary>Collapsed rail only: the group's pages (and Admin's section labels).</summary>
     public ObservableCollection<AppNavRowViewModel> FlyoutItems { get; } = [];
     public bool HasFlyoutItems => IsCollapsible || FlyoutItems.Count > 0;
 
-    public static AppNavRowViewModel ForGroup(string key, string label, string iconName, bool collapsible, bool open, bool isActive, string? shortcut = null) =>
-        new() { Kind = AppNavRowKind.Group, GroupKey = key, Label = label, IconName = iconName, IsCollapsible = collapsible, IsOpen = open, IsActive = isActive, Shortcut = shortcut };
+    /// <summary>True for the Agents-mode New agent row: its chevron toggles a sub-menu while the row itself still opens the library.</summary>
+    public bool HasSubmenu { get; private init; }
+
+    public static AppNavRowViewModel ForGroup(string key, string label, string iconName, bool collapsible, bool open, bool isActive, string? shortcut = null, bool hasSubmenu = false) =>
+        new() { Kind = AppNavRowKind.Group, GroupKey = key, Label = label, IconName = iconName, IsCollapsible = collapsible, IsOpen = open, IsActive = isActive, Shortcut = shortcut, HasSubmenu = hasSubmenu };
 
     public static AppNavRowViewModel ForSection(string label) =>
         new() { Kind = AppNavRowKind.Section, Label = label.ToUpperInvariant() };

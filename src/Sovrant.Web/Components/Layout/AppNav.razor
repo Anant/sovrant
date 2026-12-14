@@ -69,7 +69,24 @@
                     {
                         <kbd class="app-nav-kbd">Ctrl N</kbd>
                     }
+                    else
+                    {
+                        @* Agents mode: the chevron opens Library, Orchestration and Workflows right under this row. *@
+                        <span class="app-nav-chev @(AgentMenuOpen ? "open" : "")" role="button" tabindex="0" title="Library, Orchestration, Workflows"
+                              aria-label="Agent pages" aria-expanded="@(AgentMenuOpen ? "true" : "false")"
+                              @onclick="ToggleAgentMenu" @onclick:stopPropagation="true">
+                            <SovrantIcon Name="@IconNames.Expand" StrokeWidth="2.4" />
+                        </span>
+                    }
                 </button>
+                @if (Mode == SidebarMode.Agents && AgentMenuOpen)
+                {
+                    @foreach (var item in AppNavModel.Groups.First(g => g.Key == "agents").Items)
+                    {
+                        <button class="app-nav-item @(AppNavModel.IsActive(item.Href, Path) ? "active" : "")"
+                                @onclick="() => Go(item.Href)">@item.Label</button>
+                    }
+                }
             }
         }
     }
@@ -94,6 +111,11 @@
     private string? CurrentGroupKey => AppNavModel.GroupForPath(Path)?.Key;
     private string? OpenKey => _openOverride is null ? CurrentGroupKey : (_openOverride.Length == 0 ? null : _openOverride);
 
+    // null = auto (open while you are on one of the agent pages); otherwise what the chevron last set.
+    private bool? _agentMenuOverride;
+    private bool AgentMenuOpen => _agentMenuOverride ?? string.Equals(CurrentGroupKey, "agents", StringComparison.Ordinal);
+    private void ToggleAgentMenu() => _agentMenuOverride = !AgentMenuOpen;
+
     protected override void OnInitialized()
     {
         Nav.LocationChanged += OnLocationChanged;
@@ -103,6 +125,7 @@
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
         _openOverride = null; // navigating opens the new page's group
+        _agentMenuOverride = null;
         // Landing on an agent page switches the list to Agents; chat and project pages switch it back to Chat.
         ActiveContext.SetMode(AppNavModel.ModeFor(Path, ActiveContext.Mode));
         InvokeAsync(StateHasChanged);

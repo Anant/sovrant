@@ -67,7 +67,7 @@
                     Classes.dragging="{Binding IsDragging}"
                     Classes.drop="{Binding IsValidDrop}"
                     Classes.nodrop="{Binding IsRefusedDrop}"
-                    DragDrop.AllowDrop="{Binding CanDropInto}"
+                    DragDrop.AllowDrop="{Binding AcceptsDrop}"
                     ToolTip.Tip="{Binding Text}">
                 <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="{Binding Indent}">
                     <!-- Chevron (projects and folders) -->

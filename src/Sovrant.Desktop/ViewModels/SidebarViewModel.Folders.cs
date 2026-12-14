@@ -201,15 +201,25 @@ public partial class SidebarViewModel
         }
     }
 
-    private void RebuildRows()
+    private bool _rebuildAfterDrag;
+
+    /// <param name="duringDrag">Only the hover-to-expand step rebuilds while a drag is in progress.</param>
+    private void RebuildRows(bool duringDrag = false)
     {
+        // A reload (window focus, a run finishing) must not replace the rows under the pointer in the middle of a drag:
+        // the row being hovered would vanish and the cursor would turn into a stop sign. Do it when the drag ends.
+        if (DragRow is not null && !duringDrag)
+        {
+            _rebuildAfterDrag = true;
+            return;
+        }
         // A selected project is expanded in the tree so its folders and conversations are in view.
         if (Scope.Kind == SidebarScopeKind.Project && Scope.ProjectId is { } selected)
             _expanded.Add(selected);
         RecentHeader = ProjectSidebarTree.RecentTitle(Scope);
         RecentEmptyText = _sessionItems.Count == 0 ? "No recent conversations" : "Nothing here yet";
 
-        Fill(FolderRows, IsSearching ? [] : ProjectSidebarTree.ProjectRows(_projects, _folders, _sessionItems, _expanded));
+        Fill(FolderRows, IsSearching ? [] : ProjectSidebarTree.ProjectRows(_projects, _folders, _sessionItems, _expanded), inTree: true);
         Fill(SearchRows, IsSearching ? SessionFolderTree.SearchRows(_folders, _sessionItems, SearchText) : []);
 
         RecentGroups.Clear();
@@ -231,13 +241,14 @@ public partial class SidebarViewModel
         OnPropertyChanged(nameof(NewChatTooltip));
     }
 
-    private void Fill(ObservableCollection<SessionTreeRowViewModel> target, IReadOnlyList<SessionTreeRow> rows)
+    private void Fill(ObservableCollection<SessionTreeRowViewModel> target, IReadOnlyList<SessionTreeRow> rows, bool inTree = false)
     {
         target.Clear();
         foreach (var row in rows)
         {
             var vm = new SessionTreeRowViewModel(row)
             {
+                InTree = inTree,
                 IsCurrent = row.Kind == SessionTreeRowKind.Session && row.Id == CurrentSessionId,
                 IsRunning = row.Kind == SessionTreeRowKind.Session && (_activeSessions?.HasSession(row.Id) ?? false),
                 CanAddSubfolder = row.Kind == SessionTreeRowKind.Folder
@@ -551,6 +562,20 @@ public partial class SidebarViewModel
 
     // ── drag and drop (driven by SidebarView code-behind) ───────────────────
 
+    /// <summary>
+    /// The folder or project a drop on <paramref name="row"/> goes into: the row itself when it is a folder or project, or the
+    /// folder (or project) that holds it when it is a conversation inside the project tree, so a conversation can be dropped
+    /// onto a folder or between the conversations inside it. Null when there is nowhere to drop (the Recent list, a heading).
+    /// </summary>
+    public SessionTreeRowViewModel? ResolveDropTarget(SessionTreeRowViewModel? row)
+    {
+        if (row is null) return null;
+        if (row.CanDropInto) return row;
+        if (!row.InTree || !row.IsSession) return null;
+        var holder = row.FolderId ?? row.Row.ProjectId;
+        return holder is null ? null : FolderRows.FirstOrDefault(r => r.CanDropInto && r.Id == holder);
+    }
+
     /// <summary>The row being dragged, or null.</summary>
     public SessionTreeRowViewModel? DragRow { get; private set; }
 
@@ -603,11 +628,11 @@ public partial class SidebarViewModel
                     if (DragRow is null || !target.IsDropTarget) return;
                     _expanded.Add(target.Id);
                     var dragId = DragRow.Id;
-                    RebuildRows();
+                    RebuildRows(duringDrag: true);
                     // Rebuild replaced the row objects; restore the drag + target marks.
                     DragRow = AllRows().FirstOrDefault(r => r.Id == dragId) ?? DragRow;
                     DragRow.IsDragging = true;
-                    if (AllRows().FirstOrDefault(r => r.Id == target.Id && r.IsFolder) is { } again)
+                    if (AllRows().FirstOrDefault(r => r.Id == target.Id && r.CanDropInto) is { } again)
                     {
                         again.IsDropTarget = true;
                         again.DropRefusal = DropRefusalFor(again.Id);
@@ -691,6 +716,11 @@ public partial class SidebarViewModel
             DragRow.IsDragging = false;
         DragRow = null;
         SetDropTarget(null);
+        if (_rebuildAfterDrag)
+        {
+            _rebuildAfterDrag = false;
+            RebuildRows();
+        }
     }
 
     /// <summary>Invalidates any pending hover-to-expand timer.</summary>
@@ -714,6 +744,12 @@ public partial class SessionTreeRowViewModel : ViewModelBase
 
     /// <summary>Projects and folders are drop targets for a dragged conversation or folder.</summary>
     public bool CanDropInto => IsFolder || IsProject;
+
+    /// <summary>True for a row inside the Projects tree (not the Recent list).</summary>
+    public bool InTree { get; init; }
+
+    /// <summary>Whether the pointer over this row takes part in a drag: folders and projects, and the conversations inside them.</summary>
+    public bool AcceptsDrop => CanDropInto || (InTree && IsSession);
     public bool IsPrivateProject => Row.IsPrivateProject;
     public bool IsSession => Row.Kind == SessionTreeRowKind.Session;
 

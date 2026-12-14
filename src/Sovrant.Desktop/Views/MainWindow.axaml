@@ -262,6 +262,18 @@
                                                         </ctrl:SovrantIcon>
                                                     </Grid>
                                                 </Button>
+                                                <!-- Agents mode, New agent row: the chevron opens Library / Orchestration / Workflows under it -->
+                                                <Button Classes="navchev" IsVisible="{Binding HasSubmenu}" Width="34" Height="30" Padding="0" Margin="0,0,4,0"
+                                                        HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent" CornerRadius="6"
+                                                        ToolTip.Tip="Library, Orchestration, Workflows" AutomationProperties.Name="Agent pages"
+                                                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).AppNav.ToggleAgentMenuCommand}">
+                                                    <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Expand}" Size="13" Foreground="{DynamicResource TextMuted}" StrokeWidth="2.4"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <ctrl:SovrantIcon.RenderTransform>
+                                                            <RotateTransform Angle="{Binding ChevronAngle}" />
+                                                        </ctrl:SovrantIcon.RenderTransform>
+                                                    </ctrl:SovrantIcon>
+                                                </Button>
                                                 <!-- Section label (Admin): Overview / Access / Safety / System -->
                                                 <TextBlock IsVisible="{Binding IsSection}" Text="{Binding Label}" FontSize="10" FontWeight="Bold"
                                                            Foreground="{DynamicResource TextMuted}" Margin="44,6,0,2" />
@@ -280,22 +292,8 @@
 
                                 <Border Grid.Row="1" Height="1" Margin="10,0" Background="{DynamicResource SurfaceBorder}" />
 
-                                <!-- Phase 154: one session list in every mode. Agents mode adds its library pages above it. -->
+                                <!-- Phase 154: one session list in every mode (Agents mode's pages are the New agent row's sub-menu). -->
                                 <DockPanel Grid.Row="2" MinHeight="160">
-                                    <StackPanel DockPanel.Dock="Top" IsVisible="{Binding IsAgentsMode}" Margin="10,10,10,0">
-                                        <TextBlock Text="AGENTS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" Margin="4,0,0,6" />
-                                        <ItemsControl ItemsSource="{Binding AppNav.AgentRows}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:AppNavRowViewModel">
-                                                    <Button Classes="navitem" Classes.active="{Binding IsActive}" Height="34" Margin="0,1"
-                                                            Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).AppNav.ActivateCommand}"
-                                                            CommandParameter="{Binding}">
-                                                        <TextBlock Classes="navitemlabel" Text="{Binding Label}" FontSize="13.5" VerticalAlignment="Center" />
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
                                     <views:SidebarView DataContext="{Binding Sidebar}" />
                                 </DockPanel>
                             </Grid>

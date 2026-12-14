@@ -93,6 +93,33 @@ public sealed class DesktopProjectSidebarTests
     }
 
     [AvaloniaFact]
+    public async Task Dropping_On_A_Conversation_Inside_A_Project_Targets_The_Project_It_Is_In()
+    {
+        var sessions = new[]
+        {
+            Chat("s1", "Pricing review", "p1", Now),
+            Chat("s2", "Loose thought", null, Now),
+        };
+        var sidebar = Build(sessions, [P("p1", "Website relaunch")], out _);
+        await SettleAsync(sidebar);
+        await sidebar.OpenRowCommand.ExecuteAsync(sidebar.FolderRows.Single(r => r.Id == "p1"));
+        for (var i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+
+        var project = sidebar.FolderRows.Single(r => r.Id == "p1");
+        var inside = sidebar.FolderRows.Single(r => r.Id == "s1");
+
+        // A conversation in the project tree stands for the project (or folder) that holds it ...
+        Assert.True(inside.AcceptsDrop);
+        Assert.Same(project, sidebar.ResolveDropTarget(inside));
+        // ... a project is its own target ...
+        Assert.Same(project, sidebar.ResolveDropTarget(project));
+        // ... and a row in the Recent list is not a place to drop.
+        var recent = sidebar.RecentGroups.SelectMany(g => g.Rows).Single(r => r.Id == "s2");
+        Assert.False(recent.AcceptsDrop);
+        Assert.Null(sidebar.ResolveDropTarget(recent));
+    }
+
+    [AvaloniaFact]
     public async Task Clicking_A_Project_Selects_It_And_Recent_Shows_No_Project()
     {
         var sessions = new[]
