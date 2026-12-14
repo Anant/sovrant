@@ -372,9 +372,11 @@
         <!-- Content area: Grid allows hero to truly center while ScrollViewer fills -->
         <Grid>
             <!-- Empty hero state — centered in the full remaining space -->
-            <StackPanel IsVisible="{Binding !HasMessages}"
-                        IsHitTestVisible="{Binding !HasMessages}"
-                        HorizontalAlignment="Center"
+            <ScrollViewer IsVisible="{Binding !HasMessages}"
+                          IsHitTestVisible="{Binding !HasMessages}"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+            <StackPanel HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Spacing="16"
                         Margin="24"
@@ -550,6 +552,7 @@
                     </ItemsControl>
                 </StackPanel>
             </StackPanel>
+            </ScrollViewer>
 
             <!-- Messages area -->
             <ScrollViewer x:Name="MessageScroller"

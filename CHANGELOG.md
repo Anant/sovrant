@@ -18,6 +18,8 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Desktop: the new-chat welcome no longer runs under the message box.** At the default window size, and especially with no projects yet (the extra "Keep related work together" card), the "What Sovrant can do" cards were drawn underneath the composer. The welcome now scrolls above it.
+
 - **Desktop History / Activity returns to the top when you change page.** It used to stay scrolled down, so page 2 opened mid-list.
 - **Desktop: members can use a skill in chat.** The skill drawer has *Use in chat* (opens a new chat with the skill's trigger), as on Web; editing stays admin-only.
 - **Low-contrast text on Web (dark and light).** The dark theme's grey text and the brand and status colours used as text were below 4.5:1 in places (Home cards, Activity, rail, badges). Text now uses new `--text-*`/`--brand-text`/`--status-*-text` colours; fills and icons are unchanged. All main pages measure at 4.5:1 or better in both themes.
