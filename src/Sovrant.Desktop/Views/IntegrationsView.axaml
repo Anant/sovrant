@@ -13,10 +13,13 @@
         <conv:BoolToTabBrushConverter x:Key="TabActiveBrush" />
     </UserControl.Resources>
 
+    <Grid>
     <DockPanel>
         <!-- ── Header ─────────────────────────────────────────────────────── -->
         <StackPanel DockPanel.Dock="Top" Margin="32,24,32,0" Spacing="10">
             <DockPanel>
+                <Button DockPanel.Dock="Right" Content="+ Add MCP server" Classes="gpri"
+                        Command="{Binding OpenAddCommand}" Margin="8,0,0,0" />
                 <Button DockPanel.Dock="Right" Content="Refresh"
                         Command="{Binding RefreshCommand}"
                         Padding="12,6" CornerRadius="6"
@@ -31,42 +34,38 @@
                 </StackPanel>
             </DockPanel>
 
+            <Border Padding="12,8" CornerRadius="6" Background="{DynamicResource SurfaceCard}"
+                    BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1" HorizontalAlignment="Left">
+                <Border.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!IsDrawerOpen" />
+                        <Binding Path="StatusMessage" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                    </MultiBinding>
+                </Border.IsVisible>
+                <TextBlock Text="{Binding StatusMessage}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+            </Border>
+
             <!-- Tab bar -->
-            <StackPanel Orientation="Horizontal" Spacing="4">
-                <Button Padding="14,6" CornerRadius="6" FontSize="12"
-                        Command="{Binding SwitchTabCommand}" CommandParameter="connected"
-                        Background="{Binding ActiveTab, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=connected, FallbackValue=Transparent}"
-                        Foreground="{DynamicResource TextPrimary}">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="Connected" />
-                        <Border Padding="4,1" CornerRadius="8"
-                                Background="{DynamicResource BrandPrimary}">
-                            <TextBlock Text="{Binding TotalCount}" FontSize="10" Foreground="White" />
-                        </Border>
-                    </StackPanel>
-                </Button>
-                <Button Content="Gallery"
-                        Command="{Binding SwitchTabCommand}" CommandParameter="gallery"
-                        Padding="14,6" CornerRadius="6" FontSize="12"
-                        Background="{Binding ActiveTab, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=gallery, FallbackValue=Transparent}"
-                        Foreground="{DynamicResource TextPrimary}" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Classes="gchip" Content="Connected" Command="{Binding SwitchTabCommand}" CommandParameter="connected"
+                        Classes.on="{Binding ActiveTab, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=connected}" />
+                <Button Classes="gchip" Content="Gallery" Command="{Binding SwitchTabCommand}" CommandParameter="gallery"
+                        Classes.on="{Binding ActiveTab, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=gallery}" />
             </StackPanel>
         </StackPanel>
 
-        <!-- ── Master-detail ─────────────────────────────────────────────── -->
-        <Grid Margin="32,12,32,24" ColumnDefinitions="280,12,*">
-
-            <!-- ── GALLERY: left list ──────────────────────────────────────── -->
-            <ScrollViewer Grid.Column="0"
-                          IsVisible="{Binding ActiveTab, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=gallery}">
-                <ItemsControl ItemsSource="{Binding GalleryDisplayEntries}">
+        <!-- ── Cards (Phase 153: a grid of cards, the detail opens in a drawer) ─────────── -->
+        <Grid>
+            <!-- GALLERY -->
+            <ScrollViewer IsVisible="{Binding ActiveTab, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=gallery}">
+                <ItemsControl ItemsSource="{Binding GalleryDisplayEntries}" Margin="32,12,32,24"><ItemsControl.ItemsPanel><ItemsPanelTemplate><ctrl:AutoGridPanel MinItemWidth="290" Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="vm:CatalogEntryViewModel">
                             <Button Command="{Binding $parent[ItemsControl].((vm:IntegrationsViewModel)DataContext).SelectCatalogEntryCommand}"
                                     CommandParameter="{Binding}"
                                     HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Stretch"
-                                    Padding="0" Margin="0,2"
+                                    HorizontalContentAlignment="Stretch" VerticalAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                    Padding="0" Margin="0"
                                     Background="Transparent"
                                     BorderThickness="0"
                                     Cursor="Hand">
@@ -106,27 +105,24 @@
                 </ItemsControl>
             </ScrollViewer>
 
-            <!-- ── CONNECTED: left list ────────────────────────────────────── -->
-            <DockPanel Grid.Column="0"
-                       IsVisible="{Binding ActiveTab, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=connected}">
-                <TextBox DockPanel.Dock="Top"
-                         Text="{Binding SearchText}"
-                         PlaceholderText="Search servers..."
-                         CornerRadius="8" Padding="12,8" Margin="0,0,0,8" />
+            <!-- CONNECTED -->
+            <DockPanel IsVisible="{Binding ActiveTab, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=connected}">
+                <TextBox DockPanel.Dock="Top" Text="{Binding SearchText}" PlaceholderText="Search servers..."
+                         CornerRadius="8" Padding="12,8" Margin="32,12,32,8" MaxWidth="420" HorizontalAlignment="Left" Width="420" />
                 <ScrollViewer>
-                    <StackPanel>
-                        <TextBlock Text="No servers connected yet."
-                                   FontSize="11" Foreground="{DynamicResource TextMuted}"
-                                   IsVisible="{Binding !FilteredServers.Count}"
-                                   Margin="4,8" />
-                        <ItemsControl ItemsSource="{Binding FilteredServers}">
+                    <StackPanel Margin="32,4,32,24">
+                        <StackPanel HorizontalAlignment="Center" Spacing="4" Margin="0,40" IsVisible="{Binding !FilteredServers.Count}">
+                            <TextBlock Text="No MCP servers yet" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="Add one, or pick an integration from the Gallery tab." FontSize="12" HorizontalAlignment="Center" Foreground="{DynamicResource TextMuted}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding FilteredServers}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><ctrl:AutoGridPanel MinItemWidth="290" Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="vm:McpServerItem">
                                     <Button Command="{Binding $parent[ItemsControl].((vm:IntegrationsViewModel)DataContext).SelectServerCommand}"
                                             CommandParameter="{Binding}"
                                             HorizontalAlignment="Stretch"
-                                            HorizontalContentAlignment="Stretch"
-                                            Padding="0" Margin="0,2"
+                                            HorizontalContentAlignment="Stretch" VerticalAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                            Padding="0" Margin="0"
                                             Background="Transparent"
                                             BorderThickness="0"
                                             Cursor="Hand">
@@ -184,620 +180,588 @@
                 </ScrollViewer>
             </DockPanel>
 
-            <!-- ── DETAIL PANE ─────────────────────────────────────────────── -->
-            <Grid Grid.Column="2">
+        </Grid>
+    </DockPanel>
+        <!-- Detail drawer -->
+        <ctrl:SideDrawer IsOpen="{Binding IsDrawerOpen}" Title="{Binding DrawerTitle}" Subtitle="{Binding DrawerSubtitle}"
+                         IconName="{x:Static ui:IconNames.Integrations}" DrawerWidth="720" CloseCommand="{Binding CloseDrawerCommand}">
+            <ctrl:SideDrawer.Body>
+                <Grid>
 
-                <!-- ── GALLERY tab detail ──────────────────────────────────── -->
-                <Panel IsVisible="{Binding ActiveTab, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=gallery}">
+            <!-- ── GALLERY tab detail ──────────────────────────────────── -->
+            <Panel IsVisible="{Binding ActiveTab, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=gallery}">
 
-                    <!-- Empty state -->
-                    <Border CornerRadius="10"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}"
-                            BorderThickness="1" Padding="20,16"
-                            IsVisible="{Binding !SelectedCatalogEntry}">
-                        <TextBlock Text="Select an integration from the gallery to connect it."
-                                   FontSize="14" Foreground="{DynamicResource TextMuted}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   TextWrapping="Wrap" TextAlignment="Center" />
-                    </Border>
+                <!-- Quick-connect form -->
+                <Border Padding="0"
+                        IsVisible="{Binding SelectedCatalogEntry, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <StackPanel Spacing="16" MaxWidth="880">
+                            <!-- Status -->
+                            <Border IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                    Padding="12,8" CornerRadius="6"
+                                    Background="{DynamicResource SurfaceBackground}"
+                                    BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1">
+                                <TextBlock Text="{Binding StatusMessage}" FontSize="12"
+                                           Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                            </Border>
 
-                    <!-- Quick-connect form -->
-                    <Border CornerRadius="10"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}"
-                            BorderThickness="1" Padding="20,16"
-                            IsVisible="{Binding SelectedCatalogEntry, Converter={x:Static ObjectConverters.IsNotNull}}">
-                        <ScrollViewer>
-                            <StackPanel Spacing="16" MaxWidth="880">
-                                <!-- Status -->
-                                <Border IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                        Padding="12,8" CornerRadius="6"
-                                        Background="{DynamicResource SurfaceBackground}"
-                                        BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1">
-                                    <TextBlock Text="{Binding StatusMessage}" FontSize="12"
-                                               Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                            <!-- Header -->
+                            <!-- Variant tab bar (shown only for grouped entries) -->
+                            <StackPanel Orientation="Horizontal" Spacing="4"
+                                        IsVisible="{Binding HasGroupTabs}">
+                                <Button Content="{Binding GroupTab0Label}"
+                                        Command="{Binding SelectGroupTabCommand}" CommandParameter="0"
+                                        Padding="14,6" CornerRadius="6" FontSize="12" FontWeight="SemiBold"
+                                        Background="{DynamicResource BrandPrimary}" Foreground="White"
+                                        IsVisible="{Binding IsGroupTab0Active}" />
+                                <Button Content="{Binding GroupTab0Label}"
+                                        Command="{Binding SelectGroupTabCommand}" CommandParameter="0"
+                                        Padding="14,6" CornerRadius="6" FontSize="12" FontWeight="SemiBold"
+                                        Background="{DynamicResource SurfaceCard}" Foreground="{DynamicResource TextSecondary}"
+                                        IsVisible="{Binding !IsGroupTab0Active}" />
+                                <Button Content="{Binding GroupTab1Label}"
+                                        Command="{Binding SelectGroupTabCommand}" CommandParameter="1"
+                                        Padding="14,6" CornerRadius="6" FontSize="12" FontWeight="SemiBold"
+                                        Background="{DynamicResource BrandPrimary}" Foreground="White"
+                                        IsVisible="{Binding IsGroupTab1Active}" />
+                                <Button Content="{Binding GroupTab1Label}"
+                                        Command="{Binding SelectGroupTabCommand}" CommandParameter="1"
+                                        Padding="14,6" CornerRadius="6" FontSize="12" FontWeight="SemiBold"
+                                        Background="{DynamicResource SurfaceCard}" Foreground="{DynamicResource TextSecondary}"
+                                        IsVisible="{Binding !IsGroupTab1Active}" />
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding SelectedCatalogEntry.Description}"
+                                       FontSize="13" Foreground="{DynamicResource TextSecondary}"
+                                       TextWrapping="Wrap" />
+
+                            <!-- LLM provider callout -->
+                            <Border IsVisible="{Binding SelectedCatalogEntry.IsLlmProvider}"
+                                    Padding="14,12" CornerRadius="8"
+                                    Background="{DynamicResource SurfaceBackground}"
+                                    BorderBrush="{DynamicResource SurfaceBorder}"
+                                    BorderThickness="1">
+                                <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                                           TextWrapping="Wrap"
+                                           Text="LLM Provider — configure API keys and model selection in Settings → Models." />
+                            </Border>
+
+                            <!-- MCP connect form -->
+                            <StackPanel IsVisible="{Binding !SelectedCatalogEntry.IsLlmProvider}" Spacing="12">
+
+                                <Border IsVisible="{Binding SelectedCatalogEntry.IsAlreadyConnected}"
+                                        Padding="10,7" CornerRadius="6"
+                                        Background="{DynamicResource StatusOk}">
+                                    <TextBlock Text="Already connected — reconnect to update credentials."
+                                               FontSize="12" Foreground="White" />
                                 </Border>
 
-                                <!-- Header -->
-                                <StackPanel Spacing="4">
-                                    <ctrl:SovrantIcon IconName="{Binding SelectedCatalogEntry.Icon}" Size="32" StrokeWidth="1.6" HorizontalAlignment="Left" Foreground="{DynamicResource TextSecondary}" />
-                                    <TextBlock Text="{Binding SelectedCatalogEntry.Name}"
-                                               FontSize="20" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource TextPrimary}" />
-                                    <TextBlock Text="{Binding SelectedCatalogEntry.Category}"
-                                               FontSize="11" Foreground="{DynamicResource TextMuted}" />
-                                </StackPanel>
+                                <!-- ── OAuth connect path ────────────────────────── -->
+                                <StackPanel IsVisible="{Binding SelectedCatalogEntry.RequiresOAuth}" Spacing="12">
 
-                                <!-- Variant tab bar (shown only for grouped entries) -->
-                                <StackPanel Orientation="Horizontal" Spacing="4"
-                                            IsVisible="{Binding HasGroupTabs}">
-                                    <Button Content="{Binding GroupTab0Label}"
-                                            Command="{Binding SelectGroupTabCommand}" CommandParameter="0"
-                                            Padding="14,6" CornerRadius="6" FontSize="12" FontWeight="SemiBold"
-                                            Background="{DynamicResource BrandPrimary}" Foreground="White"
-                                            IsVisible="{Binding IsGroupTab0Active}" />
-                                    <Button Content="{Binding GroupTab0Label}"
-                                            Command="{Binding SelectGroupTabCommand}" CommandParameter="0"
-                                            Padding="14,6" CornerRadius="6" FontSize="12" FontWeight="SemiBold"
-                                            Background="{DynamicResource SurfaceCard}" Foreground="{DynamicResource TextSecondary}"
-                                            IsVisible="{Binding !IsGroupTab0Active}" />
-                                    <Button Content="{Binding GroupTab1Label}"
-                                            Command="{Binding SelectGroupTabCommand}" CommandParameter="1"
-                                            Padding="14,6" CornerRadius="6" FontSize="12" FontWeight="SemiBold"
-                                            Background="{DynamicResource BrandPrimary}" Foreground="White"
-                                            IsVisible="{Binding IsGroupTab1Active}" />
-                                    <Button Content="{Binding GroupTab1Label}"
-                                            Command="{Binding SelectGroupTabCommand}" CommandParameter="1"
-                                            Padding="14,6" CornerRadius="6" FontSize="12" FontWeight="SemiBold"
-                                            Background="{DynamicResource SurfaceCard}" Foreground="{DynamicResource TextSecondary}"
-                                            IsVisible="{Binding !IsGroupTab1Active}" />
-                                </StackPanel>
-
-                                <TextBlock Text="{Binding SelectedCatalogEntry.Description}"
-                                           FontSize="13" Foreground="{DynamicResource TextSecondary}"
-                                           TextWrapping="Wrap" />
-
-                                <!-- LLM provider callout -->
-                                <Border IsVisible="{Binding SelectedCatalogEntry.IsLlmProvider}"
-                                        Padding="14,12" CornerRadius="8"
-                                        Background="{DynamicResource SurfaceBackground}"
-                                        BorderBrush="{DynamicResource SurfaceBorder}"
-                                        BorderThickness="1">
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}"
-                                               TextWrapping="Wrap"
-                                               Text="LLM Provider — configure API keys and model selection in Settings → Models." />
-                                </Border>
-
-                                <!-- MCP connect form -->
-                                <StackPanel IsVisible="{Binding !SelectedCatalogEntry.IsLlmProvider}" Spacing="12">
-
-                                    <Border IsVisible="{Binding SelectedCatalogEntry.IsAlreadyConnected}"
-                                            Padding="10,7" CornerRadius="6"
-                                            Background="{DynamicResource StatusOk}">
-                                        <TextBlock Text="Already connected — reconnect to update credentials."
-                                                   FontSize="12" Foreground="White" />
+                                    <!-- Waiting state -->
+                                    <Border IsVisible="{Binding IsOAuthWaiting}"
+                                            Padding="12,10" CornerRadius="8"
+                                            Background="{DynamicResource SurfaceBackground}"
+                                            BorderBrush="{DynamicResource BrandPrimary}"
+                                            BorderThickness="1">
+                                        <DockPanel>
+                                            <ctrl:SovrantIcon DockPanel.Dock="Left" IconName="{x:Static ui:IconNames.Refresh}" Size="13"
+                                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Top" Margin="0,2,6,0" />
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource BrandPrimary}"
+                                                       TextWrapping="Wrap"
+                                                       Text="Browser opened. Waiting for authorization... (times out after 2 min)" />
+                                        </DockPanel>
                                     </Border>
 
-                                    <!-- ── OAuth connect path ────────────────────────── -->
-                                    <StackPanel IsVisible="{Binding SelectedCatalogEntry.RequiresOAuth}" Spacing="12">
-
-                                        <!-- Waiting state -->
-                                        <Border IsVisible="{Binding IsOAuthWaiting}"
-                                                Padding="12,10" CornerRadius="8"
-                                                Background="{DynamicResource SurfaceBackground}"
-                                                BorderBrush="{DynamicResource BrandPrimary}"
-                                                BorderThickness="1">
-                                            <DockPanel>
-                                                <ctrl:SovrantIcon DockPanel.Dock="Left" IconName="{x:Static ui:IconNames.Refresh}" Size="13"
-                                                      Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Top" Margin="0,2,6,0" />
-                                                <TextBlock FontSize="12" Foreground="{DynamicResource BrandPrimary}"
-                                                           TextWrapping="Wrap"
-                                                           Text="Browser opened. Waiting for authorization... (times out after 2 min)" />
-                                            </DockPanel>
-                                        </Border>
-
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Text="OAuth Client ID"
-                                                       FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextSecondary}" />
-                                            <TextBox Text="{Binding GalleryClientId}"
-                                                     PlaceholderText="Your OAuth app client ID"
-                                                     CornerRadius="6" Padding="10,7" />
-                                        </StackPanel>
-
-                                        <!-- Endpoint override (for entries without a fixed template) -->
-                                        <StackPanel Spacing="4"
-                                                    IsVisible="{Binding SelectedCatalogEntry.NeedsEndpoint}">
-                                            <TextBlock Text="{Binding SelectedCatalogEntry.EndpointLabel}"
-                                                       FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextSecondary}" />
-                                            <TextBox Text="{Binding GalleryUrl}"
-                                                     CornerRadius="6" Padding="10,7" />
-                                        </StackPanel>
-
-                                        <StackPanel Orientation="Horizontal" Spacing="10">
-                                            <Button Content="Connect with OAuth"
-                                                    Command="{Binding ConnectWithOAuthCommand}"
-                                                    IsEnabled="{Binding !IsGalleryConnecting}"
-                                                    Padding="18,8" CornerRadius="6"
-                                                    Background="{DynamicResource BrandPrimary}"
-                                                    Foreground="White" />
-                                        </StackPanel>
-
-                                        <TextBlock FontSize="11" Foreground="{DynamicResource TextMuted}"
-                                                   TextWrapping="Wrap"
-                                                   Text="Register an OAuth app with the provider to get a Client ID. Sovrant will open your browser for authorization and handle the rest." />
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="OAuth Client ID"
+                                                   FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBox Text="{Binding GalleryClientId}"
+                                                 PlaceholderText="Your OAuth app client ID"
+                                                 CornerRadius="6" Padding="10,7" />
                                     </StackPanel>
 
-                                    <!-- ── Non-OAuth connect path ────────────────────── -->
-                                    <StackPanel IsVisible="{Binding !SelectedCatalogEntry.RequiresOAuth}" Spacing="12">
+                                    <!-- Endpoint override (for entries without a fixed template) -->
+                                    <StackPanel Spacing="4"
+                                                IsVisible="{Binding SelectedCatalogEntry.NeedsEndpoint}">
+                                        <TextBlock Text="{Binding SelectedCatalogEntry.EndpointLabel}"
+                                                   FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBox Text="{Binding GalleryUrl}"
+                                                 CornerRadius="6" Padding="10,7" />
+                                    </StackPanel>
 
-                                        <!-- API key -->
-                                        <StackPanel Spacing="4"
-                                                    IsVisible="{Binding SelectedCatalogEntry.NeedsApiKey}">
-                                            <TextBlock Text="{Binding SelectedCatalogEntry.ApiKeyLabel}"
-                                                       FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextSecondary}" />
-                                            <TextBox Text="{Binding GalleryApiKey}"
-                                                     PasswordChar="•"
-                                                     PlaceholderText="Paste your key here"
-                                                     CornerRadius="6" Padding="10,7" />
-                                        </StackPanel>
-
-                                        <!-- Endpoint / path -->
-                                        <StackPanel Spacing="4"
-                                                    IsVisible="{Binding SelectedCatalogEntry.NeedsEndpoint}">
-                                            <TextBlock Text="{Binding SelectedCatalogEntry.EndpointLabel}"
-                                                       FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextSecondary}" />
-                                            <TextBox Text="{Binding GalleryUrl}"
-                                                     CornerRadius="6" Padding="10,7" />
-                                        </StackPanel>
-
-                                        <Button Content="Connect"
-                                                Command="{Binding ConnectFromGalleryCommand}"
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Button Content="Connect with OAuth"
+                                                Command="{Binding ConnectWithOAuthCommand}"
                                                 IsEnabled="{Binding !IsGalleryConnecting}"
                                                 Padding="18,8" CornerRadius="6"
                                                 Background="{DynamicResource BrandPrimary}"
                                                 Foreground="White" />
                                     </StackPanel>
-                                </StackPanel>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Border>
-                </Panel>
 
-                <!-- ── CONNECTED tab detail ─────────────────────────────────── -->
-                <Panel IsVisible="{Binding ActiveTab, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=connected}">
-
-                    <!-- No server selected: show Add form -->
-                    <Border CornerRadius="10"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}"
-                            BorderThickness="1" Padding="20,16"
-                            IsVisible="{Binding !SelectedServer}">
-                        <ScrollViewer>
-                            <StackPanel Spacing="14" MaxWidth="880">
-                                <!-- Status -->
-                                <Border IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                        Padding="12,8" CornerRadius="6"
-                                        Background="{DynamicResource SurfaceBackground}"
-                                        BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1">
-                                    <TextBlock Text="{Binding StatusMessage}" FontSize="12"
-                                               Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
-                                </Border>
-
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="Add MCP Server" FontSize="18" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource TextPrimary}" />
-                                    <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}"
-                                               TextWrapping="Wrap"
-                                               Text="Connect any MCP server — paste JSON config, specify a stdio command, or enter an HTTP endpoint." />
-                                </StackPanel>
-
-                                <!-- Mode tabs -->
-                                <StackPanel Orientation="Horizontal" Spacing="4">
-                                    <RadioButton GroupName="addmode" Content="Paste JSON" FontSize="12"
-                                                 IsChecked="{Binding AddMode, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=json}" />
-                                    <RadioButton GroupName="addmode" Content="stdio" FontSize="12"
-                                                 IsChecked="{Binding AddMode, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=stdio}" />
-                                    <RadioButton GroupName="addmode" Content="HTTP" FontSize="12"
-                                                 IsChecked="{Binding AddMode, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=http}" />
-                                </StackPanel>
-
-                                <!-- JSON paste -->
-                                <StackPanel Spacing="8"
-                                            IsVisible="{Binding AddMode, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=json}">
-                                    <TextBox Text="{Binding NewServerJson}"
-                                             AcceptsReturn="True" TextWrapping="Wrap"
-                                             MinHeight="180"
-                                             PlaceholderText='Paste mcpServers JSON here…'
-                                             FontFamily="Consolas,Menlo,monospace"
-                                             FontSize="11" Padding="8,6" CornerRadius="6" />
                                     <TextBlock FontSize="11" Foreground="{DynamicResource TextMuted}"
                                                TextWrapping="Wrap"
-                                               Text='Paste the standard { "mcpServers": { ... } } block. Both stdio and HTTP formats are supported.' />
+                                               Text="Register an OAuth app with the provider to get a Client ID. Sovrant will open your browser for authorization and handle the rest." />
                                 </StackPanel>
 
-                                <!-- stdio -->
-                                <StackPanel Spacing="8"
-                                            IsVisible="{Binding AddMode, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=stdio}">
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text="Server Name" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox Text="{Binding NewServerName}"
-                                                 PlaceholderText="e.g. filesystem"
-                                                 CornerRadius="6" Padding="10,7" />
-                                    </StackPanel>
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text="Command" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox Text="{Binding NewServerCommand}"
-                                                 PlaceholderText="e.g. npx"
-                                                 FontFamily="Consolas,Menlo,monospace"
-                                                 CornerRadius="6" Padding="10,7" />
-                                    </StackPanel>
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text="Arguments (space-separated)" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox Text="{Binding NewServerArgs}"
-                                                 PlaceholderText="-y @modelcontextprotocol/server-filesystem /tmp"
-                                                 FontFamily="Consolas,Menlo,monospace"
-                                                 CornerRadius="6" Padding="10,7" />
-                                    </StackPanel>
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text="Environment Variables (optional — one KEY=VALUE per line)" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox Text="{Binding NewServerEnvVars}"
-                                                 AcceptsReturn="True" MinHeight="72"
-                                                 PlaceholderText="GITHUB_PERSONAL_ACCESS_TOKEN=ghp_..."
-                                                 FontFamily="Consolas,Menlo,monospace"
-                                                 FontSize="11" Padding="8,6" CornerRadius="6" />
-                                    </StackPanel>
-                                </StackPanel>
+                                <!-- ── Non-OAuth connect path ────────────────────── -->
+                                <StackPanel IsVisible="{Binding !SelectedCatalogEntry.RequiresOAuth}" Spacing="12">
 
-                                <!-- HTTP -->
-                                <StackPanel Spacing="8"
-                                            IsVisible="{Binding AddMode, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=http}">
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text="Server Name" FontSize="12" FontWeight="SemiBold"
+                                    <!-- API key -->
+                                    <StackPanel Spacing="4"
+                                                IsVisible="{Binding SelectedCatalogEntry.NeedsApiKey}">
+                                        <TextBlock Text="{Binding SelectedCatalogEntry.ApiKeyLabel}"
+                                                   FontSize="12" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox Text="{Binding NewServerName}"
-                                                 PlaceholderText="e.g. my-mcp-server"
-                                                 CornerRadius="6" Padding="10,7" />
-                                    </StackPanel>
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text="Endpoint URL" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox Text="{Binding NewServerUrl}"
-                                                 PlaceholderText="https://api.example.com/mcp"
-                                                 CornerRadius="6" Padding="10,7" />
-                                    </StackPanel>
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text="Bearer Token (optional)" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox Text="{Binding NewServerBearer}"
+                                        <TextBox Text="{Binding GalleryApiKey}"
                                                  PasswordChar="•"
-                                                 PlaceholderText="Sets Authorization: Bearer …"
+                                                 PlaceholderText="Paste your key here"
                                                  CornerRadius="6" Padding="10,7" />
                                     </StackPanel>
-                                    <StackPanel Spacing="4">
-                                        <TextBlock Text='Extra Headers (JSON, optional)' FontSize="12" FontWeight="SemiBold"
+
+                                    <!-- Endpoint / path -->
+                                    <StackPanel Spacing="4"
+                                                IsVisible="{Binding SelectedCatalogEntry.NeedsEndpoint}">
+                                        <TextBlock Text="{Binding SelectedCatalogEntry.EndpointLabel}"
+                                                   FontSize="12" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBox Text="{Binding NewServerHeadersJson}"
-                                                 AcceptsReturn="True" MinHeight="60"
-                                                 PlaceholderText="{}{&quot;X-My-Header&quot;: &quot;value&quot;}"
-                                                 FontFamily="Consolas,Menlo,monospace"
-                                                 FontSize="11" Padding="8,6" CornerRadius="6" />
+                                        <TextBox Text="{Binding GalleryUrl}"
+                                                 CornerRadius="6" Padding="10,7" />
                                     </StackPanel>
-                                </StackPanel>
 
-                                <!-- Workspace enablement picker -->
-                                <StackPanel Spacing="4"
-                                            IsVisible="{Binding !!AddWorkspaceToggles.Count}">
-                                    <TextBlock Text="Enable for workspaces (optional)" FontSize="12" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource TextSecondary}" />
-                                    <ItemsControl ItemsSource="{Binding AddWorkspaceToggles}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="vm:WorkspaceToggleItem">
-                                                <CheckBox IsChecked="{Binding IsSelected}" Margin="0,2,0,0">
-                                                    <TextBlock Text="{Binding Name}" FontSize="12" />
-                                                </CheckBox>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                    <Button Content="Connect"
+                                            Command="{Binding ConnectFromGalleryCommand}"
+                                            IsEnabled="{Binding !IsGalleryConnecting}"
+                                            Padding="18,8" CornerRadius="6"
+                                            Background="{DynamicResource BrandPrimary}"
+                                            Foreground="White" />
                                 </StackPanel>
-
-                                <Button Content="Add Server"
-                                        Command="{Binding AddServerCommand}"
-                                        Padding="18,8" CornerRadius="6"
-                                        Background="{DynamicResource BrandPrimary}"
-                                        Foreground="White" />
                             </StackPanel>
-                        </ScrollViewer>
-                    </Border>
+                        </StackPanel>
+                </Border>
+            </Panel>
 
-                    <!-- Server selected: detail view -->
-                    <Border CornerRadius="10"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}"
-                            BorderThickness="1" Padding="20,16"
-                            IsVisible="{Binding !!SelectedServer}">
-                        <ScrollViewer>
-                            <StackPanel Spacing="12">
-                                <!-- Status + Remove row -->
+            <!-- ── CONNECTED tab detail ─────────────────────────────────── -->
+            <Panel IsVisible="{Binding ActiveTab, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=connected}">
+
+                <!-- No server selected: show Add form -->
+                <Border Padding="0"
+                        IsVisible="{Binding IsAddOpen}">
+                        <StackPanel Spacing="14" MaxWidth="880">
+                            <!-- Status -->
+                            <Border IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                    Padding="12,8" CornerRadius="6"
+                                    Background="{DynamicResource SurfaceBackground}"
+                                    BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1">
+                                <TextBlock Text="{Binding StatusMessage}" FontSize="12"
+                                           Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" />
+                            </Border>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                                           TextWrapping="Wrap"
+                                           Text="Connect any MCP server — paste JSON config, specify a stdio command, or enter an HTTP endpoint." />
+                            </StackPanel>
+
+                            <!-- Mode tabs -->
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <RadioButton GroupName="addmode" Content="Paste JSON" FontSize="12"
+                                             IsChecked="{Binding AddMode, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=json}" />
+                                <RadioButton GroupName="addmode" Content="stdio" FontSize="12"
+                                             IsChecked="{Binding AddMode, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=stdio}" />
+                                <RadioButton GroupName="addmode" Content="HTTP" FontSize="12"
+                                             IsChecked="{Binding AddMode, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=http}" />
+                            </StackPanel>
+
+                            <!-- JSON paste -->
+                            <StackPanel Spacing="8"
+                                        IsVisible="{Binding AddMode, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=json}">
+                                <TextBox Text="{Binding NewServerJson}"
+                                         AcceptsReturn="True" TextWrapping="Wrap"
+                                         MinHeight="180"
+                                         PlaceholderText='Paste mcpServers JSON here…'
+                                         FontFamily="Consolas,Menlo,monospace"
+                                         FontSize="11" Padding="8,6" CornerRadius="6" />
+                                <TextBlock FontSize="11" Foreground="{DynamicResource TextMuted}"
+                                           TextWrapping="Wrap"
+                                           Text='Paste the standard { "mcpServers": { ... } } block. Both stdio and HTTP formats are supported.' />
+                            </StackPanel>
+
+                            <!-- stdio -->
+                            <StackPanel Spacing="8"
+                                        IsVisible="{Binding AddMode, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=stdio}">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Server Name" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBox Text="{Binding NewServerName}"
+                                             PlaceholderText="e.g. filesystem"
+                                             CornerRadius="6" Padding="10,7" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Command" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBox Text="{Binding NewServerCommand}"
+                                             PlaceholderText="e.g. npx"
+                                             FontFamily="Consolas,Menlo,monospace"
+                                             CornerRadius="6" Padding="10,7" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Arguments (space-separated)" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBox Text="{Binding NewServerArgs}"
+                                             PlaceholderText="-y @modelcontextprotocol/server-filesystem /tmp"
+                                             FontFamily="Consolas,Menlo,monospace"
+                                             CornerRadius="6" Padding="10,7" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Environment Variables (optional — one KEY=VALUE per line)" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBox Text="{Binding NewServerEnvVars}"
+                                             AcceptsReturn="True" MinHeight="72"
+                                             PlaceholderText="GITHUB_PERSONAL_ACCESS_TOKEN=ghp_..."
+                                             FontFamily="Consolas,Menlo,monospace"
+                                             FontSize="11" Padding="8,6" CornerRadius="6" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- HTTP -->
+                            <StackPanel Spacing="8"
+                                        IsVisible="{Binding AddMode, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=http}">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Server Name" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBox Text="{Binding NewServerName}"
+                                             PlaceholderText="e.g. my-mcp-server"
+                                             CornerRadius="6" Padding="10,7" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Endpoint URL" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBox Text="{Binding NewServerUrl}"
+                                             PlaceholderText="https://api.example.com/mcp"
+                                             CornerRadius="6" Padding="10,7" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Bearer Token (optional)" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBox Text="{Binding NewServerBearer}"
+                                             PasswordChar="•"
+                                             PlaceholderText="Sets Authorization: Bearer …"
+                                             CornerRadius="6" Padding="10,7" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text='Extra Headers (JSON, optional)' FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBox Text="{Binding NewServerHeadersJson}"
+                                             AcceptsReturn="True" MinHeight="60"
+                                             PlaceholderText="{}{&quot;X-My-Header&quot;: &quot;value&quot;}"
+                                             FontFamily="Consolas,Menlo,monospace"
+                                             FontSize="11" Padding="8,6" CornerRadius="6" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Workspace enablement picker -->
+                            <StackPanel Spacing="4"
+                                        IsVisible="{Binding !!AddWorkspaceToggles.Count}">
+                                <TextBlock Text="Enable for workspaces (optional)" FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextSecondary}" />
+                                <ItemsControl ItemsSource="{Binding AddWorkspaceToggles}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="vm:WorkspaceToggleItem">
+                                            <CheckBox IsChecked="{Binding IsSelected}" Margin="0,2,0,0">
+                                                <TextBlock Text="{Binding Name}" FontSize="12" />
+                                            </CheckBox>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <Button Content="Add Server"
+                                    Command="{Binding AddServerCommand}"
+                                    Padding="18,8" CornerRadius="6"
+                                    Background="{DynamicResource BrandPrimary}"
+                                    Foreground="White" />
+                        </StackPanel>
+                </Border>
+
+                <!-- Server selected: detail view -->
+                <Border Padding="0"
+                        IsVisible="{Binding !!SelectedServer}">
+                        <StackPanel Spacing="12">
+                            <!-- Status + Remove row -->
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right"
+                                        Content="Remove"
+                                        Command="{Binding RemoveServerCommand}"
+                                        CommandParameter="{Binding SelectedServer}"
+                                        Padding="12,6" CornerRadius="6"
+                                        Background="#44F44336" Foreground="{DynamicResource StatusFailText}"
+                                        FontSize="12" />
+                                <TextBlock Text="{Binding StatusMessage}"
+                                           IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                                           VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
+
+                            <!-- Phase 139 — why it isn't connected, in one sentence, and what happens next -->
+                            <StackPanel Spacing="8" IsVisible="{Binding SelectedServer.IsUnavailable, FallbackValue=False}">
+                                <Border CornerRadius="10" Padding="14,12" BorderThickness="1"
+                                        Classes.warn="{Binding SelectedServer.IsNetworkFailure, FallbackValue=False}"
+                                        Classes.fail="{Binding SelectedServer.IsCredentialFailure, FallbackValue=False}">
+                                    <Border.Styles>
+                                        <Style Selector="Border.warn"><Setter Property="BorderBrush" Value="{DynamicResource StatusWarn}" /><Setter Property="Background" Value="#17FF9800" /></Style>
+                                        <Style Selector="Border.fail"><Setter Property="BorderBrush" Value="{DynamicResource StatusFail}" /><Setter Property="Background" Value="#14F44336" /></Style>
+                                    </Border.Styles>
+                                    <DockPanel>
+                                        <Panel DockPanel.Dock="Left" Margin="0,1,11,0" VerticalAlignment="Top">
+                                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="16" Foreground="{DynamicResource StatusWarnText}"
+                                                              IsVisible="{Binding SelectedServer.IsNetworkFailure, FallbackValue=False}" />
+                                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="16" Foreground="{DynamicResource StatusFailText}"
+                                                              IsVisible="{Binding SelectedServer.IsCredentialFailure, FallbackValue=False}" />
+                                        </Panel>
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="{Binding SelectedServer.FailureReason}" FontSize="13" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding SelectedServer.FailureNextStep}" FontSize="13"
+                                                       Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding SelectedServer.RetryNote}" FontSize="11.5"
+                                                       Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="Update key" Command="{Binding StartEditEnvCommand}"
+                                            IsVisible="{Binding SelectedServer.IsCredentialFailure, FallbackValue=False}"
+                                            Padding="14,7" CornerRadius="6" Background="{DynamicResource BrandPrimary}" Foreground="White" />
+                                    <Button Command="{Binding RetryServerCommand}" CommandParameter="{Binding SelectedServer}"
+                                            IsEnabled="{Binding !SelectedServer.IsRetrying, FallbackValue=True}"
+                                            Padding="14,7" CornerRadius="6"
+                                            Classes.primary="{Binding SelectedServer.IsNetworkFailure, FallbackValue=False}">
+                                        <Button.Styles>
+                                            <Style Selector="Button.primary"><Setter Property="Background" Value="{DynamicResource BrandPrimary}" /><Setter Property="Foreground" Value="White" /></Style>
+                                        </Button.Styles>
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Refresh}" Size="13" VerticalAlignment="Center" />
+                                            <TextBlock Text="Retry now" VerticalAlignment="Center" IsVisible="{Binding SelectedServer.IsNetworkFailure, FallbackValue=False}" />
+                                            <TextBlock Text="Retry" VerticalAlignment="Center" IsVisible="{Binding SelectedServer.IsCredentialFailure, FallbackValue=False}" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Server markdown -->
+                            <ctrl:SafeMarkdownPresenter Markdown="{Binding SelectedServer.Markdown}" />
+
+                            <!-- Environment Variables section -->
+                            <StackPanel Spacing="8"
+                                        IsVisible="{Binding !!SelectedServer}">
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right"
-                                            Content="Remove"
-                                            Command="{Binding RemoveServerCommand}"
-                                            CommandParameter="{Binding SelectedServer}"
-                                            Padding="12,6" CornerRadius="6"
-                                            Background="#44F44336" Foreground="{DynamicResource StatusFailText}"
-                                            FontSize="12" />
-                                    <TextBlock Text="{Binding StatusMessage}"
-                                               IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                               FontSize="12" Foreground="{DynamicResource TextSecondary}"
-                                               VerticalAlignment="Center" TextWrapping="Wrap" />
+                                            Content="Edit"
+                                            Command="{Binding StartEditEnvCommand}"
+                                            IsVisible="{Binding !SelectedServer.EnvEditing}"
+                                            Padding="10,4" CornerRadius="6" FontSize="11"
+                                            Background="{DynamicResource SurfaceBackground}"
+                                            Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBlock Text="Environment Variables"
+                                               FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               VerticalAlignment="Center" />
                                 </DockPanel>
 
-                                <!-- Phase 139 — why it isn't connected, in one sentence, and what happens next -->
-                                <StackPanel Spacing="8" IsVisible="{Binding SelectedServer.IsUnavailable, FallbackValue=False}">
-                                    <Border CornerRadius="10" Padding="14,12" BorderThickness="1"
-                                            Classes.warn="{Binding SelectedServer.IsNetworkFailure, FallbackValue=False}"
-                                            Classes.fail="{Binding SelectedServer.IsCredentialFailure, FallbackValue=False}">
-                                        <Border.Styles>
-                                            <Style Selector="Border.warn"><Setter Property="BorderBrush" Value="{DynamicResource StatusWarn}" /><Setter Property="Background" Value="#17FF9800" /></Style>
-                                            <Style Selector="Border.fail"><Setter Property="BorderBrush" Value="{DynamicResource StatusFail}" /><Setter Property="Background" Value="#14F44336" /></Style>
-                                        </Border.Styles>
-                                        <DockPanel>
-                                            <Panel DockPanel.Dock="Left" Margin="0,1,11,0" VerticalAlignment="Top">
-                                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="16" Foreground="{DynamicResource StatusWarnText}"
-                                                                  IsVisible="{Binding SelectedServer.IsNetworkFailure, FallbackValue=False}" />
-                                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="16" Foreground="{DynamicResource StatusFailText}"
-                                                                  IsVisible="{Binding SelectedServer.IsCredentialFailure, FallbackValue=False}" />
-                                            </Panel>
-                                            <StackPanel Spacing="2">
-                                                <TextBlock Text="{Binding SelectedServer.FailureReason}" FontSize="13" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
-                                                <TextBlock Text="{Binding SelectedServer.FailureNextStep}" FontSize="13"
-                                                           Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
-                                                <TextBlock Text="{Binding SelectedServer.RetryNote}" FontSize="11.5"
-                                                           Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Button Content="Update key" Command="{Binding StartEditEnvCommand}"
-                                                IsVisible="{Binding SelectedServer.IsCredentialFailure, FallbackValue=False}"
-                                                Padding="14,7" CornerRadius="6" Background="{DynamicResource BrandPrimary}" Foreground="White" />
-                                        <Button Command="{Binding RetryServerCommand}" CommandParameter="{Binding SelectedServer}"
-                                                IsEnabled="{Binding !SelectedServer.IsRetrying, FallbackValue=True}"
-                                                Padding="14,7" CornerRadius="6"
-                                                Classes.primary="{Binding SelectedServer.IsNetworkFailure, FallbackValue=False}">
-                                            <Button.Styles>
-                                                <Style Selector="Button.primary"><Setter Property="Background" Value="{DynamicResource BrandPrimary}" /><Setter Property="Foreground" Value="White" /></Style>
-                                            </Button.Styles>
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Refresh}" Size="13" VerticalAlignment="Center" />
-                                                <TextBlock Text="Retry now" VerticalAlignment="Center" IsVisible="{Binding SelectedServer.IsNetworkFailure, FallbackValue=False}" />
-                                                <TextBlock Text="Retry" VerticalAlignment="Center" IsVisible="{Binding SelectedServer.IsCredentialFailure, FallbackValue=False}" />
-                                            </StackPanel>
-                                        </Button>
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <!-- Server markdown -->
-                                <ctrl:SafeMarkdownPresenter Markdown="{Binding SelectedServer.Markdown}" />
-
-                                <!-- Environment Variables section -->
-                                <StackPanel Spacing="8"
-                                            IsVisible="{Binding !!SelectedServer}">
-                                    <DockPanel>
-                                        <Button DockPanel.Dock="Right"
-                                                Content="Edit"
-                                                Command="{Binding StartEditEnvCommand}"
-                                                IsVisible="{Binding !SelectedServer.EnvEditing}"
-                                                Padding="10,4" CornerRadius="6" FontSize="11"
-                                                Background="{DynamicResource SurfaceBackground}"
-                                                Foreground="{DynamicResource TextSecondary}" />
-                                        <TextBlock Text="Environment Variables"
-                                                   FontSize="13" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource TextPrimary}"
-                                                   VerticalAlignment="Center" />
-                                    </DockPanel>
-
-                                    <!-- View mode: show existing vars -->
-                                    <StackPanel IsVisible="{Binding !SelectedServer.EnvEditing}" Spacing="4">
-                                        <TextBlock Text="No environment variables configured."
-                                                   FontSize="11" Foreground="{DynamicResource TextMuted}"
-                                                   IsVisible="{Binding SelectedServer.EnvVars.Count, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=0}" />
-                                        <ItemsControl ItemsSource="{Binding SelectedServer.EnvVars}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="{DynamicResource SurfaceBackground}"
-                                                            BorderBrush="{DynamicResource SurfaceBorder}"
-                                                            BorderThickness="1" CornerRadius="4"
-                                                            Padding="8,5" Margin="0,0,0,3">
-                                                        <TextBlock FontFamily="Consolas,Menlo,monospace"
-                                                                   FontSize="11"
-                                                                   Foreground="{DynamicResource TextPrimary}"
-                                                                   Text="{Binding Key}" />
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-
-                                    <!-- Edit mode -->
-                                    <StackPanel IsVisible="{Binding SelectedServer.EnvEditing}" Spacing="6">
-                                        <ItemsControl ItemsSource="{Binding SelectedServer.EnvEditRows}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="vm:EnvVarRowViewModel">
-                                                    <Grid ColumnDefinitions="Auto,8,*,12,2*" Margin="0,0,0,4">
-                                                        <Button AutomationProperties.Name="Remove variable" ToolTip.Tip="Remove variable" Grid.Column="0"
-                                                                                                                                Command="{Binding $parent[ItemsControl].((vm:IntegrationsViewModel)DataContext).RemoveEnvRowCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                Padding="6,4" CornerRadius="4"
-                                                                Background="#33F44336"
-                                                                Foreground="{DynamicResource StatusFailText}"
-                                                                FontSize="10">
-                                                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Close}" Size="11" />
-                                                        </Button>
-                                                        <TextBox Grid.Column="2"
-                                                                 Text="{Binding Key}"
-                                                                 PlaceholderText="KEY"
-                                                                 FontFamily="Consolas,Menlo,monospace"
-                                                                 FontSize="11" CornerRadius="5" Padding="8,5" />
-                                                        <TextBlock Grid.Column="3" Text="=" VerticalAlignment="Center"
-                                                                   HorizontalAlignment="Center"
-                                                                   Foreground="{DynamicResource TextMuted}" FontSize="12" />
-                                                        <TextBox Grid.Column="4"
-                                                                 Text="{Binding Value}"
-                                                                 PlaceholderText="value"
-                                                                 FontFamily="Consolas,Menlo,monospace"
-                                                                 FontSize="11" CornerRadius="5" Padding="8,5" />
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-
-                                        <Button Content="+ Add Variable"
-                                                Command="{Binding AddEnvRowCommand}"
-                                                Padding="10,5" CornerRadius="6" FontSize="11"
-                                                Background="Transparent"
-                                                Foreground="{DynamicResource BrandPrimary}" />
-
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <Button Content="Save"
-                                                    Command="{Binding SaveEnvCommand}"
-                                                    Padding="16,7" CornerRadius="6" FontSize="12"
-                                                    Background="{DynamicResource BrandPrimary}"
-                                                    Foreground="White" />
-                                            <Button Content="Cancel"
-                                                    Command="{Binding CancelEditEnvCommand}"
-                                                    Padding="12,7" CornerRadius="6" FontSize="12"
-                                                    Background="{DynamicResource SurfaceBackground}"
-                                                    Foreground="{DynamicResource TextSecondary}" />
-                                        </StackPanel>
-
-                                        <TextBlock Text="{Binding SelectedServer.EnvStatus}"
-                                                   IsVisible="{Binding SelectedServer.EnvStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                   FontSize="11" Foreground="{DynamicResource TextMuted}" />
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <!-- Trust Rules section -->
-                                <StackPanel Spacing="8"
-                                            IsVisible="{Binding !!SelectedServer}">
-                                    <TextBlock Text="Trust Rules"
-                                               FontSize="13" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource TextPrimary}" />
-                                    <TextBlock TextWrapping="Wrap" FontSize="11"
-                                               Foreground="{DynamicResource TextMuted}"
-                                               Text="Rules run before tool execution. Built-in defaults require confirmation for delete_*, remove_*, bulk_* and similar patterns." />
-
-                                    <!-- Rules list -->
-                                    <ItemsControl ItemsSource="{Binding SelectedServer.TrustRules}">
+                                <!-- View mode: show existing vars -->
+                                <StackPanel IsVisible="{Binding !SelectedServer.EnvEditing}" Spacing="4">
+                                    <TextBlock Text="No environment variables configured."
+                                               FontSize="11" Foreground="{DynamicResource TextMuted}"
+                                               IsVisible="{Binding SelectedServer.EnvVars.Count, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=0}" />
+                                    <ItemsControl ItemsSource="{Binding SelectedServer.EnvVars}">
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="vm:TrustRuleViewModel">
+                                            <DataTemplate>
                                                 <Border Background="{DynamicResource SurfaceBackground}"
                                                         BorderBrush="{DynamicResource SurfaceBorder}"
-                                                        BorderThickness="1" CornerRadius="6"
-                                                        Padding="10,6" Margin="0,0,0,4">
-                                                    <DockPanel>
-                                                        <Button AutomationProperties.Name="Remove rule" ToolTip.Tip="Remove rule" DockPanel.Dock="Right"
-                                                                                                                                Command="{Binding RemoveCommand}"
-                                                                Padding="6,3" CornerRadius="4"
-                                                                Background="#33F44336" Foreground="{DynamicResource StatusFailText}"
-                                                                FontSize="10">
-                                                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Close}" Size="11" />
-                                                        </Button>
-                                                        <Border DockPanel.Dock="Right"
-                                                                Background="{Binding ActionBadgeColor}"
-                                                                CornerRadius="8" Padding="7,2"
-                                                                Margin="0,0,8,0" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Action}"
-                                                                       FontSize="10" FontWeight="SemiBold"
-                                                                       Foreground="White" />
-                                                        </Border>
-                                                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding ToolPattern}"
-                                                                       FontFamily="Consolas,Menlo,monospace"
-                                                                       FontSize="12"
-                                                                       Foreground="{DynamicResource TextPrimary}" />
-                                                            <TextBlock Text="{Binding Reason}"
-                                                                       FontSize="11"
-                                                                       Foreground="{DynamicResource TextMuted}"
-                                                                       IsVisible="{Binding Reason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                                        </StackPanel>
-                                                    </DockPanel>
+                                                        BorderThickness="1" CornerRadius="4"
+                                                        Padding="8,5" Margin="0,0,0,3">
+                                                    <TextBlock FontFamily="Consolas,Menlo,monospace"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource TextPrimary}"
+                                                               Text="{Binding Key}" />
                                                 </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                </StackPanel>
 
-                                    <!-- No custom rules notice -->
-                                    <TextBlock Text="No custom rules — built-in defaults apply."
-                                               FontSize="11" Foreground="{DynamicResource TextMuted}"
-                                               IsVisible="{Binding SelectedServer.TrustRules.Count, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=0}" />
-
-                                    <!-- Add rule form -->
-                                    <Border Background="{DynamicResource SurfaceBackground}"
-                                            BorderBrush="{DynamicResource SurfaceBorder}"
-                                            BorderThickness="1" CornerRadius="8"
-                                            Padding="12,10">
-                                        <StackPanel Spacing="8">
-                                            <TextBlock Text="Add Rule" FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextSecondary}" />
-                                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" >
-                                                <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4" Margin="0,0,8,0">
-                                                    <TextBlock Text="Tool Pattern (glob)" FontSize="11" FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource TextSecondary}" />
-                                                    <TextBox Text="{Binding NewRulePattern}"
-                                                             PlaceholderText="e.g. delete_* or *_remove"
+                                <!-- Edit mode -->
+                                <StackPanel IsVisible="{Binding SelectedServer.EnvEditing}" Spacing="6">
+                                    <ItemsControl ItemsSource="{Binding SelectedServer.EnvEditRows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="vm:EnvVarRowViewModel">
+                                                <Grid ColumnDefinitions="Auto,8,*,12,2*" Margin="0,0,0,4">
+                                                    <Button AutomationProperties.Name="Remove variable" ToolTip.Tip="Remove variable" Grid.Column="0"
+                                                                                                                            Command="{Binding $parent[ItemsControl].((vm:IntegrationsViewModel)DataContext).RemoveEnvRowCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            Padding="6,4" CornerRadius="4"
+                                                            Background="#33F44336"
+                                                            Foreground="{DynamicResource StatusFailText}"
+                                                            FontSize="10">
+                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Close}" Size="11" />
+                                                    </Button>
+                                                    <TextBox Grid.Column="2"
+                                                             Text="{Binding Key}"
+                                                             PlaceholderText="KEY"
                                                              FontFamily="Consolas,Menlo,monospace"
-                                                             FontSize="12" CornerRadius="6" Padding="8,6" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Row="1" Grid.Column="0" Spacing="4" Margin="0,0,8,0">
-                                                    <TextBlock Text="Reason (optional)" FontSize="11" FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource TextSecondary}" />
-                                                    <TextBox Text="{Binding NewRuleReason}"
-                                                             PlaceholderText="e.g. Bulk deletes require manager approval"
-                                                             FontSize="12" CornerRadius="6" Padding="8,6" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Row="2" Grid.Column="0" Spacing="4" Margin="0,0,8,0">
-                                                    <TextBlock Text="Action" FontSize="11" FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource TextSecondary}" />
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <RadioButton Content="Allow"
-                                                                     IsChecked="{Binding NewRuleAction, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=Allow}"
-                                                                     FontSize="12" />
-                                                        <RadioButton Content="Require Confirmation"
-                                                                     IsChecked="{Binding NewRuleAction, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=RequireConfirmation}"
-                                                                     FontSize="12" />
-                                                        <RadioButton Content="Block"
-                                                                     IsChecked="{Binding NewRuleAction, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=Block}"
-                                                                     FontSize="12" />
-                                                    </StackPanel>
-                                                </StackPanel>
-                                                <Button Grid.Row="0" Grid.RowSpan="3" Grid.Column="1"
-                                                        Content="Add"
-                                                        Command="{Binding AddTrustRuleCommand}"
-                                                        VerticalAlignment="Center"
-                                                        Padding="16,8" CornerRadius="6"
-                                                        Background="{DynamicResource BrandPrimary}"
-                                                        Foreground="White" FontSize="12" />
-                                            </Grid>
-                                        </StackPanel>
-                                    </Border>
+                                                             FontSize="11" CornerRadius="5" Padding="8,5" />
+                                                    <TextBlock Grid.Column="3" Text="=" VerticalAlignment="Center"
+                                                               HorizontalAlignment="Center"
+                                                               Foreground="{DynamicResource TextMuted}" FontSize="12" />
+                                                    <TextBox Grid.Column="4"
+                                                             Text="{Binding Value}"
+                                                             PlaceholderText="value"
+                                                             FontFamily="Consolas,Menlo,monospace"
+                                                             FontSize="11" CornerRadius="5" Padding="8,5" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Button Content="+ Add Variable"
+                                            Command="{Binding AddEnvRowCommand}"
+                                            Padding="10,5" CornerRadius="6" FontSize="11"
+                                            Background="Transparent"
+                                            Foreground="{DynamicResource BrandPrimary}" />
+
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="Save"
+                                                Command="{Binding SaveEnvCommand}"
+                                                Padding="16,7" CornerRadius="6" FontSize="12"
+                                                Background="{DynamicResource BrandPrimary}"
+                                                Foreground="White" />
+                                        <Button Content="Cancel"
+                                                Command="{Binding CancelEditEnvCommand}"
+                                                Padding="12,7" CornerRadius="6" FontSize="12"
+                                                Background="{DynamicResource SurfaceBackground}"
+                                                Foreground="{DynamicResource TextSecondary}" />
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding SelectedServer.EnvStatus}"
+                                               IsVisible="{Binding SelectedServer.EnvStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               FontSize="11" Foreground="{DynamicResource TextMuted}" />
                                 </StackPanel>
                             </StackPanel>
-                        </ScrollViewer>
-                    </Border>
-                </Panel>
 
-            </Grid>
-        </Grid>
-    </DockPanel>
+                            <!-- Trust Rules section -->
+                            <StackPanel Spacing="8"
+                                        IsVisible="{Binding !!SelectedServer}">
+                                <TextBlock Text="Trust Rules"
+                                           FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimary}" />
+                                <TextBlock TextWrapping="Wrap" FontSize="11"
+                                           Foreground="{DynamicResource TextMuted}"
+                                           Text="Rules run before tool execution. Built-in defaults require confirmation for delete_*, remove_*, bulk_* and similar patterns." />
+
+                                <!-- Rules list -->
+                                <ItemsControl ItemsSource="{Binding SelectedServer.TrustRules}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="vm:TrustRuleViewModel">
+                                            <Border Background="{DynamicResource SurfaceBackground}"
+                                                    BorderBrush="{DynamicResource SurfaceBorder}"
+                                                    BorderThickness="1" CornerRadius="6"
+                                                    Padding="10,6" Margin="0,0,0,4">
+                                                <DockPanel>
+                                                    <Button AutomationProperties.Name="Remove rule" ToolTip.Tip="Remove rule" DockPanel.Dock="Right"
+                                                                                                                            Command="{Binding RemoveCommand}"
+                                                            Padding="6,3" CornerRadius="4"
+                                                            Background="#33F44336" Foreground="{DynamicResource StatusFailText}"
+                                                            FontSize="10">
+                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Close}" Size="11" />
+                                                    </Button>
+                                                    <Border DockPanel.Dock="Right"
+                                                            Background="{Binding ActionBadgeColor}"
+                                                            CornerRadius="8" Padding="7,2"
+                                                            Margin="0,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Action}"
+                                                                   FontSize="10" FontWeight="SemiBold"
+                                                                   Foreground="White" />
+                                                    </Border>
+                                                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding ToolPattern}"
+                                                                   FontFamily="Consolas,Menlo,monospace"
+                                                                   FontSize="12"
+                                                                   Foreground="{DynamicResource TextPrimary}" />
+                                                        <TextBlock Text="{Binding Reason}"
+                                                                   FontSize="11"
+                                                                   Foreground="{DynamicResource TextMuted}"
+                                                                   IsVisible="{Binding Reason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- No custom rules notice -->
+                                <TextBlock Text="No custom rules — built-in defaults apply."
+                                           FontSize="11" Foreground="{DynamicResource TextMuted}"
+                                           IsVisible="{Binding SelectedServer.TrustRules.Count, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=0}" />
+
+                                <!-- Add rule form -->
+                                <Border Background="{DynamicResource SurfaceBackground}"
+                                        BorderBrush="{DynamicResource SurfaceBorder}"
+                                        BorderThickness="1" CornerRadius="8"
+                                        Padding="12,10">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="Add Rule" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextSecondary}" />
+                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" >
+                                            <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4" Margin="0,0,8,0">
+                                                <TextBlock Text="Tool Pattern (glob)" FontSize="11" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextSecondary}" />
+                                                <TextBox Text="{Binding NewRulePattern}"
+                                                         PlaceholderText="e.g. delete_* or *_remove"
+                                                         FontFamily="Consolas,Menlo,monospace"
+                                                         FontSize="12" CornerRadius="6" Padding="8,6" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="1" Grid.Column="0" Spacing="4" Margin="0,0,8,0">
+                                                <TextBlock Text="Reason (optional)" FontSize="11" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextSecondary}" />
+                                                <TextBox Text="{Binding NewRuleReason}"
+                                                         PlaceholderText="e.g. Bulk deletes require manager approval"
+                                                         FontSize="12" CornerRadius="6" Padding="8,6" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="2" Grid.Column="0" Spacing="4" Margin="0,0,8,0">
+                                                <TextBlock Text="Action" FontSize="11" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextSecondary}" />
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <RadioButton Content="Allow"
+                                                                 IsChecked="{Binding NewRuleAction, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=Allow}"
+                                                                 FontSize="12" />
+                                                    <RadioButton Content="Require Confirmation"
+                                                                 IsChecked="{Binding NewRuleAction, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=RequireConfirmation}"
+                                                                 FontSize="12" />
+                                                    <RadioButton Content="Block"
+                                                                 IsChecked="{Binding NewRuleAction, Converter={x:Static conv:EqualityToBoolConverter.Instance}, ConverterParameter=Block}"
+                                                                 FontSize="12" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <Button Grid.Row="0" Grid.RowSpan="3" Grid.Column="1"
+                                                    Content="Add"
+                                                    Command="{Binding AddTrustRuleCommand}"
+                                                    VerticalAlignment="Center"
+                                                    Padding="16,8" CornerRadius="6"
+                                                    Background="{DynamicResource BrandPrimary}"
+                                                    Foreground="White" FontSize="12" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                </Border>
+            </Panel>
+
+                </Grid>
+            </ctrl:SideDrawer.Body>
+        </ctrl:SideDrawer>
+    </Grid>
 </UserControl>

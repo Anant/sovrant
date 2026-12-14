@@ -30,6 +30,58 @@ public partial class IntegrationsViewModel : ViewModelBase
     [ObservableProperty]
     private string _activeTab = "connected";
 
+    // ── Drawer (Phase 153): the detail opens beside the card grid, as on every other screen ─────────
+    /// <summary>True while the "Add MCP server" form is showing in the drawer (Connected tab, nothing selected).</summary>
+    [ObservableProperty]
+    private bool _isAddOpen;
+
+    public bool IsDrawerOpen =>
+        (ActiveTab == "gallery" && SelectedCatalogEntry is not null)
+        || (ActiveTab == "connected" && (SelectedServer is not null || IsAddOpen));
+
+    public string DrawerTitle =>
+        ActiveTab == "gallery" ? SelectedCatalogEntry?.Name ?? string.Empty
+        : SelectedServer is not null ? SelectedServer.Name
+        : "Add MCP server";
+
+    public string DrawerSubtitle =>
+        ActiveTab == "gallery" ? SelectedCatalogEntry?.Category ?? string.Empty
+        : SelectedServer is not null ? "MCP server"
+        : "Connect any MCP server";
+
+    private void RefreshDrawerState()
+    {
+        OnPropertyChanged(nameof(IsDrawerOpen));
+        OnPropertyChanged(nameof(DrawerTitle));
+        OnPropertyChanged(nameof(DrawerSubtitle));
+    }
+
+    partial void OnActiveTabChanged(string value) => RefreshDrawerState();
+    partial void OnSelectedCatalogEntryChanged(CatalogEntryViewModel? value) => RefreshDrawerState();
+    partial void OnIsAddOpenChanged(bool value) => RefreshDrawerState();
+
+    [RelayCommand]
+    private void OpenAdd()
+    {
+        ActiveTab = "connected";
+        SelectedCatalogEntry = null;
+        SelectedGroupVariants = null;
+        SelectedServer = null;
+        StatusMessage = string.Empty;
+        IsAddOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseDrawer()
+    {
+        SelectedCatalogEntry = null;
+        SelectedGroupVariants = null;
+        SelectedGroupTabIndex = 0;
+        SelectedServer = null;
+        IsAddOpen = false;
+        StatusMessage = string.Empty;
+    }
+
     // ── Connected tab ────────────────────────────────────────────────────────
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -256,6 +308,7 @@ public partial class IntegrationsViewModel : ViewModelBase
         SelectedGroupVariants = null;
         SelectedGroupTabIndex = 0;
         SelectedServer = null;
+        IsAddOpen = false;
         StatusMessage = string.Empty;
     }
 
@@ -468,6 +521,9 @@ public partial class IntegrationsViewModel : ViewModelBase
             StatusMessage = _mcpStatus?.Get(name)?.Message is { Length: > 0 } friendly ? friendly : $"Failed to connect to '{name}': {ex.Message}";
             await LoadServersAsync().ConfigureAwait(true);
         }
+        // Show what was just added: its detail, with the connection result and what to do next.
+        if (FilteredServers.FirstOrDefault(s => s.Name == name) is { } added)
+            SelectedServer = added;
         if (_activeContext is not null)
             await _activeContext.RefreshMcpServersAsync().ConfigureAwait(true);
     }
@@ -702,7 +758,11 @@ public partial class IntegrationsViewModel : ViewModelBase
     partial void OnSelectedServerChanged(McpServerItem? value)
     {
         if (value is not null)
+        {
+            IsAddOpen = false;
             _ = LoadTrustRulesAsync(value);
+        }
+        RefreshDrawerState();
     }
 
     // ── Env var editing commands ──────────────────────────────────────────────

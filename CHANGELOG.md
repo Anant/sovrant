@@ -11,6 +11,10 @@ Versions correspond to tags on the `main` branch.
 
 > **Projects, folders and navigation (Phase 149).** Slices 1 (Runtime), 2 (Server API, SDK, remote client), 3 (Web shell) and 4 (Web pages) are in; slice 5 (Desktop) and slice 6 (keyboard sequences, bulk select, Agents-mode sessions) are in. Design: [docs/design](docs/design/README.md).
 
+### Changed
+
+- **Platform Integrations is a card gallery with a side drawer (Web and Desktop).** Connected servers and the Gallery of integrations are cards (Gallery grouped by tier); a card, or **Add MCP server**, opens the detail in a drawer. The connect, OAuth, retry, environment-variable, trust-rule and remove logic is unchanged and only moved. Adding a server now opens its detail so the connection result and next step are shown. Real OAuth was not exercised (no provider account).
+
 ### Fixed
 
 - **Desktop remembers light or dark.** Dark Mode only switched the theme in memory, so every launch started dark again. The choice is now stored per person and applied at sign-in.
