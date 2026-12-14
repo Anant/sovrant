@@ -27,7 +27,7 @@ Versions correspond to tags on the `main` branch.
 - **Desktop: a chat inside a project shows its project in the header** ("test › Chat") instead of "Unfiled".
 - **A new chat started in a folder is filed in that folder (Web and Desktop).** It used to be filed at the project's top level (runs already went to the folder). If the folder has been deleted meanwhile, the chat goes to the project's top level instead of staying unfiled. Checked in running Web and Desktop windows: the chat appears in the folder at once and never under Today / "No project" first.
 
-- **Agents mode: members no longer see a "New agent" row they can't use (Web and Desktop).** Only admins create agents, so the rail's top row says "New agent" for admins and "Agent library" (with the Agents icon) for members, since that is all it opens for them.
+- **Agents mode: everyone sees the same "New agent" row (Web and Desktop).** It folds Library, Orchestration and Workflows under it. Only admins see the button that creates an agent, on the Library page; members don't get a different label or icon.
 
 - **Desktop: "Team" and "Private" are centred on their buttons in the New project dialog.** They were pushed to the left edge.
 

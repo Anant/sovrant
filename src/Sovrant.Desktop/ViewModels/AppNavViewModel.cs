@@ -97,8 +97,8 @@ public partial class AppNavViewModel : ViewModelBase
 
     private string? OpenKey => _openOverride is null ? CurrentGroupKey : (_openOverride.Length == 0 ? null : _openOverride);
 
-    /// <summary>"New chat", or in Agents mode "New agent" for admins (only admins create agents) and "Agent library" for members, since that is all the row opens for them.</summary>
-    private string NewRowLabel(bool agentsMode) => !agentsMode ? "New chat" : _main.IsAdmin ? "New agent" : "Agent library";
+    /// <summary>"New chat", or in Agents mode "New agent" for everyone (the row folds Library, Orchestration and Workflows; only admins see the create button on the Library page).</summary>
+    private static string NewRowLabel(bool agentsMode) => !agentsMode ? "New chat" : "New agent";
 
     private void Rebuild()
     {
@@ -120,7 +120,7 @@ public partial class AppNavViewModel : ViewModelBase
                 var inAgents = _main.IsAgentsMode;
                 // In Agents mode this row also opens a sub-menu: Library, Orchestration, Workflows (the chevron toggles it).
                 var menuOpen = inAgents && AgentMenuOpen(page);
-                Rows.Add(AppNavRowViewModel.ForGroup("new", NewRowLabel(inAgents), inAgents && !_main.IsAdmin ? IconNames.Agents : IconNames.Compose, false, menuOpen,
+                Rows.Add(AppNavRowViewModel.ForGroup("new", NewRowLabel(inAgents), IconNames.Compose, false, menuOpen,
                     isActive: false, shortcut: inAgents ? null : "Ctrl N", hasSubmenu: inAgents));
                 if (menuOpen)
                     foreach (var item in s_groups.First(x => x.Key == "agents").Items)
@@ -147,7 +147,7 @@ public partial class AppNavViewModel : ViewModelBase
         Groups.Add(AppNavRowViewModel.ForGroup("mode", agentsMode ? "Switch to Chat" : "Switch to Agents",
             agentsMode ? IconNames.Chat : IconNames.Agents, false, false, false));
         Groups.Add(AppNavRowViewModel.ForGroup("dashboard", "Home", IconNames.Dashboard, false, false, current == "dashboard"));
-        var newRow = AppNavRowViewModel.ForGroup("new", NewRowLabel(agentsMode), agentsMode && !_main.IsAdmin ? IconNames.Agents : IconNames.Compose, false, false, false);
+        var newRow = AppNavRowViewModel.ForGroup("new", NewRowLabel(agentsMode), IconNames.Compose, false, false, false);
         if (agentsMode)
             foreach (var item in s_groups.First(x => x.Key == "agents").Items)
                 newRow.FlyoutItems.Add(AppNavRowViewModel.ForItem("agents", item.Label, item.Page, item.Page == page));

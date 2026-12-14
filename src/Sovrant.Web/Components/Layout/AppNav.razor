@@ -64,8 +64,8 @@
                         title="@(Mode == SidebarMode.Agents ? "Library, Orchestration, Workflows" : $"New chat in {ScopeLabel} (Ctrl+N)")"
                         aria-expanded="@(Mode == SidebarMode.Agents ? (AgentMenuOpen ? "true" : "false") : null)"
                         @onclick="NewItem">
-                    <span class="rail-icon-glyph"><SovrantIcon Name="@(Mode == SidebarMode.Agents && !Session.IsAdmin ? IconNames.Agents : IconNames.Compose)" /></span>
-                    <span class="rail-label">@(Mode == SidebarMode.Agents ? AgentRowLabel : "New chat")</span>
+                    <span class="rail-icon-glyph"><SovrantIcon Name="@IconNames.Compose" /></span>
+                    <span class="rail-label">@(Mode == SidebarMode.Agents ? "New agent" : "New chat")</span>
                     @if (Mode == SidebarMode.Chat)
                     {
                         <kbd class="app-nav-kbd">Ctrl N</kbd>
@@ -145,8 +145,6 @@
 
     private void GoPlain(AppNavGroup group) => Nav.NavigateTo(group.Href);
 
-    /// <summary>In Agents mode the row is "New agent" for admins (only admins create agents) and "Agent library" for members, since that is all it opens for them.</summary>
-    private string AgentRowLabel => Session.IsAdmin ? "New agent" : "Agent library";
 
     /// <summary>New chat starts a fresh conversation in the current project (it is filed there on its first message).</summary>
     private void NewItem()
