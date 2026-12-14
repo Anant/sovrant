@@ -302,6 +302,8 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             if (AgentName is not null)
                 await _sessionStore.SetAgentNameAsync(SessionId, AgentName, ownerUserId: App.SovrantUserId, ct: CancellationToken.None)
                     .ConfigureAwait(false);
+            // File it in the selected project before the sidebar refreshes, so the chat never shows up under "No project" first.
+            await FileInSelectedProjectAsync().ConfigureAwait(false);
             await Dispatcher.UIThread.InvokeAsync(() => TurnCompleted?.Invoke());
         }
 

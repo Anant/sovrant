@@ -20,6 +20,8 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Desktop: a new chat started in a project no longer flashes under "Today" / "No project" first.** It was filed into the project only when the whole reply finished, after the sidebar had already listed it; it is now filed at the first message, before the sidebar refreshes (as Web already did).
+
 - **Web: Home > Activity returns to the top when you change page or page size.** It stayed scrolled down, so page 2 opened mid-list (the same fix as on Desktop).
 - **Desktop: the chat's + menu row "Tools & integrations" did nothing**, so it shows "Soon" like its neighbours; the composer's *Integrations* chip still opens the list. (Web's row works and is unchanged.)
 
