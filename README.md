@@ -27,7 +27,7 @@ The engine runs as a **CLI agent**, an **OpenAI-compatible HTTP server**, a **de
 
 | Web | Desktop |
 |---|---|
-| ![Sovrant Web Chat](docs/images/web-chat.png) | ![Sovrant Desktop Command Center](docs/images/desktop-CommandCenter.png) |
+| ![Sovrant Web: the Agents library](docs/images/web-agents.png) | ![Sovrant Desktop: the Agents library](docs/images/desktop-agents.png) |
 
 ---
 
