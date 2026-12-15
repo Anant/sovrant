@@ -114,18 +114,28 @@ public partial class MainWindow : Window
         _openFlyoutOwner = null;
     }
 
-    private void OnFlyoutItemClick(object? sender, RoutedEventArgs e) => HideFlyout();
+    /// <summary>Closes the open flyout after the click has finished, so the row's command still gets its parameter (see <see cref="FlyoutHiding"/>).</summary>
+    private void HideFlyoutAfterClick()
+    {
+        if (_openFlyoutOwner is not null)
+            FlyoutHiding.HideAfterClick(FlyoutBase.GetAttachedFlyout(_openFlyoutOwner));
+        _openFlyoutOwner = null;
+    }
+
+    private void OnFlyoutItemClick(object? sender, RoutedEventArgs e) => HideFlyoutAfterClick();
 
     private void OnFlyoutProjectClick(object? sender, RoutedEventArgs e)
     {
-        HideFlyout();
-        if (sender is Control { Tag: string id } && DataContext is MainViewModel vm)
+        // Read the id first: the row is detached when the flyout closes.
+        var id = (sender as Control)?.Tag as string;
+        HideFlyoutAfterClick();
+        if (id is not null && DataContext is MainViewModel vm)
             vm.Sidebar.OpenProject(id);
     }
 
     private void OnShowAllConversationsClick(object? sender, RoutedEventArgs e)
     {
-        HideFlyout();
+        HideFlyoutAfterClick();
         if (DataContext is MainViewModel vm && vm.IsNavCollapsed)
             vm.ToggleNavCommand.Execute(null);
     }

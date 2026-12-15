@@ -189,6 +189,17 @@ public sealed partial class HistoryViewModel : ViewModelBase
     [RelayCommand]
     private Task RefreshAsync() => LoadAsync();
 
+    /// <summary>
+    /// Selects a kind chip (a <see cref="SessionKind"/> value, or empty for All) and goes back to page 1, without loading;
+    /// the caller reloads. Used when the rail's "All activity" link opens the list already narrowed (Agents mode: agent runs).
+    /// </summary>
+    public void ShowKind(string kind)
+    {
+        _kind = kind;
+        foreach (var c in Chips) c.IsSelected = c.Key == kind;
+        Paging.Page = 1;
+    }
+
     /// <summary>Reload the current page, e.g. after a session was moved elsewhere in the app.</summary>
     public void Reload() => _ = LoadAsync();
 

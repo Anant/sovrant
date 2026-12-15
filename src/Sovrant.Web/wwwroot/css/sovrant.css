@@ -18,6 +18,7 @@
     --status-pass-text: #6FD07A;
     --status-warn-text: #FFB74D;
     --status-fail-text: #FF8A80;
+    --info-text: #6AA6DC; /* blue for the Planning icon: 4.7:1 on its tint */
     --user-message-bg: #6D52C6;
     --assistant-message-bg: #2A2A2A;
     --tool-use-bg: #1E1E2E;
@@ -43,6 +44,7 @@
     --status-pass-text: #1B6B2A;
     --status-warn-text: #8A5A00;
     --status-fail-text: #B3261E;
+    --info-text: #2563A0; /* 5.2:1 on its tint (the old #3B82C4 was 3.4:1) */
     --assistant-message-bg: #FFFFFF;
     --tool-use-bg: #F0F0FA;
     --tool-use-border: #D0D0E0;
@@ -4779,7 +4781,7 @@ h1:focus, h1[tabindex="-1"]:focus { outline: none; }
 .gic.c-ok { background: color-mix(in srgb, var(--status-pass) 15%, transparent); color: var(--status-pass-text); }
 .gic.c-warn { background: color-mix(in srgb, var(--status-warn) 15%, transparent); color: var(--status-warn-text); }
 .gic.c-fail { background: color-mix(in srgb, var(--status-fail) 15%, transparent); color: var(--status-fail-text); }
-.gic.c-info { background: color-mix(in srgb, #3B82C4 15%, transparent); color: #3B82C4; }
+.gic.c-info { background: color-mix(in srgb, #3B82C4 15%, transparent); color: var(--info-text); }
 .gic.c-mut { background: var(--surface-hover); color: var(--text-secondary); }
 .gtt { flex: 1; min-width: 0; }
 .gnm { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

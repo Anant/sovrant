@@ -20,6 +20,9 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Desktop dark theme: muted and secondary text are readable.** Muted text was `#666666` (3.2:1 on the rail, 2.5:1 on cards) and is now `#9E9E9E`; secondary text is `#B8B8B8`, the same values Web already used. The light-theme Planning icon blue is deeper (`#2563A0`, 5.2:1 instead of 3.4:1) and the dark one lighter, through a new `--info-text` token on Web; mocks updated.
+- **Desktop: "All activity →" from the Agents-mode rail opens Home > Activity narrowed to agent runs** (Chat mode still shows everything).
+- **Desktop: the collapsed-rail flyouts close after the click finishes**, the same way the workspace picker now does. The picker bug could not be reproduced for these flyouts in the headless harness, so this is a precaution.
 - **Desktop: picking a workspace in the top bar now sticks.** Choosing another workspace silently fell back to Personal: closing the popover inside the click removed the row's parameter before the command ran. The popover now closes after the pick.
 - **Drag a conversation onto, or between, the conversations inside a folder (Web and Desktop).** Before, only the folder or project row itself accepted a drop; dropping on a conversation inside it showed a stop sign. It now files the conversation in that folder (or project). Rebuilds of the list are held until a drag ends.
 - **Agents mode: the agent pages are a sub-menu of the Studio row (Web and Desktop).** Agents, Orchestration and Workflows open under the row (clicking anywhere on the row shows or hides them; they open on their own while you are on one of those pages), instead of a list under the nav, so the project and session list gets the space. The design mocks (`docs/design/web.html`, `desktop.html`) and README show it the same way.

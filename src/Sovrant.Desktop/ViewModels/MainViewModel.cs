@@ -342,11 +342,15 @@ public partial class MainViewModel : ViewModelBase
         activity.ConfirmDelete = (heading, message, go) => sidebar.FolderDialog.OpenConfirm(heading, message, "Delete", go);
     }
 
-    /// <summary>"All activity →" (and the old History page name): Home, opened on its Activity tab.</summary>
+    /// <summary>
+    /// "All activity →" (and the old History page name): Home, opened on its Activity tab. From the Agents-mode rail it opens
+    /// narrowed to agent runs; from Chat mode it shows everything.
+    /// </summary>
     private UserDashboardViewModel OpenActivity()
     {
         var home = _services.GetRequiredService<UserDashboardViewModel>();
         home.IsOverview = false;
+        home.Activity.ShowKind(IsAgentsMode ? Sovrant.Runtime.Session.SessionKind.Agent : string.Empty);
         home.Activity.Reload();
         return home;
     }
