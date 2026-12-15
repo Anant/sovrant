@@ -4,6 +4,7 @@
     <!-- Brand -->
     <Color x:Key="BrandPrimaryColor">#6D52C6</Color>
     <SolidColorBrush x:Key="BrandPrimary" Color="#6D52C6" />
+    <SolidColorBrush x:Key="BrandText" Color="#4F37A6" /> <!-- brand colour for TEXT: BrandPrimary is about 3.8:1 on its own tint -->
     <SolidColorBrush x:Key="BrandPrimarySoft" Color="{StaticResource BrandPrimaryColor}" Opacity="0.16" />
 
     <!-- Surfaces -->

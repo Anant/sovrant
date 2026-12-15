@@ -23,7 +23,7 @@
     <Style Selector="Button.gchip.on /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BrandPrimary}" />
-        <Setter Property="Foreground" Value="{DynamicResource BrandPrimary}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrandText}" />
     </Style>
 
     <!-- Pager buttons -->
@@ -45,7 +45,7 @@
     <Style Selector="Button.gpg.on /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BrandPrimary}" />
-        <Setter Property="Foreground" Value="{DynamicResource BrandPrimary}" />
+        <Setter Property="Foreground" Value="{DynamicResource BrandText}" />
     </Style>
 
     <!-- Ghost / secondary / primary / danger action buttons (all 34px high) -->
