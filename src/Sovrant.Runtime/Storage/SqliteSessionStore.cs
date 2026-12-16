@@ -331,7 +331,22 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 items.Add(ReadListItem(reader));
         }
-        return new SessionHistoryPage(new PagedResult<SessionListItem>(items, total), counts);
+        List<string>? owners = null;
+        if (filter.Shared is { } shared)
+        {
+            // The Person filter's choices: the shared scope alone, so picking one person doesn't empty the list of the others.
+            var scope = BuildHistoryWhere(new SessionHistoryFilter(Shared: shared), new PageRequest(0, 1), ownerUserId: null);
+            owners = [];
+            using var cmd = connection.CreateCommand();
+#pragma warning disable CA2100
+            cmd.CommandText = $"SELECT DISTINCT user_id FROM sessions WHERE {scope.Sql} AND user_id IS NOT NULL ORDER BY user_id COLLATE NOCASE";
+#pragma warning restore CA2100
+            scope.Bind(cmd);
+            using var r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await r.ReadAsync(ct).ConfigureAwait(false))
+                owners.Add(r.GetString(0));
+        }
+        return new SessionHistoryPage(new PagedResult<SessionListItem>(items, total), counts, owners);
     }
 
     private static (string Sql, Action<Microsoft.Data.Sqlite.SqliteCommand> Bind) BuildHistoryWhere(SessionHistoryFilter filter, PageRequest page, string? ownerUserId)
@@ -352,6 +367,7 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
                 for (var i = 0; i < shared.WorkspaceIds.Count; i++) binds.Add((names[i], shared.WorkspaceIds[i]));
             }
         }
+        if (filter.PersonUserId is { } person) { parts.Add("user_id = $person"); binds.Add(("$person", person)); }
         if (filter.Status is { } status) { parts.Add("LOWER(run_status) = LOWER($status)"); binds.Add(("$status", status)); }
         if (filter.ProjectId is { } project)
         {

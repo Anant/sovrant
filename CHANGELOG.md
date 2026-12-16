@@ -20,6 +20,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Activity gaps closed (Phase 154).** "Everyone's public" has a **Person** filter (Web and Desktop). Web rows gained **Move…**, which Desktop already had, and in Agents mode Web's "All activity →" now opens narrowed to agent runs, as Desktop does.
 - **Light-theme contrast pass on Web (Phase 153).** Scanned 20 routes in the light theme and sampled the dark one with a contrast script (text under 4.5:1, disabled controls excluded). The only real failures were the small counts on filter chips and tab strips (opacity `.6`, about 2.9 to 3.1:1), now `.85`. Desktop's active chip and pager text now use a new `BrandText` colour (`#4F37A6` light, `#A996F0` dark) instead of the brand fill colour, as Web already did. Mocks updated.
 - **Desktop dark theme: muted and secondary text are readable.** Muted text was `#666666` (3.2:1 on the rail, 2.5:1 on cards) and is now `#9E9E9E`; secondary text is `#B8B8B8`, the same values Web already used. The light-theme Planning icon blue is deeper (`#2563A0`, 5.2:1 instead of 3.4:1) and the dark one lighter, through a new `--info-text` token on Web; mocks updated.
 - **Desktop: "All activity →" from the Agents-mode rail opens Home > Activity narrowed to agent runs** (Chat mode still shows everything).

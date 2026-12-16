@@ -59,6 +59,8 @@ public sealed partial class HistoryViewModel : ViewModelBase
         _status = StatusOptions[0];
         _project = ProjectOptions[0];
         _range = DateOptions[0];
+        PersonOptions.Add(new HistoryOption(string.Empty, "Anyone"));
+        _person = PersonOptions[0];
         _ = InitAsync();
     }
 
@@ -77,6 +79,8 @@ public sealed partial class HistoryViewModel : ViewModelBase
     public ObservableCollection<HistoryOption> StatusOptions { get; } = [];
     public ObservableCollection<HistoryOption> ProjectOptions { get; } = [];
     public ObservableCollection<HistoryOption> DateOptions { get; } = [];
+    /// <summary>"Everyone's public" only: the people who have a shared session, after "Anyone".</summary>
+    public ObservableCollection<HistoryOption> PersonOptions { get; } = [];
 
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private HistoryOption _scope;
@@ -84,6 +88,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
     [ObservableProperty] private HistoryOption _status;
     [ObservableProperty] private HistoryOption _project;
     [ObservableProperty] private HistoryOption _range;
+    [ObservableProperty] private HistoryOption _person;
     [ObservableProperty] private string _subtitle = string.Empty;
     [ObservableProperty] private string _errorMessage = string.Empty;
     [ObservableProperty] private bool _isLoading = true;
@@ -91,7 +96,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
     [ObservableProperty] private string _emptyText = "No sessions yet";
 
     private bool Filtering => _kind.Length > 0 || Status.Key.Length > 0 || Project.Key.Length > 0 || Range.Key.Length > 0
-                              || !string.IsNullOrWhiteSpace(SearchText);
+                              || (IsShared && Person.Key.Length > 0) || !string.IsNullOrWhiteSpace(SearchText);
 
     /// <summary>True while listing other people's public sessions: the Owner column shows and the row actions go.</summary>
     public bool IsShared => Scope.Key == "shared";
@@ -107,7 +112,13 @@ public sealed partial class HistoryViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsMine));
         _kind = string.Empty;
         foreach (var c in Chips) c.IsSelected = c.Key.Length == 0;
+        Person = PersonOptions[0];
         ResetAndLoad();
+    }
+
+    partial void OnPersonChanged(HistoryOption value)
+    {
+        if (value is not null) ResetAndLoad();
     }
 
     partial void OnSearchTextChanged(string value) => ResetAndLoad();
@@ -244,17 +255,20 @@ public sealed partial class HistoryViewModel : ViewModelBase
             var since = int.TryParse(range, NumberStyles.None, CultureInfo.InvariantCulture, out var days)
                 ? DateTimeOffset.UtcNow.AddDays(-days) : (DateTimeOffset?)null;
             var shared = Scope.Key == "shared";
+            var person = shared ? Person.Key : string.Empty;
             var filter = new SessionHistoryFilter(
                 Kind: _kind.Length == 0 ? null : _kind,
                 Status: status.Length == 0 ? null : status,
                 ProjectId: project.Length == 0 ? null : project,
                 Since: since,
-                Shared: shared ? new SessionSharedScope(Me, await WorkspaceIdsAsync().ConfigureAwait(false)) : null);
+                Shared: shared ? new SessionSharedScope(Me, await WorkspaceIdsAsync().ConfigureAwait(false)) : null,
+                PersonUserId: person.Length == 0 ? null : person);
             var result = await _sessions.PageHistoryAsync(filter, PageRequest.ForPage(Paging.Page, Paging.PageSize, query), shared ? null : Me).ConfigureAwait(false);
             if (version != _loadVersion) return;
             var rows = result.Page.Items.Select(s => ToRow(s)).ToList();
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
+                if (result.Owners is { } owners) SetPeople(owners);
                 Rows.Clear();
                 foreach (var r in rows) Rows.Add(r);
                 Paging.Total = result.Page.Total;
@@ -271,6 +285,15 @@ public sealed partial class HistoryViewModel : ViewModelBase
         {
             await Dispatcher.UIThread.InvokeAsync(() => { ErrorMessage = $"Couldn't load history: {ex.Message}"; IsLoading = false; });
         }
+    }
+
+    /// <summary>Updates the Person choices in place: rebuilding the list would drop the combo box's selection.</summary>
+    public void SetPeople(IReadOnlyList<string> owners)
+    {
+        for (var i = PersonOptions.Count - 1; i > 0; i--)
+            if (PersonOptions[i] != Person && !owners.Contains(PersonOptions[i].Key, StringComparer.Ordinal)) PersonOptions.RemoveAt(i);
+        foreach (var owner in owners)
+            if (PersonOptions.All(o => o.Key != owner)) PersonOptions.Add(new HistoryOption(owner, owner));
     }
 
     private async Task<IReadOnlyList<string>> WorkspaceIdsAsync()

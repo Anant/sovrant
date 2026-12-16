@@ -39,6 +39,15 @@
                 <option value="shared">Everyone's public</option>
             </select>
         </label>
+        @if (Shared)
+        {
+            <label>Person
+                <select aria-label="Person" @bind="_person" @bind:after="FilterChanged">
+                    <option value="">Anyone</option>
+                    @foreach (var p in _people) { <option value="@p">@p</option> }
+                </select>
+            </label>
+        }
         <label>Status
             <select aria-label="Status" @bind="_status" @bind:after="FilterChanged">
                 <option value="">Any</option>
@@ -119,6 +128,7 @@
                                     <button @onclick="() => OpenAsync(item)">Open</button>
                                     @if (!Shared)
                                     {
+                                        <button @onclick="() => MoveAsync(item)">Move…</button>
                                         @if (item.Kind == SessionKind.Chat)
                                         {
                                             <button @onclick="() => TogglePrivacyAsync(item)">@(item.IsPrivate ? "Make public" : "Make private")</button>
@@ -140,9 +150,14 @@
 </div>
 
 <DeleteConfirmModal @ref="_deleteModal" />
+<SessionMoveDialog @ref="_moveDialog" />
 
 @code {
     private DeleteConfirmModal _deleteModal = default!;
+    private SessionMoveDialog _moveDialog = default!;
+
+    /// <summary>The kind chip to open on (the rail's "All activity" link in Agents mode), or <c>null</c> for All.</summary>
+    [Parameter] public string? InitialKind { get; set; }
     [Inject] private ISessionStore Sessions { get; set; } = default!;
     [Inject] private IProjectService ProjectService { get; set; } = default!;
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
@@ -164,6 +179,9 @@
     private string _range = "";
     private string _query = "";
     private string _scope = "mine";
+    private string _person = "";
+    private IReadOnlyList<string> _people = [];
+    private string _appliedKind = "";
     private string _error = "";
     private int _page = 1;
     private int _pageSize = 25;
@@ -172,7 +190,7 @@
     private CancellationTokenSource? _debounce;
 
     private string Me => Session.UserId ?? string.Empty;
-    private bool Filtering => _kind != "" || _status != "" || _project != "" || _range != "" || !string.IsNullOrWhiteSpace(_query);
+    private bool Filtering => _kind != "" || _status != "" || _project != "" || _range != "" || (Shared && _person != "") || !string.IsNullOrWhiteSpace(_query);
     private bool Shared => _scope == "shared";
 
     private string? _projectsWorkspace;
@@ -181,6 +199,17 @@
     {
         ActiveContext.OnChanged += OnContextChanged;
         ActiveContext.OnDataChanged += OnDataChanged;
+        _kind = _appliedKind = InitialKind ?? "";
+        await LoadAsync();
+    }
+
+    /// <summary>Following the rail link while Activity is already open changes only the parameter. A chip picked by hand is left alone.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        var wanted = InitialKind ?? "";
+        if (wanted == _appliedKind) return;
+        _kind = _appliedKind = wanted;
+        _page = 1;
         await LoadAsync();
     }
 
@@ -233,11 +262,13 @@
                 Status: _status == "" ? null : _status,
                 ProjectId: _project == "" ? null : _project,
                 Since: since,
-                Shared: Shared ? new SessionSharedScope(Me, await WorkspaceIdsAsync()) : null);
+                Shared: Shared ? new SessionSharedScope(Me, await WorkspaceIdsAsync()) : null,
+                PersonUserId: Shared && _person != "" ? _person : null);
             var result = await Sessions.PageHistoryAsync(filter, PageRequest.ForPage(_page, _pageSize, _query), Shared ? null : Me);
             _items = result.Page.Items;
             _total = result.Page.Total;
             _counts = result.KindCounts;
+            _people = result.Owners ?? [];
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -259,7 +290,7 @@
         catch (Exception ex) when (ex is NotSupportedException) { return []; }
     }
 
-    private async Task ScopeChanged() { _kind = ""; _page = 1; await LoadAsync(); }
+    private async Task ScopeChanged() { _kind = ""; _person = ""; _page = 1; await LoadAsync(); }
 
     private async Task TogglePrivacyAsync(SessionListItem s)
     {
@@ -308,6 +339,8 @@
         ActiveContext.ResumeSession(s.SessionId);
         Nav.NavigateTo("/");
     }
+
+    private Task MoveAsync(SessionListItem s) => _moveDialog.OpenForSessionAsync(s.SessionId, TitleOf(s), s.ProjectId, s.FolderId);
 
     /// <summary>Phase 154 - deleting a session always asks first.</summary>
     private void AskDelete(SessionListItem s) =>

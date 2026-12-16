@@ -154,6 +154,9 @@ public interface ISessionStore
         var counts = searched.GroupBy(i => SessionKind.Normalize(i.Kind)).ToDictionary(g => g.Key, g => g.Count());
         var matched = searched.Where(i => filter.Kind is null || string.Equals(i.Kind, filter.Kind, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(i => i.UpdatedAt).ToList();
-        return new SessionHistoryPage(new PagedResult<SessionListItem>(matched.Skip(page.SafeOffset).Take(page.SafeLimit).ToList(), matched.Count), counts);
+        var owners = filter.Shared is { } shared
+            ? all.Where(shared.Admits).Select(i => i.OwnerUserId).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase).ToList()
+            : null;
+        return new SessionHistoryPage(new PagedResult<SessionListItem>(matched.Skip(page.SafeOffset).Take(page.SafeLimit).ToList(), matched.Count), counts, owners);
     }
 }

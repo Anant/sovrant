@@ -157,7 +157,7 @@
             </div>
         }
 
-        <SessionActivityGrid @ref="_grid" />
+        <SessionActivityGrid @ref="_grid" InitialKind="@KindQuery" />
     }
 </div>
 
@@ -168,6 +168,8 @@
 
     /// <summary><c>/dashboard?tab=activity</c> opens Home on Activity (the rail's "All activity →" link and the old <c>/history</c> address use it).</summary>
     [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
+    /// <summary><c>&amp;kind=agent</c> opens Activity narrowed to one kind (the rail link does this in Agents mode).</summary>
+    [SupplyParameterFromQuery(Name = "kind")] public string? KindQuery { get; set; }
     private WelcomeContent? _guide;
     private bool _firstVisit;
     private bool _dismissed;

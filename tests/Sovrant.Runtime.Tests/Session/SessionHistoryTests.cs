@@ -207,6 +207,31 @@ public sealed class SessionHistoryTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task SharedScope_PersonFilter_NarrowsTheList_AndKeepsEveryPersonAsAChoice()
+    {
+        const string jo = "jo.park@example.com";
+        using (var conn = _factory.CreateConnection())
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "INSERT INTO users (user_id, role, status, created_at, updated_at) VALUES ($id, 'user', 'active', '2026-01-01', '2026-01-01')";
+            cmd.Parameters.AddWithValue("$id", jo);
+            cmd.ExecuteNonQuery();
+        }
+        await Add("sam", "Sam public", owner: Sam); Share("sam", "ws1", false);
+        await Add("jo", "Jo public", owner: jo); Share("jo", "ws1", false);
+        await Add("jo-priv", "Jo private", owner: jo); Share("jo-priv", "ws1", true);
+        var scope = new SessionSharedScope(Alex, ["ws1"]);
+
+        var r = await Page(new SessionHistoryFilter(Shared: scope, PersonUserId: jo), owner: null);
+
+        Assert.Equal(["jo"], r.Page.Items.Select(i => i.SessionId));
+        Assert.Equal(1, r.AllKinds);
+        Assert.Equal([jo, Sam], r.Owners);
+        Assert.Empty((await Page(new SessionHistoryFilter(Shared: scope, PersonUserId: Alex), owner: null)).Page.Items);
+        Assert.Null((await Page()).Owners);
+    }
+
+    [Fact]
     public void SharedScope_Admits_IsTheInMemoryTwin()
     {
         var scope = new SessionSharedScope(Alex, ["ws1"]);

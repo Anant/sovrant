@@ -55,6 +55,8 @@
 
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <ComboBox ItemsSource="{Binding ScopeOptions}" SelectedItem="{Binding Scope, Mode=TwoWay}" Width="170" CornerRadius="8" />
+                <ComboBox ItemsSource="{Binding PersonOptions}" SelectedItem="{Binding Person, Mode=TwoWay}" Width="180" CornerRadius="8"
+                          IsVisible="{Binding IsShared}" />
                 <ComboBox ItemsSource="{Binding StatusOptions}" SelectedItem="{Binding Status, Mode=TwoWay}" Width="150" CornerRadius="8" />
                 <ComboBox ItemsSource="{Binding ProjectOptions}" SelectedItem="{Binding Project, Mode=TwoWay}" Width="180" CornerRadius="8" />
                 <ComboBox ItemsSource="{Binding DateOptions}" SelectedItem="{Binding Range, Mode=TwoWay}" Width="150" CornerRadius="8" />

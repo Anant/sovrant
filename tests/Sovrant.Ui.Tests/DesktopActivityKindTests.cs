@@ -35,4 +35,21 @@ public sealed class DesktopActivityKindTests
         history.ShowKind(string.Empty);
         Assert.Equal(string.Empty, Assert.Single(history.Chips, c => c.IsSelected).Key);
     }
+
+    [AvaloniaFact]
+    public void PersonChoices_UpdateInPlace_AndLeavingEveryonesPublicResetsThem()
+    {
+        var history = Build();
+        history.Scope = history.ScopeOptions[1];
+        history.SetPeople(["jo@example.com", "sam@example.com"]);
+        history.Person = history.PersonOptions.Single(o => o.Key == "sam@example.com");
+
+        history.SetPeople(["sam@example.com"]);
+
+        Assert.Equal(["", "sam@example.com"], history.PersonOptions.Select(o => o.Key));
+        Assert.Equal("sam@example.com", history.Person.Key);
+
+        history.Scope = history.ScopeOptions[0];
+        Assert.Equal(string.Empty, history.Person.Key);
+    }
 }

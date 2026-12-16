@@ -60,6 +60,27 @@ public sealed class HistoryPageTests(WebFixture web)
     }
 
     [Fact]
+    public async Task KindInTheAddress_OpensActivityNarrowedToThatKind()
+    {
+        var alex = await web.SignedInAsync("alex.kind@example.com");
+        await SeedAsync("alex.kind@example.com", "kind-chat", "Kickoff chat notes", SessionKind.Chat, null);
+        await SeedAsync("alex.kind@example.com", "kind-agent", "Proposal agent run", SessionKind.Agent, SessionRunStatus.Done);
+
+        var html = await alex.GetStringAsync(new Uri("/dashboard?tab=activity&kind=agent", UriKind.Relative));
+
+        // The rail lists both; only the Activity table (class "gnm") is narrowed.
+        Assert.Matches("class=\"gnm\"[^>]*>Proposal agent run<", html);
+        Assert.DoesNotMatch("class=\"gnm\"[^>]*>Kickoff chat notes<", html);
+    }
+
+    [Fact]
+    public void AllActivityLink_NarrowsToAgentRuns_OnlyInAgentsMode()
+    {
+        Assert.Equal("/dashboard?tab=activity&kind=agent", Sovrant.Web.Components.Layout.Sidebar.ActivityHref(SidebarMode.Agents));
+        Assert.Equal("/dashboard?tab=activity", Sovrant.Web.Components.Layout.Sidebar.ActivityHref(SidebarMode.Chat));
+    }
+
+    [Fact]
     public void KindIconsAndLabels_CoverEveryKind()
     {
         foreach (var kind in SessionKind.All)

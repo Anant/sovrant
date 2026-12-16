@@ -120,7 +120,7 @@
                 @RowMarkup(row)
             }
         }
-        <div class="sf-row sf-newrow" style="--d:0" @onclick='() => Nav.NavigateTo("/dashboard?tab=activity")'>
+        <div class="sf-row sf-newrow" style="--d:0" @onclick="() => Nav.NavigateTo(AllActivityHref)">
             <span class="sf-tw"></span>
             <span class="sf-tx"><span class="sf-name sf-name-plain">All activity →</span></span>
         </div>
@@ -191,6 +191,12 @@
     [Parameter] public EventCallback<string> OnNavigate { get; set; }
 
     private string CurrentPath => "/" + Nav.ToBaseRelativePath(Nav.Uri);
+
+    /// <summary>"All activity →": in Agents mode it opens narrowed to agent runs, as on Desktop.</summary>
+    private string AllActivityHref => ActivityHref(AppNavModel.ModeFor(CurrentPath, ActiveContext.Mode));
+
+    public static string ActivityHref(SidebarMode mode) =>
+        mode == SidebarMode.Agents ? $"/dashboard?tab=activity&kind={SessionKind.Agent}" : "/dashboard?tab=activity";
 
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
     [Inject] private ActiveSessionsService ActiveSessions { get; set; } = default!;

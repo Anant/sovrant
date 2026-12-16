@@ -11,7 +11,8 @@ namespace Sovrant.Runtime.Session;
 /// <param name="ProjectId">A project id, <see cref="NoProject"/> for the built-in "No project" bucket, or <c>null</c> for every project.</param>
 /// <param name="Since">Only sessions updated at or after this moment, or <c>null</c>.</param>
 /// <param name="Shared">When set, the list is other people's public sessions in the viewer's workspaces instead of the caller's own (see <see cref="SessionSharedScope"/>).</param>
-public sealed record SessionHistoryFilter(string? Kind = null, string? Status = null, string? ProjectId = null, DateTimeOffset? Since = null, SessionSharedScope? Shared = null)
+/// <param name="PersonUserId">Only this owner's sessions, or <c>null</c> for anyone. It narrows the other filters and never widens what the caller may see.</param>
+public sealed record SessionHistoryFilter(string? Kind = null, string? Status = null, string? ProjectId = null, DateTimeOffset? Since = null, SessionSharedScope? Shared = null, string? PersonUserId = null)
 {
     /// <summary><see cref="ProjectId"/> value that selects sessions filed in no project.</summary>
     public const string NoProject = "none";
@@ -25,6 +26,7 @@ public sealed record SessionHistoryFilter(string? Kind = null, string? Status = 
         ArgumentNullException.ThrowIfNull(item);
         if (Kind is not null && !string.Equals(item.Kind, Kind, StringComparison.OrdinalIgnoreCase)) return false;
         if (Shared is { } shared && !shared.Admits(item)) return false;
+        if (PersonUserId is not null && !string.Equals(item.OwnerUserId, PersonUserId, StringComparison.Ordinal)) return false;
         if (Status is not null && !string.Equals(item.RunStatus, Status, StringComparison.OrdinalIgnoreCase)) return false;
         if (ProjectId is not null)
         {
@@ -58,7 +60,8 @@ public sealed record SessionSharedScope(string ViewerUserId, IReadOnlyList<strin
 /// <summary>One page of History plus how many sessions of each kind match the other filters (for the kind chips).</summary>
 /// <param name="Page">The sessions on this page and the total that match every filter.</param>
 /// <param name="KindCounts">Matches per <see cref="SessionKind"/>, ignoring the kind filter itself; kinds with none are absent.</param>
-public sealed record SessionHistoryPage(PagedResult<SessionListItem> Page, IReadOnlyDictionary<string, int> KindCounts)
+/// <param name="Owners">With <see cref="SessionHistoryFilter.Shared"/>, everyone who has a session in that scope, whatever the other filters say (the Person filter's choices); otherwise <c>null</c>.</param>
+public sealed record SessionHistoryPage(PagedResult<SessionListItem> Page, IReadOnlyDictionary<string, int> KindCounts, IReadOnlyList<string>? Owners = null)
 {
     /// <summary>Every session that matches the non-kind filters.</summary>
     public int AllKinds => KindCounts.Values.Sum();
