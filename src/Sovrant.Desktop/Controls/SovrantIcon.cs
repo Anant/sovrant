@@ -55,6 +55,7 @@ public static class SovrantIconMap
         [IconNames.Agents] = LucideIconKind.Bot,
         [IconNames.Projects] = LucideIconKind.FolderKanban,
         [IconNames.Admin] = LucideIconKind.Shield,
+        [IconNames.Help] = LucideIconKind.CircleQuestionMark,
         [IconNames.Workflow] = LucideIconKind.Workflow,
         [IconNames.Orchestration] = LucideIconKind.Waypoints,
         [IconNames.Swarm] = LucideIconKind.Network,

@@ -92,6 +92,9 @@
         <DataTemplate DataType="vm:ChatViewModel">
             <views:ChatView />
         </DataTemplate>
+        <DataTemplate DataType="vm:HelpViewModel">
+            <views:HelpView />
+        </DataTemplate>
         <DataTemplate DataType="vm:SettingsViewModel">
             <views:SettingsView />
         </DataTemplate>

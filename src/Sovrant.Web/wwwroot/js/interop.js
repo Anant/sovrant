@@ -8,6 +8,11 @@ window.sovrantInterop = {
         return [r.top, r.bottom, r.left, r.right, window.innerHeight];
     },
 
+    // Help's jump list: bring a topic on the same page into view.
+    scrollToElement: function (elementId) {
+        document.getElementById(elementId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+
     // A list that changes page (Activity) starts again from its top: scroll every scrolling ancestor of the element back up.
     scrollListToTop: function (elementId) {
         for (let e = document.getElementById(elementId); e; e = e.parentElement) {

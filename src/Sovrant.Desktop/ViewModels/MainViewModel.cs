@@ -182,6 +182,10 @@ public partial class MainViewModel : ViewModelBase
             case "dashboard":
                 CurrentPage = OpenHome();
                 break;
+            case "help":
+                Sidebar.SelectedNavItem = "Help";
+                OnNavigationRequested(this, "Help");
+                break;
             case "settings":
                 Sidebar.SelectedNavItem = "Settings";
                 OnNavigationRequested(this, "Settings");
@@ -276,6 +280,20 @@ public partial class MainViewModel : ViewModelBase
         OnNavigationRequested(this, page);
     }
 
+    private HelpViewModel? _help;
+
+    /// <summary>Phase 160 - Help always opens on its home; its buttons move the rail highlight like Home's guide links.</summary>
+    private HelpViewModel OpenHelp()
+    {
+        if (_help is null)
+        {
+            _help = new HelpViewModel(() => _principal.IsAdmin);
+            _help.NavigateRequested += NavigateFromLink;
+        }
+        _help.Reset();
+        return _help;
+    }
+
     /// <summary>Phase 142 — Home always opens on its Overview tab.</summary>
     private UserDashboardViewModel OpenHome()
     {
@@ -302,6 +320,7 @@ public partial class MainViewModel : ViewModelBase
         {
             "Chat" => CreateChatViewModel(),
             "Dashboard" => OpenHome(),
+            "Help" => OpenHelp(),
             "Settings" => _services.GetRequiredService<SettingsViewModel>(),
             var s when s.StartsWith("Settings:", StringComparison.Ordinal) => ResolveSettings(s),
             "Diagnostics" => _services.GetRequiredService<DiagnosticsViewModel>(),

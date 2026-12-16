@@ -11,6 +11,10 @@ Versions correspond to tags on the `main` branch.
 
 > **Projects, folders and navigation (Phase 149).** Slices 1 (Runtime), 2 (Server API, SDK, remote client), 3 (Web shell) and 4 (Web pages) are in; slice 5 (Desktop) and slice 6 (keyboard sequences, bulk select, Agents-mode sessions) are in. Design: [docs/design](docs/design/README.md).
 
+### Added
+
+- **Help (Web and Desktop, Phase 160).** A **Help** item right below Knowledge, also in the collapsed rail: search, common "I want to…" tasks, short how-tos by topic with a button to the screen each one describes, and **Read everything** to see it all on one page. Members don't see the admin topics. Both apps share one set of text (`HelpContent`), which names each app's own buttons; a change to a screen should update its how-to.
+
 ### Changed
 
 - **The six starter cards on the new-chat welcome are hidden (Web and Desktop, Phase 159).** "Create a custom agent", "Build a team", "Design a swarm", "Set up a workflow", "Orchestrate a pipeline" and "Connect an MCP server" are plain prompts that have not been proven end to end, so they are off until each is tested (one switch, `StarterPrompts.Enabled`). The "What Sovrant can do" cards stay.

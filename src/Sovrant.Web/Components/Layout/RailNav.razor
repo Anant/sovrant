@@ -113,6 +113,7 @@
             yield return new("dashboard", "Home", IconNames.Dashboard);
             yield return new("new", agents ? "Studio" : "New chat", agents ? IconNames.Agents : IconNames.Compose);
             yield return new("knowledge", "Knowledge", IconNames.Knowledge, Fly: true);
+            yield return new("help", "Help", IconNames.Help);
             if (Session.IsAdmin)
                 yield return new("admin", "Admin", IconNames.Admin, Fly: true);
             yield return new("", "", "", Sep: true);
@@ -166,6 +167,9 @@
                 return;
             case "dashboard":
                 Nav.NavigateTo("/dashboard");
+                return;
+            case "help":
+                Nav.NavigateTo("/help");
                 return;
             case "new":
                 if (Mode == SidebarMode.Agents)

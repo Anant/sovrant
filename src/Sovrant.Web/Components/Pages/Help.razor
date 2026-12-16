@@ -1,0 +1,176 @@
+@page "/help"
+@inject WebSessionService Session
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@*
+    Phase 160 — Help. The words come from HelpContent (shared with Desktop). The view is in the address, so every
+    topic can be linked to: /help (home), /help?topic=chat, /help?view=all (read everything). Members never get admin topics.
+*@
+<PageTitle>Help · Sovrant</PageTitle>
+
+<div class="hp">
+    @if (Current is { } topic)
+    {
+        <a class="hp-back" href="/help">← All help topics</a>
+        <div class="hp-art">
+            <nav class="hp-side" aria-label="Help topics">
+                @foreach (var t in Topics)
+                {
+                    <a class="@(t.Id == topic.Id ? "on" : "")" aria-current="@(t.Id == topic.Id ? "page" : null)" href="/help?topic=@t.Id">
+                        <SovrantIcon Name="@t.IconName" Size="14" /> @t.Title
+                    </a>
+                }
+            </nav>
+            <article class="hp-main">
+                <h1>@topic.Title</h1>
+                <p class="hp-lead">@topic.Lead</p>
+                @foreach (var h in topic.HowTos) { @HowToCard(h) }
+            </article>
+        </div>
+    }
+    else
+    {
+        <div class="hp-hero">
+            <h1>How can we help?</h1>
+            <p>Short answers for everything you can do in Sovrant.</p>
+            <label class="hp-search">
+                <SovrantIcon Name="@IconNames.Search" Size="16" StrokeWidth="2" />
+                <input type="search" aria-label="Search help" placeholder="Search help, for example “private” or “delete”" @bind="_query" @bind:event="oninput" />
+            </label>
+            <div class="hp-views" role="group" aria-label="View">
+                <a class="@(ReadAll ? "" : "on")" href="/help">Topics</a>
+                <a class="@(ReadAll ? "on" : "")" href="/help?view=all">Read everything</a>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(_query))
+        {
+            var hits = HelpContent.Search(HelpSurface.Web, Session.IsAdmin, _query);
+            if (hits.Count == 0)
+            {
+                <div class="hp-none">Nothing matches “@_query”. Try fewer words, or <button type="button" class="hp-link" @onclick='() => _query = ""'>show all topics</button>.</div>
+            }
+            else
+            {
+                <div class="hp-h">@(hits.Count == 1 ? "1 result" : $"{hits.Count} results")</div>
+                @foreach (var hit in hits)
+                {
+                    <a class="hp-res" href="/help?topic=@hit.Topic.Id">@hit.HowTo.Title<small>@hit.Topic.Title</small></a>
+                }
+            }
+        }
+        else if (ReadAll)
+        {
+            <div class="hp-art hp-full">
+                <nav class="hp-side" aria-label="Jump to topic">
+                    @foreach (var t in Topics)
+                    {
+                        var id = t.Id;
+                        <button type="button" @onclick="() => JumpAsync(id)"><SovrantIcon Name="@t.IconName" Size="14" /> @t.Title</button>
+                    }
+                </nav>
+                <div class="hp-main">
+                    @foreach (var t in Topics)
+                    {
+                        <section class="hp-topic" id="help-@t.Id">
+                            <h2>@t.Title</h2>
+                            <p class="hp-lead">@t.Lead</p>
+                            @foreach (var h in t.HowTos) { @HowToCard(h) }
+                        </section>
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="hp-h">I want to…</div>
+            <div class="hp-tasks">
+                @foreach (var task in HelpContent.Tasks)
+                {
+                    <a class="hp-task" href="/help?topic=@task.TopicId">@task.Label</a>
+                }
+            </div>
+            @foreach (var group in Topics.GroupBy(t => t.Group))
+            {
+                <div class="hp-h">@group.Key</div>
+                <div class="hp-grid">
+                    @foreach (var t in group)
+                    {
+                        <a class="hp-card" href="/help?topic=@t.Id">
+                            <span class="ct"><SovrantIcon Name="@t.IconName" Size="16" StrokeWidth="2" />@t.Title</span>
+                            <span class="d">@t.Summary</span>
+                            <span class="n">@t.CountText</span>
+                        </a>
+                    }
+                </div>
+            }
+            @if (!Session.IsAdmin)
+            {
+                <div class="hp-none">Models, people and safety settings are managed by your admin.</div>
+            }
+        }
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "topic")] public string? TopicQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "view")] public string? ViewQuery { get; set; }
+
+    private string _query = "";
+
+    private IReadOnlyList<HelpTopic> Topics => HelpContent.Topics(HelpSurface.Web, Session.IsAdmin);
+    private HelpTopic? Current => Topics.FirstOrDefault(t => t.Id == TopicQuery);
+    private bool ReadAll => ViewQuery == "all";
+
+    // Following a link to a topic or a view leaves the search behind.
+    private string _shown = "";
+    protected override void OnParametersSet()
+    {
+        var shown = $"{TopicQuery}|{ViewQuery}";
+        if (shown != _shown) _query = "";
+        _shown = shown;
+    }
+
+    private async Task JumpAsync(string topicId)
+    {
+        try { await JS.InvokeVoidAsync("sovrantInterop.scrollToElement", $"help-{topicId}"); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException) { /* the circuit went away */ }
+    }
+
+    private static string Href(HelpTarget target) => target switch
+    {
+        HelpTarget.Chat => "/",
+        HelpTarget.Home => "/dashboard",
+        HelpTarget.Activity => "/dashboard?tab=activity",
+        HelpTarget.Agents => "/agents",
+        HelpTarget.Orchestration => "/orchestration",
+        HelpTarget.Workflows => "/workflows",
+        HelpTarget.Skills => "/skills",
+        HelpTarget.Tools => "/tools",
+        HelpTarget.Documents => "/documents",
+        HelpTarget.CodeTemplates => "/guidelines",
+        HelpTarget.Artifacts => "/artifacts",
+        HelpTarget.Memory => "/memory",
+        HelpTarget.Settings => "/settings",
+        HelpTarget.Providers => "/admin/providers",
+        HelpTarget.Workspaces => "/admin/workspaces",
+        HelpTarget.PlatformIntegrations => "/admin/integrations",
+        HelpTarget.Users => "/admin",
+        HelpTarget.Governance => "/governance",
+        HelpTarget.Diagnostics => "/diagnostics",
+        _ => "/help",
+    };
+
+    private RenderFragment HowToCard(HelpHowTo h) => __builder =>
+    {
+        <section class="hp-how">
+            <h3>@h.Title @if (h.Soon) { <span class="hp-soon">Soon</span> }</h3>
+            <ol>
+                @foreach (var step in h.Steps) { <li>@step</li> }
+            </ol>
+            @if (h.Tip is not null) { <div class="tip">@h.Tip</div> }
+            @if (h.Target is { } target) { <a class="hp-open" href="@Href(target)">@h.TargetLabel →</a> }
+        </section>
+    };
+}

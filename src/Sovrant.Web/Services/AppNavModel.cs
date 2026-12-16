@@ -54,6 +54,10 @@ internal static class AppNavModel
                 new("Skills", "/skills"),
                 new("Tools", "/tools"),
             ]),
+        // Phase 160 - everyone's Help, right below Knowledge.
+        new("help", "Help",
+            IconNames.Help,
+            "/help", [new("Help", "/help")]),
         new("admin", "Admin",
             IconNames.Admin,
             "/command",
@@ -72,10 +76,10 @@ internal static class AppNavModel
     ];
 
     /// <summary>
-    /// Phase 149 — the groups the expanded rail lists under the Chat | Agents toggle: Home, Knowledge and Admin. Chat, Projects
+    /// Phase 149 — the groups the expanded rail lists under the Chat | Agents toggle: Home, Knowledge, Help and Admin. Chat, Projects
     /// and Agents are the toggle and its lists, so they are only nav groups in the collapsed rail.
     /// </summary>
-    public static readonly IReadOnlyList<string> ExpandedGroupKeys = ["dashboard", "knowledge", "admin"];
+    public static readonly IReadOnlyList<string> ExpandedGroupKeys = ["dashboard", "knowledge", "help", "admin"];
 
     /// <summary>
     /// Which list the rail shows for <paramref name="path"/>: Agents on the agent pages, Chat on chat and project pages,

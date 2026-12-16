@@ -16,6 +16,7 @@ public static class IconNames
     public const string Agents = "agents";
     public const string Projects = "projects";
     public const string Admin = "admin";
+    public const string Help = "help";
     public const string Workflow = "workflow";
     public const string Orchestration = "orchestration";
     public const string Swarm = "swarm";
@@ -86,7 +87,7 @@ public static class IconNames
     /// <summary>Every name, for the tests that prove both surfaces resolve all of them.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
-        Dashboard, Chat, Knowledge, Agents, Projects, Admin, Workflow, Orchestration, Swarm, Team,
+        Dashboard, Chat, Knowledge, Agents, Projects, Admin, Help, Workflow, Orchestration, Swarm, Team,
         Sequential, Parallel, Integrations, Workspace, Model, Trust, Diagnostics, RailCollapse, RailExpand,
         Search, Add, Close, More, Rename, Compose, Delete, Send, Attach, Allow, AllowAll, Deny, Expand, Refresh, Stop, Dropdown, Back, SortAscending, SortDescending,
         Folder, NewFolder, Tool, Package, Image, Automation, Brand, File, FilePdf, FileWord, FileSheet,

@@ -31,6 +31,7 @@ public partial class AppNavViewModel : ViewModelBase
             new("Artifacts", "Artifacts"), new("Code Templates", "Guidelines"), new("Documents", "Documents"),
             new("Memory", "Memory"), new("Skills", "Skills"), new("Tools", "Tools"),
         ]),
+        new("help", "Help", IconNames.Help, [new("Help", "Help")]),
         new("admin", "Admin", IconNames.Admin,
         [
             new("Command Center", "CommandCenter", "Overview"),
@@ -140,7 +141,7 @@ public partial class AppNavViewModel : ViewModelBase
         if (_main.IsAgentsMode)
             _ = AgentSessions.RefreshAsync();
 
-        // Phase 149: the collapsed rail mirrors the expanded one - mode switch, Home, New chat, Knowledge, Admin, then
+        // Phase 149: the collapsed rail mirrors the expanded one - mode switch, Home, New chat, Knowledge, Help, Admin, then
         // Projects and Recent (Agent pages and Agent sessions in Agents mode).
         Groups.Clear();
         var agentsMode = _main.IsAgentsMode;
@@ -152,8 +153,11 @@ public partial class AppNavViewModel : ViewModelBase
             foreach (var item in s_groups.First(x => x.Key == "agents").Items)
                 newRow.FlyoutItems.Add(AppNavRowViewModel.ForItem("agents", item.Label, item.Page, item.Page == page));
         Groups.Add(newRow);
-        foreach (var g in visible.Where(g => g.Key is "knowledge" or "admin"))
-            Groups.Add(FlyoutGroup(g, g.Label, page, current));
+        // Phase 160: Help is a plain icon (no flyout), between Knowledge and Admin.
+        foreach (var g in visible.Where(g => g.Key is "knowledge" or "help" or "admin"))
+            Groups.Add(g.IsCollapsible
+                ? FlyoutGroup(g, g.Label, page, current)
+                : AppNavRowViewModel.ForGroup(g.Key, g.Label, g.IconName, false, false, g.Key == current));
         Groups.Add(AppNavRowViewModel.ForGroup("sep", string.Empty, IconNames.Dashboard, false, false, false));
         if (agentsMode)
         {

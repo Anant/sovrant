@@ -756,7 +756,7 @@
   .cbar .ib.plus{margin-right:2px;color:var(--t2)} .cbar .chip{border-color:transparent;background:transparent} .cbar .chip:hover{background:var(--hover)}
   .cbar .mcpmenu{top:auto;bottom:36px;left:0;right:auto}
   .runctx{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap} .chip{white-space:nowrap}
-  /* Help (Phase 160, proposed): home (search, common tasks, topic cards) and article (topic list + steps). */
+  /* Help (Phase 160): home (search, common tasks, topic cards) and article (topic list + steps). */
   .hp{max-width:980px;margin:0 auto;padding:12px 24px 32px;width:100%;box-sizing:border-box}
   .hp-hero{text-align:center;padding:14px 0 18px}
   .hp-hero h2{font-size:22px;margin:0 0 6px}
@@ -838,7 +838,7 @@
         <h2>The five patterns</h2>
         <table>
           <tr><th style="width:1%">Pattern</th><th style="width:1%">Screens</th><th>Covers</th></tr>
-          <tr><td class="n">Browse</td><td class="num">16</td><td>Help (Phase 160, proposed: topic cards, then a topic list beside the article), Artifacts, Code Templates, Documents, Memory, Skills, Tools, Agents Agents, Orchestration, Workflows, Project page, Users, Workspaces, Providers, Platform Integrations, System Integrations — a searchable list beside a detail pane. Same header, same toolbar, same empty state; only the item card and the detail fields differ. The Project page (Phase 149) is Browse with a tab strip above the list: Conversations, Artifacts, Documents and Memory use the list and detail; Settings uses the Settings form. Orchestration's and Workflows' detail panes are the richest of the 15 (multiple sections instead of one key/value block) but the shell is identical.</td></tr>
+          <tr><td class="n">Browse</td><td class="num">16</td><td>Help (Phase 160: topic cards, then a topic list beside the article), Artifacts, Code Templates, Documents, Memory, Skills, Tools, Agents Agents, Orchestration, Workflows, Project page, Users, Workspaces, Providers, Platform Integrations, System Integrations — a searchable list beside a detail pane. Same header, same toolbar, same empty state; only the item card and the detail fields differ. The Project page (Phase 149) is Browse with a tab strip above the list: Conversations, Artifacts, Documents and Memory use the list and detail; Settings uses the Settings form. Orchestration's and Workflows' detail panes are the richest of the 15 (multiple sections instead of one key/value block) but the shell is identical.</td></tr>
           <tr><td class="n">Overview</td><td class="num">2</td><td>Home, Command Center — a row of stat tiles over an activity table. Identical structure; Home is scoped to you (and adds Get started + What Sovrant can do below, Phase 141), Command Center to everyone.</td></tr>
           <tr><td class="n">Settings</td><td class="num">4</td><td>Settings, Governance, Trust Boundary, Diagnostics — sectioned cards of labelled rows, each row a control with a description.</td></tr>
           <tr><td class="n">Conversation</td><td class="num">1</td><td>Chat — genuinely its own shape: welcome state, message thread, collapsed work strips, composer. The rail beside it changed in Phase 149: one switcher, a Chat | Agents toggle, and projects with their conversations.</td></tr>
@@ -858,6 +858,7 @@
    Lucide releases, so a name can map to a differently named glyph per surface (delete:
    Trash2 on Web, Trash on Desktop: the same drawing). */
 const ICONS = {
+  'help':'<circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path>',
   'dashboard':'<rect width="7" height="9" x="3" y="3" rx="1"></rect> <rect width="7" height="5" x="14" y="3" rx="1"></rect> <rect width="7" height="9" x="14" y="12" rx="1"></rect> <rect width="7" height="5" x="3" y="16" rx="1"></rect>',
   'chat':'<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"></path>',
   'knowledge':'<path d="M12 5v16"></path> <path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"></path>',
@@ -930,6 +931,7 @@ const VOCAB = [
   ['agents','Bot','Bot','Navigation','Agents nav (hand-copied)'],
   ['projects','FolderKanban','FolderKanban','Navigation','Projects nav · 📁 project picker'],
   ['admin','Shield','Shield','Navigation','Admin nav · 🛡 Governance'],
+  ['help','CircleQuestionMark','CircleQuestionMark','Navigation','Help nav'],
   ['workflow','Workflow','Workflow','Navigation','Workflows (NavIcons IconWorkflow)'],
   ['orchestration','Waypoints','Waypoints','Navigation','Orchestration (NavIcons IconOrchestrate)'],
   ['swarm','Network','Network','Navigation','Swarm (NavIcons IconSwarm)'],
@@ -990,13 +992,11 @@ const VOCAB = [
 ];
 /* The mock's own short keys, now pointing at vocabulary names. */
 const I = {
-  dash:ICONS.dashboard, chat:ICONS.chat, know:ICONS.knowledge, agents:ICONS.agents, proj:ICONS.projects, admin:ICONS.admin,
+  dash:ICONS.dashboard, chat:ICONS.chat, know:ICONS.knowledge, agents:ICONS.agents, proj:ICONS.projects, admin:ICONS.admin, help:ICONS.help,
   search:ICONS.search, plus:ICONS.add, folder:ICONS.folder, folderPlus:ICONS['folder-new'], dots:ICONS.more,
   pencil:ICONS.rename, trash:ICONS.delete, refresh:ICONS.refresh, lock:ICONS.private, box:ICONS.package,
   send:ICONS.send, clip:ICONS.attach, chev:ICONS.expand, warn:ICONS.warning, seq:ICONS.sequential, par:ICONS.parallel
 };
-/* Help's nav glyph (Lucide CircleHelp). It joins IconNames and VOCAB as `help` when Help is built. */
-I.help='<circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path>';
 const sv = (p,w) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 
 /* group -> rail sub-nav */
@@ -1040,7 +1040,7 @@ const S = {
     items:[{n:'CodeValidateTool',mono:1,b:['quality gates'],tag:['Read-only','b-mut']},{n:'WebSearchTool',mono:1,b:['network'],tag:['Read-only','b-mut']}],
     note:'Read-only on Desktop by design — the badge says so rather than the screen behaving differently.'},
   help:{g:'help',p:'Browse',t:'Help',url:'/help',
-    note:'Phase 160 (proposed). A nav item right below Knowledge, for everyone. Home: search, common tasks, topic cards. A topic: topic list on the left, short numbered how-tos with a button to the screen. Members do not see the admin topics. Read everything shows every topic and how-to on one page. Toggles: Help home, Read everything, Topic, Search, No results, Member view.'},
+    note:'Phase 160. A nav item right below Knowledge, for everyone. Home: search, common tasks, topic cards. A topic: topic list on the left, short numbered how-tos with a button to the screen. Members do not see the admin topics. Read everything shows every topic and how-to on one page. Toggles: Help home, Read everything, Topic, Search, No results, Member view.'},
   agentlib:{g:'agents',p:'Browse',t:'Agents',url:'/agents',sub:'25 agents',
     acts:[['New',1]],
     items:[{n:'architect',mono:1,b:['Planner','Read, Grep, Glob'],tag:['High','b-brand']},{n:'code-reviewer',mono:1,b:['Reviewer','Read, Grep, Glob'],tag:['High','b-brand']},{n:'coder',mono:1,b:['Coder','All tools'],tag:['Standard','b-mut']}],
@@ -2657,7 +2657,7 @@ function buildIconRef(){
     ${Object.entries(BRANDS).map(([g,list])=>`<div class="ivsub">${g}</div><div class="bwrap">${list.map(brand).join('')}</div>`).join('')}
     <div class="ivsub">Category icons</div><div class="ivgrid">${VOCAB.filter(v=>v[3]==='Brand fallback').map(cell).join('')}</div>`;
 }
-/* ---- Help (Phase 160, proposed). Content describes what the app does today; a how-to marked soon is not built yet. ----
+/* ---- Help (Phase 160). Content describes what the app does today; a how-to marked soon is not built yet. ----
    Topic: [id, group, icon, title, summary, lead, howtos, adminOnly]
    How-to: {t: title, s: [steps], tip, go: [button label, screen], soon} */
 const HELP_TOPICS = [
@@ -2676,9 +2676,9 @@ const HELP_TOPICS = [
   ]],
   /* topic */ ['projects','Basics','projects','Projects and folders','Group conversations and files by piece of work.',
    'A project holds one piece of work: its conversations, files, documents and memory.',[
-    {t:'Create a project',s:['Click New project in the left rail.','Name it and choose Team or Private.','Create. You are its Lead.'],tip:'Private: only people you add, plus workspace admins.'},
+    {t:'Create a project',s:['Click New beside Projects in the left rail.','Name it and choose Team or Private.','Create. You are its Lead.'],tip:'Private: only people you add, plus workspace admins.'},
     {t:'File a conversation',s:['Open the conversation menu and choose Move…, or drag it onto a project or folder.','If more people would be able to read it, Sovrant asks first.']},
-    {t:'Use folders',s:['Open a project menu and add a folder.','Drag conversations into it. Folders are yours alone.']},
+    {t:'Use folders',s:['Open a conversation menu, choose Move…, pick the project, then New folder.','Drag other conversations onto the folder. For a folder inside it, open its menu and choose New subfolder.'],tip:'Folders are yours alone.'},
   ]],
   /* topic */ ['activity','Basics','search','Finding your work','Search and filter every chat and run.',
    'Activity lists chats, agent runs, team runs, swarm runs and workflow runs in one place.',[

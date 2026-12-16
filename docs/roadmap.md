@@ -62,7 +62,7 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 155 | Command Center on the shared Activity grid - the admin operations screen reuses the Activity grid (icons, chips, one-line rows, paging) for its session table, keeps Needs attention and masked private rows, and adds person / workspace filters |
 | **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
-| **Proposed** | Phase 160 | Help - a nav item below Knowledge with search, common tasks and short step-by-step topics for everything a person can do; admin topics shown to admins only; Web and Desktop |
+| **Built — pending UAT** | Phase 160 | Help - a nav item below Knowledge with search, common tasks and short step-by-step topics for everything a person can do; admin topics shown to admins only; Web and Desktop |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
@@ -4662,7 +4662,7 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 ### Why
 The user pages (Knowledge especially) use a list-and-detail split that suits developers more than everyday users, and most Admin pages centre narrow controls in a wide window. Agents looked plain next to what people expect from a modern app.
 
-### What ships (as mocked)
+### What shipped
 1. **Shared patterns** — page header (title, count, one primary action), card gallery with filter chips and paging for large sets, a proper table with a row menu, a side drawer for details, a wide tabbed detail panel for rich items (Agents, Orchestration, Workflows, Workspaces, Users, and every Knowledge kind), a responsive settings grid with a sticky save bar, and empty states that offer the next step.
 2. **Knowledge** — Skills, Tools, Code Templates, Documents, Memory and Artifacts as galleries with tabbed detail. Managed items stay admin-edited; members get *Use in chat*.
 3. **Agents** — role-coloured card gallery, *Chat as* and *Run*, tabbed detail (Overview, Instructions, Tools, Runs); Orchestration and Workflows with starter templates and status chips.
@@ -4878,7 +4878,7 @@ A card we offer to a new user must work the first time. A prompt only helps if t
 
 ## Phase 160 — Help for everything a person can do
 
-**Status:** Proposed (2026-12-16). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 160" in `docs/design/README.md`); awaiting design approval, nothing built.
+**Status:** Built (2026-12-16), pending UAT. Design approved from the mocks in `docs/design/web.html` and `desktop.html` (see "Phase 160" in `docs/design/README.md`). Web checked in a running app; Desktop checked by headless rendering only, not yet in a running window. The text is in `src/Sovrant.Api/Ui/HelpContent.cs`.
 
 ### Why
 Nothing in the app explains what a person can do with it. Explanations belong in one Help section rather than as hints scattered through the screens.
@@ -4892,7 +4892,6 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 
 ### Cautions
 - Help must describe what the app does. A feature that is not built is marked **Soon** or left out, and a change to a screen updates its topic.
-- Add a `help` name to `IconNames`, both icon maps and the mocks' vocabulary when building.
 
 ### Acceptance criteria
 - [ ] Help is below Knowledge on Web and Desktop, in the expanded and collapsed rail

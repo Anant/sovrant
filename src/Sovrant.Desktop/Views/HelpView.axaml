@@ -1,0 +1,191 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:ui="using:Sovrant.Api.Ui"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             x:Class="Sovrant.Desktop.Views.HelpView"
+             x:DataType="vm:HelpViewModel"
+             Background="{DynamicResource SurfaceBackground}">
+
+    <!-- Phase 160: Help (docs/design/desktop.html). The words come from HelpContent, shared with Web. -->
+    <UserControl.Styles>
+        <Style Selector="Button.hcard">
+            <Setter Property="Background" Value="{DynamicResource SurfaceCard}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="ui:HelpHowTo">
+            <Border Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
+                    CornerRadius="10" Padding="16,14" Margin="0,0,0,12">
+                <StackPanel Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                        <Border IsVisible="{Binding Soon}" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}" CornerRadius="10" Padding="7,1" VerticalAlignment="Center">
+                            <TextBlock Text="Soon" FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                        </Border>
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding NumberedSteps}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="ui:HelpStep">
+                                <Grid ColumnDefinitions="Auto,*" Margin="0,1">
+                                    <TextBlock Grid.Column="0" Text="{Binding Number}" FontSize="12.5" Width="18" Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Tip}" IsVisible="{Binding Tip, Converter={x:Static ObjectConverters.IsNotNull}}"
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <Button Classes="gsec" Content="{Binding TargetLabel}" HorizontalAlignment="Left"
+                            IsVisible="{Binding Target, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Command="{Binding $parent[UserControl].((vm:HelpViewModel)DataContext).GoCommand}" CommandParameter="{Binding}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="980" Margin="32,18,32,32">
+
+            <!-- Hero: search and the two views (hidden while a topic is open) -->
+            <StackPanel Spacing="10" IsVisible="{Binding IsNotTopic}" Margin="0,0,0,8">
+                <TextBlock Text="How can we help?" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                <TextBlock Text="Short answers for everything you can do in Sovrant." FontSize="13" HorizontalAlignment="Center"
+                           TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                <TextBox x:Name="SearchBox" Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="Search help, for example “private” or “delete”"
+                         MaxWidth="560" Height="40" CornerRadius="9" Padding="12,0" VerticalContentAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                    <Button Classes="gchip" Classes.on="{Binding IsTopicsView}" Content="Topics" Command="{Binding ShowTopicsCommand}" />
+                    <Button Classes="gchip" Classes.on="{Binding ReadAll}" Content="Read everything" Command="{Binding ShowEverythingCommand}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Search results -->
+            <StackPanel IsVisible="{Binding IsSearching}">
+                <TextBlock Text="{Binding HitsText}" FontSize="11" FontWeight="Bold" Margin="0,12,0,8" Foreground="{DynamicResource TextMuted}" IsVisible="{Binding !HasNoHits}" />
+                <TextBlock Text="{Binding NoHitsText}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Margin="0,24" IsVisible="{Binding HasNoHits}" Foreground="{DynamicResource TextSecondary}" />
+                <ItemsControl ItemsSource="{Binding Hits}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="ui:HelpHit">
+                            <Button Classes="hcard" HorizontalAlignment="Stretch" Margin="0,0,0,8"
+                                    Command="{Binding $parent[UserControl].((vm:HelpViewModel)DataContext).OpenTopicCommand}" CommandParameter="{Binding Topic.Id}">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{Binding HowTo.Title}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                    <TextBlock Text="{Binding Topic.Title}" FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- Home: common tasks, then topic cards by group -->
+            <StackPanel IsVisible="{Binding IsHome}">
+                <TextBlock Text="I WANT TO…" FontSize="11" FontWeight="Bold" Margin="0,14,0,8" Foreground="{DynamicResource TextMuted}" />
+                <ItemsControl ItemsSource="{Binding Tasks}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="ui:HelpTask">
+                            <Button Classes="gchip" Content="{Binding Label}" Margin="0,0,8,8"
+                                    Command="{Binding $parent[UserControl].((vm:HelpViewModel)DataContext).OpenTopicCommand}" CommandParameter="{Binding TopicId}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Groups}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:HelpGroupRow">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="Bold" Margin="0,14,0,8" Foreground="{DynamicResource TextMuted}" />
+                                <ItemsControl ItemsSource="{Binding Topics}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="ui:HelpTopic">
+                                            <Button Classes="hcard" Width="250" Height="128" Margin="0,0,12,12"
+                                                    Command="{Binding $parent[UserControl].((vm:HelpViewModel)DataContext).OpenTopicCommand}" CommandParameter="{Binding Id}">
+                                                <StackPanel Spacing="7">
+                                                    <Grid ColumnDefinitions="Auto,*">
+                                                        <ctrl:SovrantIcon Grid.Column="0" IconName="{Binding IconName}" Size="16" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding Summary}" FontSize="12.5" TextWrapping="Wrap" MaxLines="3" Foreground="{DynamicResource TextSecondary}" />
+                                                    <TextBlock Text="{Binding CountText}" FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Models, people and safety settings are managed by your admin." IsVisible="{Binding IsMember}" FontSize="13"
+                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,18" Foreground="{DynamicResource TextSecondary}" />
+            </StackPanel>
+
+            <!-- One topic: list on the left, how-tos on the right -->
+            <StackPanel IsVisible="{Binding IsTopic}">
+                <Button Classes="gghost" Content="← All help topics" HorizontalAlignment="Left" Command="{Binding ShowTopicsCommand}" Margin="0,0,0,10" />
+                <Grid ColumnDefinitions="210,*">
+                    <ItemsControl Grid.Column="0" ItemsSource="{Binding Topics}" VerticalAlignment="Top">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="ui:HelpTopic">
+                                <Button Classes="navitem" HorizontalAlignment="Stretch" MinHeight="32"
+                                        Command="{Binding $parent[UserControl].((vm:HelpViewModel)DataContext).OpenTopicCommand}" CommandParameter="{Binding Id}">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <ctrl:SovrantIcon Grid.Column="0" IconName="{Binding IconName}" Size="14" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Grid.Column="1" Margin="28,0,0,0">
+                        <TextBlock Text="{Binding Topic.Title}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="{Binding Topic.Lead}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,16" Foreground="{DynamicResource TextSecondary}" />
+                        <ItemsControl ItemsSource="{Binding Topic.HowTos}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+
+            <!-- Read everything: every topic written out, with a jump list -->
+            <Grid ColumnDefinitions="210,*" IsVisible="{Binding IsReadingAll}" Margin="0,14,0,0">
+                <ItemsControl Grid.Column="0" ItemsSource="{Binding Topics}" VerticalAlignment="Top">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="ui:HelpTopic">
+                            <Button Classes="navitem" HorizontalAlignment="Stretch" MinHeight="32"
+                                    Command="{Binding $parent[UserControl].((vm:HelpViewModel)DataContext).JumpCommand}" CommandParameter="{Binding}">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <ctrl:SovrantIcon Grid.Column="0" IconName="{Binding IconName}" Size="14" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl x:Name="Sections" Grid.Column="1" Margin="28,0,0,0" ItemsSource="{Binding Topics}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="ui:HelpTopic">
+                            <StackPanel Margin="0,0,0,18">
+                                <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                <TextBlock Text="{Binding Lead}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,16" Foreground="{DynamicResource TextSecondary}" />
+                                <ItemsControl ItemsSource="{Binding HowTos}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

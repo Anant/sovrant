@@ -25,6 +25,7 @@ internal static class SovrantIcons
         [IconNames.Agents] = Lucide.Bot,
         [IconNames.Projects] = Lucide.FolderKanban,
         [IconNames.Admin] = Lucide.Shield,
+        [IconNames.Help] = Lucide.CircleQuestionMark,
         [IconNames.Workflow] = Lucide.Workflow,
         [IconNames.Orchestration] = Lucide.Waypoints,
         [IconNames.Swarm] = Lucide.Network,
