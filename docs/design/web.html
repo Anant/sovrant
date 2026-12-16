@@ -756,6 +756,49 @@
   .cbar .ib.plus{margin-right:2px;color:var(--t2)} .cbar .chip{border-color:transparent;background:transparent} .cbar .chip:hover{background:var(--hover)}
   .cbar .mcpmenu{top:auto;bottom:36px;left:0;right:auto}
   .runctx{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap} .chip{white-space:nowrap}
+  /* Help (Phase 160, proposed): home (search, common tasks, topic cards) and article (topic list + steps). */
+  .hp{max-width:980px;margin:0 auto;padding:12px 24px 32px;width:100%;box-sizing:border-box}
+  .hp-hero{text-align:center;padding:14px 0 18px}
+  .hp-hero h2{font-size:22px;margin:0 0 6px}
+  .hp-hero p{color:var(--t2);font-size:13px;margin:0 0 14px}
+  .hp-search{display:flex;align-items:center;gap:10px;height:40px;max-width:560px;margin:0 auto;padding:0 12px;border:1px solid var(--border);border-radius:9px;background:var(--card)}
+  .hp-search svg{width:16px;height:16px;color:var(--t3);flex-shrink:0}
+  .hp-search input{flex:1;border:none;background:transparent;color:var(--t1);font:inherit;font-size:13px;outline:none}
+  .hp-search:focus-within{border-color:var(--brand)}
+  .hp-h{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t3);margin:20px 0 8px}
+  .hp-tasks{display:flex;flex-wrap:wrap;gap:8px}
+  .hp-task{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--t1);font:inherit;font-size:12.5px;cursor:pointer}
+  .hp-task:hover,.hp-card:hover,.hp-res:hover{background:var(--hover)}
+  .hp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .hp-card{display:flex;flex-direction:column;gap:7px;text-align:left;padding:14px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--t1);font:inherit;cursor:pointer}
+  .hp-card .ct{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
+  .hp-card svg{width:16px;height:16px;color:var(--t2);flex-shrink:0}
+  .hp-card .d{font-size:12.5px;color:var(--t2);line-height:1.5}
+  .hp-card .n{font-size:11.5px;color:var(--t3)}
+  .hp-art{display:grid;grid-template-columns:210px minmax(0,1fr);gap:28px;align-items:start}
+  .hp-side{display:flex;flex-direction:column;gap:2px}
+  .hp-side button{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;border:none;border-radius:8px;background:transparent;color:var(--t2);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+  .hp-side button:hover{background:var(--hover);color:var(--t1)}
+  .hp-side button.on{background:var(--hover);color:var(--t1);font-weight:600}
+  .hp-side svg{width:14px;height:14px;flex-shrink:0}
+  .hp-back{border:none;background:none;padding:0;margin-bottom:10px;color:var(--t2);font:inherit;font-size:12.5px;cursor:pointer}
+  .hp-main h2{font-size:20px;margin:0 0 6px}
+  .hp-lead{color:var(--t2);font-size:13px;line-height:1.6;margin:0 0 16px;max-width:620px}
+  .hp-how{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:14px 16px;margin-bottom:12px}
+  .hp-how h3{font-size:13.5px;margin:0 0 8px}
+  .hp-how ol{margin:0;padding-left:18px;font-size:12.5px;line-height:1.7}
+  .hp-how .tip{font-size:12px;color:var(--t2);margin-top:8px;line-height:1.5}
+  .hp-how .btn{margin-top:10px}
+  .hp-soon{font-size:11px;font-weight:600;color:var(--t3);border:1px solid var(--border);border-radius:999px;padding:1px 7px;margin-left:6px}
+  .hp-res{display:block;width:100%;text-align:left;padding:11px 14px;margin-bottom:8px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--t1);font:inherit;font-size:13px;cursor:pointer}
+  .hp-res small{display:block;font-size:11.5px;color:var(--t3);margin-top:2px}
+  .hp-views{display:flex;justify-content:center;gap:6px;margin-top:12px}
+  .hp-views button{height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--t2);font:inherit;font-size:12.5px;cursor:pointer}
+  .hp-views button.on{border-color:var(--brand);color:var(--t1);font-weight:600}
+  .hp-full .hp-side{position:sticky;top:8px}
+  .hp-full section.hp-topic{margin-bottom:26px;scroll-margin-top:8px}
+  .hp-none{text-align:center;color:var(--t2);font-size:13px;padding:24px 0}
+  @media (max-width:900px){.hp-art{grid-template-columns:1fr}}
 </style>
 
 <div class="wrap">
@@ -763,7 +806,7 @@
     <div>
       <span class="pill">Web &middot; Design</span>
       <h1>Sovrant Web</h1>
-      <p>Every screen in one page. The 23 destinations behind the nav are not 23 designs — they're <b>five patterns</b> plus data. Pick a screen on the left; the badge on each entry says which pattern renders it. Designing the pattern once is what stops these screens drifting apart the way they have.</p>
+      <p>Every screen in one page. The 24 destinations behind the nav are not 24 designs — they're <b>five patterns</b> plus data. Pick a screen on the left; the badge on each entry says which pattern renders it. Designing the pattern once is what stops these screens drifting apart the way they have.</p>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:820px">
       <div id="screenToggle" style="display:none;gap:8px"></div>
@@ -795,7 +838,7 @@
         <h2>The five patterns</h2>
         <table>
           <tr><th style="width:1%">Pattern</th><th style="width:1%">Screens</th><th>Covers</th></tr>
-          <tr><td class="n">Browse</td><td class="num">15</td><td>Artifacts, Code Templates, Documents, Memory, Skills, Tools, Agents Agents, Orchestration, Workflows, Project page, Users, Workspaces, Providers, Platform Integrations, System Integrations — a searchable list beside a detail pane. Same header, same toolbar, same empty state; only the item card and the detail fields differ. The Project page (Phase 149) is Browse with a tab strip above the list: Conversations, Artifacts, Documents and Memory use the list and detail; Settings uses the Settings form. Orchestration's and Workflows' detail panes are the richest of the 15 (multiple sections instead of one key/value block) but the shell is identical.</td></tr>
+          <tr><td class="n">Browse</td><td class="num">16</td><td>Help (Phase 160, proposed: topic cards, then a topic list beside the article), Artifacts, Code Templates, Documents, Memory, Skills, Tools, Agents Agents, Orchestration, Workflows, Project page, Users, Workspaces, Providers, Platform Integrations, System Integrations — a searchable list beside a detail pane. Same header, same toolbar, same empty state; only the item card and the detail fields differ. The Project page (Phase 149) is Browse with a tab strip above the list: Conversations, Artifacts, Documents and Memory use the list and detail; Settings uses the Settings form. Orchestration's and Workflows' detail panes are the richest of the 15 (multiple sections instead of one key/value block) but the shell is identical.</td></tr>
           <tr><td class="n">Overview</td><td class="num">2</td><td>Home, Command Center — a row of stat tiles over an activity table. Identical structure; Home is scoped to you (and adds Get started + What Sovrant can do below, Phase 141), Command Center to everyone.</td></tr>
           <tr><td class="n">Settings</td><td class="num">4</td><td>Settings, Governance, Trust Boundary, Diagnostics — sectioned cards of labelled rows, each row a control with a description.</td></tr>
           <tr><td class="n">Conversation</td><td class="num">1</td><td>Chat — genuinely its own shape: welcome state, message thread, collapsed work strips, composer. The rail beside it changed in Phase 149: one switcher, a Chat | Agents toggle, and projects with their conversations.</td></tr>
@@ -952,6 +995,8 @@ const I = {
   pencil:ICONS.rename, trash:ICONS.delete, refresh:ICONS.refresh, lock:ICONS.private, box:ICONS.package,
   send:ICONS.send, clip:ICONS.attach, chev:ICONS.expand, warn:ICONS.warning, seq:ICONS.sequential, par:ICONS.parallel
 };
+/* Help's nav glyph (Lucide CircleHelp). It joins IconNames and VOCAB as `help` when Help is built. */
+I.help='<circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path>';
 const sv = (p,w) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||1.9}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 
 /* group -> rail sub-nav */
@@ -963,6 +1008,7 @@ const GROUPS = {
   projects:{icon:I.proj,label:'Projects',subs:['projects']},
   agents:{icon:I.agents,label:'Agents',subs:['agentlib','orchestration','workflows']},
   knowledge:{icon:I.know,label:'Knowledge',subs:['artifacts','templates','documents','memory','skills','tools']},
+  help:{icon:I.help,label:'Help',subs:[]},
   admin:{icon:I.admin,label:'Admin',subs:['command','users','workspaces','providers','governance','trust','diagnostics','platformint','systemint']}
 };
 const ADMIN_GROUPS = {command:'Overview',users:'Access',governance:'Safety',diagnostics:'System'};
@@ -993,6 +1039,8 @@ const S = {
   tools:{g:'knowledge',p:'Browse',t:'Tools',url:'/tools',sub:'58 runtime tools',
     items:[{n:'CodeValidateTool',mono:1,b:['quality gates'],tag:['Read-only','b-mut']},{n:'WebSearchTool',mono:1,b:['network'],tag:['Read-only','b-mut']}],
     note:'Read-only on Desktop by design — the badge says so rather than the screen behaving differently.'},
+  help:{g:'help',p:'Browse',t:'Help',url:'/help',
+    note:'Phase 160 (proposed). A nav item right below Knowledge, for everyone. Home: search, common tasks, topic cards. A topic: topic list on the left, short numbered how-tos with a button to the screen. Members do not see the admin topics. Read everything shows every topic and how-to on one page. Toggles: Help home, Read everything, Topic, Search, No results, Member view.'},
   agentlib:{g:'agents',p:'Browse',t:'Agents',url:'/agents',sub:'25 agents',
     acts:[['New',1]],
     items:[{n:'architect',mono:1,b:['Planner','Read, Grep, Glob'],tag:['High','b-brand']},{n:'code-reviewer',mono:1,b:['Reviewer','Read, Grep, Glob'],tag:['High','b-brand']},{n:'coder',mono:1,b:['Coder','All tools'],tag:['Standard','b-mut']}],
@@ -1102,7 +1150,7 @@ function buildIndex(){
   const el=document.getElementById('index');
   const groups=[['Entry',['login']],['Overview',['dashboard','command']],['Conversation',['chat']],
     ['Knowledge',['artifacts','templates','documents','memory','skills','tools']],
-    ['Agents',['agentlib','orchestration','workflows']],['Projects',['projects']],
+    ['Agents',['agentlib','orchestration','workflows']],['Projects',['projects']],['Help',['help']],
     ['Admin',['users','workspaces','providers','governance','trust','diagnostics','platformint','systemint']],
     ['Account',['settings']]];
   el.innerHTML = groups.map(([g,keys])=>
@@ -1111,7 +1159,7 @@ function buildIndex(){
   ).join('');
 }
 
-function go(k){ cur=k; gSel=-1; gCat='All'; gPage=1; gNew=false; navOpen=null; agentMenu=null; projOverlay=null; const g=S[k].g; if(g==='agents') sbMode='agents'; else if(g==='chat'||g==='projects') sbMode='chat'; buildIndex(); render(); }
+function go(k){ cur=k; helpTopic=null; helpQ=''; helpAll=false; gSel=-1; gCat='All'; gPage=1; gNew=false; navOpen=null; agentMenu=null; projOverlay=null; const g=S[k].g; if(g==='agents') sbMode='agents'; else if(g==='chat'||g==='projects') sbMode='chat'; buildIndex(); render(); }
 function toggleAgentMenu(e){ if(e) e.stopPropagation(); const open = agentMenu===null ? S[cur].g==='agents' : agentMenu; agentMenu = !open; render(); }
 function toggleGroup(k){ const open = navOpen===null ? S[cur].g : navOpen; navOpen = open===k ? '' : k; render(); }
 function toggleTall(){ const on=document.body.classList.toggle('tall'); document.getElementById('tallBtn').classList.toggle('on',on); render(); }
@@ -1160,7 +1208,7 @@ function setOrchView(v){ orchView=v; render(); }
 
 /* Phase 149 — expanded rail: one switcher, a Chat | Agents toggle, then Home / Knowledge / Admin and the
    mode's own list (projects + recents, or the agent sessions; in Agents mode the Studio row folds the agent pages under it). Projects are no longer a nav group. */
-const NAVX = ['dashboard','knowledge','admin'];
+const NAVX = ['dashboard','knowledge','help','admin'];
 function railHTML(s){
   if(!s.g) return '';
   const w = railOpen?270:76;
@@ -1219,13 +1267,14 @@ function colEntries(mode){
     {k:'dashboard', label:'Home', icon:I.dash, click:"go('dashboard')"},
     {k:'new', label: agents?'Studio':'New chat', icon: agents?I.agents:ICONS.compose, click: agents?"":"pickIn(scope)", fly:agents},
     {k:'knowledge', label:'Knowledge', icon:I.know, fly:true},
+    {k:'help', label:'Help', icon:I.help, click:"go('help')"},
     {k:'admin', label:'Admin', icon:I.admin, fly:true},
     {sep:true}];
   if(agents) list.push({k:'sessions', label:'Agent sessions', icon:I.chat, fly:true});
   else list.push({k:'projects', label:'Projects', icon:I.proj, fly:true}, {k:'recent', label:'Recent conversations', icon:I.chat, fly:true});
   return list;
 }
-function colActiveKey(s){ return ({dashboard:'dashboard',knowledge:'knowledge',admin:'admin',projects:'projects',chat:'recent',agents:'new'})[s.g] || null; }
+function colActiveKey(s){ return ({dashboard:'dashboard',knowledge:'knowledge',help:'help',admin:'admin',projects:'projects',chat:'recent',agents:'new'})[s.g] || null; }
 function flyoutHTML(s, mode){
   const fk = colActiveKey(s);
   const ce = colEntries(mode);
@@ -2507,6 +2556,11 @@ function renderInner(){
   } else if(cur==='orchestration'){
     ct.style.display='flex';
     ct.innerHTML=`<button class="cbtn${orchView==='team'?' on':''}" onclick="setOrchView('team')">Team</button><button class="cbtn${orchView==='defaults'?' on':''}" onclick="setOrchView('defaults')">Defaults</button>`;
+  } else if(cur==='help'){
+    ct.style.display='flex';
+    const hb=(on,f,t)=>`<button class="cbtn${on?' on':''}" onclick="${f}">${t}</button>`;
+    ct.innerHTML=hb(!helpTopic&&!helpQ&&!helpAll,"setHelpView(false)",'Help home')+hb(helpAll,"setHelpView(true)",'Read everything')+hb(!!helpTopic,"openHelp('chat')",'Topic')+hb(helpQ==='private',"helpTopic=null;helpQ='private';render()",'Search')+hb(helpQ==='zzz',"helpTopic=null;helpQ='zzz';render()",'No results')
+      +'<span class="tsep"></span>'+hb(welcomeRole==='member',"setWelcomeRole(welcomeRole==='admin'?'member':'admin')",'Member view');
   } else if(cur==='login'){
     ct.style.display='flex';
     ct.innerHTML=[['signin','Sign in'],['firstrun','First run'],['approval','Approval'],['working','Working'],['expired','Timed out'],['revoked','Revoked']].map(([k,t])=>`<button class="cbtn${loginState===k?' on':''}" onclick="setLoginState('${k}')">${t}</button>`).join('');
@@ -2548,6 +2602,7 @@ function renderInner(){
   else if(cur==='users'&&usersTab==='reg') inner=settingsHTML({...s,acts:[],sub:'Registration & sign-in',secs:USERS_REG_SECS,
       note:'Phase 145 A7 — sign-in rules for everyone. Changes apply at each browser\'s next check (within about a minute): shorter limits shorten existing sign-ins, turning "Keep me signed in" off makes remembered browsers follow the inactivity and maximum limits, and longer limits never extend a sign-in that already exists.'});
   else if(cur==='projects') inner=projectHTML(s);
+  else if(cur==='help') inner=helpHTML();
   else if(s.p==='Browse') inner=browseHTML(s);
   else if(s.p==='Overview') inner=overviewHTML(s);
   else if(s.p==='Settings') inner=settingsHTML(cur==='governance'&&envOverride
@@ -2602,6 +2657,134 @@ function buildIconRef(){
     ${Object.entries(BRANDS).map(([g,list])=>`<div class="ivsub">${g}</div><div class="bwrap">${list.map(brand).join('')}</div>`).join('')}
     <div class="ivsub">Category icons</div><div class="ivgrid">${VOCAB.filter(v=>v[3]==='Brand fallback').map(cell).join('')}</div>`;
 }
+/* ---- Help (Phase 160, proposed). Content describes what the app does today; a how-to marked soon is not built yet. ----
+   Topic: [id, group, icon, title, summary, lead, howtos, adminOnly]
+   How-to: {t: title, s: [steps], tip, go: [button label, screen], soon} */
+const HELP_TOPICS = [
+  /* topic */ ['start','Basics','dashboard','Getting started','Your first five minutes: model, first chat, Home.',
+   'Sovrant is your private AI workspace. You bring a model, chat with it, and let agents do longer work for you.',[
+    {t:'Choose a model',s:['Open a chat.','Click the model chip under the message box.','Pick a model. The choice applies to you only.'],tip:'No model listed? Your admin has not set up a provider for this workspace yet.',go:['Open Chat','chat']},
+    {t:'Start your first conversation',s:['Click New chat in the left rail, or press Ctrl N.','Type what you need, or pick a suggestion.','Press Send. Press Stop (or Esc) to interrupt a reply.'],go:['Open Chat','chat']},
+    {t:'See what has been happening',s:['Open Home. Overview shows your next steps.','Switch to Activity for every chat and run.'],go:['Open Home','dashboard']},
+  ]],
+  /* topic */ ['chat','Basics','chat','Chatting','Send, stop, remember, keep private or share.',
+   'Every conversation is saved. You decide whether only you can see it.',[
+    {t:'Keep a conversation private or share it',s:['Open the conversation.','Click Private or Public in the chat.'],tip:'Public means people in your workspace, and admins, can see it.'},
+    {t:'Save something for every future chat',s:['Click Remember in the chat.','Write the note, and tick Private if it is only for you.','Save. The note is added to Memory.'],go:['Open Memory','memory']},
+    {t:'Use your connected tools',s:['Click + under the message box, then Tools & integrations.','Turn on what this chat may use.'],tip:'Your admin connects the integrations.'},
+    {t:'Attach files, or pick an agent, skill or document',soon:1,s:['These will be in the + menu under the message box.']},
+  ]],
+  /* topic */ ['projects','Basics','projects','Projects and folders','Group conversations and files by piece of work.',
+   'A project holds one piece of work: its conversations, files, documents and memory.',[
+    {t:'Create a project',s:['Click New project in the left rail.','Name it and choose Team or Private.','Create. You are its Lead.'],tip:'Private: only people you add, plus workspace admins.'},
+    {t:'File a conversation',s:['Open the conversation menu and choose Move…, or drag it onto a project or folder.','If more people would be able to read it, Sovrant asks first.']},
+    {t:'Use folders',s:['Open a project menu and add a folder.','Drag conversations into it. Folders are yours alone.']},
+  ]],
+  /* topic */ ['activity','Basics','search','Finding your work','Search and filter every chat and run.',
+   'Activity lists chats, agent runs, team runs, swarm runs and workflow runs in one place.',[
+    {t:'Find a conversation or run',s:['Open Home, then Activity.','Search by title or agent name.','Narrow by kind, status, project or date.'],tip:'Search looks at titles and agent names, not message text.',go:['Open Activity','activity']},
+    {t:'See what teammates have shared',s:['In Activity, set Show to Everyone\'s public.','Use Person to see one teammate.'],go:['Open Activity','activity']},
+    {t:'Delete a conversation',s:['Open the row menu and choose Delete.','Confirm. It cannot be undone.']},
+  ]],
+  /* topic */ ['agents','Agents and automation','agents','Agents','Assistants with their own instructions and tools.',
+   'An agent is a ready-made assistant for one kind of job, such as reviewing or planning.',[
+    {t:'Chat with an agent',s:['Switch the left rail to Agents, then open Agents.','Click an agent, then Chat as.'],go:['Open Agents','agentlib']},
+    {t:'Give an agent one job',s:['Open the agent.','Describe the task and run it.','The result is kept in the agent\'s history and in Activity.'],tip:'Admins create and edit agents.',go:['Open Agents','agentlib']},
+  ]],
+  /* topic */ ['teams','Agents and automation','swarm','Teams and swarms','Put several agents on one task.',
+   'A team runs agents in a set way. A swarm splits a task and works on the parts together.',[
+    {t:'Create and run a team',s:['Open Orchestration and click New team.','Add members and choose how they run.','Describe the task, then Run.'],go:['Open Orchestration','orchestration']},
+    {t:'Change swarm defaults',s:['Open Orchestration, then Defaults.','Change the settings and save.'],go:['Open Orchestration','orchestration']},
+  ]],
+  /* topic */ ['workflows','Agents and automation','workflow','Workflows','Plan longer work, check the plan, let it run.',
+   'A workflow turns a goal into steps and works through them.',[
+    {t:'Create a workflow',s:['Open Workflows and click New workflow.','Describe the goal, and add your own steps if you like.','Create. Sovrant plans it and runs it in the background.'],go:['Open Workflows','workflows']},
+    {t:'Answer a workflow that needs review',s:['Open the workflow marked Needs review.','Read the plan or result.','Edit and save the steps, or Resume to carry on.'],go:['Open Workflows','workflows']},
+  ]],
+  /* topic */ ['knowledge','Knowledge','knowledge','Skills and tools','Ready-made ways of working, and what agents can use.',
+   'Skills are saved instructions you can reuse. Tools are the actions Sovrant can take.',[
+    {t:'Use a skill',s:['Open Knowledge, then Skills.','Pick a skill and click Use in chat.'],go:['Open Skills','skills']},
+    {t:'See what a tool does',s:['Open Knowledge, then Tools.','Click a tool to read what it does and what it needs.'],go:['Open Tools','tools']},
+  ]],
+  /* topic */ ['files','Knowledge','file','Documents, code templates and artifacts','Make documents and get your files back.',
+   'Templates give Sovrant a shape to follow. Artifacts are the files that agents make.',[
+    {t:'Create a document from a template',s:['Open Knowledge, then Documents.','Pick a template.','Fill in the fields, or click Chat to create.'],go:['Open Documents','documents']},
+    {t:'Read a code template',s:['Open Knowledge, then Code Templates.','Click one to read its guidance.'],go:['Open Code Templates','templates']},
+    {t:'Download what was made',s:['Open Knowledge, then Artifacts.','Open a file to preview it, then download.'],go:['Open Artifacts','artifacts']},
+  ]],
+  /* topic */ ['memory','Knowledge','rename','Memory','What Sovrant remembers between chats.',
+   'Memory holds your notes, plus patterns and summaries learned from past work. Notes are added to every chat.',[
+    {t:'Add or remove a note',s:['Open Knowledge, then Memory.','Write the note and save. Tick Private to keep it to yourself.','Delete notes that are out of date.'],go:['Open Memory','memory']},
+  ]],
+  /* topic */ ['account','Account and fixes','private','Your account and shortcuts','Theme, permissions, signing out and keys.',
+   'Open Settings from your name at the bottom of the left rail.',[
+    {t:'Change the theme or permission mode',s:['Open Settings.','Choose a theme, or how Sovrant asks before using tools.'],go:['Open Settings','settings']},
+    {t:'Sign out',s:['Open Settings.','Sign out here. On the web you can also sign out of all browsers.'],go:['Open Settings','settings']},
+    {t:'Keyboard shortcuts',s:['Ctrl K opens the command palette.','Ctrl N starts a conversation.','On the web: / jumps to search, G then H goes Home, G then A switches Chat and Agents.','On the web: press ? to see them all.']},
+  ]],
+  /* topic */ ['providers','Running Sovrant (admins)','model','Models and workspaces','Connect providers and decide who gets what.',
+   'Members can only use the models you set up.',[
+    {t:'Add a model provider',s:['Open Admin, then Providers.','Click Add provider and enter the key.','Choose which workspaces can use it.'],go:['Open Providers','providers']},
+    {t:'Set up a workspace',s:['Open Admin, then Workspaces.','Choose its providers, integrations and members.'],go:['Open Workspaces','workspaces']},
+    {t:'Connect an integration',s:['Open Admin, then Platform Integrations.','Add an MCP server and connect it.'],go:['Open Platform Integrations','platformint']},
+  ],1],
+  /* topic */ ['people','Running Sovrant (admins)','admin','People and safety','Accounts, rules and checks.',
+   'Who can sign in, what agents may do, and how to check the system is healthy.',[
+    {t:'Approve or remove people',s:['Open Admin, then Users.','Approve, disable or sign someone out.'],go:['Open Users','users']},
+    {t:'Set what agents may do',s:['Open Governance for permissions, blocked commands and protected files.','Open Trust Boundary to clean prompts before they leave.'],go:['Open Governance','governance']},
+    {t:'Check health and activity',s:['Diagnostics shows provider and system health.','Command Center shows what is running now.'],go:['Open Diagnostics','diagnostics']},
+  ],1],
+  /* topic */ ['trouble','Account and fixes','warning','Troubleshooting','The problems people hit most.',
+   'Try these first. If it still fails, send your admin the exact message you see.',[
+    {t:'The model does not answer, or reports a key error',s:['Pick another model from the chip under the message box.','Ask your admin to check the provider key in Providers.']},
+    {t:'An integration says Unavailable',s:['Read the sentence on the card; it says why.','Click Retry, or ask your admin to reconnect it.']},
+    {t:'I was signed out',s:['Sign in again. Sessions end after a time without activity, or when an admin signs you out.']},
+    {t:'I cannot find a conversation',s:['Open Activity and clear the filters.','Check you are in the right workspace (top left).'],go:['Open Activity','activity']},
+  ]],
+];
+const HELP_TASKS = [['Start a conversation','start'],['Keep a chat private','chat'],['Create a project','projects'],['Find an old chat','activity'],['Run an agent','agents'],['Automate a task','workflows'],['Make a document','files'],['Fix a model error','trouble']];
+let helpTopic=null, helpQ='', helpAll=false;
+const helpEsc = v => v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const helpList = () => HELP_TOPICS.filter(t => welcomeRole==='admin' || !t[7]);
+function openHelp(id){ helpTopic=id; helpQ=''; helpAll=false; render(); }
+/* "Read everything": every topic and how-to on one page; the list on the left only jumps. */
+function setHelpView(all){ helpAll=all; helpTopic=null; helpQ=''; render(); }
+function helpJump(id){ document.getElementById('hpt-'+id).scrollIntoView({behavior:'smooth',block:'start'}); }
+const helpHow = h => `<section class="hp-how"><h3>${h.t}${h.soon?'<span class="hp-soon">Soon</span>':''}</h3><ol>${h.s.map(x=>`<li>${x}</li>`).join('')}</ol>${h.tip?`<div class="tip">${h.tip}</div>`:''}${h.go?`<button class="btn" onclick="helpGo('${h.go[1]}')">${h.go[0]} →</button>`:''}</section>`;
+function helpAllHTML(){
+  const list=helpList();
+  return `<div class="hp-art hp-full"><nav class="hp-side" aria-label="Jump to topic">${list.map(x=>`<button onclick="helpJump('${x[0]}')">${sv(ICONS[x[2]],2)}${x[3]}</button>`).join('')}</nav>
+    <div class="hp-main">${list.map(x=>`<section class="hp-topic" id="hpt-${x[0]}"><h2>${x[3]}</h2><p class="hp-lead">${x[5]}</p>${x[6].map(helpHow).join('')}</section>`).join('')}</div></div>`;
+}
+function helpGo(k){ if(k==='activity') openActivity(); else go(k); }
+/* Typing redraws only the results, so the search box keeps focus. */
+function helpSearch(v){ helpQ=v; document.getElementById('hpbody').innerHTML=helpBodyHTML(); }
+function helpBodyHTML(){
+  const q=helpQ.trim().toLowerCase();
+  if(q){
+    const words=q.split(/\s+/), hits=[];
+    helpList().forEach(t=>t[6].forEach(h=>{ const text=[t[3],h.t,...h.s,h.tip||''].join(' ').toLowerCase(); if(words.every(w=>text.includes(w))) hits.push([t,h]); }));
+    return hits.length
+      ? `<div class="hp-h">${hits.length} result${hits.length===1?'':'s'}</div>`+hits.map(([t,h])=>`<button class="hp-res" onclick="openHelp('${t[0]}')">${h.t}<small>${t[3]}</small></button>`).join('')
+      : `<div class="hp-none">Nothing matches “${helpEsc(helpQ)}”. Try fewer words, or browse the topics.<br><button class="hp-back" onclick="openHelp(null)">Show all topics</button></div>`;
+  }
+  if(helpAll) return helpAllHTML();
+  const list=helpList(), groups=[...new Set(list.map(t=>t[1]))];
+  return `<div class="hp-h">I want to…</div><div class="hp-tasks">${HELP_TASKS.map(([l,id])=>`<button class="hp-task" onclick="openHelp('${id}')">${l}</button>`).join('')}</div>`
+    + groups.map(g=>`<div class="hp-h">${g}</div><div class="hp-grid">${list.filter(t=>t[1]===g).map(t=>`<button class="hp-card" onclick="openHelp('${t[0]}')"><span class="ct">${sv(ICONS[t[2]],2)}${t[3]}</span><span class="d">${t[4]}</span><span class="n">${t[6].length} how-to${t[6].length===1?'':'s'}</span></button>`).join('')}</div>`).join('')
+    + (welcomeRole==='admin'?'':'<div class="hp-none">Models, people and safety settings are managed by your admin.</div>');
+}
+function helpHTML(){
+  const t=helpList().find(x=>x[0]===helpTopic);
+  if(!t) return `<div class="hp"><div class="hp-hero"><h2>How can we help?</h2><p>Short answers for everything you can do in Sovrant.</p>
+    <label class="hp-search">${sv(I.search,2)}<input type="search" aria-label="Search help" placeholder="Search help, for example “private” or “delete”" value="${helpEsc(helpQ)}" oninput="helpSearch(this.value)"></label>
+    <div class="hp-views" role="group" aria-label="View"><button class="${helpAll?'':'on'}" aria-pressed="${!helpAll}" onclick="setHelpView(false)">Topics</button><button class="${helpAll?'on':''}" aria-pressed="${helpAll}" onclick="setHelpView(true)">Read everything</button></div></div>
+    <div id="hpbody">${helpBodyHTML()}</div></div>`;
+  const side=helpList().map(x=>`<button class="${x[0]===t[0]?'on':''}"${x[0]===t[0]?' aria-current="page"':''} onclick="openHelp('${x[0]}')">${sv(ICONS[x[2]],2)}${x[3]}</button>`).join('');
+  const how=t[6].map(helpHow).join('');
+  return `<div class="hp"><button class="hp-back" onclick="openHelp(null)">← All help topics</button>
+    <div class="hp-art"><nav class="hp-side" aria-label="Help topics">${side}</nav><article class="hp-main"><h2>${t[3]}</h2><p class="hp-lead">${t[5]}</p>${how}</article></div></div>`;
+}
 /* Deep links for reviews: #home&glance&member&activity&first … opens Home in that state. */
 (function(){ const h=new Set(location.hash.slice(1).split('&').filter(Boolean));
   if(h.has('settings')) cur='settings';
@@ -2643,6 +2826,10 @@ function buildIconRef(){
   for(const k of ['artifacts','templates','documents','memory','skills','tools']) if(h.has(k)) cur=k;
   if(h.has('history')) { cur='dashboard'; homeTab='activity'; }
   for(const k of ['agentlib','orchestration','workflows','users','workspaces','providers','governance','trust','diagnostics','platformint','systemint','command']) if(h.has(k)) cur=k;
+  if(h.has('help')) cur='help';
+  for(const t of HELP_TOPICS) if(h.has('help-'+t[0])) { cur='help'; helpTopic=t[0]; }
+  if(h.has('helpall')) { cur='help'; helpAll=true; }
+  if(h.has('helpsearch')) { cur='help'; helpQ='private'; }
   if(h.has('drawer')) gSel=0;
   if(h.has('member')) gMember=true;
 })();

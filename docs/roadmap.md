@@ -62,6 +62,7 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 155 | Command Center on the shared Activity grid - the admin operations screen reuses the Activity grid (icons, chips, one-line rows, paging) for its session table, keeps Needs attention and masked private rows, and adds person / workspace filters |
 | **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
+| **Proposed** | Phase 160 | Help - a nav item below Knowledge with search, common tasks and short step-by-step topics for everything a person can do; admin topics shown to admins only; Web and Desktop |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
@@ -4874,3 +4875,29 @@ A card we offer to a new user must work the first time. A prompt only helps if t
 
 ### Relationship to other phases
 - **Phase 140** (the welcome), **Phase 141** (Home guide), **Phase 153/154** real-world tests run alongside.
+
+## Phase 160 — Help for everything a person can do
+
+**Status:** Proposed (2026-12-16). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 160" in `docs/design/README.md`); awaiting design approval, nothing built.
+
+### Why
+Nothing in the app explains what a person can do with it. Explanations belong in one Help section rather than as hints scattered through the screens.
+
+### What ships (as mocked)
+1. **Nav item** right below Knowledge, for everyone, including the collapsed rail.
+2. **Home** - search, common "I want to..." tasks, and topic cards, with a **Read everything** view that shows every topic and how-to on one page.
+3. **Topics** - a topic list beside short numbered how-tos, each with a button to the screen it describes.
+4. **Role aware** - admin topics are hidden from members.
+5. **Both frontends** - one shared set of content, so Web and Desktop say the same thing; platform differences are named in the text.
+
+### Cautions
+- Help must describe what the app does. A feature that is not built is marked **Soon** or left out, and a change to a screen updates its topic.
+- Add a `help` name to `IconNames`, both icon maps and the mocks' vocabulary when building.
+
+### Acceptance criteria
+- [ ] Help is below Knowledge on Web and Desktop, in the expanded and collapsed rail
+- [ ] Search finds how-tos; no-result state works; topic buttons open the right screen
+- [ ] Members do not see admin topics
+- [ ] Every how-to checked in a running Web app and Desktop window
+- [ ] Tests, docs and CHANGELOG updated
+

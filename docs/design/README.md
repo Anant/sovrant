@@ -536,3 +536,14 @@ Roadmap Phase 149. Mocked here first per this folder's usual process, identicall
 - **Filing:** library pages (Agents, Orchestration, Workflows) show "Runs are filed in <current project>" or "No project" in the drawer footer.
 - Mock state **Session list** (Chat toggle bar) collapses the project tree so the list is on screen.
 - **Folders start collapsed.** Projects are collapsed when the app opens (you expand what you need) so the rail has room for Recent and history; from then on the app remembers what each person opens and closes (saved per user). Opening a conversation expands only the project and folders it lives in.
+
+### Phase 160 – Help (mock, proposed 2026-12-16)
+- **Where:** a **Help** nav row right below **Knowledge**, and a `?` icon in the collapsed rail. It opens a page directly (no sub-menu).
+- **Home:** a search box, eight "I want to…" shortcuts, then topic cards in five groups: Basics, Agents and automation, Knowledge, Account and fixes, Running Sovrant (admins).
+- **Read everything:** a second view beside *Topics*: every topic and how-to written out on one page, with a sticky list on the left that jumps to a topic. Nothing has to be opened.
+- **Topic:** the topic list on the left, the article on the right: one plain sentence, then how-to cards with numbered steps, an optional tip and an *Open …* button.
+- **Search** matches every word against topic names, how-to titles, steps and tips; only the results redraw, so the box keeps focus.
+- **Members** do not see the admin topics; a line says those settings are managed by their admin. (The mock's rail still shows Admin in this view, as on other screens.)
+- **Honest content:** *Attach files and pickers* is marked **Soon**; web-only shortcuts say so.
+- **Icon:** the mock draws Lucide `CircleHelp` outside `VOCAB`; add a `help` name to `IconNames` when building.
+- **Review links:** `web.html#help`, `#help-chat` (any topic id), `#helpall`, `#helpsearch`, `#help&member`; same on `desktop.html`.
