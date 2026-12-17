@@ -548,3 +548,13 @@ Roadmap Phase 149. Mocked here first per this folder's usual process, identicall
 - **Icon:** `help` in `IconNames` and `VOCAB` (Lucide `CircleQuestionMark`).
 - **Text:** `HelpContent.cs` is the source of truth; where an app's button differs (for example *Chat as* and *Launch chat*) it names its own.
 - **Review links:** `web.html#help`, `#help-chat` (any topic id), `#helpall`, `#helpsearch`, `#help&member`; same on `desktop.html`.
+
+### Phase 161 – Safe commands and files (mock, proposed 2026-12-17)
+- **Words:** a **folder** is a Sovrant folder (filing). A **location** or **folder on disk** is a place on the computer. Every screen below keeps them apart.
+- **Chat header:** *Filed in* labels the Sovrant folders (project › folder). A separate dashed **Files:** chip, with a disk glyph, says what disk access applies; clicking it opens a popover listing the project's folders (read-only there) and the folders added for this chat, with an Add field and one sentence saying these are not Sovrant folders.
+- **Three layers:** Governance holds the **admin limit** (allowed and blocked locations, a live *Try a path* checker); the project's **Settings** tab holds **Folders on disk** (the Lead edits); **Settings** holds **Folders Sovrant may use** for chats outside a project, plus **Remembered approvals** with Revoke.
+- **Governance also has:** **Command rules** (built-in rules with switches, add-a-rule row, *Test a command*) and **Always-allowed commands** (admin only), with the guardrails-not-a-sandbox note.
+- **Chat states:** *Folder approval* (Allow for this chat / this project / Decline, the project button disabled for non-Leads), *Outside admin limit* (blocked write, names the fix; members are told to ask their admin), *Command approval* and *Never remembered* (package install: Allow once or Decline only).
+- **Toggles:** *No limit set* / *No admin limit*, *No folders set* (project and Settings), *Member view*, *Files popover*.
+- **Icon:** the disk glyph (Lucide `HardDrive`) is drawn outside `VOCAB`; add a `disk` name to `IconNames` when building.
+- **Review links:** `web.html#governance`, `#governance&fsopen`, `#projsettings`, `#projsettings&projnone`, `#settings`, `#settings&mynone`, `#chat&diskpop`, `#folderask`, `#folderlimit`, `#approve`, `#approveno`; same on `desktop.html`.

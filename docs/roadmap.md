@@ -63,7 +63,7 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
 | **Built — pending UAT** | Phase 160 | Help - a nav item below Knowledge with search, common tasks and short step-by-step topics for everything a person can do; admin topics shown to admins only; Web and Desktop |
-| **Proposed** | Phase 161 | Safe commands and files - directory allow and block rules for the file tools (absorbs Phase 124), structured command rules that see through quoting, chaining and wrappers (replaces the substring check), and remembered approvals; admin-managed on the Governance page; Web and Desktop |
+| **Proposed** | Phase 161 | Safe commands and files - people choose where Sovrant may go on disk (admin limit, project folders, personal folders, allow-at-the-moment-of-need; absorbs Phase 124), the chat header tells Sovrant folders from disk locations, structured command rules (replaces the substring check) and remembered approvals; Web and Desktop |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
@@ -4905,55 +4905,58 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 
 ## Phase 161 — Safe commands and files
 
-**Status:** Proposed (2026-12-17). Not mocked yet. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
+**Status:** Proposed (2026-12-17). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 161" in `docs/design/README.md`); awaiting design approval, nothing built. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
 
 ### Why
-- The file and shell tools run as the server's or desktop user's OS account and can read and write anywhere. No admin can say "agents may only work under `C:\Projects`" (the old Phase 124).
+- The file and shell tools run as the server's or desktop user's OS account and can read and write anywhere. Nobody, admin or user, can say where Sovrant may go on disk (the old Phase 124 only gave admins a global list).
+- People need to control this themselves, the way other agent tools do: pick the folders a piece of work may use. An admin-only setting is the wrong place for an everyday choice.
+- The chat header shows `Project › Folder › Subfolder`. Those are Sovrant's own conversation folders, but they read like folders on disk, so people cannot tell a place in Sovrant from a place on their computer.
 - `DangerousCommandDetector` is a case-insensitive substring check against about 20 patterns. `rm  -rf /` (two spaces) or `sh -c "rm -rf /"` can get past it.
 - Every confirmation is asked afresh. There is no "allow this for the chat", so people either click through or switch the permission mode off.
 
+### Words used (everywhere in the app and Help)
+- **Folder** = a Sovrant folder: how conversations are filed (rail, Move, the chat header). Not on disk.
+- **Location** or **folder on disk** = a place on the computer's disk that Sovrant's file and shell tools may use.
+- The chat header says **Filed in** before the Sovrant folders, and shows a separate **Files:** chip for disk.
+
 ### What ships
-**A. Directory rules (the old Phase 124).**
-1. **Allowed directories** and **Blocked directories**, one glob per line. Block wins over allow. Empty allow list means unrestricted, so existing installs do not change.
-2. Paths are made absolute, `..` is resolved and symlinks are followed before matching; Windows drive-letter case is folded.
-3. Checked before Read, Write, Edit, Glob, Grep, and before a shell command that names a path (best effort: shell parsing is not exact).
-4. A denial returns a governance Block, is logged as `directory_access_denied`, and the agent sees it as a tool error.
-5. Rules live in `server_settings` (additive migration, empty by default). The `SwarmToolExecutor` working-directory guard noted under Phase 124 is folded in.
+**A. Three layers of disk access, each narrowing the one above**
+1. **Admin limit (Governance).** Optional outer fence: **Allowed locations** and **Blocked locations**, one glob per line. Block wins over allow. Empty = no limit, so nothing changes until an admin sets one. Matters most on a shared server, where no one can grant access to other people's files or the database.
+2. **Your folders.** Each project has **Folders on disk** (project Settings tab, edited by its Lead): chats in the project may only use those. Each person has **Folders Sovrant may use** (Settings) for chats outside a project. Both sit inside the admin limit and can never widen it.
+3. **At the moment of need.** When a tool tries to use a folder that is not allowed, the chat shows what was blocked and the approval card offers **Allow for this chat**, **Allow for this project** (Lead) or **Decline**. Outside the admin limit the card says so and offers only Decline.
+4. **When nothing is set:** existing installs and projects behave as today (no limit). New projects start as **Ask before using a folder**. An admin can set a limit at any time.
+5. Paths are made absolute, `..` is resolved and symlinks are followed before matching; Windows drive-letter case is folded. Checked before Read, Write, Edit, Glob, Grep, and before a shell command that names a path (best effort: shell parsing is not exact). A denial is a governance Block, logged as `directory_access_denied`, and the agent sees a tool error that names the fix.
+6. Storage: admin rules in `server_settings`; project folders on the project; personal folders in user preferences. Additive migration, empty by default. The `SwarmToolExecutor` working-directory guard noted under Phase 124 is folded in.
 
-**B. Command rules replacing the substring check.**
-1. A rule has a program, optional subcommand and flags, an action (**deny**, or **ask** to always confirm) and a message the agent sees, for example "force push is blocked here; ask the user".
-2. Matching looks inside quotes, `&&` and `;` chains, `VAR=x` prefixes and wrappers (`sh -c`, `env`, `timeout`, `nice`).
-3. Today's patterns become built-in rules, so nothing gets weaker. Admins add rules or switch built-ins off.
+**B. Command rules replacing the substring check.** A rule has a program, optional subcommand and flags, an action (**deny**, or **ask each time**) and a message the agent sees. Matching looks inside quotes, `&&` and `;` chains, `VAR=x` prefixes and wrappers (`sh -c`, `env`, `timeout`, `nice`). Today's patterns become built-in rules (nothing gets weaker); admins add rules or switch built-ins off. Governance has a **Test a command** box.
 
-**C. Remembered approvals (admin-managed first).**
-1. The confirmation card offers **Allow once**, **Allow for this chat** and **Allow for 1 hour**.
-2. Admins can also **always allow a command prefix** (for example `npm test` also covers `npm test -- --watch`, not `npm testing`). Members do not get this in the first version.
-3. A deny rule always beats an allow. Never rememberable: chained or dynamic shell, package installs or publishes, network commands, deploys, and known destructive commands.
-4. Remembered choices are listed and can be revoked (Settings for chat and time grants, Governance for admin prefixes).
+**C. Remembered approvals.** The command card offers **Allow once**, **Allow for this chat**, **Allow for 1 hour**; admins also get **Always allow commands starting with ...** (admin-only in this version). A deny rule always beats an allow. Never rememberable: chained or dynamic shell, package installs or publishes, network commands, deploys and known destructive commands. Remembered choices are listed and can be revoked.
 
-**Governance page** gains File System Access and Command Rules sections (Web and Desktop), with a live "how would this resolve" preview.
+**Where it appears:** Governance (admin limit, command rules, always-allowed commands), project Settings tab, Settings, the chat header chip and its popover, the blocked-write message, and the approval cards. Web and Desktop. On hosted Web the file and shell tools stay off by default as today; when an admin turns them on, the same layers apply to the server's disk.
 
-**Honest wording.** Governance and Help say these rules are guardrails, not an operating-system sandbox. A workspace setting can never loosen an admin rule.
+**Honest wording.** Governance and Help say these rules are guardrails, not an operating-system sandbox. A project or personal setting can never loosen an admin rule.
 
 ### Out of scope
-- Per-user or per-workspace rules (admin-global only for now).
+- Per-workspace rules (the layers are admin, project, person).
 - A real OS sandbox or container isolation for hosted Web (Phase 147).
-- Members creating their own always-allow prefixes (later, once admin-only has been used).
+- Members creating their own always-allow command prefixes (later, once admin-only has been used).
 - Network path restrictions (MCP trust rules cover those).
 
 ### Cautions
-- Existing installs must behave the same until an admin adds a rule: empty allow list, built-in command rules equal to today's patterns.
+- Existing installs must behave the same until someone sets a folder: no limit, built-in command rules equal to today's patterns.
 - Migrations additive only; never edit an existing V0XX file; note it in the CHANGELOG.
-- Needs a mock of the Governance sections and the new confirmation card before code.
-- Confirm where tool confirmations are raised in the engine before building C.
+- Help needs a "Folders versus locations on disk" how-to, and the Projects topic must say Sovrant folders are not folders on the computer.
+- Confirm where tool confirmations are raised in the engine before building the approval cards.
 
 ### Acceptance criteria
-- [ ] With allowed directories `/home/projects/**`, a Read of `/etc/passwd` is blocked and logged as `directory_access_denied`; a Read under `/home/projects/` works
-- [ ] A blocked directory inside an allowed one still blocks Write
+- [ ] With allowed locations `/home/projects/**`, a Read of `/etc/passwd` is blocked and logged as `directory_access_denied`; a Read under `/home/projects/` works
+- [ ] A blocked location inside an allowed one still blocks Write
+- [ ] A project's folders narrow what its chats can use; a person's folders narrow chats outside projects; neither can widen the admin limit
+- [ ] The approval card's "Allow for this chat / this project" adds the folder and the retry succeeds; outside the admin limit only Decline is offered
 - [ ] `../`, symlink and drive-letter-case escapes are evaluated correctly
-- [ ] Empty allow list changes nothing; all existing tests pass
+- [ ] Nothing set changes nothing; all existing tests pass
 - [ ] `rm  -rf /`, `sh -c "rm -rf /"`, `FOO=1 git push --force main` and `timeout 5 git reset --hard` are caught; every old pattern is still caught
-- [ ] "Allow for this chat" and "for 1 hour" skip the next matching confirmation, expire correctly and can be revoked
-- [ ] A deny rule beats any remembered allow; the never-rememberable commands always ask
-- [ ] Governance sections and the confirmation card exist on Web and Desktop and are checked in running apps
+- [ ] "Allow for this chat" and "for 1 hour" skip the next matching command confirmation, expire correctly and can be revoked; a deny rule beats any remembered allow; the never-rememberable commands always ask
+- [ ] The chat header shows "Filed in" for Sovrant folders and a separate "Files:" chip for disk
+- [ ] Every screen above exists on Web and Desktop and is checked in running apps
 - [ ] Wording says "guardrails, not an OS sandbox"; tests, docs and CHANGELOG updated
