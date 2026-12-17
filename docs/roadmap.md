@@ -4917,7 +4917,7 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 ### Words used (everywhere in the app and Help)
 - **Folder** = a Sovrant folder: how conversations are filed (rail, Move, the chat header). Not on disk.
 - **Location** or **folder on disk** = a place on the computer's disk that Sovrant's file and shell tools may use.
-- The chat header says **Filed in** before the Sovrant folders, and shows a separate **Files:** chip for disk.
+- The chat header is one breadcrumb for the Sovrant folders (lock on a private project) plus a separate **Files:** chip for disk, the Shared/Private toggle, and a ⋯ menu for Move, Open project and the agent.
 
 ### What ships
 **A. Three layers of disk access, each narrowing the one above**
@@ -4959,6 +4959,6 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 - [ ] `rm  -rf /`, `sh -c "rm -rf /"`, `FOO=1 git push --force main` and `timeout 5 git reset --hard` are caught; every old pattern is still caught
 - [ ] "Allow for this chat" and "for 1 hour" skip the next matching command confirmation, expire correctly and can be revoked; a deny rule beats any remembered allow; the never-rememberable commands always ask
 - [ ] New files go to the **Save here** folder; with none set, Sovrant asks where to save and can keep the answer; it can never be outside the allowed folders
-- [ ] The chat header shows "Filed in" for Sovrant folders and a separate "Files:" chip for disk
+- [ ] The chat header shows one breadcrumb for Sovrant folders and a separate "Files:" chip for disk, with Move and the agent in a ⋯ menu
 - [ ] Every screen above exists on Web and Desktop and is checked in running apps
 - [ ] Wording says "guardrails, not an OS sandbox"; tests, docs and CHANGELOG updated

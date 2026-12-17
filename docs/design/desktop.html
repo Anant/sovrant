@@ -785,6 +785,10 @@
   .chead .disk.open{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent)} .chead .disk.open svg{color:var(--warn)}
   .chead .disk:hover{background:var(--hover,rgba(127,127,127,.1))}
   .diskpop{position:absolute;top:46px;right:16px;z-index:30;width:420px;max-width:calc(100% - 32px);border:1px solid var(--border);border-radius:12px;background:var(--card);box-shadow:0 12px 34px rgba(0,0,0,.35);padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:12.5px;color:var(--t2)}
+  .chead .hmore{padding:4px 7px} .chead .hmore svg{width:15px;height:15px}
+  .hmenu{position:absolute;top:44px;right:16px;z-index:30;min-width:190px;border:1px solid var(--border);border-radius:10px;background:var(--card);box-shadow:0 12px 34px rgba(0,0,0,.35);padding:5px;font-size:12.5px;color:var(--t1)}
+  .hmenu .hi{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:6px;cursor:pointer} .hmenu .hi:hover{background:var(--hover,rgba(127,127,127,.1))} .hmenu .hi svg{width:14px;height:14px;color:var(--t3)} .hmenu .k{margin-left:auto;font-size:10.5px;color:var(--t3)}
+  .hmenu .hs{height:1px;background:var(--border);margin:4px 2px} .hmenu .hn{padding:5px 9px;font-size:11.5px;color:var(--t3);display:flex;gap:8px} .hmenu .hn b{color:var(--t2);font-weight:600}
   .diskpop h6{margin:0;font-size:13px;color:var(--t1)}
   .fx-deny{display:flex;gap:10px;border:1px solid color-mix(in srgb,var(--fail) 45%,transparent);background:color-mix(in srgb,var(--fail) 9%,transparent);border-radius:10px;padding:10px 12px;margin:8px 0;max-width:520px;font-size:12.5px;color:var(--t2)}
   .fx-deny svg{width:16px;height:16px;flex-shrink:0;color:var(--fail);margin-top:2px} .fx-deny b{color:var(--t1)} .fx-deny p{margin:4px 0 0}
@@ -2220,16 +2224,15 @@ function onboardingHTML(){
   </div></div>`;
 }
 function chatHeadHTML(){
-  const p = projById('q3');
+  const p = projById('q3'), priv = p.vis==='private';
+  const MORE='<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
   return `<div class="chead">
-    <span class="cfiled" title="Where this conversation is filed in Sovrant. These are Sovrant folders, not places on disk.">Filed in</span>
-    <span class="crumb" title="Where this conversation is filed in Sovrant. These are Sovrant folders, not places on disk.">${sv(ICONS.projects,2)}<a style="cursor:pointer;color:inherit" onclick="openProject('q3')">Q3 launch</a>${sv(I.chev,2.4)}${sv(I.folder,2)}<span>Proposals</span>${sv(I.chev,2.4)}<span class="ttl">Proposal draft v2</span></span>
-    <span class="vis${p.vis==='private'?' priv':''}" title="${p.vis==='private'?'Only its members and workspace admins can open this project':'Everyone in the workspace can open this project'}">${sv(p.vis==='private'?ICONS.private:ICONS.team,2.2)}${p.vis==='private'?'Private project':'Team project'}</span>
-    ${diskChipHTML()}
-    <span class="links"><span class="badge b-brand">Agent · proposal-writer</span></span>
+    <span class="crumb" title="Filed in Sovrant: ${priv?'Private':'Team'} project Q3 launch, folder Proposals. These are Sovrant folders, not places on disk.">${sv(priv?ICONS.private:ICONS.projects,2)}<a style="cursor:pointer;color:inherit" onclick="openProject('q3')" title="${priv?'Private project: only its members and workspace admins can open it':'Team project: everyone in the workspace can open it'}">Q3 launch</a>${sv(I.chev,2.4)}${sv(I.folder,2)}<a style="cursor:pointer;color:inherit" onclick="setChatState('move')" title="Move this conversation">Proposals</a>${sv(I.chev,2.4)}<span class="ttl">Proposal draft v2</span></span>
     <span class="sp"></span>
+    ${diskChipHTML()}
     <button class="btn ghost" onclick="toggleConvPriv()" title="${convPriv?'Only you can open this conversation. Click to share it with the project.':'Visible to everyone who can open the project. Click to make it Private.'}">${sv(convPriv?ICONS.private:ICONS.public,2)}${convPriv?'Private':'Shared'}</button>
-    <button class="btn ghost" onclick="setChatState('move')" title="Move (G then M)">${sv(I.folder,2)}Move</button>
+    <button class="btn ghost hmore" onclick="hdrMenu=!hdrMenu;diskPop=false;render()" title="More">${MORE}</button>
+    ${hdrMenu?`<div class="hmenu"><div class="hi" onclick="hdrMenu=false;setChatState('move')">${sv(I.folder,2)}Move<span class="k">G M</span></div><div class="hi" onclick="hdrMenu=false;openProject('q3')">${sv(ICONS.projects,2)}Open project</div><div class="hs"></div><div class="hn">Agent<b>proposal-writer</b></div></div>`:''}
     ${diskPop?diskPopHTML():''}
   </div>`;
 }
@@ -2589,7 +2592,7 @@ function renderInner(){
       +[['sessions','Session list'],['switcher','Workspace picker'],['projmenu','Project menu'],['menu','Folder menu'],['bulk','Bulk select'],['drag','Dragging'],['dragno','Refused drop'],['empty','First project']].map(([k,t])=>cb(k,t)).join('')+sep
       +[['create','New project'],['move','Move dialog'],['movewarn','Move: widens access'],['palette','Palette'],['keys','Shortcuts']].map(([k,t])=>cb(k,t)).join('')+sep
       +sep+[['folderask','Folder approval'],['savewhere','Where to save'],['folderlimit','Outside admin limit'],['approve','Command approval'],['approveno','Never remembered']].map(([k,t])=>cb(k,t)).join('')
-      +`<button class="cbtn${diskPop?' on':''}" onclick="diskPop=!diskPop;render()">Files popover</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No admin limit</button><button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">Project: no folders</button><button class="cbtn${welcomeRole==='member'?' on':''}" onclick="setWelcomeRole(welcomeRole==='admin'?'member':'admin')">Member view</button>`+sep
+      +`<button class="cbtn${diskPop?' on':''}" onclick="diskPop=!diskPop;render()">Files popover</button><button class="cbtn${hdrMenu?' on':''}" onclick="hdrMenu=!hdrMenu;diskPop=false;render()">More menu</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No admin limit</button><button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">Project: no folders</button><button class="cbtn${welcomeRole==='member'?' on':''}" onclick="setWelcomeRole(welcomeRole==='admin'?'member':'admin')">Member view</button>`+sep
       +`<button class="cbtn${multiWs?'':' on'}" onclick="toggleMultiWs()">Single workspace</button><button class="cbtn${convPriv?' on':''}" onclick="toggleConvPriv()">Private conversation</button><button class="cbtn${plusMenu?' on':''}" onclick="togglePlusMenu()">Add menu</button>`;
   } else if(cur==='projects'){
     ct.style.display='flex';
@@ -2710,7 +2713,7 @@ function buildIconRef(){
 const DISK_ICON='<line x1="22" x2="2" y1="12" y2="12"></line><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" x2="6.01" y1="16" y2="16"></line><line x1="10" x2="10.01" y1="16" y2="16"></line>';
 const FS_ALLOWED=['C:\\Projects\\**','D:\\Clients\\**'], FS_BLOCKED=['C:\\Projects\\secrets\\**','C:\\Users\\*\\AppData\\**'];
 const PROJ_FS=['C:\\Projects\\q3-launch','D:\\Clients\\acme\\shared'], PROJ_SAVE='C:\\Projects\\q3-launch', MY_SAVE='C:\\Users\\alex\\Documents\\Notes', MY_FS=['C:\\Users\\alex\\Documents\\Notes'], CHAT_FS=['D:\\Clients\\acme\\assets'];
-let fsOpen=false, diskPop=false, projNone=false, myNone=false;
+let fsOpen=false, hdrMenu=false, diskPop=false, projNone=false, myNone=false;
 function fsRe(p){ const e=p.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*\*/g,'\u0000').replace(/\*/g,'[^\\\\]*').replace(/\u0000/g,'.*'); return new RegExp('^'+e+'$','i'); }
 function fsCheck(p){
   const b=(fsOpen?[]:FS_BLOCKED).find(x=>fsRe(x).test(p)); if(b) return ['b-warn','Blocked','inside the blocked location '+b];
@@ -2797,8 +2800,8 @@ function myFsHTML(){
 /* Chat: the Files chip says what disk access applies here; its popover lets you change it. */
 function diskChipHTML(){
   const n=(projNone?0:PROJ_FS.length)+(chatState==='folderask'||chatState==='savewhere'?0:CHAT_FS.length);
-  const t = n===0 ? 'Files: ask first' : `Files: ${n} folder${n===1?'':'s'}`;
-  return `<span class="disk${n===0?' open':''}" onclick="diskPop=!diskPop;render()" title="Folders on disk Sovrant may use in this chat. These are not Sovrant folders.">${sv(DISK_ICON,2)}${t}</span>`;
+  const t = n===0 ? 'Files: ask' : `Files: ${n}`;
+  return `<span class="disk${n===0?' open':''}" onclick="diskPop=!diskPop;hdrMenu=false;render()" title="Folders on disk Sovrant may use in this chat. These are not Sovrant folders.">${sv(DISK_ICON,2)}${t}</span>`;
 }
 function diskPopHTML(){
   return `<div class="diskpop"><h6>Folders on disk Sovrant may use in this chat</h6>
@@ -3013,6 +3016,7 @@ function helpHTML(){
   if(h.has('projnone')) projNone=true;
   if(h.has('mynone')) myNone=true;
   if(h.has('diskpop')) { cur='chat'; diskPop=true; }
+  if(h.has('hdrmenu')) { cur='chat'; hdrMenu=true; }
   for(const st of ['folderask','savewhere','folderlimit','approve','approveno']) if(h.has(st)) { cur='chat'; chatState=st; }
   if(h.has('help')) cur='help';
   for(const t of HELP_TOPICS) if(h.has('help-'+t[0])) { cur='help'; helpTopic=t[0]; }
