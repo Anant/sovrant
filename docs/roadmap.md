@@ -4926,7 +4926,8 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 3. **At the moment of need.** When a tool tries to use a folder that is not allowed, the chat shows what was blocked and the approval card offers **Allow for this chat**, **Allow for this project** (Lead) or **Decline**. Outside the admin limit the card says so and offers only Decline.
 4. **When nothing is set:** existing installs and projects behave as today (no limit). New projects start as **Ask before using a folder**. An admin can set a limit at any time.
 5. Paths are made absolute, `..` is resolved and symlinks are followed before matching; Windows drive-letter case is folded. Checked before Read, Write, Edit, Glob, Grep, and before a shell command that names a path (best effort: shell parsing is not exact). A denial is a governance Block, logged as `directory_access_denied`, and the agent sees a tool error that names the fix.
-6. Storage: admin rules in `server_settings`; project folders on the project; personal folders in user preferences. Additive migration, empty by default. The `SwarmToolExecutor` working-directory guard noted under Phase 124 is folded in.
+6. **Save here.** One of a project's folders (or of a person's folders) is marked **Save here**: new files Sovrant creates go there unless the person names another place. It must be one of the allowed folders (and inside the admin limit); changing it is a click in the folder list or **Change** in the chat's Files popover. With nothing set, Sovrant asks where to save the first new file ("Choose a folder...", or use a suggested folder), with a tick to keep the choice as the project's **Save here** folder (Leads only; others get it for that chat). The agent's instructions name the Save here folder so it stops writing wherever it likes.
+7. Storage: admin rules in `server_settings`; project folders on the project; personal folders in user preferences. Additive migration, empty by default. The `SwarmToolExecutor` working-directory guard noted under Phase 124 is folded in.
 
 **B. Command rules replacing the substring check.** A rule has a program, optional subcommand and flags, an action (**deny**, or **ask each time**) and a message the agent sees. Matching looks inside quotes, `&&` and `;` chains, `VAR=x` prefixes and wrappers (`sh -c`, `env`, `timeout`, `nice`). Today's patterns become built-in rules (nothing gets weaker); admins add rules or switch built-ins off. Governance has a **Test a command** box.
 
@@ -4957,6 +4958,7 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 - [ ] Nothing set changes nothing; all existing tests pass
 - [ ] `rm  -rf /`, `sh -c "rm -rf /"`, `FOO=1 git push --force main` and `timeout 5 git reset --hard` are caught; every old pattern is still caught
 - [ ] "Allow for this chat" and "for 1 hour" skip the next matching command confirmation, expire correctly and can be revoked; a deny rule beats any remembered allow; the never-rememberable commands always ask
+- [ ] New files go to the **Save here** folder; with none set, Sovrant asks where to save and can keep the answer; it can never be outside the allowed folders
 - [ ] The chat header shows "Filed in" for Sovrant folders and a separate "Files:" chip for disk
 - [ ] Every screen above exists on Web and Desktop and is checked in running apps
 - [ ] Wording says "guardrails, not an OS sandbox"; tests, docs and CHANGELOG updated
