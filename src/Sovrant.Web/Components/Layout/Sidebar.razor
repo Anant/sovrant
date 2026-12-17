@@ -211,6 +211,7 @@
     private IReadOnlyList<SidebarProject> _projects = [];
     // Expanded project ids and folder ids share one set (ids never collide).
     private HashSet<string> _expanded = new(StringComparer.Ordinal);
+    private string? _revealed; // the open conversation, and where it was, when the tree was last opened up to it
     private List<ActiveSessionInfo> _activeSessions = [];
 
     // ⋯ menu: the row it belongs to.
@@ -463,7 +464,11 @@
     private async Task ToggleRow(SessionTreeRow row)
     {
         if (!_expanded.Add(row.Id))
+        {
             _expanded.Remove(row.Id);
+            // Closed by hand: the next reload must not open it again for the chat that is already open.
+            _revealed = RevealKey(_sessions.FirstOrDefault(s => s.SessionId == ActiveContext.CurrentSessionId));
+        }
         if (row.Kind == SessionTreeRowKind.Project && _expanded.Contains(row.Id))
             ActiveContext.SetScope(SidebarScope.Of(row.Id), row.Text);
         await SaveExpandedAsync();
@@ -817,6 +822,9 @@
         ActiveContext.NotifyDataChanged();
     }
 
+    private static string? RevealKey(SessionListItem? chat) =>
+        chat is null ? null : $"{chat.SessionId}|{chat.ProjectId}|{chat.FolderId}";
+
     private async Task LoadAsync()
     {
         try
@@ -829,9 +837,13 @@
             _loadedWorkspace = workspaceId;
             _loaded = !string.IsNullOrEmpty(workspaceId);
 
-            // Keep the open conversation visible: expand its project and the folders it lives in.
+            // Open the tree down to the open conversation when it is first shown or has moved, not on every reload:
+            // a folder closed by hand stays closed.
             var current = _sessions.FirstOrDefault(s => s.SessionId == ActiveContext.CurrentSessionId);
-            if (current is not null)
+            var reveal = RevealKey(current);
+            var moved = reveal != _revealed;
+            _revealed = reveal;
+            if (current is not null && moved)
             {
                 if (current.ProjectId is { } pid && _projects.Any(p => p.ProjectId == pid))
                     _expanded.Add(pid);

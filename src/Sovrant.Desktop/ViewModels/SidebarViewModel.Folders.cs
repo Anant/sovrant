@@ -53,6 +53,16 @@ public partial class SidebarViewModel
     private IReadOnlyList<SessionItem> _sessionItems = [];
     private HashSet<string> _expanded = new(StringComparer.Ordinal);
     private bool _expandedLoaded;
+    private string? _revealed; // the open conversation, and where it was, the last time the tree was opened up to it
+
+    private static string? RevealKey(SessionListItem? chat) =>
+        chat is null ? null : $"{chat.SessionId}|{chat.ProjectId}|{chat.FolderId}";
+
+    private void ExpandScope(SidebarScope scope)
+    {
+        if (scope.Kind == SidebarScopeKind.Project && scope.ProjectId is { } id)
+            _expanded.Add(id);
+    }
     private int _hoverExpandGeneration;
 
     public ObservableCollection<SessionTreeRowViewModel> FolderRows { get; } = [];
@@ -187,10 +197,17 @@ public partial class SidebarViewModel
                 if (Scope.Kind == SidebarScopeKind.Project && _projects.All(p => p.ProjectId != Scope.ProjectId))
                     ActiveContext.SetScope(SidebarScope.All);
                 var current = _sessionItems.FirstOrDefault(s => s.SessionId == CurrentSessionId);
-                if (current?.FolderId is { } folderId)
-                    _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, folderId));
-                if (current?.ProjectId is { } currentProject && _projects.Any(p => p.ProjectId == currentProject))
-                    _expanded.Add(currentProject);
+                // Open the tree down to the open conversation when it is first shown or has moved, not on every reload:
+                // a folder closed by hand stays closed.
+                var reveal = RevealKey(current);
+                if (current is not null && reveal != _revealed)
+                {
+                    if (current.FolderId is { } folderId)
+                        _expanded.UnionWith(SessionFolderTree.AncestorsOf(_folders, folderId));
+                    if (current.ProjectId is { } currentProject && _projects.Any(p => p.ProjectId == currentProject))
+                        _expanded.Add(currentProject);
+                }
+                _revealed = reveal;
                 RebuildRows();
                 UpdateCurrentHeader();
             });
@@ -213,9 +230,6 @@ public partial class SidebarViewModel
             _rebuildAfterDrag = true;
             return;
         }
-        // A selected project is expanded in the tree so its folders and conversations are in view.
-        if (Scope.Kind == SidebarScopeKind.Project && Scope.ProjectId is { } selected)
-            _expanded.Add(selected);
         RecentHeader = ProjectSidebarTree.RecentTitle(Scope);
         RecentEmptyText = _sessionItems.Count == 0 ? "No recent conversations" : "Nothing here yet";
 
@@ -309,12 +323,14 @@ public partial class SidebarViewModel
     [RelayCommand]
     private async Task OpenRowAsync(SessionTreeRowViewModel row)
     {
+        // Read before selecting: selecting a project opens it, and this click may be closing it.
+        var open = !_expanded.Contains(row.Id);
         // Clicking anything makes its project current: there is no project switcher.
         ActiveContext.SetScope(SidebarScope.For(row.Row.ProjectId));
         // Phase 154: runs started next are filed in the folder you just clicked (or the folder a conversation sits in).
         ActiveContext.SetActiveFolder(row.IsFolder ? row.Id : row.IsSession ? row.FolderId : null);
         if (row.IsProject || row.IsFolder)
-            await ToggleFolderAsync(row);
+            await SetOpenAsync(row.Id, open);
         else
             ResumeSession(row.Id);
     }
@@ -392,10 +408,18 @@ public partial class SidebarViewModel
     public string? NewChatProjectId => Scope.Kind == SidebarScopeKind.Project ? Scope.ProjectId : null;
 
     [RelayCommand]
-    private async Task ToggleFolderAsync(SessionTreeRowViewModel row)
+    private Task ToggleFolderAsync(SessionTreeRowViewModel row) => SetOpenAsync(row.Id, !_expanded.Contains(row.Id));
+
+    private async Task SetOpenAsync(string id, bool open)
     {
-        if (!_expanded.Add(row.Id))
-            _expanded.Remove(row.Id);
+        if (open)
+            _expanded.Add(id);
+        else
+        {
+            _expanded.Remove(id);
+            // Closed by hand: the next reload must not open it again for the chat that is already open.
+            _revealed = RevealKey(_sessionItems.FirstOrDefault(s => s.SessionId == CurrentSessionId));
+        }
         RebuildRows();
         await SaveExpandedAsync();
     }

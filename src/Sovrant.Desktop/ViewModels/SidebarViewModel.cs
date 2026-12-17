@@ -171,7 +171,13 @@ public partial class SidebarViewModel : ViewModelBase
         };
         UnconfiguredProviders.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasUnconfiguredProviders));
         ActiveContext.ContextChanged += OnWorkspaceContextChanged;
-        ActiveContext.ScopeChanged += () => Dispatcher.UIThread.Post(() => { Scope = ActiveContext.Scope; RebuildRows(); });
+        ActiveContext.ScopeChanged += () =>
+        {
+            // A newly selected project opens so its folders and conversations are in view. Only on selection: doing it
+            // on every rebuild would reopen a project the moment it is closed. (Before the post, so a row click wins.)
+            ExpandScope(ActiveContext.Scope);
+            Dispatcher.UIThread.Post(() => { Scope = ActiveContext.Scope; RebuildRows(); });
+        };
         LoadFromConfig(config);
         _ = LoadProviderProfilesAsync().ContinueWith(
             t => System.Diagnostics.Debug.WriteLine($"[SidebarViewModel] LoadProviderProfilesAsync failed: {t.Exception}"),

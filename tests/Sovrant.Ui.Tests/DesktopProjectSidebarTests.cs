@@ -151,6 +151,33 @@ public sealed class DesktopProjectSidebarTests
     }
 
     [AvaloniaFact]
+    public async Task Clicking_An_Open_Project_Closes_It_And_It_Stays_Closed()
+    {
+        var sidebar = Build([Chat("s1", "Pricing review", "p1", Now)], [P("p1", "Website relaunch")], out _);
+        await SettleAsync(sidebar);
+        sidebar.CurrentSessionId = "s1";
+
+        async Task ClickProjectAsync()
+        {
+            await sidebar.OpenRowCommand.ExecuteAsync(sidebar.FolderRows.Single(r => r.Id == "p1"));
+            for (var i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }
+        }
+
+        bool IsOpen() => sidebar.FolderRows.Any(r => r.Id == "s1");
+
+        if (!IsOpen()) await ClickProjectAsync();
+        Assert.True(IsOpen());
+
+        await ClickProjectAsync();
+        Assert.False(IsOpen());
+        await SettleAsync(sidebar); // a reload (window focus, a run finishing) leaves it closed
+        Assert.False(IsOpen());
+
+        await ClickProjectAsync();
+        Assert.True(IsOpen());
+    }
+
+    [AvaloniaFact]
     public async Task PaletteTargets_Find_Projects_And_Conversations_And_Offer_Actions()
     {
         var sidebar = Build([Chat("s1", "Pricing review", "p1", Now), Chat("s2", "Loose thought", null, Now)],
