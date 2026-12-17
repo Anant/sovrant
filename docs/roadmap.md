@@ -63,6 +63,7 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
 | **Built — pending UAT** | Phase 160 | Help - a nav item below Knowledge with search, common tasks and short step-by-step topics for everything a person can do; admin topics shown to admins only; Web and Desktop |
+| **Proposed** | Phase 161 | Safe commands and files - directory allow and block rules for the file tools (absorbs Phase 124), structured command rules that see through quoting, chaining and wrappers (replaces the substring check), and remembered approvals; admin-managed on the Governance page; Web and Desktop |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
@@ -254,7 +255,7 @@ The engine is fully functional across five delivery modes with enterprise multi-
 | Recent chats time grouping — organize the session list in the sidebar into labeled time buckets rather than a flat chronological list; groups: **Today**, **Previous 7 days**, **Previous 30 days**, then one collapsible group per calendar month (e.g. "May 2026", "April 2026"); group headers are sticky/pinned as the user scrolls; empty groups are hidden; the active session is highlighted within its group; Web (`Sidebar.razor`) and Desktop (`SidebarViewModel` + `SidebarView.axaml`) parity; no new API endpoint needed — `created_at` is already returned in session list queries | Phase 121 | Medium |
 | Image generation and inline display — allow models that support image output (e.g. `dall-e-3`, `gpt-image-1`, `flux`, `stable-diffusion` via OpenRouter, or any provider that returns `image_url` / base64 in the response) to generate images mid-conversation; generated images are stored as chat artifacts (`Artifact` with `Kind = "image"`) and rendered inline in the chat transcript for both Web and Desktop; the message bubble shows the image directly below the assistant text that prompted it, with a "Save" button to download the full-resolution file; clicking the image opens a lightbox (Web) or a full-size viewer window (Desktop); admin configures which providers and models are image-capable; no new conversation format needed — the existing artifact pipeline handles the binary payload | Phase 122 | Medium |
 | Memory system — workspace memory as a first-class user feature with public/private scoping: users can add memory notes directly from the chat "＋ Remember" button (web and desktop) or from a dedicated Workspace tab on the Memory page; notes are injected into every future chat session; private notes are only injected for their owner, public notes are injected for all workspace members; V041 migration adds `owner_user_id` and `is_private` to `workspace_memory`; `ConversationRuntime` auto-resolves the session owner's personal workspace so injection is per-user in multi-user deployments rather than relying on a global env var | Phase 123 | Done |
-| File system access controls — admin-configurable directory allowlist and blocklist so Sovrant agents can only operate within declared paths; enforced at the tool level before Read/Write/Edit/Glob/Grep/Bash execute; denied accesses logged as `directory_access_denied` governance audit events; Governance page gains a "File System Access" section (Web + Desktop); V044 migration stores rules in `server_settings`; path traversal and symlink escapes are normalised before evaluation | Phase 124 | Planned |
+| File system access controls — admin-configurable directory allowlist and blocklist so Sovrant agents can only operate within declared paths; enforced at the tool level before Read/Write/Edit/Glob/Grep/Bash execute; denied accesses logged as `directory_access_denied` governance audit events; Governance page gains a "File System Access" section (Web + Desktop); V044 migration stores rules in `server_settings`; path traversal and symlink escapes are normalised before evaluation | Phase 124 | Absorbed into Phase 161 |
 | Chat conversation UX — collapsed work strips replace per-tool boxes; two-level expand (strip → tool list → full detail); live "doing X" in-progress indicator while agent works; clean visual hierarchy where the agent's answer is prominent and tool work is subordinate; consistent Web + Desktop parity | Phase 126 | Implemented — pending UAT |
 | Web search via integrations — move web search out of the hard-coded `WebSearchBackend` enum and into the Integration Gallery; add `IntegrationKind.HttpApi` for direct REST adapters (no MCP process); define `IWebSearchProvider` interface; ship DuckDuckGo (built-in free default), Brave, FireCrawl, Exa, Tavily as `HttpApi` catalog entries; add Crawl4AI as a scraper/fetcher integration; admin picks active search provider from Integrations page; remove `WebSearchBackend` enum; existing MCP search entries remain as alternatives; unit test coverage for WebFetchTool, search providers, and dispatch | Phase 125 | Planned |
 | Supabase Row Level Security — enable RLS on all privacy-sensitive tables in the Supabase migration and write policies for the `owner_user_id` model; service-role key retains full unrestricted access (Supabase bypasses RLS for service role by design); anon/authenticated JWT callers are scoped to their own data at the database layer; complements the existing application-layer query filters | Phase 127 → 134 | Merged into Phase 134 |
@@ -3293,7 +3294,7 @@ Integration members participate in orchestration the same way local Claws do —
 
 ## Phase 124 — File System Access Controls
 
-**Status:** Planned
+**Status:** Absorbed into [Phase 161](#phase-161--safe-commands-and-files) (2026-12-17). Nothing was built under this number; the plan below is kept as the starting point.
 
 ### Why
 
@@ -4900,3 +4901,59 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 - [ ] Every how-to checked in a running Web app and Desktop window
 - [ ] Tests, docs and CHANGELOG updated
 
+---
+
+## Phase 161 — Safe commands and files
+
+**Status:** Proposed (2026-12-17). Not mocked yet. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
+
+### Why
+- The file and shell tools run as the server's or desktop user's OS account and can read and write anywhere. No admin can say "agents may only work under `C:\Projects`" (the old Phase 124).
+- `DangerousCommandDetector` is a case-insensitive substring check against about 20 patterns. `rm  -rf /` (two spaces) or `sh -c "rm -rf /"` can get past it.
+- Every confirmation is asked afresh. There is no "allow this for the chat", so people either click through or switch the permission mode off.
+
+### What ships
+**A. Directory rules (the old Phase 124).**
+1. **Allowed directories** and **Blocked directories**, one glob per line. Block wins over allow. Empty allow list means unrestricted, so existing installs do not change.
+2. Paths are made absolute, `..` is resolved and symlinks are followed before matching; Windows drive-letter case is folded.
+3. Checked before Read, Write, Edit, Glob, Grep, and before a shell command that names a path (best effort: shell parsing is not exact).
+4. A denial returns a governance Block, is logged as `directory_access_denied`, and the agent sees it as a tool error.
+5. Rules live in `server_settings` (additive migration, empty by default). The `SwarmToolExecutor` working-directory guard noted under Phase 124 is folded in.
+
+**B. Command rules replacing the substring check.**
+1. A rule has a program, optional subcommand and flags, an action (**deny**, or **ask** to always confirm) and a message the agent sees, for example "force push is blocked here; ask the user".
+2. Matching looks inside quotes, `&&` and `;` chains, `VAR=x` prefixes and wrappers (`sh -c`, `env`, `timeout`, `nice`).
+3. Today's patterns become built-in rules, so nothing gets weaker. Admins add rules or switch built-ins off.
+
+**C. Remembered approvals (admin-managed first).**
+1. The confirmation card offers **Allow once**, **Allow for this chat** and **Allow for 1 hour**.
+2. Admins can also **always allow a command prefix** (for example `npm test` also covers `npm test -- --watch`, not `npm testing`). Members do not get this in the first version.
+3. A deny rule always beats an allow. Never rememberable: chained or dynamic shell, package installs or publishes, network commands, deploys, and known destructive commands.
+4. Remembered choices are listed and can be revoked (Settings for chat and time grants, Governance for admin prefixes).
+
+**Governance page** gains File System Access and Command Rules sections (Web and Desktop), with a live "how would this resolve" preview.
+
+**Honest wording.** Governance and Help say these rules are guardrails, not an operating-system sandbox. A workspace setting can never loosen an admin rule.
+
+### Out of scope
+- Per-user or per-workspace rules (admin-global only for now).
+- A real OS sandbox or container isolation for hosted Web (Phase 147).
+- Members creating their own always-allow prefixes (later, once admin-only has been used).
+- Network path restrictions (MCP trust rules cover those).
+
+### Cautions
+- Existing installs must behave the same until an admin adds a rule: empty allow list, built-in command rules equal to today's patterns.
+- Migrations additive only; never edit an existing V0XX file; note it in the CHANGELOG.
+- Needs a mock of the Governance sections and the new confirmation card before code.
+- Confirm where tool confirmations are raised in the engine before building C.
+
+### Acceptance criteria
+- [ ] With allowed directories `/home/projects/**`, a Read of `/etc/passwd` is blocked and logged as `directory_access_denied`; a Read under `/home/projects/` works
+- [ ] A blocked directory inside an allowed one still blocks Write
+- [ ] `../`, symlink and drive-letter-case escapes are evaluated correctly
+- [ ] Empty allow list changes nothing; all existing tests pass
+- [ ] `rm  -rf /`, `sh -c "rm -rf /"`, `FOO=1 git push --force main` and `timeout 5 git reset --hard` are caught; every old pattern is still caught
+- [ ] "Allow for this chat" and "for 1 hour" skip the next matching confirmation, expire correctly and can be revoked
+- [ ] A deny rule beats any remembered allow; the never-rememberable commands always ask
+- [ ] Governance sections and the confirmation card exist on Web and Desktop and are checked in running apps
+- [ ] Wording says "guardrails, not an OS sandbox"; tests, docs and CHANGELOG updated
