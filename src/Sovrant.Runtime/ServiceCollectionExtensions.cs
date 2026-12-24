@@ -128,6 +128,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(sp => sp.GetRequiredService<Workspaces.ILiveSettings<GovernanceConfig>>().Current);
         services.AddSingleton<IGovernanceMonitor, GovernanceMonitor>();
         services.AddSingleton<IFolderAccess, GovernanceFolderAccess>();
+        services.AddSingleton<IRememberedApprovalStore>(sp =>
+            new SqliteRememberedApprovalStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
+        services.AddSingleton<Folders.IFolderService, Folders.FolderService>();
+        services.AddSingleton<Folders.FolderGate>();
 
         // Phase 59 — Agentic loop hardening: intent gate, plan approval,
         // execution governance, orchestration router, progress tracking.
@@ -192,7 +196,8 @@ public static class ServiceCollectionExtensions
             sp.GetService<Mcp.IMcpTrustGate>(),
             sp.GetService<Mcp.McpClientRegistry>(),
             sp.GetService<Governance.IAuditStore>(),
-            sp.GetService<Tools.IHostToolPolicy>()));
+            sp.GetService<Tools.IHostToolPolicy>(),
+            sp.GetRequiredService<Folders.FolderGate>()));
 
         // Session store — SQLite primary, optional JSONL dual-write.
         services.AddSingleton<ISessionStore>(sp =>

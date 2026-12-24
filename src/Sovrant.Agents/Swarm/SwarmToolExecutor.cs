@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Sovrant.Agents.Shared;
+using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Tools;
 
 namespace Sovrant.Agents.Swarm;
@@ -23,18 +24,13 @@ internal sealed class SwarmToolExecutor : IToolExecutor
     /// registered tool names (<c>ToolDefinition.Name</c>) — this map previously used
     /// <c>WriteFile</c>/<c>EditFile</c>, which no tool is called, so locking never ran.
     /// </summary>
-    /// <remarks>
-    /// <c>RestrictToWorkingDirectory</c> keeps the working-directory guard where it
-    /// has historically applied (NotebookEdit only). Write/Edit legitimately target
-    /// project folders outside the process's current directory on Desktop/Web/Server;
-    /// a real directory boundary for file tools is Phase 124's job.
-    /// </remarks>
-    private static readonly Dictionary<string, (string PathProperty, bool RestrictToWorkingDirectory)> s_writeTools =
+    /// <remarks>Where a tool may write is not decided here: the admin limit and the conversation's folders do that.</remarks>
+    private static readonly Dictionary<string, string> s_writeTools =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            ["Write"] = ("file_path", false),
-            ["Edit"] = ("file_path", false),
-            ["NotebookEdit"] = ("notebook_path", true),
+            ["Write"] = "file_path",
+            ["Edit"] = "file_path",
+            ["NotebookEdit"] = "notebook_path",
         };
 
     private readonly IToolExecutor _inner;
@@ -67,28 +63,13 @@ internal sealed class SwarmToolExecutor : IToolExecutor
         string toolName, JsonElement input, CancellationToken ct = default)
     {
         // Check if this is a write tool with a known file-path property.
-        if (s_writeTools.TryGetValue(toolName, out var writeTool))
+        if (s_writeTools.TryGetValue(toolName, out var pathProperty))
         {
             var filePath = input.ValueKind == JsonValueKind.Object
-                && input.TryGetProperty(writeTool.PathProperty, out var fp)
+                && input.TryGetProperty(pathProperty, out var fp)
                 && fp.ValueKind == JsonValueKind.String
                     ? fp.GetString()
                     : null;
-
-            if (!string.IsNullOrWhiteSpace(filePath) && writeTool.RestrictToWorkingDirectory)
-            {
-                // Path traversal guard: resolved path must stay under the current working directory.
-                var resolved = Path.GetFullPath(filePath);
-                var cwd = Path.GetFullPath(Environment.CurrentDirectory);
-                if (!resolved.StartsWith(cwd + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(resolved, cwd, StringComparison.OrdinalIgnoreCase))
-                {
-                    return new ToolExecutionResult(
-                        false,
-                        $"Blocked: path '{filePath}' resolves outside the working directory.",
-                        IsError: true);
-                }
-            }
 
             if (!string.IsNullOrWhiteSpace(filePath) && _fileLocksEnabled)
             {
@@ -116,6 +97,7 @@ internal sealed class SwarmToolExecutor : IToolExecutor
                 return new ToolExecutionResult(false, $"Unknown tool: {toolName}", IsError: true);
 
             // Skipping the prompts does not skip the rules.
+            FolderScope? scope = null;
             if (_inner is IToolGuard guard)
             {
                 var check = await guard.CheckAsync(toolName, input, ct).ConfigureAwait(false);
@@ -123,10 +105,12 @@ internal sealed class SwarmToolExecutor : IToolExecutor
                     return check.Block;
                 if (check.MustAsk)
                     return await _inner.ExecuteAsync(toolName, input, ct).ConfigureAwait(false);
+                scope = check.Scope;
             }
 
             try
             {
+                using var searchable = FolderScope.Begin(scope);
                 var output = await handler(input, ct).ConfigureAwait(false);
                 return new ToolExecutionResult(true, output);
             }

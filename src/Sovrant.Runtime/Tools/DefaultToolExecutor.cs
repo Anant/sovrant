@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Governance;
 using Sovrant.Runtime.Mcp;
 using Sovrant.Runtime.Permissions;
@@ -20,6 +21,7 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
     private readonly McpClientRegistry? _mcpRegistry;
     private readonly IAuditStore? _auditStore;
     private readonly IHostToolPolicy? _hostToolPolicy;
+    private readonly FolderGate? _folderGate;
     private readonly ILogger<DefaultToolExecutor> _logger;
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Executing tool '{ToolName}'")]
@@ -60,7 +62,24 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
         McpClientRegistry? mcpRegistry = null,
         IAuditStore? auditStore = null,
         IHostToolPolicy? hostToolPolicy = null)
+        : this(registry, policy, governance, confirmationHandler, logger, approvalCache, trustGate, mcpRegistry, auditStore, hostToolPolicy, folderGate: null)
     {
+    }
+
+    internal DefaultToolExecutor(
+        IToolRegistry registry,
+        IPermissionPolicy policy,
+        IGovernanceMonitor governance,
+        IToolConfirmationHandler confirmationHandler,
+        ILogger<DefaultToolExecutor> logger,
+        IPerTurnApprovalCache? approvalCache,
+        IMcpTrustGate? trustGate,
+        McpClientRegistry? mcpRegistry,
+        IAuditStore? auditStore,
+        IHostToolPolicy? hostToolPolicy,
+        FolderGate? folderGate)
+    {
+        _folderGate = folderGate;
         _registry = registry;
         _policy = policy;
         _governance = governance;
@@ -80,7 +99,11 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
             return new(hostBlock, MustAsk: false);
 
         var (verdict, block) = await EvaluateGovernanceAsync(toolName, input, ct).ConfigureAwait(false);
-        return new(block, MustAsk: verdict.Action == GovernanceAction.Ask);
+        if (block is not null || _folderGate is null)
+            return new(block, MustAsk: verdict.Action == GovernanceAction.Ask);
+
+        var folders = await _folderGate.CheckAsync(toolName, input, mayAsk: false, ct).ConfigureAwait(false);
+        return new(null, MustAsk: folders.MustAsk || verdict.Action == GovernanceAction.Ask, folders.Scope);
     }
 
     private ToolExecutionResult? GetHostBlock(string toolName)
@@ -107,6 +130,20 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
         LogGovernanceBlocked(_logger, toolName, verdict.Reason);
         return (verdict, new ToolExecutionResult(false,
             $"Blocked by governance ({verdict.Rule}): {verdict.Reason}", IsError: true));
+    }
+
+    private async Task<ToolExecutionResult> RefuseFolderAsync(string toolName, JsonElement input, string reason, CancellationToken ct)
+    {
+        const string Rule = "directory_access_denied";
+        LogGovernanceBlocked(_logger, toolName, reason);
+        if (_auditStore is not null)
+        {
+            await _auditStore.LogGovernanceEventAsync(
+                new GovernanceContext(GovernancePhase.Pre, toolName, GetInputText(input)),
+                new GovernanceVerdict(GovernanceAction.Block, reason, Rule), ct).ConfigureAwait(false);
+        }
+
+        return new ToolExecutionResult(false, $"Blocked ({Rule}): {reason}", IsError: true);
     }
 
     private static string? GetInputText(JsonElement input) =>
@@ -139,9 +176,26 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
         if (governanceBlock is not null)
             return governanceBlock;
 
+        // Then the conversation's own folders. The person may allow one, or choose where a new file goes.
+        FolderGateResult? folders = null;
+        if (_folderGate is not null)
+        {
+            folders = await _folderGate.CheckAsync(toolName, input, mayAsk: true, ct).ConfigureAwait(false);
+            if (folders.Refusal is { } refusal)
+                return await RefuseFolderAsync(toolName, input, refusal, ct).ConfigureAwait(false);
+            approvedThisCall = folders.Approved;
+            if (folders.SavedAs is not null)
+            {
+                input = folders.Input;
+                (preVerdict, governanceBlock) = await EvaluateGovernanceAsync(toolName, input, ct).ConfigureAwait(false);
+                if (governanceBlock is not null)
+                    return governanceBlock;
+            }
+        }
+
         switch (decision)
         {
-            case PolicyDecision.RequireConfirmation:
+            case PolicyDecision.RequireConfirmation when !approvedThisCall:
                 if (_approvalCache is not null && _approvalCache.IsAllowed(toolName))
                     break; // user already said "always allow this turn" for this tool
                 LogConfirmationRequired(_logger, toolName);
@@ -236,7 +290,11 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
         var sw = Stopwatch.StartNew();
         try
         {
-            var output = await handler(input, ct).ConfigureAwait(false);
+            string output;
+            using (FolderScope.Begin(folders?.Scope))
+                output = await handler(input, ct).ConfigureAwait(false);
+            if (folders?.SavedAs is { } savedAs)
+                output = $"[The person chose where to save this file: {savedAs}]\n{output}";
 
             // Post-execution governance check
             var postContext = new GovernanceContext(GovernancePhase.Post, toolName, GetInputText(input), output);

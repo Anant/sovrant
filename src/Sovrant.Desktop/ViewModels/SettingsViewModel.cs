@@ -113,6 +113,11 @@ public partial class SettingsViewModel : ViewModelBase
     public ObservableCollection<WorkspaceSelectItem> WorkspaceItems { get; } = [];
     private const string PersonalDefaultSetId = "__personal_default_set__";
 
+    /// <summary>The person's own folders on disk; null when connected to a server.</summary>
+    public FolderListViewModel? Folders { get; } = FolderListViewModel.ForPerson();
+
+    public bool HasFolders => Folders is not null;
+
     public SettingsViewModel(SovrantConfig config, IPermissionModeAccessor permissionModeAccessor,
         SidebarViewModel sidebar, MutableAuthProvider authProvider, IHttpClientFactory httpFactory,
         IUserPreferenceStore prefs,

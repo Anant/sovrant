@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:shared="using:Sovrant.Desktop.Views.Shared"
+             xmlns:ui="using:Sovrant.Api.Ui"
+             x:Class="Sovrant.Desktop.Views.Shared.FolderQuestionView"
+             x:DataType="vm:FolderQuestionViewModel">
+    <!-- Phase 161: may a tool use this folder, or where should the first new file go. -->
+    <Border Margin="0,4" Padding="14,12" CornerRadius="12" BorderThickness="1"
+            BorderBrush="{DynamicResource StatusWarnText}" Background="{DynamicResource SurfaceCard}">
+        <StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Disk}" Size="15" Foreground="{DynamicResource StatusWarnText}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Heading}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+            </StackPanel>
+            <SelectableTextBlock Text="{Binding Text}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+            <SelectableTextBlock Text="{Binding Command}" IsVisible="{Binding Command, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                 FontFamily="Consolas,Menlo,monospace" FontSize="11" TextWrapping="Wrap" MaxLines="6" Foreground="{DynamicResource TextPrimary}" />
+            <shared:FolderEntryView DataContext="{Binding Entry}" IsVisible="{Binding $parent[shared:FolderQuestionView].((vm:FolderQuestionViewModel)DataContext).IsChoosing}" />
+            <WrapPanel IsVisible="{Binding IsWhereToSave}">
+                <Button Classes="gpri" Content="Choose a folder…" Margin="0,0,8,4" IsVisible="{Binding !IsChoosing}" Command="{Binding ChooseCommand}" />
+                <Button Classes="gsec" Content="{Binding SuggestionText}" Margin="0,0,8,4" ToolTip.Tip="{Binding SuggestedFolder}" IsVisible="{Binding HasSuggestion}" Command="{Binding SaveInSuggestedCommand}" />
+                <Button Classes="gghost" Content="Don't save a file" Margin="0,0,0,4" Command="{Binding DeclineCommand}" />
+            </WrapPanel>
+            <CheckBox IsVisible="{Binding IsWhereToSave}" IsChecked="{Binding Keep}" IsEnabled="{Binding CanKeep}" FontSize="12" Content="{Binding KeepText}" />
+            <WrapPanel IsVisible="{Binding IsUseFolder}">
+                <Button Classes="gpri" Content="Allow for this chat" Margin="0,0,8,4" Command="{Binding AllowForChatCommand}" />
+                <Button Classes="gsec" Content="{Binding KeepButtonText}" Margin="0,0,8,4" IsEnabled="{Binding CanKeep}"
+                        ToolTip.Tip="{Binding KeepTip}" ToolTip.ShowOnDisabled="True" Command="{Binding AllowAndKeepCommand}" />
+                <Button Classes="gghost" Content="Decline" Margin="0,0,0,4" Command="{Binding DeclineCommand}" />
+            </WrapPanel>
+            <TextBlock Text="This folder is on the computer. It is not a Sovrant folder." FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
+        </StackPanel>
+    </Border>
+</UserControl>

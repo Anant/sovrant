@@ -94,7 +94,7 @@ public sealed class SwarmToolExecutorTests
     }
 
     [Fact]
-    public async Task NotebookEdit_OutsideWorkingDirectory_IsStillBlocked()
+    public async Task NotebookEdit_OutsideWorkingDirectory_IsLeftToTheFolderRules()
     {
         var inner = new RecordingExecutor();
         var executor = new SwarmToolExecutor(inner, new FileLockManager(), "this-task");
@@ -102,9 +102,8 @@ public sealed class SwarmToolExecutorTests
 
         var result = await executor.ExecuteAsync("NotebookEdit", input);
 
-        Assert.True(result.IsError);
-        Assert.Contains("outside the working directory", result.Output, StringComparison.Ordinal);
-        Assert.Empty(inner.Calls);
+        Assert.False(result.IsError);
+        Assert.Equal(["NotebookEdit"], inner.Calls);
     }
 
     [Fact]

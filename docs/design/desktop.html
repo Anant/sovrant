@@ -938,6 +938,7 @@ const ICONS = {
   'sort-asc':'<path d="m18 15-6-6-6 6"></path>',
   'sort-desc':'<path d="m6 9 6 6 6-6"></path>',
   'folder':'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>',
+  'disk':'<path d="M10 16h.01"></path> <path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path> <path d="M21.946 12.013H2.054"></path> <path d="M6 16h.01"></path>',
   'folder-new':'<path d="M12 10v6"></path> <path d="M9 13h6"></path> <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>',
   'tool':'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"></path>',
   'package':'<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"></path> <path d="M12 22V12"></path> <polyline points="3.29 7 12 12 20.71 7"></polyline> <path d="m7.5 4.27 9 5.15"></path>',
@@ -1005,6 +1006,7 @@ const VOCAB = [
   ['sort-asc','ChevronUp','ChevronUp','Actions','Ascending sort indicator (Tools table)'],
   ['sort-desc','ChevronDown','ChevronDown','Actions','Descending sort indicator (Tools table)'],
   ['folder','Folder','Folder','Objects','Conversation folders · 📁 artifact folder'],
+  ['disk','HardDrive','HardDrive','Objects','Folders on disk (chat header chip, folder lists)'],
   ['folder-new','FolderPlus','FolderPlus','Objects','New folder'],
   ['tool','Wrench','Wrench','Objects','🔧 tool calls in chat and work strips'],
   ['package','Package','Package','Objects','Swarm package badge (box)'],
@@ -2709,8 +2711,8 @@ function buildIconRef(){
     <div class="ivsub">Category icons</div><div class="ivgrid">${VOCAB.filter(v=>v[3]==='Brand fallback').map(cell).join('')}</div>`;
 }
 /* ---- Safe commands and files (Phase 161, proposed). Admin limit > project folders > personal folders > ask at the moment of need.
-   "Folder" = a Sovrant folder (filing); "location" / "folder on disk" = a place on the computer. The disk glyph is not in VOCAB yet; add IconNames.Disk when building. ---- */
-const DISK_ICON='<line x1="22" x2="2" y1="12" y2="12"></line><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" x2="6.01" y1="16" y2="16"></line><line x1="10" x2="10.01" y1="16" y2="16"></line>';
+   "Folder" = a Sovrant folder (filing); "location" / "folder on disk" = a place on the computer. The disk glyph is 'disk' in VOCAB. ---- */
+const DISK_ICON=ICONS['disk'];
 const FS_ALLOWED=['C:\\Projects\\**','D:\\Clients\\**','C:\\Users\\*\\Documents\\**'], FS_BLOCKED=['C:\\Projects\\secrets\\**','C:\\Users\\*\\AppData\\**'];
 const PROJ_FS=['C:\\Projects\\q3-launch','D:\\Clients\\acme\\shared'], PROJ_SAVE='C:\\Projects\\q3-launch', MY_SAVE='C:\\Users\\alex\\Documents\\Notes', MY_FS=['C:\\Users\\alex\\Documents\\Notes'], CHAT_FS=['D:\\Clients\\acme\\assets'];
 /* Desktop: people choose their own folders, so no admin limit is the normal case (asked for 2026-12-24). */

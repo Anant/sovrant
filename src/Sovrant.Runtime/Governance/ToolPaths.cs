@@ -33,12 +33,29 @@ internal static class ToolPaths
         ["LspRename"] = new("file_path", true),
     };
 
+    // Tool names that execute shell commands
+    private static readonly HashSet<string> ShellTools = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Bash", "PowerShell", "REPL", "TaskCreate",
+    };
+
+    // Arguments that hold what a shell tool runs: "code" for REPL, "command" for the rest
+    private static readonly string[] CommandProperties = ["command", "code"];
+
     // Streams and generators, not places.
     private static readonly HashSet<string> Devices = new(StringComparer.Ordinal)
     {
         "/dev/null", "/dev/zero", "/dev/random", "/dev/urandom", "/dev/tty",
         "/dev/stdin", "/dev/stdout", "/dev/stderr",
     };
+
+    internal static bool IsShellTool(string toolName) => ShellTools.Contains(toolName);
+
+    /// <summary>Every path a call names, whatever kind of tool it is.</summary>
+    internal static IEnumerable<ToolPath> Of(string toolName, string? toolInput) =>
+        IsShellTool(toolName) && !string.IsNullOrEmpty(toolInput)
+            ? OfCommand(GetCommandText(toolInput) ?? toolInput)
+            : OfFileTool(toolName, toolInput);
 
     internal static IEnumerable<ToolPath> OfFileTool(string toolName, string? toolInput)
     {
@@ -123,6 +140,34 @@ internal static class ToolPaths
     }
 
     private static bool HasParentStep(string path) => path.Split('/', '\\').Contains("..");
+
+    /// <summary>
+    /// Shell tools pass their arguments as JSON, where quotes and other characters are escaped.
+    /// Returns what the tool would run, or null when the input is not such an object.
+    /// </summary>
+    internal static string? GetCommandText(string toolInput)
+    {
+        if (!toolInput.AsSpan().TrimStart().StartsWith("{"))
+            return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(toolInput);
+            // All of them are checked: a tool ignores arguments it does not know, so a harmless
+            // "command" beside REPL's "code" must not hide the code.
+            var texts = CommandProperties
+                .Select(name => document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                    ? value.GetString()
+                    : null)
+                .Where(text => text is not null)
+                .ToList();
+            return texts.Count == 0 ? null : string.Join('\n', texts);
+        }
+        catch (JsonException)
+        {
+            return null; // A plain command can start with a brace too: { cmd; }
+        }
+    }
 
     private static string? GetText(JsonElement input, string property) =>
         input.ValueKind == JsonValueKind.Object && input.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String

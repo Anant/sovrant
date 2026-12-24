@@ -1,0 +1,45 @@
+namespace Sovrant.Runtime.Folders;
+
+/// <summary>The folders on disk that projects, people and single conversations allow (Phase 161, part A).</summary>
+/// <remarks>
+/// Methods that add a folder return why it was refused, or null when it was added. Callers check that
+/// the person may edit the project (its Lead); this service checks the folder.
+/// </remarks>
+public interface IFolderService
+{
+    /// <summary>Raised after any list changed, so open screens can read theirs again.</summary>
+    event EventHandler? Changed;
+
+    /// <summary>What applies in a conversation. Without <paramref name="userId"/>, the conversation's owner counts.</summary>
+    Task<ChatFolders> GetForChatAsync(string? userId, string? sessionId, CancellationToken ct = default);
+
+    /// <summary>A project's or a person's list. <paramref name="ownerId"/> is the project or user id.</summary>
+    Task<ChatFolders> GetAsync(FolderOwner owner, string ownerId, CancellationToken ct = default);
+
+    /// <summary>Adds a folder to a list. The first one becomes <b>Save here</b>.</summary>
+    Task<string?> AddAsync(FolderOwner owner, string ownerId, string folder, CancellationToken ct = default);
+
+    /// <summary>Replaces a list. Nothing is saved when any folder is refused.</summary>
+    Task<string?> SetAsync(FolderOwner owner, string ownerId, IReadOnlyList<string> folders, string? saveHere, CancellationToken ct = default);
+
+    /// <summary>Removes a folder from a list. Sovrant asks again before using it.</summary>
+    Task RemoveAsync(FolderOwner owner, string ownerId, string folder, CancellationToken ct = default);
+
+    /// <summary>Chooses where new files go. The folder must be on the list.</summary>
+    Task<string?> SetSaveHereAsync(FolderOwner owner, string ownerId, string folder, CancellationToken ct = default);
+
+    /// <summary>Allows a folder for one conversation.</summary>
+    Task<string?> AddForChatAsync(string userId, string sessionId, string folder, CancellationToken ct = default);
+
+    /// <summary>Stops allowing a folder for one conversation.</summary>
+    Task RemoveForChatAsync(string userId, string sessionId, string folder, CancellationToken ct = default);
+
+    /// <summary>Whether this person may change the list that applies: the project's Lead, or anyone for their own.</summary>
+    Task<bool> CanEditAsync(FolderOwner owner, string ownerId, string userId, CancellationToken ct = default);
+
+    /// <summary>Why a folder cannot be chosen, or null. System folders and folders outside the admin limit are refused.</summary>
+    string? GetProblem(string folder);
+
+    /// <summary>A folder in Documents to offer instead, or null when the admin limit rules it out.</summary>
+    string? Suggest(string? projectName = null);
+}

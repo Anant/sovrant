@@ -512,6 +512,14 @@
                 </div>
             </div>
 
+            @if (!Sovrant.Web.Program.IsRemoteMode)
+            {
+                <div class="card">
+                    <h4>Folders on disk</h4>
+                    <FolderListEditor Owner="Sovrant.Runtime.Folders.FolderOwner.Project" OwnerId="@ProjectId" ProjectName="@_project.Name" CanEdit="IsLead" />
+                </div>
+            }
+
             <div class="card">
                 <h4>Members</h4>
                 <table class="pj-table pj-table-flat">

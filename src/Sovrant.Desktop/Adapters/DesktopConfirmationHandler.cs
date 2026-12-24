@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Permissions;
 
 namespace Sovrant.Desktop.Adapters;
@@ -28,8 +29,22 @@ public sealed class DesktopConfirmationHandler : IToolConfirmationHandler
             return ConfirmationDecision.Deny;
         }
 
-        var request = new ConfirmationRequest(toolName, input);
-        ConfirmationRequested.Invoke(request);
+        return await AskAsync(new ConfirmationRequest(toolName, input), ct);
+    }
+
+    /// <summary>Asks about a folder on disk (Phase 161).</summary>
+    public async Task<FolderAnswer> RequestFolderAsync(FolderRequest request, CancellationToken ct)
+    {
+        if (ConfirmationRequested is null)
+            return FolderAnswer.Declined;
+
+        var question = new ConfirmationRequest("Folder on disk", default) { Folder = request };
+        return await AskAsync(question, ct) == ConfirmationDecision.Deny ? FolderAnswer.Declined : question.FolderAnswer;
+    }
+
+    private async Task<ConfirmationDecision> AskAsync(ConfirmationRequest request, CancellationToken ct)
+    {
+        ConfirmationRequested?.Invoke(request);
 
         // Wait for the user to approve or deny.
         using var reg = ct.Register(() => request.Deny());
@@ -46,12 +61,26 @@ public sealed class ConfirmationRequest
 
     public string ToolName { get; }
     public JsonElement Input { get; }
+
+    /// <summary>The question about a folder on disk, when it is one.</summary>
+    public FolderRequest? Folder { get; init; }
+
+    internal FolderAnswer FolderAnswer { get; private set; } = FolderAnswer.Declined;
     public Task<ConfirmationDecision> Task => _tcs.Task;
 
     public ConfirmationRequest(string toolName, JsonElement input)
     {
         ToolName = toolName;
         Input = input;
+    }
+
+    /// <summary>Answers a question about a folder.</summary>
+    public void AnswerFolder(FolderAnswer answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        FolderAnswer = answer;
+        if (answer.Choice == FolderChoice.Decline) Deny();
+        else Approve();
     }
 
     public void Approve() => _tcs.TrySetResult(ConfirmationDecision.AllowOnce);

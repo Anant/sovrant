@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:shared="using:Sovrant.Desktop.Views.Shared"
+             xmlns:ui="using:Sovrant.Api.Ui"
+             x:Class="Sovrant.Desktop.Views.Shared.FolderListView"
+             x:DataType="vm:FolderListViewModel">
+    <!-- Phase 161: the folders on disk of a project, a person or one chat. -->
+    <StackPanel Spacing="10">
+        <TextBlock Text="{Binding Intro}" IsVisible="{Binding Intro, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsChat}">
+            <TextBlock Text="New files go to" IsVisible="{Binding HasSaveHere}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+            <TextBlock Text="{Binding SaveHere}" IsVisible="{Binding HasSaveHere}" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
+        </StackPanel>
+        <Border IsVisible="{Binding HasNotice}" Padding="12,10" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}">
+            <TextBlock Text="{Binding Notice}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+        </Border>
+        <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FolderRowViewModel">
+                    <Border Margin="0,0,0,6" Padding="10,4" MinHeight="34" CornerRadius="8" BorderThickness="1"
+                            BorderBrush="{DynamicResource SurfaceBorder}" Background="{DynamicResource InputBackground}">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Disk}" Size="14" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding Path}" ToolTip.Tip="{Binding Path}" FontFamily="Consolas,Menlo,monospace" FontSize="12"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Grid.Column="2" Text="{Binding Source}" IsVisible="{Binding HasSource}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" />
+                            <Panel Grid.Column="3" VerticalAlignment="Center">
+                                <Border IsVisible="{Binding IsSaveHere}" CornerRadius="6" Padding="8,2" Background="{DynamicResource BrandPrimarySoft}"
+                                        ToolTip.Tip="New files go here unless you name another place">
+                                    <TextBlock Text="Save here" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrandText}" />
+                                </Border>
+                                <Button Classes="gsec" Content="Save here" IsVisible="{Binding CanBeSaveHere}" Height="24" Padding="9,0" FontSize="11"
+                                        ToolTip.Tip="Make this the folder where new files are saved"
+                                        Command="{Binding $parent[ItemsControl].((vm:FolderListViewModel)DataContext).SaveInCommand}" CommandParameter="{Binding}" />
+                            </Panel>
+                            <Button Grid.Column="4" Classes="gghost" IsVisible="{Binding CanRemove}" Height="24" Padding="5,0"
+                                    ToolTip.Tip="Remove" AutomationProperties.Name="Remove folder"
+                                    Command="{Binding $parent[ItemsControl].((vm:FolderListViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}">
+                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Close}" Size="12" />
+                            </Button>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <shared:FolderEntryView DataContext="{Binding Entry}" IsVisible="{Binding $parent[shared:FolderListView].((vm:FolderListViewModel)DataContext).CanAdd}" />
+        <TextBlock Text="Save here is where Sovrant puts new files, unless you name another place." IsVisible="{Binding ShowSaveHint}"
+                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+        <TextBlock Text="{x:Static vm:FolderListViewModel.Note}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+    </StackPanel>
+</UserControl>

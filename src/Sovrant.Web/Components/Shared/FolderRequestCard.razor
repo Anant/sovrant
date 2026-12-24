@@ -1,0 +1,64 @@
+@using Sovrant.Runtime.Folders
+@inject IFolderService Folders
+
+@* Phase 161 - asks whether a tool may use a folder, or where to save the first new file. *@
+
+<div class="fold-card" role="group" aria-label="@Heading">
+    <div class="fold-card-h"><SovrantIcon Name="@IconNames.Disk" /> @Heading</div>
+    @if (Request.Question == FolderQuestion.WhereToSave)
+    {
+        <p>@(Request.ProjectName is null ? "No folder on disk is chosen yet." : "This project has no folders on disk yet.")</p>
+        @if (_choosing)
+        {
+            <FolderPicker Placeholder="Full path of the folder" ButtonText="Save here" Start="@StartFolder" ProjectName="@Request.ProjectName" OnPick="SaveInAsync" />
+        }
+        <div class="tool-actions">
+            @if (!_choosing) { <button class="btn-approve" @onclick="() => _choosing = true">Choose a folder…</button> }
+            @if (Request.SuggestedFolder is { } suggested)
+            {
+                <button class="btn-approve-turn" title="@suggested" @onclick="() => SaveInAsync(suggested)">Save in Documents/@System.IO.Path.GetFileName(suggested)</button>
+            }
+            <button class="btn-deny" @onclick="Decline">Don't save a file</button>
+        </div>
+        <label class="fold-keep">
+            <input type="checkbox" checked="@(Request.CanKeep && _keep)" disabled="@(!Request.CanKeep)" @onchange="e => _keep = e.Value is true" />
+            <span>Use this folder as @(Request.ProjectName is null ? "my" : "the project's") <b>Save here</b> folder @(Request.CanKeep ? "" : "(only the Lead can; it will be used for this chat)")</span>
+        </label>
+    }
+    else
+    {
+        <p>@FolderWording.Wants(Request) <code>@Request.Path</code>. The folder <code>@Request.Folder</code> is not on @(Request.ProjectName is null ? "your list" : "this project's list").</p>
+        @if (Request.Command is { } command) { <pre class="tool-input-preview">@command</pre> }
+        <div class="tool-actions">
+            <button class="btn-approve" @onclick="() => OnAnswer.InvokeAsync(new FolderAnswer(FolderChoice.AllowForChat))">Allow for this chat</button>
+            <button class="btn-approve-turn" disabled="@(!Request.CanKeep)" title="@(Request.CanKeep ? "" : "Only the project's Lead can add folders to the project")"
+                    @onclick="() => OnAnswer.InvokeAsync(new FolderAnswer(FolderChoice.AllowAndKeep))">@(Request.ProjectName is null ? "Add to my folders" : "Allow for this project")</button>
+            <button class="btn-deny" @onclick="Decline">Decline</button>
+        </div>
+    }
+    <p class="fold-fine">This folder is on the Sovrant server. It is not a Sovrant folder.</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public FolderRequest Request { get; set; } = default!;
+    [Parameter] public EventCallback<FolderAnswer> OnAnswer { get; set; }
+
+    private bool _choosing;
+    private bool _keep = true;
+
+    private string Heading => Request.Question == FolderQuestion.WhereToSave
+        ? $"Where should I save {System.IO.Path.GetFileName(Request.Path)}?"
+        : "Use a folder that isn't allowed yet?";
+
+    // The place the agent had in mind, unless nobody could choose it anyway.
+    private string? StartFolder => Folders.GetProblem(Request.Folder) is null ? Request.Folder : null;
+
+    private async Task<string?> SaveInAsync(string folder)
+    {
+        if (Folders.GetProblem(folder) is { } problem) return problem;
+        await OnAnswer.InvokeAsync(new FolderAnswer(Request.CanKeep && _keep ? FolderChoice.AllowAndKeep : FolderChoice.AllowForChat, folder));
+        return null;
+    }
+
+    private Task Decline() => OnAnswer.InvokeAsync(FolderAnswer.Declined);
+}

@@ -26,6 +26,12 @@
             </span>
         </div>
 
+        @if (!string.IsNullOrEmpty(Session.UserId) && !Sovrant.Web.Program.IsRemoteMode)
+        {
+            <h2>Folders Sovrant may use</h2>
+            <FolderListEditor Owner="Sovrant.Runtime.Folders.FolderOwner.Person" OwnerId="@Session.UserId" CanEdit="true" />
+        }
+
         <h2>Appearance</h2>
         <div class="toggle-card">
             <div>

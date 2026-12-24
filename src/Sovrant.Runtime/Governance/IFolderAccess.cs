@@ -1,8 +1,9 @@
+using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Runtime.Governance;
 
-/// <summary>Lets search tools leave out files the admin's folder limit does not allow.</summary>
+/// <summary>Lets search tools leave out files the folder rules do not allow.</summary>
 public interface IFolderAccess
 {
     /// <summary>Whether a tool may read the file or folder at <paramref name="path"/>.</summary>
@@ -17,6 +18,9 @@ internal sealed class GovernanceFolderAccess(ILiveSettings<GovernanceConfig> set
 
     public bool CanRead(string path)
     {
+        if (FolderScope.Current is { } scope && !scope.Contains(path))
+            return false;
+
         var config = settings.Current;
         var current = _current;
         if (current is null || !ReferenceEquals(current.Value.Config, config))

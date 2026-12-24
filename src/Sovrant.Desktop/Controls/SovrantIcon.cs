@@ -104,6 +104,7 @@ public static class SovrantIconMap
         [IconNames.FileSlides] = LucideIconKind.Presentation,
         [IconNames.FileMarkdown] = LucideIconKind.FileCode,
         // Status
+        [IconNames.Disk] = LucideIconKind.HardDrive,
         [IconNames.Private] = LucideIconKind.Lock,
         [IconNames.Public] = LucideIconKind.LockOpen,
         [IconNames.Done] = LucideIconKind.CircleCheck,

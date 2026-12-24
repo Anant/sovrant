@@ -1,0 +1,48 @@
+@using Sovrant.Runtime.Folders
+@inject IServiceProvider Services
+
+@* Phase 161 - types a folder on disk. A refused one says why and offers a safe folder in Documents. *@
+
+<form class="input-group input-group-tight cmdr-test" @onsubmit="AddAsync" @onsubmit:preventDefault="true">
+    <input type="text" @bind="_folder" placeholder="@Placeholder" aria-label="@Placeholder" aria-invalid="@(_problem is null ? "false" : "true")" />
+    <button type="submit" class="btn-primary btn-inline-add">@ButtonText</button>
+</form>
+@if (_problem is not null)
+{
+    <div class="fold-state fold-warn" role="alert">
+        <SovrantIcon Name="@IconNames.Warning" />
+        <div>@_problem @if (_suggestion is not null) { <text>&#32;Try <code>@_suggestion</code> instead.</text> }</div>
+        @if (_suggestion is not null)
+        {
+            <button class="btn-sm" type="button" @onclick="() => PickAsync(_suggestion)">Use this folder</button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Placeholder { get; set; } = "Add a folder, for example /srv/projects/site";
+    [Parameter] public string ButtonText { get; set; } = "Add";
+    [Parameter] public string? ProjectName { get; set; }
+    [Parameter] public string? Start { get; set; }
+
+    /// <summary>Uses the folder. Returns why it was refused, or null.</summary>
+    [Parameter, EditorRequired] public Func<string, Task<string?>> OnPick { get; set; } = default!;
+
+    private string _folder = string.Empty;
+    private string? _problem;
+    private string? _suggestion;
+
+    protected override void OnInitialized() => _folder = Start ?? string.Empty;
+
+    private async Task AddAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(_folder)) await PickAsync(_folder.Trim());
+    }
+
+    private async Task PickAsync(string folder)
+    {
+        _problem = await OnPick(folder);
+        _suggestion = _problem is null ? null : Services.GetRequiredService<IFolderService>().Suggest(ProjectName);
+        if (_problem is null) _folder = string.Empty;
+    }
+}

@@ -1,5 +1,7 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Sovrant.Runtime.Artifacts;
+using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Workspaces;
 using Sovrant.Server.Auth;
@@ -357,12 +359,37 @@ internal static class ProjectRoutes
     }
 
     private static async Task<IResult> PutConfig(
-        HttpContext ctx, string id, Dictionary<string, string> values, IProjectService svc, CancellationToken ct)
+        HttpContext ctx, string id, Dictionary<string, string> values, IProjectService svc, IFolderService folders, CancellationToken ct)
     {
         var deny = await RequireProjectAccess(ctx, id, svc, ct).ConfigureAwait(false);
         if (deny is not null) return deny;
 
         ArgumentNullException.ThrowIfNull(values);
+
+        // The folders on disk decide where the tools may go, so only a Lead changes them and each one is checked.
+        var hasFolders = values.Remove(FolderKeys.Folders, out var folderList);
+        var hasSaveHere = values.Remove(FolderKeys.SaveHere, out var saveHere);
+        if (hasFolders || hasSaveHere)
+        {
+            if (!await folders.CanEditAsync(FolderOwner.Project, id, HttpContextAuthExtensions.GetUserId(ctx) ?? string.Empty, ct).ConfigureAwait(false))
+                return Results.Json(new { error = "Only the project's Lead can change its folders on disk." }, statusCode: StatusCodes.Status403Forbidden);
+
+            var current = await folders.GetAsync(FolderOwner.Project, id, ct).ConfigureAwait(false);
+            IReadOnlyList<string> wanted;
+            try
+            {
+                wanted = hasFolders ? JsonSerializer.Deserialize<List<string>>(folderList ?? "[]") ?? [] : current.Listed;
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { error = $"{FolderKeys.Folders} must be a JSON array of folders." });
+            }
+
+            var keep = current.SaveHere is { } now && wanted.Contains(now) ? now : null;
+            if (await folders.SetAsync(FolderOwner.Project, id, wanted, hasSaveHere ? saveHere : keep, ct).ConfigureAwait(false) is { } problem)
+                return Results.BadRequest(new { error = problem });
+        }
+
         await svc.SetConfigAsync(id, values, ct).ConfigureAwait(false);
         return Results.Ok(new { updated = true });
     }

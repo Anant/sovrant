@@ -5022,3 +5022,40 @@ h1:focus, h1[tabindex="-1"]:focus { outline: none; }
 .fold-state svg { width: 16px; height: 16px; flex-shrink: 0; }
 .fold-ok svg { color: var(--status-pass-text); }
 .fold-warn svg { color: var(--status-warn-text); }
+
+/* Phase 161 - folders on disk: lists, the chat's Folders chip and its popover, approval cards. */
+.fold-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--surface-border); border-radius: 8px; background: var(--input-bg); }
+.fold-row svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--text-muted); }
+.fold-row code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-primary); }
+.fold-row .btn-sm, .fold-save .btn-sm { flex-shrink: 0; padding: 3px 9px; font-size: 11px; }
+.fold-src { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.fold-rm { display: inline-flex; padding: 3px; background: transparent; border-radius: 6px; }
+.fold-rm:hover svg { color: var(--status-fail-text); }
+.fold-hint { display: flex; align-items: flex-start; gap: 9px; padding-left: 10px; font-size: 12px; line-height: 1.5; color: var(--text-secondary); border-left: 2px solid var(--surface-border); }
+.fold-hint svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px; color: var(--text-muted); }
+.sf-chead { position: relative; }
+.fold-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); background: transparent; border: 1px dashed var(--surface-border); border-radius: 6px; }
+.fold-chip svg { width: 13px; height: 13px; }
+.fold-chip:hover { background: var(--surface-hover); }
+.fold-chip.ask { color: var(--status-warn-text); border-color: var(--status-warn-text); }
+.pop-shade { position: fixed; inset: 0; z-index: 29; }
+.fold-pop, .sf-hmenu { position: absolute; top: 42px; right: 16px; z-index: 30; background: var(--surface-card); border: 1px solid var(--surface-border); border-radius: 12px; box-shadow: 0 12px 34px rgba(0, 0, 0, .35); }
+.fold-pop { display: flex; flex-direction: column; gap: 10px; width: 460px; max-width: calc(100% - 32px); max-height: 70vh; overflow-y: auto; padding: 14px 16px; }
+.fold-pop h6 { margin: 0; font-size: 13px; color: var(--text-primary); }
+.fold-save { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--surface-border); border-radius: 9px; background: var(--input-bg); }
+.fold-save code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-hmenu { min-width: 190px; padding: 5px; border-radius: 10px; }
+.sf-hmenu button, .sf-hmenu a { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 9px; font-size: 12.5px; color: var(--text-primary); background: transparent; border-radius: 6px; text-decoration: none; text-align: left; }
+.sf-hmenu button:hover, .sf-hmenu a:hover { background: var(--surface-hover); }
+.sf-hmenu svg { width: 14px; height: 14px; color: var(--text-muted); }
+.sf-hmenu-note { margin-top: 4px; padding: 7px 9px 3px; font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--surface-border); }
+.fold-card { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; padding: 12px 14px; font-size: 13px; color: var(--text-secondary); background: var(--surface-card); border: 1px solid var(--status-warn-text); border-radius: 12px; }
+.fold-card p { margin: 0; overflow-wrap: anywhere; }
+.fold-card .tool-actions { flex-wrap: wrap; }
+.fold-card .tool-input-preview { margin: 0; }
+.fold-card-h { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text-primary); }
+.fold-card-h svg { width: 15px; height: 15px; color: var(--status-warn-text); }
+.fold-keep { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.fold-fine { font-size: 11.5px; color: var(--text-muted); }
+.fold-badge { padding: 2px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--brand-text); background: var(--surface-hover); border-radius: 6px; }
+button.sf-crumb-link { padding: 0; font: inherit; background: transparent; cursor: pointer; }

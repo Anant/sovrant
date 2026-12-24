@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sovrant.Runtime.Folders;
 using Sovrant.Api.Ui;
 using Sovrant.Desktop.Adapters;
 using Sovrant.Runtime.Knowledge;
@@ -540,7 +541,7 @@ public partial class MessageViewModel : ViewModelBase
             Status = "Awaiting approval...",
             IsPendingConfirmation = true,
             PendingRequest = request,
-            Result = request.Input.ToString(),
+            Result = request.Folder?.Path ?? request.Input.ToString(),
         });
     }
 
@@ -621,9 +622,37 @@ public partial class ToolUseViewModel : ViewModelBase
 
     public ConfirmationRequest? PendingRequest { get; set; }
 
+    /// <summary>The card for a question about a folder on disk (Phase 161), instead of the usual approval.</summary>
+    public FolderQuestionViewModel? FolderQuestion => _folderQuestion ??=
+        PendingRequest?.Folder is { } folder && App.Services?.GetService(typeof(IFolderService)) is IFolderService service
+            ? new(folder, service, AnswerFolder)
+            : null;
+
+    private FolderQuestionViewModel? _folderQuestion;
+
+    public bool IsPendingTool => IsPendingConfirmation && PendingRequest?.Folder is null;
+    public bool IsPendingFolder => IsPendingConfirmation && PendingRequest?.Folder is not null;
+
+    partial void OnIsPendingConfirmationChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsPendingTool));
+        OnPropertyChanged(nameof(IsPendingFolder));
+    }
+
+    private void AnswerFolder(FolderAnswer answer)
+    {
+        var allowed = answer.Choice != FolderChoice.Decline;
+        if (allowed)
+            Result = answer.Folder ?? PendingRequest?.Folder?.Folder ?? Result;
+        PendingRequest?.AnswerFolder(answer);
+        IsPendingConfirmation = false;
+        Status = allowed ? "Allowed" : "Declined";
+        IsError = !allowed;
+    }
+
     public bool HasResult => !string.IsNullOrEmpty(Result);
 
-    public bool IsStatusDone => !IsError && (Status == "Done" || Status == "Approved");
+    public bool IsStatusDone => !IsError && (Status == "Done" || Status is "Approved" or "Allowed");
     public bool IsStatusError => IsError || Status == "Denied";
     public bool IsStatusRunning => !IsStatusDone && !IsStatusError;
 

@@ -1,6 +1,3 @@
-using System.Text;
-using System.Text.RegularExpressions;
-
 namespace Sovrant.Runtime.Governance;
 
 /// <summary>
@@ -9,15 +6,15 @@ namespace Sovrant.Runtime.Governance;
 /// </summary>
 internal sealed class FolderLimit
 {
-    private readonly List<Location> _allowed;
-    private readonly List<Location> _blocked;
-    private readonly List<Location> _systemExceptions;
+    private readonly List<FolderLocation> _allowed;
+    private readonly List<FolderLocation> _blocked;
+    private readonly List<FolderLocation> _systemExceptions;
 
     private FolderLimit(GovernanceConfig config)
     {
-        _allowed = [.. config.HasFolderLimit ? config.AllowedLocations.Select(l => new Location(l)) : []];
-        _blocked = [.. config.HasFolderLimit ? config.BlockedLocations.Select(l => new Location(l)) : []];
-        _systemExceptions = [.. config.AllowedSystemFolders.Select(l => new Location(l))];
+        _allowed = [.. config.HasFolderLimit ? config.AllowedLocations.Select(l => new FolderLocation(l)) : []];
+        _blocked = [.. config.HasFolderLimit ? config.BlockedLocations.Select(l => new FolderLocation(l)) : []];
+        _systemExceptions = [.. config.AllowedSystemFolders.Select(l => new FolderLocation(l))];
     }
 
     internal static FolderLimit From(GovernanceConfig config) => new(config);
@@ -61,67 +58,4 @@ internal sealed class FolderLimit
     }
 
     private static string AsAbsolute(string normalized) => normalized.Length == 0 ? "/" : normalized;
-
-    /// <summary>
-    /// One location: <c>*</c> stands for one level, <c>**</c> for everything inside. A plain folder
-    /// includes what is in it.
-    /// </summary>
-    private sealed class Location
-    {
-        private readonly Regex? _asWritten;
-        private readonly Regex? _linksFollowed;
-
-        internal Location(string name)
-        {
-            Name = name;
-            var parts = SplitFixedPart(name, out var rest);
-            if (FolderPath.Normalize(parts) is not { } folder)
-                return; // Validate() refuses these; one that got in anyway matches nothing.
-
-            _asWritten = ToRegex(folder, rest);
-            if (FolderPath.FollowLinks(folder) is { } real && real != folder)
-                _linksFollowed = ToRegex(real, rest);
-        }
-
-        internal string Name { get; }
-
-        internal bool Contains(string normalized) =>
-            _asWritten?.IsMatch(normalized) == true || _linksFollowed?.IsMatch(normalized) == true;
-
-        // The part before the first wildcard is a real folder; only that part can hold links or "..".
-        private static string SplitFixedPart(string name, out string[] rest)
-        {
-            var text = name.Trim();
-            var separators = OperatingSystem.IsWindows() || FolderPath.HasDrive(text) ? new[] { '/', '\\' } : ['/'];
-            var wildcard = text.IndexOf('*', StringComparison.Ordinal);
-            if (wildcard < 0)
-            {
-                rest = [];
-                return text;
-            }
-
-            var cut = text.LastIndexOfAny(separators, wildcard) + 1;
-            rest = text[cut..].Split(separators, StringSplitOptions.RemoveEmptyEntries);
-            return text[..cut];
-        }
-
-        private static Regex ToRegex(string folder, string[] rest)
-        {
-            var pattern = new StringBuilder("^").Append(Regex.Escape(folder));
-            foreach (var part in rest)
-            {
-                if (part == "**")
-                    pattern.Append("(?:/.*)?");
-                else
-                    pattern.Append('/').Append(Regex.Escape(part).Replace(@"\*", "[^/]*", StringComparison.Ordinal));
-            }
-
-            if (rest.Length == 0 || !rest[^1].Contains('*', StringComparison.Ordinal))
-                pattern.Append("(?:/.*)?");
-            pattern.Append(@"\z");
-
-            var options = RegexOptions.NonBacktracking | RegexOptions.CultureInvariant | RegexOptions.Singleline;
-            return new Regex(pattern.ToString(), FolderPath.IgnoresCase(folder) ? options | RegexOptions.IgnoreCase : options);
-        }
-    }
 }

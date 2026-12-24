@@ -58,6 +58,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     // Phase 148: items kept word for word across compactions (restored from the saved summary).
     private CompactionPins _compactionPins = CompactionPins.None;
     private string _systemPrompt;
+    private readonly Folders.IFolderService? _folders;
     /// <summary>Once true, all subsequent turns expose tools (session used tools at least once).</summary>
     private bool _sessionHasUsedTools;
     /// <summary>1 once the MCP hint has been baked into _systemPrompt; 0 until then. Int for Interlocked.</summary>
@@ -142,8 +143,10 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         TrustBoundary.IPromptSanitizer? sanitizer = null,
         Prompt.IKnowledgeRouter? knowledgeRouter = null,
         Knowledge.IKnowledgeAttributionStore? attributionStore = null,
-        Workspaces.IWorkspaceService? workspaceService = null)
+        Workspaces.IWorkspaceService? workspaceService = null,
+        Folders.IFolderService? folders = null)
     {
+        _folders = folders;
         _workspaceService = workspaceService;
         _router = router;
         _toolExecutor = toolExecutor;
@@ -290,6 +293,12 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         using var running = Auth.RunningWork.Track(
             SessionContext.Current?.OwnerUserId ?? _ownerUserId ?? Auth.AmbientPrincipal.Current?.UserId, turnCts);
         ct = turnCts.Token;
+
+        // Read for every message: the person can change the folders between two of them.
+        var folderNote = _folders is not null && HostToolsAvailable()
+            ? Folders.FolderNote.For(await _folders.GetForChatAsync(SessionContext.Current?.OwnerUserId ?? _ownerUserId,
+                SessionContext.Current?.SessionId ?? _sessionId, ct).ConfigureAwait(false))
+            : string.Empty;
 
         var round = 0;
         var timedOut = false;
@@ -442,7 +451,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
                 CapMaxTokens(Model, _config.MaxTokens),
                 messagesForRequest)
             {
-                System = _systemPrompt,
+                System = _systemPrompt + folderNote,
                 Tools = tools.Count > 0 ? tools : null,
                 Stream = true,   // runtime always uses streaming internally
             };

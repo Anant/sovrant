@@ -25,7 +25,7 @@
     @if (_messages.Count > 0)
     {
         <!-- Phase 133 — where this conversation is filed, its links, and Move -->
-        <SessionFolderHeader SessionId="@_sessionId" />
+        <SessionFolderHeader SessionId="@_sessionId" IsPrivate="_isPrivate" OnTogglePrivacy="TogglePrivacyAsync" AgentName="@_agentName" />
     }
 
     <!-- Messages area -->
@@ -94,15 +94,18 @@
                              OnRetry="RetryLast"
                              OnApprove="ApproveTool"
                              OnApproveForTurn="ApproveToolForTurn"
-                             OnDeny="DenyTool" />
+                             OnDeny="DenyTool"
+                             OnFolderAnswer="AnswerFolder" />
             }
         }
     </div>
 
     <!-- Privacy toggle + token count — sits between messages and input, matching Desktop layout -->
     <div class="chat-bottom-bar">
+        @if (_messages.Count == 0)
+        {
         <button class="privacy-toggle @(_isPrivate ? "private" : "public")"
-                title="@(_isPrivate ? "Private — only you can see this session" : "Public — visible to your workspace and admins")"
+                title="@(_isPrivate ? "Private — only you can see this session" : "Shared — visible to your workspace and admins")"
                 @onclick="TogglePrivacyAsync">
             <span class="privacy-icon">
                 @if (_isPrivate)
@@ -114,8 +117,9 @@
                     <SovrantIcon Name="@IconNames.Public" Size="12" StrokeWidth="2" />
                 }
             </span>
-            <span class="privacy-label">@(_isPrivate ? "Private" : "Public")</span>
+            <span class="privacy-label">@(_isPrivate ? "Private" : "Shared")</span>
         </button>
+        }
         <button class="remember-btn" title="Save a note to memory — injected into every future chat session" @onclick="() => _showRemember = !_showRemember">
             + Remember
         </button>
@@ -512,7 +516,7 @@
                 Status = "Awaiting approval...",
                 IsPendingConfirmation = true,
                 PendingRequest = request,
-                Result = request.Input.ToString(),
+                Result = request.Folder?.Path ?? request.Input.ToString(),
             });
         }
     }
@@ -1044,6 +1048,19 @@
         tool.PendingRequest?.ApproveForTurn();
         tool.IsPendingConfirmation = false;
         tool.Status = "Approved (turn)";
+        StateHasChanged();
+    }
+
+    private void AnswerFolder((ToolUseModel Tool, Sovrant.Runtime.Folders.FolderAnswer Answer) answered)
+    {
+        var (tool, answer) = answered;
+        var allowed = answer.Choice != Sovrant.Runtime.Folders.FolderChoice.Decline;
+        if (allowed && tool.PendingRequest?.Folder is { } asked)
+            tool.Result = answer.Folder ?? asked.Folder;
+        tool.PendingRequest?.AnswerFolder(answer);
+        tool.IsPendingConfirmation = false;
+        tool.Status = allowed ? "Allowed" : "Declined";
+        tool.IsError = !allowed;
         StateHasChanged();
     }
 

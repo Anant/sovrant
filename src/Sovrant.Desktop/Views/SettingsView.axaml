@@ -4,6 +4,7 @@
              xmlns:perm="using:Sovrant.Runtime.Permissions"
              xmlns:ctrl="using:Sovrant.Desktop.Controls"
              xmlns:ui="using:Sovrant.Api.Ui"
+             xmlns:shared="using:Sovrant.Desktop.Views.Shared"
              x:Class="Sovrant.Desktop.Views.SettingsView"
              x:DataType="vm:SettingsViewModel"
              Background="{DynamicResource SurfaceBackground}">
@@ -111,6 +112,12 @@
             <!-- TAB 0: General                                  -->
             <!-- ═══════════════════════════════════════════════ -->
             <StackPanel Spacing="20" IsVisible="{Binding IsGeneralTab}">
+
+                <!-- Phase 161: on their own computer, people choose where Sovrant may work. -->
+                <StackPanel Spacing="10" IsVisible="{Binding HasFolders}">
+                    <TextBlock Text="Folders Sovrant may use" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0" />
+                    <shared:FolderListView DataContext="{Binding Folders}" />
+                </StackPanel>
 
                 <!-- Permissions section -->
                 <TextBlock Text="Permissions" FontSize="16" FontWeight="SemiBold"

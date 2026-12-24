@@ -5,15 +5,15 @@
 @inject Sovrant.Web.Services.WebSessionService Session
 @implements IDisposable
 
-@* Phase 133 / 149 — top of an open conversation: its project, where it's filed, whether the project is Team or
-   Private, what it's linked to (derived labels), and a Move button so it can be filed from inside it. *@
+@* Phase 133 / 149 — top of an open conversation: where it's filed in Sovrant and what it's linked to
+   (derived labels). Phase 161: the folders on disk it may use, Private/Shared, and a menu with Move. *@
 
 <div class="sf-chead">
-    <span class="sf-crumb">
-        <span class="sf-ico"><SovrantIcon Name="@(_projectName is null ? IconNames.Folder : IconNames.Projects)" /></span>
+    <span class="sf-crumb" title="Where this conversation is filed in Sovrant. These are not folders on disk.">
+        <span class="sf-ico"><SovrantIcon Name="@(_projectName is null ? IconNames.Folder : _projectPrivate ? IconNames.Private : IconNames.Projects)" /></span>
         @if (_projectName is not null)
         {
-            <a class="sf-crumb-link" href="/projects/@_projectId">@_projectName</a>
+            <a class="sf-crumb-link" href="/projects/@_projectId" title="@(_projectPrivate ? "Private project: only its members and workspace admins can open it" : "Team project: everyone in the workspace can open it")">@_projectName</a>
             <span class="sf-crumb-sep"><SovrantIcon Name="@IconNames.Expand" StrokeWidth="2.4" /></span>
         }
         @if (_path.Count == 0 && _projectName is null)
@@ -22,7 +22,7 @@
         }
         @foreach (var name in _path)
         {
-            <span>@name</span>
+            <button class="sf-crumb-link" title="Move this conversation" @onclick="OpenMove">@name</button>
             <span class="sf-crumb-sep"><SovrantIcon Name="@IconNames.Expand" StrokeWidth="2.4" /></span>
         }
         @if (_path.Count == 0 && _projectName is null)
@@ -31,24 +31,43 @@
         }
         <span class="sf-crumb-title">@_title</span>
     </span>
-    @if (_projectName is not null)
-    {
-        <span class="sf-badge" title="@(_projectPrivate ? "Only its members and workspace admins can open this project" : "Everyone in the workspace can open this project")">
-            <SovrantIcon Name="@(_projectPrivate ? IconNames.Private : IconNames.Team)" Size="11" StrokeWidth="2.2" /> @(_projectPrivate ? "Private project" : "Team project")
-        </span>
-    }
     @foreach (var label in _labels)
     {
         <span class="sf-badge @(label.IsActive ? "active" : "")">@label.Text</span>
     }
     <span class="sf-sp"></span>
-    <button class="sf-ghost-btn" @onclick="OpenMove"><SovrantIcon Name="@IconNames.Folder" /> Move</button>
+    <ChatFoldersChip SessionId="@SessionId" ProjectId="@_projectId" />
+    <button class="sf-ghost-btn" @onclick="OnTogglePrivacy"
+            title="@(IsPrivate ? "Only you can open this conversation. Click to share it." : "Visible to everyone who can open the project or workspace. Click to make it Private.")">
+        <SovrantIcon Name="@(IsPrivate ? IconNames.Private : IconNames.Public)" /> @(IsPrivate ? "Private" : "Shared")
+    </button>
+    <button class="sf-ghost-btn" title="More" aria-label="More" aria-expanded="@(_menu ? "true" : "false")" @onclick="() => _menu = !_menu"><SovrantIcon Name="@IconNames.More" /></button>
+    @if (_menu)
+    {
+        <div class="pop-shade" @onclick="() => _menu = false"></div>
+        <div class="sf-hmenu" role="menu">
+            <button role="menuitem" @onclick="MoveFromMenu"><SovrantIcon Name="@IconNames.Folder" /> Move</button>
+            @if (_projectName is not null)
+            {
+                <a role="menuitem" href="/projects/@_projectId"><SovrantIcon Name="@IconNames.Projects" /> Open project</a>
+            }
+            @if (!string.IsNullOrEmpty(AgentName))
+            {
+                <div class="sf-hmenu-note">Agent <b>@AgentName</b></div>
+            }
+        </div>
+    }
 </div>
 
 <SessionMoveDialog @ref="_move" />
 
 @code {
     [Parameter, EditorRequired] public string SessionId { get; set; } = string.Empty;
+    [Parameter] public bool IsPrivate { get; set; } = true;
+    [Parameter] public EventCallback OnTogglePrivacy { get; set; }
+    [Parameter] public string? AgentName { get; set; }
+
+    private bool _menu;
 
     private SessionMoveDialog? _move;
     private IReadOnlyList<string> _path = [];
@@ -99,6 +118,12 @@
             _path = [];
             _labels = [];
         }
+    }
+
+    private Task MoveFromMenu()
+    {
+        _menu = false;
+        return OpenMove();
     }
 
     private async Task OpenMove()

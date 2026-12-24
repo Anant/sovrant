@@ -907,6 +907,13 @@ Query param: `resolved` (optional, merge with workspace config).
 
 ### Update Config — `PUT /v1/projects/{id}/config`
 
+Two keys hold the project's folders on disk (Phase 161). Only the project's Lead can change them, and a system folder or one outside the admin limit is refused with 400.
+
+| Key | Value |
+|---|---|
+| `folders.on_disk` | JSON array of full paths on the server, as a string: `"[\"/srv/site\"]"`. An empty array means "ask first"; no value means no limit. |
+| `folders.save_here` | The listed folder that new files go to. |
+
 ### List Sessions — `GET /v1/projects/{id}/sessions`
 
 ### Get Usage — `GET /v1/projects/{id}/usage`

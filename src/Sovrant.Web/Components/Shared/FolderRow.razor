@@ -1,0 +1,27 @@
+@* Phase 161 - one folder on disk in a list: where it comes from, whether new files go there, and a remove button. *@
+
+<div class="fold-row">
+    <SovrantIcon Name="@IconNames.Disk" />
+    <code title="@Folder">@Folder</code>
+    @if (Source is not null) { <span class="fold-src">@Source</span> }
+    @if (IsSaveHere)
+    {
+        <span class="fold-badge" title="New files go here unless you name another place">Save here</span>
+    }
+    else if (OnSaveHere.HasDelegate)
+    {
+        <button class="btn-sm" title="Make this the folder where new files are saved" @onclick="OnSaveHere">Save here</button>
+    }
+    @if (OnRemove.HasDelegate)
+    {
+        <button class="fold-rm" title="Remove" aria-label="Remove @Folder" @onclick="OnRemove"><SovrantIcon Name="@IconNames.Close" /></button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Folder { get; set; } = string.Empty;
+    [Parameter] public string? Source { get; set; }
+    [Parameter] public bool IsSaveHere { get; set; }
+    [Parameter] public EventCallback OnSaveHere { get; set; }
+    [Parameter] public EventCallback OnRemove { get; set; }
+}
