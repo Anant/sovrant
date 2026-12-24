@@ -863,7 +863,7 @@
                 pooled.Config.ProviderProfileId = pick?.ProfileId;
                 pooled.Config.Model = pick?.Model;
                 // Phase 158: this person's own reply limit, web search and intent check, for this conversation only.
-                (await Sovrant.Runtime.Preferences.ChatDefaults.LoadAsync(Me, Prefs, WsSettings, WebSearch, ct)).ApplyTo(pooled.Config);
+                (await Sovrant.Runtime.Preferences.ChatDefaults.LoadAsync(Me, Prefs, WsSettings, WebSearch, ActiveContext.WorkspaceId, ct)).ApplyTo(pooled.Config);
             }
 
             // Phase 145: this user's permission mode applies to this conversation only. Applied when the

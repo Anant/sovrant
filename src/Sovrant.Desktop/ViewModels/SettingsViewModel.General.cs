@@ -6,6 +6,7 @@ using Sovrant.Desktop.Adapters;
 using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Permissions;
 using Sovrant.Runtime.Preferences;
+using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Desktop.ViewModels;
 
@@ -41,6 +42,9 @@ public partial class SettingsViewModel
     public string Email => (_principal as Auth.DesktopPrincipalAccessor)?.Email ?? App.SovrantUserId;
     public string EmailName => PersonName.FromLabel(Email);
     public string Role => _principal?.IsAdmin == true ? "Admin" : "Member";
+    /// <summary>"Workspace: Role", one line each; empty when connected to a server.</summary>
+    [ObservableProperty] private string _workspaceRoles = string.Empty;
+
     public static int NameMaxLength => PersonName.MaxLength;
 
     public IReadOnlyList<SettingChoice<string>> Themes { get; } =
@@ -75,6 +79,8 @@ public partial class SettingsViewModel
         {
             if (IsOnThisComputer)
             {
+                if (App.Services?.GetService(typeof(IWorkspaceService)) is IWorkspaceService workspaces)
+                    WorkspaceRoles = string.Join(Environment.NewLine, await WorkspaceRoleLine.ListAsync(workspaces, App.SovrantUserId, _wsSettings));
                 DisplayName = await PersonName.GetChosenAsync(_prefs, App.SovrantUserId) ?? string.Empty;
                 _defaults = await ChatDefaults.LoadAsync(App.SovrantUserId, _prefs, _wsSettings, _webSearchOptions);
             }

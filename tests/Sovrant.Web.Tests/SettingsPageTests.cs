@@ -24,6 +24,26 @@ public sealed class SettingsPageTests(WebFixture web)
     }
 
     [Fact]
+    public async Task TheRoleInEachWorkspace_IsListed()
+    {
+        const string sam = "sam.roles@example.com";
+        await web.EnsureUserAsync(sam);
+        var workspaces = web.Services.GetRequiredService<Sovrant.Runtime.Workspaces.IWorkspaceService>();
+        var team = await workspaces.CreateTeamWorkspaceAsync("Design team", "design-roles", "owner@example.com");
+        await workspaces.AddMemberAsync(team.WorkspaceId, sam, Sovrant.Runtime.Workspaces.WorkspaceRole.Viewer);
+
+        var settings = web.Services.GetRequiredService<Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore>();
+        await settings.SetAsync(team.WorkspaceId, Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GeneralMaxTokens, "4096");
+
+        Assert.Contains("Design team: Viewer · 4096 max tokens", await SettingsAsync(await web.SignedInAsync(sam)), StringComparison.Ordinal);
+
+        var prefs = web.Services.GetRequiredService<IUserPreferenceStore>();
+        await ChatDefaults.SaveMaxTokensAsync(prefs, sam, 2000);
+        Assert.Equal(4096, (await ChatDefaults.LoadAsync(sam, prefs, settings, workspaceId: team.WorkspaceId)).MaxTokens);
+        Assert.Equal(2000, (await ChatDefaults.LoadAsync(sam, prefs, settings, workspaceId: "ws-other")).MaxTokens);
+    }
+
+    [Fact]
     public async Task TheChosenName_IsOnTheRail_AndOnlyTheirs()
     {
         const string sam = "sam.named@example.com";

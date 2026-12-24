@@ -4857,7 +4857,8 @@ Two-factor sign-in, personal access tokens, data export, usage or cost view and 
 - [x] Tests, docs and CHANGELOG updated
 
 ### Decided while building
-- **Intent check** is "ask back when a message is unclear", not the setting that picks a model by the message (Eric, 2026-12-24).
+
+- Workspaces (Eric, 2026-12-24): one set of personal settings; max tokens and web search saved by a workspace's admins win in its chats, and Profile lists the role in each workspace.- **Intent check** is "ask back when a message is unclear", not the setting that picks a model by the message (Eric, 2026-12-24).
 - **Connected to a server** the display name and chat defaults are not available yet; changing the password and signing out are. The rest is Phase 146.
 
 ## Phase 159 — Starter prompts: do they actually work?

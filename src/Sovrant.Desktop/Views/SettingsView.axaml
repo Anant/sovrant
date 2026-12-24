@@ -158,8 +158,12 @@
                             <ctrl:SettingRow Label="Email" Help="Your sign-in. Ask an admin to change it.">
                                 <TextBlock Classes="value" Text="{Binding Email}" />
                             </ctrl:SettingRow>
-                            <ctrl:SettingRow Label="Role" Help="Set by your admins.">
+                            <ctrl:SettingRow Label="Role" Help="Across this Sovrant. Set by your admins.">
                                 <TextBlock Classes="value" Text="{Binding Role}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Label="Workspaces" Help="Your role in each one, and what its admins set for chats there."
+                                             IsVisible="{Binding WorkspaceRoles, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <TextBlock Classes="value" Text="{Binding WorkspaceRoles}" TextAlignment="Right" TextWrapping="Wrap" MaxWidth="260" />
                             </ctrl:SettingRow>
                         </StackPanel>
                     </Border>

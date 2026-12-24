@@ -68,9 +68,35 @@ public static class PersonName
     }
 }
 
+/// <summary>Phase 158: a person's role differs from one workspace to the next, so Settings lists each.</summary>
+public sealed record WorkspaceRoleLine(string Workspace, string Role, int? MaxTokens = null, WebSearchBackend? WebSearch = null)
+{
+    public static async Task<IReadOnlyList<WorkspaceRoleLine>> ListAsync(
+        IWorkspaceService workspaces, string userId, IWorkspaceSettingsStore? settings = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(workspaces);
+        var lines = new List<WorkspaceRoleLine>();
+        foreach (var workspace in await workspaces.ListForUserAsync(userId, ct).ConfigureAwait(false))
+        {
+            if (await workspaces.GetMemberRoleAsync(workspace.WorkspaceId, userId, ct).ConfigureAwait(false) is { } role)
+            {
+                var (tokens, search) = settings is null ? (null, null)
+                    : await ChatDefaults.SetByWorkspaceAsync(settings, workspace.WorkspaceId, ct).ConfigureAwait(false);
+                lines.Add(new(workspace.Name, role.ToString(), tokens, search));
+            }
+        }
+        return lines;
+    }
+
+    /// <summary>"Design team: Member · 4096 max tokens · web search Off": the role, then what its admins set for chats there.</summary>
+    public override string ToString() => $"{Workspace}: {Role}"
+        + (MaxTokens is { } t ? string.Create(CultureInfo.InvariantCulture, $" · {t} max tokens") : string.Empty)
+        + (WebSearch is { } w ? $" · web search {ChatDefaults.Describe(w)}" : string.Empty);
+}
+
 /// <summary>
-/// Phase 158: a person's own chat defaults. An install-wide value set by an admin wins over the person's;
-/// null means neither was set and the install default applies.
+/// Phase 158: a person's own chat defaults. A value an admin set wins over the person's: first the one saved for the
+/// chat's workspace, then the install-wide one. Null means none was set and the install default applies.
 /// </summary>
 public sealed record ChatDefaults(int? MaxTokens, WebSearchBackend? WebSearch, bool IntentCheck,
     bool MaxTokensSetByAdmin = false, bool WebSearchSetByAdmin = false)
@@ -84,7 +110,8 @@ public sealed record ChatDefaults(int? MaxTokens, WebSearchBackend? WebSearch, b
         [WebSearchBackend.Auto, WebSearchBackend.Brave, WebSearchBackend.Firecrawl, WebSearchBackend.Native, WebSearchBackend.Off];
 
     public static async Task<ChatDefaults> LoadAsync(
-        string userId, IUserPreferenceStore prefs, IWorkspaceSettingsStore? settings, WebSearchOptions? install = null, CancellationToken ct = default)
+        string userId, IUserPreferenceStore prefs, IWorkspaceSettingsStore? settings, WebSearchOptions? install = null, string? workspaceId = null,
+        CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(prefs);
         int? adminTokens = null;
@@ -93,6 +120,12 @@ public sealed record ChatDefaults(int? MaxTokens, WebSearchBackend? WebSearch, b
         {
             adminTokens = ParseTokens(await settings.GetGlobalAsync(WorkspaceSettingsKeys.GeneralMaxTokens, ct).ConfigureAwait(false));
             adminSearch = ParseSearch(await settings.GetGlobalAsync(WorkspaceSettingsKeys.GeneralWebSearchBackend, ct).ConfigureAwait(false));
+            if (!string.IsNullOrEmpty(workspaceId))
+            {
+                var (tokensThere, searchThere) = await SetByWorkspaceAsync(settings, workspaceId, ct).ConfigureAwait(false);
+                adminTokens = tokensThere ?? adminTokens;
+                adminSearch = searchThere ?? adminSearch;
+            }
         }
         // Web search switched off for the whole install stays off: a personal choice can't turn it back on.
         if (install?.Backend == WebSearchBackend.Off)
@@ -101,6 +134,23 @@ public sealed record ChatDefaults(int? MaxTokens, WebSearchBackend? WebSearch, b
         var search = adminSearch ?? ParseSearch(await prefs.GetAsync(userId, UserPreferenceKeys.WebSearch, ct).ConfigureAwait(false));
         var check = await prefs.GetAsync(userId, UserPreferenceKeys.IntentCheck, ct).ConfigureAwait(false) != "false";
         return new ChatDefaults(tokens, search, check, adminTokens is not null, adminSearch is not null);
+    }
+
+    /// <summary>
+    /// What a workspace's admins saved for it that differs from the install. "Auto" limits nothing, so it doesn't count.
+    /// </summary>
+    internal static async Task<(int? MaxTokens, WebSearchBackend? WebSearch)> SetByWorkspaceAsync(
+        IWorkspaceSettingsStore settings, string workspaceId, CancellationToken ct)
+    {
+        // GetAsync falls back to the install-wide value, so only a different one is the workspace's own.
+        var tokens = ParseTokens(await settings.GetAsync(workspaceId, WorkspaceSettingsKeys.GeneralMaxTokens, ct).ConfigureAwait(false));
+        var search = ParseSearch(await settings.GetAsync(workspaceId, WorkspaceSettingsKeys.GeneralWebSearchBackend, ct).ConfigureAwait(false));
+        if (tokens == ParseTokens(await settings.GetGlobalAsync(WorkspaceSettingsKeys.GeneralMaxTokens, ct).ConfigureAwait(false)))
+            tokens = null;
+        if (search == WebSearchBackend.Auto
+            || search == ParseSearch(await settings.GetGlobalAsync(WorkspaceSettingsKeys.GeneralWebSearchBackend, ct).ConfigureAwait(false)))
+            search = null;
+        return (tokens, search);
     }
 
     /// <summary>The words for a web search choice.</summary>

@@ -4,6 +4,7 @@
 @using Sovrant.Runtime.Permissions
 @using Sovrant.Runtime.Preferences
 @using Sovrant.Runtime.Workspaces
+@inject Sovrant.Runtime.Workspaces.IWorkspaceService Workspaces
 @inject SovrantConfig Config
 @inject BootstrapConfig Bootstrap
 @inject IUserPreferenceStore Prefs
@@ -32,7 +33,18 @@
             </SettingRow>
         }
         <SettingRow Name="Email" Help="Your sign-in. Ask an admin to change it.">@Email</SettingRow>
-        <SettingRow Name="Role" Help="Set by your admins.">@(Session.IsAdmin ? "Admin" : "Member")</SettingRow>
+        <SettingRow Name="Role" Help="Across this Sovrant. Set by your admins.">@(Session.IsAdmin ? "Admin" : "Member")</SettingRow>
+        @if (_workspaceRoles.Count > 0)
+        {
+            <SettingRow Name="Workspaces" Help="Your role in each one, and what its admins set for chats there.">
+                <ul class="set-list">
+                    @foreach (var line in _workspaceRoles)
+                    {
+                        <li>@line.ToString()</li>
+                    }
+                </ul>
+            </SettingRow>
+        }
     </section>
 
     <section class="scard">
@@ -165,6 +177,7 @@
     private bool _intentCheck = true;
     private WebSearchBackend _webSearch;
     private PermissionMode _permissionMode;
+    private IReadOnlyList<WorkspaceRoleLine> _workspaceRoles = [];
 
     private static bool Connected => Program.IsRemoteMode;
     private string Me => Session.UserId ?? string.Empty;
@@ -174,6 +187,8 @@
     {
         if (Me.Length == 0) return;
         _name = await PersonName.GetChosenAsync(Prefs, Me) ?? string.Empty;
+        if (!Connected)
+            _workspaceRoles = await WorkspaceRoleLine.ListAsync(Workspaces, Me, WsSettings);
         _defaults = await ChatDefaults.LoadAsync(Me, Prefs, WsSettings, InstallWebSearch);
         _maxTokens = _defaults.MaxTokens ?? Config.MaxTokens;
         _intentCheck = _defaults.IntentCheck;

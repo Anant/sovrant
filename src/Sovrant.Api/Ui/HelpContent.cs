@@ -206,7 +206,7 @@ public static class HelpContent
                 [
                     How("Change your display name", ["Open Settings, then Profile.", "Type the name teammates should see. Leave it empty to use your email's."], go: HelpTarget.Settings),
                     How("Change your password", ["Open Settings, then Security.", "Choose Change password, and type your current one and the new one.", "Sign in again with the new password: every other sign-in ends too."], go: HelpTarget.Settings),
-                    How("Set the model and limits for new chats", ["Open Settings, then Chat defaults.", "Pick the model, the longest answer (max tokens) and the web search."], "Check what you ask for makes Sovrant ask what you mean when a message is unclear.", HelpTarget.Settings),
+                    How("Set the model and limits for new chats", ["Open Settings, then Chat defaults.", "Pick the model, the longest answer (max tokens) and the web search."], "Check what you ask for makes Sovrant ask what you mean when a message is unclear. A workspace admin's max tokens or web search wins in that workspace's chats.", HelpTarget.Settings),
                     How("Change the theme or permission mode", ["Open Settings.", "Choose a theme, or how Sovrant asks before using tools."], go: HelpTarget.Settings),
                     How("Sign out", web
                             ? ["Click your name at the bottom of the left rail.", "Sign out, or sign out of all browsers."]
