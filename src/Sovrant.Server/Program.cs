@@ -217,9 +217,10 @@ app.UseMiddleware<Sovrant.Server.Middleware.WorkspaceContextMiddleware>();
 app.UseMiddleware<Sovrant.Server.Middleware.ProjectContextMiddleware>();
 
 // Health check — unauthenticated so load balancers / monitors can ping it.
-// Phase 42.5 — also reports DB path/schema/liveness so operators can detect
+// Phase 42.5 — also reports DB schema/liveness so operators can detect
 // a "running but DB broken" state. The DB probe is a cheap COUNT against
-// schema_version; any failure flips db.status to "error".
+// schema_version; any failure flips db.status to "error". No file path or error text:
+// the caller is anonymous (the storage provider logs the reason).
 app.MapGet("/health", (IStorageProvider storage) =>
 {
     var health = storage.CheckHealth();
@@ -231,8 +232,6 @@ app.MapGet("/health", (IStorageProvider storage) =>
         {
             status = health.Ok ? "ok" : "error",
             schema_version = health.SchemaVersion,
-            path = health.Path,
-            error = health.Error,
         },
     });
 });

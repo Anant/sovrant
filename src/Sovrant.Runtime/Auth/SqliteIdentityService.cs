@@ -29,6 +29,8 @@ internal sealed partial class SqliteIdentityService : IIdentityService
     private readonly ISqliteConnectionFactory _db;
     private readonly ILogger<SqliteIdentityService> _logger;
     private readonly IWebSignInService? _webSignIns;
+    private static readonly SemaphoreSlim s_registration = new(1, 1);
+    private static string? s_decoyHash;
 
     public SqliteIdentityService(
         IUserService users,
@@ -111,6 +113,20 @@ internal sealed partial class SqliteIdentityService : IIdentityService
 
     public async Task<RegisterResult> RegisterAsync(string email, string password, bool issueToken = true, CancellationToken ct = default)
     {
+        // One at a time, so two sign-ups on an empty install can't both become the first admin.
+        await s_registration.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await RegisterOneAsync(email, password, issueToken, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            s_registration.Release();
+        }
+    }
+
+    private async Task<RegisterResult> RegisterOneAsync(string email, string password, bool issueToken, CancellationToken ct)
+    {
         if (string.IsNullOrWhiteSpace(email))
             return new RegisterResult(false, null, null, null, "Email is required.");
         if (string.IsNullOrWhiteSpace(password) || password.Length < MinPasswordLength)
@@ -175,20 +191,11 @@ internal sealed partial class SqliteIdentityService : IIdentityService
         var user = await _users.GetByEmailAsync(email, ct).ConfigureAwait(false);
         if (user is null)
         {
+            // Spend the same time as a wrong password, so timing doesn't say which accounts exist.
+            _ = _hasher.Verify(password, s_decoyHash ??= _hasher.Hash(Guid.NewGuid().ToString("N")));
             LogLoginFailed(_logger, email, "user not found");
             return new LoginResult(false, null, null, null, "Invalid email or password.");
         }
-        if (user.Status == StatusPending)
-        {
-            LogLoginFailed(_logger, email, "pending approval");
-            return new LoginResult(false, null, null, null, "Your account is pending admin approval.");
-        }
-        if (user.Status != StatusActive)
-        {
-            LogLoginFailed(_logger, email, $"account {user.Status}");
-            return new LoginResult(false, null, null, null, "Your account has been disabled. Contact an administrator.");
-        }
-
         if (_failures.IsLocked(user.UserId))
         {
             LogLoginFailed(_logger, email, "too many attempts");
@@ -201,6 +208,18 @@ internal sealed partial class SqliteIdentityService : IIdentityService
             _failures.RecordFailure(user.UserId);
             LogLoginFailed(_logger, email, "wrong password");
             return new LoginResult(false, null, null, null, "Invalid email or password.");
+        }
+
+        // Only someone who knows the password learns that the account is waiting or switched off.
+        if (user.Status == StatusPending)
+        {
+            LogLoginFailed(_logger, email, "pending approval");
+            return new LoginResult(false, null, null, null, "Your account is pending admin approval.");
+        }
+        if (user.Status != StatusActive)
+        {
+            LogLoginFailed(_logger, email, $"account {user.Status}");
+            return new LoginResult(false, null, null, null, "Your account has been disabled. Contact an administrator.");
         }
 
         var issued = issueToken ? await IssueLoginTokenAsync(user.UserId, ct).ConfigureAwait(false) : null;

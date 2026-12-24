@@ -124,7 +124,7 @@
                         <td class="gtact" @onclick:stopPropagation="true">
                             <details class="rmenu">
                                 <summary aria-label="Actions for @TitleOf(item)"><SovrantIcon Name="@IconNames.More" Size="16" StrokeWidth="2" /></summary>
-                                <div class="rmenu-pop" onclick="this.closest('details').removeAttribute('open')">
+                                <div class="rmenu-pop" data-closes-menu>
                                     <button @onclick="() => OpenAsync(item)">Open</button>
                                     @if (!Shared)
                                     {

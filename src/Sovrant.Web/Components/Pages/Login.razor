@@ -47,7 +47,7 @@
     @if (!Program.IsRemoteMode)
     {
         <form class="login-form" method="post" action="@(_firstRun ? "/auth/register" : "/auth/login")"
-              onsubmit="this.classList.add('busy')">
+              data-busy-on-submit>
             <AntiforgeryToken />
             <div class="login-field">
                 <label class="login-label" for="login-email">Email</label>

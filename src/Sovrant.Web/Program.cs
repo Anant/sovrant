@@ -238,6 +238,16 @@ public static class Program
         // Forwarded headers first, so HTTPS redirection and links see the client's scheme/host.
         app.UseForwardedHeaders();
 
+        // Scripts only from this app. Styles allow inline (Blazor and the editor set them).
+        app.Use(static (ctx, next) =>
+        {
+            ctx.Response.Headers.ContentSecurityPolicy =
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+                "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss:; " +
+                "worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+            return next(ctx);
+        });
+
         if (bootstrapConfig.HasTls)
             app.UseHttpsRedirection();
 
@@ -252,7 +262,7 @@ public static class Program
             return Results.Ok(new
             {
                 status = health.Ok ? "ok" : "degraded",
-                db = new { status = health.Ok ? "ok" : "error", schema_version = health.SchemaVersion, error = health.Error },
+                db = new { status = health.Ok ? "ok" : "error", schema_version = health.SchemaVersion },
             });
         });
         app.MapGet("/ready", () => RuntimeReady.Task.IsCompleted

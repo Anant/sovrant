@@ -229,3 +229,11 @@ window.sovrantSignIn = {
             .catch(function () { /* offline or restarting: try again next time */ });
     }
 };
+
+// Delegated here rather than as inline handlers, which the Content-Security-Policy refuses.
+document.addEventListener('submit', e => {
+    if (e.target.matches('[data-busy-on-submit]')) e.target.classList.add('busy');
+});
+document.addEventListener('click', e => {
+    e.target.closest('[data-closes-menu]')?.closest('details')?.removeAttribute('open');
+}, true);
