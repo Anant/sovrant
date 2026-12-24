@@ -430,7 +430,7 @@ public class SafeMarkdownPresenter : ContentControl
     private static void OpenUrl(string url)
     {
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch { }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { /* no browser to open it with */ }
     }
 
     private static string GetCodeBlockText(LeafBlock codeBlock)

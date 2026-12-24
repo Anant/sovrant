@@ -172,7 +172,7 @@ public sealed class ActiveSessionsService : IDisposable
         {
             foreach (var e in _sessions.Values.Where(e => e.Status == ActiveSessionStatus.Running))
             {
-                try { e.Cts?.Cancel(); } catch { }
+                try { e.Cts?.Cancel(); } catch (Exception ex) when (ex is ObjectDisposedException or AggregateException) { /* already finished */ }
             }
             _sessions.Clear();
         }

@@ -148,7 +148,7 @@ public sealed partial class ActiveSessionsViewModel : ObservableObject, IDisposa
             entry.EndedAt = DateTime.UtcNow;
             ScheduleAutoCleanup(sessionId);
         }
-        try { cts?.Cancel(); } catch { }
+        try { cts?.Cancel(); } catch (Exception ex) when (ex is ObjectDisposedException or AggregateException) { /* already finished */ }
         RefreshObservable();
     }
 
@@ -214,7 +214,7 @@ public sealed partial class ActiveSessionsViewModel : ObservableObject, IDisposa
         lock (_lock)
         {
             foreach (var e in _sessions.Values.Where(e => e.Status == ActiveSessionStatus.Running))
-                try { e.Cts?.Cancel(); } catch { }
+                try { e.Cts?.Cancel(); } catch (Exception ex) when (ex is ObjectDisposedException or AggregateException) { /* already finished */ }
             _sessions.Clear();
         }
     }
