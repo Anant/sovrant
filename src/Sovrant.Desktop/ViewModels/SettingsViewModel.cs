@@ -10,6 +10,7 @@ using Sovrant.Api.Auth;
 using Sovrant.Api.Capabilities;
 using Sovrant.Api.Config;
 using Sovrant.Api.Routing;
+using Sovrant.Runtime.Auth;
 using Sovrant.Desktop.Adapters;
 using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Mcp;
@@ -40,6 +41,10 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly ISmartRouter? _router;
     private readonly IWorkspaceService? _workspaceService;
     private readonly IWorkspaceSettingsStore? _wsSettings;
+    private readonly WebSearchOptions? _webSearchOptions;
+    private readonly IIdentityService? _identity;
+    private readonly IPrincipalAccessor? _principal;
+    private readonly BootstrapConfig? _bootstrap;
     private CancellationTokenSource? _autoSaveCts;
     private bool _initialized;
     private bool _suppressAutoSave;
@@ -77,9 +82,6 @@ public partial class SettingsViewModel : ViewModelBase
     private int _selectedTab;
 
     [ObservableProperty]
-    private bool _isDarkMode = Application.Current?.RequestedThemeVariant == ThemeVariant.Dark;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ApiKeyLabel))]
     [NotifyPropertyChangedFor(nameof(ApiKeyWatermark))]
     private string _selectedProvider = "OpenAI";
@@ -92,9 +94,6 @@ public partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _baseUrl = string.Empty;
-
-    [ObservableProperty]
-    private PermissionMode _permissionMode;
 
     [ObservableProperty]
     private string _statusMessage = string.Empty;
@@ -132,7 +131,10 @@ public partial class SettingsViewModel : ViewModelBase
         WebSearchOptions? webSearchOptions = null,
         IModelCapabilityRegistry? capabilities = null,
         IWorkspaceService? workspaceService = null,
-        IWorkspaceSettingsStore? wsSettings = null)
+        IWorkspaceSettingsStore? wsSettings = null,
+        IIdentityService? identity = null,
+        IPrincipalAccessor? principal = null,
+        BootstrapConfig? bootstrap = null)
     {
         _config = config;
         _permissionModeAccessor = permissionModeAccessor;
@@ -145,18 +147,22 @@ public partial class SettingsViewModel : ViewModelBase
         _router = router;
         _workspaceService = workspaceService;
         _wsSettings = wsSettings;
+        _webSearchOptions = webSearchOptions;
+        _identity = identity;
+        _principal = principal;
+        _bootstrap = bootstrap;
 
         // Load current values from runtime config (already populated by
         // ApplyUserPreferencesAsync at boot).
         _modelName = config.Model;
         _apiKey = string.Empty; // Never pre-fill; user must enter or load a saved profile explicitly.
         _baseUrl = config.BaseUrl?.ToString() ?? string.Empty;
-        _permissionMode = permissionModeAccessor.Mode;
 
         // Provider name + saved profile list need DB reads — fire and forget;
         // the UI will populate as the await chain completes.
         _selectedProvider = InferProviderFromBaseUrl(config.BaseUrl);
         _ = HydrateFromStoresAsync();
+        _ = LoadGeneralAsync();
 
         _initialized = true;
     }
@@ -232,8 +238,6 @@ public partial class SettingsViewModel : ViewModelBase
             // Persist scalar prefs to the per-user store.
             await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.Provider, SelectedProvider);
             await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.Model, ModelName.Trim());
-            await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.PermissionMode, PermissionMode.ToString());
-            await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.Theme, Sovrant.Desktop.Adapters.ThemePreference.Format(IsDarkMode));
 
             if (!string.IsNullOrWhiteSpace(BaseUrl))
                 await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.BaseUrl, BaseUrl.Trim());
@@ -249,7 +253,6 @@ public partial class SettingsViewModel : ViewModelBase
 
             // Hot-swap runtime config, env vars, and auth provider.
             _config.Model = ModelName.Trim();
-            _config.PermissionMode = PermissionMode;
 
             if (!string.IsNullOrWhiteSpace(ApiKey))
             {
@@ -359,19 +362,6 @@ public partial class SettingsViewModel : ViewModelBase
             SelectedProvider = match;
         }
     }
-
-    public IReadOnlyList<PermissionMode> PermissionModes { get; } =
-    [
-        PermissionMode.Default,
-        PermissionMode.AcceptEdits,
-        PermissionMode.BypassPermissions,
-    ];
-
-    /// <summary>Read-only view of the admin-managed max tokens setting.</summary>
-    public int MaxOutputTokens => _config.MaxTokens;
-
-    /// <summary>Read-only view of the admin-managed intent routing setting.</summary>
-    public bool IntentRoutingEnabled => _router?.IntentRoutingEnabled ?? false;
 
     [RelayCommand]
     private async Task SaveConnectionAsync()

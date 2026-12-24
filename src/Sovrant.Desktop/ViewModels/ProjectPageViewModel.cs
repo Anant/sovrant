@@ -8,6 +8,8 @@ using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Users;
 using Sovrant.Runtime.Workspaces;
+using Sovrant.Desktop.Adapters;
+using Sovrant.Runtime.Preferences;
 
 namespace Sovrant.Desktop.ViewModels;
 
@@ -145,15 +147,13 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
 
     private async Task<string> EmailAsync(string userId)
     {
-        try { return (await _users.GetAsync(userId).ConfigureAwait(false))?.Email ?? userId; }
-        catch (Exception ex) when (ex is not OperationCanceledException) { return userId; }
+        string? email = null;
+        try { email = (await _users.GetAsync(userId).ConfigureAwait(false))?.Email; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* not ours to look up: the id is the email */ }
+        return await PersonNames.LabelAsync(userId, email).ConfigureAwait(false);
     }
 
-    private static string Short(string email)
-    {
-        var at = email.IndexOf('@', StringComparison.Ordinal);
-        return at > 0 ? email[..at] : email;
-    }
+    private static string Short(string label) => PersonName.FromLabel(label);
 
     private static string Ago(DateTimeOffset t)
     {
@@ -205,7 +205,7 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
                 if (!mine && s.IsPrivate) continue; // teammates' Private conversations never show
                 var where = mine && s.FolderId is not null ? SessionFolderTree.PathOf(folders, s.FolderId) : null;
                 convs.Add(new ProjectConversationRow(s.SessionId, SessionFolderTree.DisplayTitle(s), mine,
-                    mine ? "You" : Short(s.OwnerUserId ?? "teammate"), s.IsPrivate, string.IsNullOrEmpty(where) ? "—" : where, Ago(s.UpdatedAt), s.UpdatedAt,
+                    mine ? "You" : s.OwnerUserId is { } owner ? Short(await PersonNames.LabelAsync(owner).ConfigureAwait(false)) : "teammate", s.IsPrivate, string.IsNullOrEmpty(where) ? "—" : where, Ago(s.UpdatedAt), s.UpdatedAt,
                     SessionKindDisplay.Icon(s.Kind), SessionKindDisplay.Label(s.Kind),
                     s.RunStatus is { Length: > 0 } rs ? SessionKindDisplay.StatusLabel(rs) : string.Empty));
             }

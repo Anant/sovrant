@@ -26,7 +26,9 @@ public sealed class SovrantApiDelegatingHandler : DelegatingHandler
 
         var response = await base.SendAsync(request, cancellationToken);
 
-        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        // A wrong current password is also answered with 401, but the sign-in itself is still good.
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized
+            && request.RequestUri?.AbsolutePath != RemoteIdentityService.ChangePasswordPath)
             _connectionState.Status = ConnectionStatus.Disconnected;
 
         return response;

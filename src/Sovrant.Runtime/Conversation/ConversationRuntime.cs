@@ -369,14 +369,17 @@ public sealed partial class ConversationRuntime : IConversationRuntime
                     var gateResult = await _intentGate.ClassifyAsync(
                         userMessage, _history.Count / 2, ct).ConfigureAwait(false);
 
-                    if (gateResult.NeedsClarification)
+                    // Phase 158: people can turn the question off; the message then goes to the model with the tools on offer.
+                    var unclear = gateResult.NeedsClarification;
+                    var askFirst = unclear && SessionContext.Current?.IntentCheck != false;
+                    if (askFirst)
                         yield return new RuntimeEvent.ClarificationNeeded(
                             gateResult.SuggestedClarification ?? "Could you clarify what you'd like me to do?");
 
-                    if (!gateResult.NeedsClarification && gateResult.Narration is not null)
+                    if (!unclear && gateResult.Narration is not null)
                         yield return new RuntimeEvent.IntentNarrated(gateResult.Narration);
 
-                    tools = gateResult.RequiresTools
+                    tools = gateResult.RequiresTools || (unclear && !askFirst)
                         ? FilterToolsForModel(allTools, mcpToolFilter)
                         : [];
                 }
@@ -451,12 +454,13 @@ public sealed partial class ConversationRuntime : IConversationRuntime
 
             var request = new MessagesRequest(
                 Model,
-                CapMaxTokens(Model, _config.MaxTokens),
+                CapMaxTokens(Model, SessionContext.Current?.MaxTokens ?? _config.MaxTokens),
                 messagesForRequest)
             {
                 System = _systemPrompt + folderNote,
                 Tools = tools.Count > 0 ? tools : null,
                 Stream = true,   // runtime always uses streaming internally
+                WebSearch = SessionContext.Current?.WebSearch ?? _config.WebSearchOverride,
             };
 
             // Phase 138: no provider is active (e.g. the saved one isn't enabled for this

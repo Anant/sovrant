@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Adapters.ThemePreference.ShowMotion(this);
 
         // Phase 133 — coming back to the window (e.g. after editing folders on Web)
         // reloads the conversation tree so both surfaces show the same state.

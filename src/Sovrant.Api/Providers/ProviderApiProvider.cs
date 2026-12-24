@@ -146,7 +146,7 @@ public sealed class ProviderApiProvider : ILlmProvider
         }
         if (string.IsNullOrEmpty(apiKey))
             apiKey = await _auth.GetAuthHeaderAsync(ct).ConfigureAwait(false);
-        var plan = ResolvePlan(req.Model);
+        var plan = ResolvePlan(req);
 
         // When the plan suppresses the WebSearch function tool, drop it from the
         // outgoing tools list before serialisation so the model can't reach for it.
@@ -179,10 +179,10 @@ public sealed class ProviderApiProvider : ILlmProvider
     /// the optional dependencies aren't wired so the legacy behaviour of
     /// not injecting any server tools is preserved.
     /// </summary>
-    private NativeWebSearchPlan? ResolvePlan(string model)
+    private NativeWebSearchPlan? ResolvePlan(MessagesRequest req)
     {
         if (_webSearch is null) return null;
-        return NativeWebSearchInjector.Plan(model, _webSearch, _capabilities, _hasBraveKey, _hasFirecrawlKey);
+        return NativeWebSearchInjector.Plan(req.Model, _webSearch, _capabilities, _hasBraveKey, _hasFirecrawlKey, req.WebSearch);
     }
 
     /// <summary>

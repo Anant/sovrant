@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Avalonia.Threading;
 using Sovrant.Api.Ui;
+using Sovrant.Desktop.Adapters;
 using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Governance;
 using Sovrant.Runtime.Workspaces;
@@ -27,6 +28,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
     private readonly IWorkspaceService _workspaces;
     private readonly IAuditStore _audit;
     private Dictionary<string, string> _projectNames = [];
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _names = new(StringComparer.Ordinal);
     private string? _projectsWorkspaceId;
     private int _loadVersion;
     private string _kind = string.Empty;
@@ -265,6 +267,9 @@ public sealed partial class HistoryViewModel : ViewModelBase
                 PersonUserId: person.Length == 0 ? null : person);
             var result = await _sessions.PageHistoryAsync(filter, PageRequest.ForPage(Paging.Page, Paging.PageSize, query), shared ? null : Me).ConfigureAwait(false);
             if (version != _loadVersion) return;
+            if (shared)
+                foreach (var id in (result.Owners ?? []).Concat(result.Page.Items.Select(s => s.OwnerUserId).OfType<string>()).Distinct(StringComparer.Ordinal))
+                    _names[id] = await PersonNames.LabelAsync(id).ConfigureAwait(false);
             var rows = result.Page.Items.Select(s => ToRow(s)).ToList();
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -293,7 +298,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
         for (var i = PersonOptions.Count - 1; i > 0; i--)
             if (PersonOptions[i] != Person && !owners.Contains(PersonOptions[i].Key, StringComparer.Ordinal)) PersonOptions.RemoveAt(i);
         foreach (var owner in owners)
-            if (PersonOptions.All(o => o.Key != owner)) PersonOptions.Add(new HistoryOption(owner, owner));
+            if (PersonOptions.All(o => o.Key != owner)) PersonOptions.Add(new HistoryOption(owner, _names.GetValueOrDefault(owner, owner)));
     }
 
     private async Task<IReadOnlyList<string>> WorkspaceIdsAsync()
@@ -309,7 +314,7 @@ public sealed partial class HistoryViewModel : ViewModelBase
         s.ProjectId is not null && _projectNames.TryGetValue(s.ProjectId, out var n) ? n : "No project",
         s.RunStatus is { Length: > 0 } rs ? SessionKindDisplay.StatusLabel(rs) : "—",
         s.IsPrivate, When(s.UpdatedAt), s.ProjectId, s.FolderId,
-        Owner: s.OwnerUserId ?? "—", IsOwn: string.Equals(s.OwnerUserId, Me, StringComparison.Ordinal));
+        Owner: s.OwnerUserId is { } o ? _names.GetValueOrDefault(o, o) : "—", IsOwn: string.Equals(s.OwnerUserId, Me, StringComparison.Ordinal));
 
     private static string When(DateTimeOffset at)
     {

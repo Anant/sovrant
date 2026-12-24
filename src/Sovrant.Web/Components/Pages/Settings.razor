@@ -1,154 +1,242 @@
 @page "/settings"
-@using Sovrant.Api.Auth
+@using Sovrant.Api.Config
 @using Sovrant.Runtime.Config
-@using Sovrant.Runtime.Mcp
 @using Sovrant.Runtime.Permissions
 @using Sovrant.Runtime.Preferences
-@using Sovrant.Web.Services
+@using Sovrant.Runtime.Workspaces
+@inject SovrantConfig Config
+@inject BootstrapConfig Bootstrap
+@inject IUserPreferenceStore Prefs
+@inject IWorkspaceSettingsStore WsSettings
+@inject WebSearchOptions InstallWebSearch
+@inject WebSessionService Session
+@inject ActiveContextService ActiveContext
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 
-<div class="settings-page">
-    <h1>Settings</h1>
+@* Phase 158 - everything a person can set for themselves, on one page. Every control saves as soon as it changes;
+   only the password has a dialog. The Desktop page has the same sections. *@
 
-    <!-- General section -->
-    <div class="settings-section">
-        <h2>Permissions</h2>
-        <div class="form-field">
-            <label>Permission Mode</label>
-            <select @bind="_permissionMode" @bind:after="OnPermissionModeChanged">
-                <option value="Default">Default</option>
-                <option value="AcceptEdits">AcceptEdits</option>
-                @if (Session.IsAdmin)
-                {
-                    <option value="BypassPermissions">BypassPermissions</option>
-                }
-            </select>
-            <span class="text-muted text-sm">
-                <strong>Default</strong> — ask before anything that changes things.
-                <strong>AcceptEdits</strong> — auto-approve edits, ask for bash.
-                <strong>BypassPermissions</strong> — allow all (admins only).
-            </span>
-        </div>
-
-        @if (!string.IsNullOrEmpty(Session.UserId))
+<SettingsPage Title="Settings" Subtitle="Your own settings. Every change saves as you make it." Status="@_status">
+    <section class="scard">
+        <h2>Profile</h2>
+        @if (Connected)
         {
-            <h2>Folders Sovrant may use</h2>
-            <FolderListEditor Owner="Sovrant.Runtime.Folders.FolderOwner.Person" OwnerId="@Session.UserId" CanEdit="true" />
-
-            <h2>Remembered approvals</h2>
-            <RememberedApprovals UserId="@Session.UserId" />
+            <SettingRow Name="Display name" Help="Not available while connected to a server.">@PersonName.FromLabel(Email)</SettingRow>
         }
+        else
+        {
+            <SettingRow Name="Display name" Help="Shown on your sessions and to teammates.">
+                <input class="set-input" type="text" aria-label="Display name" maxlength="@PersonName.MaxLength" placeholder="@PersonName.FromLabel(Email)"
+                       @bind="_name" @bind:after="SaveNameAsync" />
+            </SettingRow>
+        }
+        <SettingRow Name="Email" Help="Your sign-in. Ask an admin to change it.">@Email</SettingRow>
+        <SettingRow Name="Role" Help="Set by your admins.">@(Session.IsAdmin ? "Admin" : "Member")</SettingRow>
+    </section>
 
+    <section class="scard">
         <h2>Appearance</h2>
-        <div class="toggle-card">
-            <div>
-                <div class="toggle-title">Dark Mode</div>
-                <div class="toggle-desc">Switch between dark and light theme</div>
-            </div>
+        <SettingRow Name="Theme" Help="Follow the system, or pick one. Kept in this browser.">
+            <select class="set-input" aria-label="Theme" @bind="_theme" @bind:after="SaveThemeAsync">
+                <option value="system">System</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+            </select>
+        </SettingRow>
+        <SettingRow Name="Reduce motion" Help="Minimise animation. Kept in this browser.">
             <label class="switch">
-                <input type="checkbox" checked="@_isDarkMode" @onchange="ToggleTheme" />
+                <input type="checkbox" aria-label="Reduce motion" @bind="_reduceMotion" @bind:after="SaveMotionAsync" />
                 <span class="slider"></span>
             </label>
-        </div>
+        </SettingRow>
+    </section>
 
-        @if (!string.IsNullOrEmpty(_statusMessage))
+    <section class="scard">
+        <h2>Chat defaults</h2>
+        @if (Connected)
         {
-            <div class="status-message">@_statusMessage</div>
+            <p class="set-help">The server picks the model and tools.</p>
         }
+        else
+        {
+            <SettingRow Name="Model" Help="Used by new chats. You can still switch in a chat, and your last pick becomes the default.">
+                <ChatContextChips ModelOnly="true" />
+            </SettingRow>
+            <SettingRow Name="Max tokens" Help="@(_defaults.MaxTokensSetByAdmin ? "Set by your admin." : "Ceiling for a single response.")">
+                <input class="set-input set-number" type="number" aria-label="Max tokens" min="@ChatDefaults.MinTokens" max="@ChatDefaults.MaxTokensLimit" step="1"
+                       disabled="@_defaults.MaxTokensSetByAdmin" @bind="_maxTokens" @bind:after="SaveMaxTokensAsync" />
+            </SettingRow>
+            <SettingRow Name="Check what you ask for" Help="When a message is unclear, Sovrant asks what you mean and uses no tools yet. Safety checks stay on either way.">
+                <label class="switch">
+                    <input type="checkbox" aria-label="Check what you ask for" @bind="_intentCheck" @bind:after="SaveIntentCheckAsync" />
+                    <span class="slider"></span>
+                </label>
+            </SettingRow>
+            <SettingRow Name="Web search" Help="@(_defaults.WebSearchSetByAdmin ? "Set by your admin." : "Which search a chat may use.")">
+                <select class="set-input" aria-label="Web search" disabled="@_defaults.WebSearchSetByAdmin" @bind="_webSearch" @bind:after="SaveWebSearchAsync">
+                    @foreach (var choice in ChatDefaults.WebSearchChoices)
+                    {
+                        <option value="@choice">@ChatDefaults.Describe(choice)</option>
+                    }
+                </select>
+            </SettingRow>
+        }
+    </section>
 
-        <p class="text-muted text-sm">Settings auto-save when changed.</p>
+    <section class="scard">
+        <h2>Permissions</h2>
+        <SettingRow Name="Permission mode" Help="Whether the tools ask first. Ask each time is the safest.">
+            <select class="set-input" aria-label="Permission mode" @bind="_permissionMode" @bind:after="SavePermissionModeAsync">
+                @foreach (var mode in PermissionModeText.Choices(Session.IsAdmin))
+                {
+                    <option value="@mode">@PermissionModeText.Describe(mode)</option>
+                }
+            </select>
+        </SettingRow>
+    </section>
 
-        <h2>Account</h2>
-        <div class="settings-section-row">
-            @if (!Sovrant.Web.Program.IsRemoteMode)
+    <section class="scard">
+        <h2>Security</h2>
+        <SettingRow Name="Password" Help="Change the password you sign in with.">
+            <button type="button" class="btn-outline" @onclick="() => _password.Open()">Change password</button>
+        </SettingRow>
+        <SettingRow Name="Sign out" Help="@(Connected ? "End this session." : "End this session, or every session you have open.")">
+            @if (Connected)
             {
-                <form class="signout-form" method="post" action="/auth/logout">
-                    <AntiforgeryToken />
-                    <button class="btn btn-secondary" type="submit">Sign out</button>
-                    <button class="btn btn-secondary" type="submit" name="scope" value="all">Sign out of all browsers</button>
-                </form>
+                <button type="button" class="btn-outline" @onclick='() => SignOutConnected("/login")'>Sign out</button>
             }
             else
             {
-                <button class="btn btn-secondary" @onclick="LogoutAsync">Sign out</button>
+                <form class="signout-form" method="post" action="/auth/logout">
+                    <AntiforgeryToken />
+                    <button class="btn-outline" type="submit">Sign out</button>
+                    <button class="btn-outline" type="submit" name="scope" value="all">All browsers</button>
+                </form>
             }
-        </div>
-    </div>
-</div>
+        </SettingRow>
+    </section>
+
+    <section class="scard">
+        <h2>About</h2>
+        <SettingRow Name="Version" Help="The Sovrant you are using.">@InstallInfo.Version</SettingRow>
+        <SettingRow Name="Your data" Help="Where this install keeps its database and files.">
+            @if (Connected)
+            {
+                <span>On the connected server</span>
+            }
+            else if (Session.IsAdmin)
+            {
+                @foreach (var folder in InstallInfo.DataFolders(Bootstrap))
+                {
+                    <div class="set-path">@folder</div>
+                }
+            }
+            else
+            {
+                <span>On the Sovrant server</span>
+            }
+        </SettingRow>
+    </section>
+
+    @if (!string.IsNullOrEmpty(Session.UserId))
+    {
+        <section class="scard">
+            <h2>Folders Sovrant may use</h2>
+            <FolderListEditor Owner="Sovrant.Runtime.Folders.FolderOwner.Person" OwnerId="@Session.UserId" CanEdit="true" />
+        </section>
+        <section class="scard">
+            <h2>Remembered approvals</h2>
+            <RememberedApprovals UserId="@Session.UserId" />
+        </section>
+    }
+</SettingsPage>
+
+<ChangePasswordDialog @ref="_password" OnChanged="PasswordChanged" />
 
 @code {
-    [Inject] private SovrantConfig Config { get; set; } = default!;
-    [Inject] private IJSRuntime JS { get; set; } = default!;
-    [Inject] private IUserPreferenceStore Prefs { get; set; } = default!;
-    [Inject] private WebSessionService Session { get; set; } = default!;
-    [Inject] private NavigationManager Nav { get; set; } = default!;
+    private ChangePasswordDialog _password = default!;
+    private ChatDefaults _defaults = new(null, null, true);
+    private string? _status;
+    private string _name = string.Empty;
+    private string _theme = "dark";
+    private bool _reduceMotion;
+    private int _maxTokens;
+    private bool _intentCheck = true;
+    private WebSearchBackend _webSearch;
+    private PermissionMode _permissionMode;
 
-    private string _permissionMode = "Default";
-    private bool _isDarkMode = true;
-    private string _statusMessage = string.Empty;
-
-    private CancellationTokenSource? _autoSaveCts;
+    private static bool Connected => Program.IsRemoteMode;
+    private string Me => Session.UserId ?? string.Empty;
+    private string Email => Session.Email ?? Me;
 
     protected override async Task OnInitializedAsync()
     {
+        if (Me.Length == 0) return;
+        _name = await PersonName.GetChosenAsync(Prefs, Me) ?? string.Empty;
+        _defaults = await ChatDefaults.LoadAsync(Me, Prefs, WsSettings, InstallWebSearch);
+        _maxTokens = _defaults.MaxTokens ?? Config.MaxTokens;
+        _intentCheck = _defaults.IntentCheck;
+        _webSearch = _defaults.WebSearch ?? Config.WebSearchOverride ?? InstallWebSearch.Backend;
         // Phase 145: your own saved mode (it applies to your conversations only), else the install default.
-        var mine = string.IsNullOrEmpty(Session.UserId) ? null : await Prefs.GetAsync(Session.UserId, UserPreferenceKeys.PermissionMode);
-        _permissionMode = Enum.TryParse<PermissionMode>(mine, out var saved) ? saved.ToString() : Config.PermissionMode.ToString();
-        if (!Session.IsAdmin && _permissionMode == nameof(PermissionMode.BypassPermissions))
-            _permissionMode = nameof(PermissionMode.Default);
+        var saved = await Prefs.GetAsync(Me, UserPreferenceKeys.PermissionMode);
+        _permissionMode = Enum.TryParse<PermissionMode>(saved, out var mine) ? mine : Config.PermissionMode;
+        if (!PermissionModeText.Choices(Session.IsAdmin).Contains(_permissionMode))
+            _permissionMode = PermissionMode.Default;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
-        {
-            var theme = await JS.InvokeAsync<string>("sovrantInterop.getTheme");
-            _isDarkMode = theme != "light";
-            StateHasChanged();
-        }
-    }
-
-    private void OnPermissionModeChanged()
-    {
-        // Saved as your preference (SaveAsync); each of your chat turns applies it to that conversation.
-        ScheduleAutoSave();
-    }
-
-    private async Task ToggleTheme(ChangeEventArgs e)
-    {
-        _isDarkMode = (bool)(e.Value ?? true);
-        await JS.InvokeVoidAsync("sovrantInterop.setTheme", _isDarkMode ? "dark" : "light");
-        ScheduleAutoSave();
-    }
-
-    private void ScheduleAutoSave()
-    {
-        _autoSaveCts?.Cancel();
-        _autoSaveCts = new CancellationTokenSource();
-        var token = _autoSaveCts.Token;
-        _ = Task.Run(async () =>
-        {
-            try { await Task.Delay(600, token); await InvokeAsync(async () => await SaveAsync()); }
-            catch (OperationCanceledException) { }
-        }, token);
-    }
-
-    private async Task SaveAsync()
-    {
-        try
-        {
-            var userId = Session.UserId!;
-            await Prefs.SetAsync(userId, UserPreferenceKeys.PermissionMode, _permissionMode);
-
-            _statusMessage = "Settings saved.";
-        }
-        catch (Exception ex) { _statusMessage = $"Save failed: {ex.Message}"; }
+        if (!firstRender) return;
+        _theme = await JS.InvokeAsync<string>("sovrantInterop.getTheme");
+        _reduceMotion = await JS.InvokeAsync<bool>("sovrantInterop.getReduceMotion");
         StateHasChanged();
     }
 
-    /// <summary>Remote mode only (process-wide sign-in until Phase 145 Part C).</summary>
-    private void LogoutAsync()
+    private Task SaveNameAsync() => SaveAsync(async () =>
+    {
+        _name = await PersonName.SetAsync(Prefs, Me, _name);
+        ActiveContext.SetPersonName(_name);
+    });
+
+    private Task SaveThemeAsync() => SaveAsync(async () => await JS.InvokeVoidAsync("sovrantInterop.setTheme", _theme));
+
+    private Task SaveMotionAsync() => SaveAsync(async () => await JS.InvokeVoidAsync("sovrantInterop.setReduceMotion", _reduceMotion));
+
+    private Task SaveMaxTokensAsync() => SaveAsync(async () => _maxTokens = await ChatDefaults.SaveMaxTokensAsync(Prefs, Me, _maxTokens));
+
+    private Task SaveIntentCheckAsync() => SaveAsync(() => Prefs.SetAsync(Me, UserPreferenceKeys.IntentCheck, _intentCheck ? "true" : "false"));
+
+    private Task SaveWebSearchAsync() => SaveAsync(() => Prefs.SetAsync(Me, UserPreferenceKeys.WebSearch, _webSearch.ToString()));
+
+    /// <summary>Saved as your preference; each of your chat turns applies it to that conversation.</summary>
+    private Task SavePermissionModeAsync() => SaveAsync(() => Prefs.SetAsync(Me, UserPreferenceKeys.PermissionMode, _permissionMode.ToString()));
+
+    private async Task SaveAsync(Func<Task> save)
+    {
+        if (Me.Length == 0) return;
+        try
+        {
+            await save();
+            _status = "Saved.";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _status = $"Couldn't save: {ex.Message}";
+        }
+    }
+
+    private void PasswordChanged()
+    {
+        const string signIn = "/login?info=passwordchanged";
+        if (Connected) SignOutConnected(signIn);
+        else Nav.NavigateTo(signIn, forceLoad: true);
+    }
+
+    /// <summary>Connected to a server: one process-wide sign-in (until Phase 145 Part C).</summary>
+    private void SignOutConnected(string next)
     {
         Session.SignOut();
-        Nav.NavigateTo("/login", forceLoad: false);
+        Nav.NavigateTo(next, forceLoad: false);
     }
 }

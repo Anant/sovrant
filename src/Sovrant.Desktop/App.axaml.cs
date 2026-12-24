@@ -254,10 +254,7 @@ public partial class App : Application
         SovrantUserId = authenticatedUserId;
         await Sovrant.Desktop.Adapters.ThemePreference.ApplySavedAsync(_serviceProvider, authenticatedUserId).ConfigureAwait(true); // the saved light or dark choice
 
-        // Update sidebar user chip and chat display name with the authenticated email.
-        var emailOrId = principalAccessor.Email ?? authenticatedUserId;
-        _serviceProvider.GetRequiredService<SidebarViewModel>().SetCurrentUser(emailOrId);
-        _serviceProvider.GetRequiredService<ActiveContextViewModel>().SetCurrentUser(emailOrId);
+        await ShowCurrentUserAsync().ConfigureAwait(true);
 
         // Re-apply preferences for the authenticated user. InitializeRuntimeAsync ran
         // earlier using the OS identity (SOVRANT_USER_ID env var), which may differ from
@@ -309,9 +306,10 @@ public partial class App : Application
             connectionState.StatusChanged += async (_, status) =>
             {
                 // A server that is only out of reach comes back by itself; signing in is for a token it refuses.
-                if (status != ConnectionStatus.Disconnected || !await IsTokenRefusedAsync(_serviceProvider).ConfigureAwait(true)) return;
+                if (status != ConnectionStatus.Disconnected || _signingIn || !await IsTokenRefusedAsync(_serviceProvider).ConfigureAwait(true)) return;
                 await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
+                    if (_signingIn) return;
                     var principal = _serviceProvider.GetRequiredService<DesktopPrincipalAccessor>();
                     var previousUser = principal.UserId;
                     MainWindow?.Hide();
@@ -417,11 +415,26 @@ public partial class App : Application
         Environment.Exit(0);
     }
 
+    /// <summary>Phase 158: puts the signed-in person's chosen name, else their email's, on the sidebar chip and their messages.</summary>
+    internal static async Task ShowCurrentUserAsync()
+    {
+        if (Services is null) return;
+        var emailOrId = Services.GetRequiredService<DesktopPrincipalAccessor>().Email ?? SovrantUserId;
+        // Connected to a server, this app's own preferences are not the person's.
+        var name = IsConnectedToServer
+            ? null
+            : await Sovrant.Runtime.Preferences.PersonName.GetChosenAsync(
+                Services.GetRequiredService<Sovrant.Runtime.Preferences.IUserPreferenceStore>(), SovrantUserId).ConfigureAwait(true);
+        Services.GetRequiredService<SidebarViewModel>().SetCurrentUser(emailOrId, name);
+        Services.GetRequiredService<ActiveContextViewModel>().SetCurrentUser(emailOrId, name);
+    }
+
     /// <summary>
     /// Clears the stored session, hides the main window, re-runs the login flow,
-    /// and shows the main window again. Called from Settings → Log out.
+    /// and shows the main window again. Called from Settings → Sign out, and after a password change with
+    /// a <paramref name="notice"/> for the sign-in window.
     /// </summary>
-    internal static async Task LogoutAsync()
+    internal static async Task LogoutAsync(string? notice = null)
     {
         if (Services is null) return;
 
@@ -437,13 +450,11 @@ public partial class App : Application
 
         MainWindow?.Hide();
 
-        var authenticatedUserId = await RunLoginWindowAsync(desktop, Services, principal).ConfigureAwait(true);
+        var authenticatedUserId = await RunLoginWindowAsync(desktop, Services, principal, notice).ConfigureAwait(true);
         SovrantUserId = authenticatedUserId;
         await Sovrant.Desktop.Adapters.ThemePreference.ApplySavedAsync(Services, authenticatedUserId).ConfigureAwait(true);
 
-        var emailOrId2 = principal.Email ?? authenticatedUserId;
-        Services.GetRequiredService<SidebarViewModel>().SetCurrentUser(emailOrId2);
-        Services.GetRequiredService<ActiveContextViewModel>().SetCurrentUser(emailOrId2);
+        await ShowCurrentUserAsync().ConfigureAwait(true);
 
         // Flush all stale per-user state in the singleton MainViewModel so the new
         // user's role and nav state are applied before the window becomes visible.
@@ -557,10 +568,21 @@ public partial class App : Application
     /// </summary>
     private static async Task<string> RunLoginWindowAsync(
         IClassicDesktopStyleApplicationLifetime desktop, IServiceProvider services,
-        DesktopPrincipalAccessor principal)
+        DesktopPrincipalAccessor principal, string? notice = null)
+    {
+        _signingIn = true;
+        try { return await SignInAsync(services, principal, notice).ConfigureAwait(true); }
+        finally { _signingIn = false; }
+    }
+
+    // True while the sign-in window is open, so a server that refuses the old token doesn't open a second one.
+    private static bool _signingIn;
+
+    private static async Task<string> SignInAsync(IServiceProvider services, DesktopPrincipalAccessor principal, string? notice)
     {
         var loginVm = services.GetRequiredService<LoginViewModel>();
         await loginVm.InitializeAsync().ConfigureAwait(true);
+        loginVm.InfoMessage = notice ?? string.Empty;
 
         var tcs = new TaskCompletionSource<(string userId, string role, string email)>(
             TaskCreationOptions.RunContinuationsAsynchronously);

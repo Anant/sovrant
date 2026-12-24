@@ -114,11 +114,11 @@ public partial class SidebarViewModel : ViewModelBase
     public event EventHandler<string>? SessionResumeRequested;
 
     /// <summary>Updates the user chip in the sidebar after login.</summary>
-    public void SetCurrentUser(string emailOrId)
+    public void SetCurrentUser(string emailOrId, string? chosenName = null)
     {
-        // Use the local part of the email (before @) as the display name if it's an email.
+        // Without a name of their own, the local part of the email (before @) if it's an email.
         var atIdx = emailOrId.IndexOf('@', StringComparison.Ordinal);
-        CurrentUserName = atIdx > 0 ? emailOrId[..atIdx] : emailOrId;
+        CurrentUserName = chosenName ?? (atIdx > 0 ? emailOrId[..atIdx] : emailOrId);
         UserInitial = CurrentUserName.Length > 0 ? CurrentUserName[..1].ToUpperInvariant() : "U";
     }
 
@@ -615,9 +615,6 @@ public partial class SidebarViewModel : ViewModelBase
                 await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.Model, profile.Model);
             if (!string.IsNullOrWhiteSpace(profile.BaseUrl))
                 await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.BaseUrl, profile.BaseUrl);
-
-            await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.MaxTokens,
-                profile.MaxTokens.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             // Refresh the credential under the global key so the next boot's
             // fallback path (no profile) finds the same value too.

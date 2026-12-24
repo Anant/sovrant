@@ -1157,7 +1157,7 @@ const S = {
     acts:[['Add',1]], empty:1,
     note:'Slack, Teams, Discord, webhooks. Empty until one is configured.'},
   settings:{g:null,p:'Settings',t:'Settings',url:'/settings',
-    secs:[['Profile',[['Display name','Shown on your sessions and to teammates.','txt:Alex Morgan'],['Email','Your sign-in. Ask an admin to change it.','ro:alex.morgan@example.com'],['Role','Set by your admins.','ro:Admin']]],['Appearance',[['Theme','Follow the system, or pick one.','sel:Dark'],['Reduce motion','Minimise animation.','sw:0']]],['Chat defaults',[['Model','Used by new chats. You can still switch in a chat.','sel:OpenRouter / gpt-5-mini'],['Max tokens','Ceiling for a single response.','n:32000'],['Check what you ask for','Let Sovrant read the intent of each message before it is sent.','sw:1'],['Web search','Which search a chat may use.','sel:Auto']]],['Permissions',[['Permission mode','Whether the tools ask first. Ask each time is the safest.','sel:Ask each time']]],['Security',[['Password','Change the password you sign in with.','btn:Change password'],['Sign out','End this session on this device.','btn:Sign out']]],['About',[['Version','Sovrant 2.1.0','ro:2.1.0'],['Your data','Where this install keeps its database and files.','ro:C:\\Users\\alex\\.sovrant']]]],
+    secs:[['Profile',[['Display name','Shown on your sessions and to teammates.','txt:Alex Morgan'],['Email','Your sign-in. Ask an admin to change it.','ro:alex.morgan@example.com'],['Role','Set by your admins.','ro:Admin']]],['Appearance',[['Theme','Follow the system, or pick one.','sel:Dark'],['Reduce motion','Minimise animation.','sw:0']]],['Chat defaults',[['Model','Used by new chats. You can still switch in a chat, and your last pick becomes the default.','sel:OpenRouter / gpt-5-mini'],['Max tokens','Ceiling for a single response.','n:32000'],['Check what you ask for','When a message is unclear, Sovrant asks what you mean and uses no tools yet. Safety checks stay on either way.','sw:1'],['Web search','Which search a chat may use.','sel:Auto']]],['Permissions',[['Permission mode','Whether the tools ask first. Ask each time is the safest.','sel:Ask each time']]],['Security',[['Password','Change the password you sign in with.','btn:Change password'],['Sign out','End this session on this device.','btn:Sign out']]],['About',[['Version','The Sovrant you are using.','ro:2.1.0'],['Your data','Where this install keeps its database and files.','ro:C:\\Users\\alex\\.sovrant']]]],
     note:'Phase 158. One page of sections in the shared settings grid; every control saves as soon as it changes, except the password, which has its own dialog. Reached from the footer, not the rail.'}
 };
 
@@ -1166,6 +1166,7 @@ let cur='dashboard', railOpen=true, chatState='thread', orchView='team';
    which projects are expanded, the project page tab / role / overlay, the Workspaces tab, and the open conversation's Private flag. */
 let sbMode='chat', scope='q3', swOpen=false, multiWs=true, wsCur='Engineering', projOpen=new Set();
 let delSess=null; /* Phase 154: Delete confirmation for sessions (one, or n picked) */
+let pwDlg=null; /* Settings: the password dialog. null | 'open' | 'wrong' */
 let projTab='conversations', projRole='lead', projOverlay=null, wsTab='models', convPriv=false;
 function setMode(m){ sbMode=m; if(m==='agents') go('agentlib'); else go('chat'); }
 function toggleSw(){ if(chatState==='switcher'){ chatState='thread'; swOpen=false; } else swOpen=!swOpen; render(); }
@@ -1709,7 +1710,7 @@ function fsecHTML(secs){
     if(kind==='sel') c=`<select class="inpb"><option>${val}</option></select>`;
     if(kind==='txt') c=`<input class="inpb" style="min-width:180px" value="${val}">`;
     if(kind==='ro') c=`<span class="fd" style="margin:0">${val}</span>`;
-    if(kind==='btn') c=`<button class="btn">${val}</button>`;
+    if(kind==='btn') c=`<button class="btn"${val==='Change password'?` onclick="setPw('open')"`:''}>${val}</button>`;
     if(kind==='st'){const m={ok:['b-ok','Healthy'],fail:['b-warn','Failing'],mut:['b-mut','Offline']}[val];c=`<span class="badge ${m[0]}" style="margin:0">${m[1]}</span>`;}
     const note=lockVar?`<div class="fenv">Set by the server's environment (<code>${lockVar}</code>). To change it here, turn off <code>SOVRANT_ENV_OVERRIDE</code>.</div>`:'';
     return `<div class="frowi${lockVar?' locked':''}"><div class="fl"><div class="ft">${t}</div>${d?`<div class="fd">${d}</div>`:''}${note}</div>${c}</div>`;
@@ -2364,8 +2365,22 @@ function delSessHTML(){
     <div class="ft"><span style="flex:1"></span><button class="btn" onclick="closeOv()" autofocus>Cancel</button><button class="btn danger" onclick="closeOv()">${many?`Delete ${delSess.n}`:'Delete'}</button></div>
   </div></div>`;
 }
+/* Phase 158: the one setting with its own dialog, because a half-typed password must never be stored. */
+function setPw(v){ pwDlg = pwDlg===v ? null : v; render(); }
+function passwordHTML(){
+  const wrong=pwDlg==='wrong', v=wrong?' value="password123"':'';
+  const f=(l,x='')=>`<div class="fld"><label>${l}</label><input class="li" type="password"${v}>${x}</div>`;
+  return `<div class="sfscrim"><div class="sfdlg">
+    <h3>Change password</h3>
+    <div class="sd">You’ll be signed out everywhere, and sign in again with the new password.</div>
+    <div class="dlg-b">${f('Current password')}${f('New password')}${f('New password again','<div class="fd" style="font-size:12px;color:var(--t3)">At least 8 characters.</div>')}
+      ${wrong?'<div class="fd" style="font-size:12.5px;color:var(--fail)">Current password is incorrect.</div>':''}</div>
+    <div class="ft"><span style="flex:1"></span><button class="btn" onclick="setPw(pwDlg)">Cancel</button><button class="btn pri" onclick="setPw('wrong')">Change password</button></div>
+  </div></div>`;
+}
 function overlaysHTML(){
   if(delSess) return delSessHTML();
+  if(cur==='settings'&&pwDlg) return passwordHTML();
   if(cur==='chat'){
     if(chatState==='move'||chatState==='movewarn') return moveDialogHTML();
     if(chatState==='create') return createDialogHTML();
@@ -2613,7 +2628,7 @@ function renderInner(){
       +'<span class="tsep"></span>'+hb(welcomeRole==='member',"setWelcomeRole(welcomeRole==='admin'?'member':'admin')",'Member view');
   } else if(cur==='settings'){
     ct.style.display='flex';
-    ct.innerHTML=`<button class="cbtn${myNone?' on':''}" onclick="myNone=!myNone;render()">No folders set</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No admin limit</button>`;
+    ct.innerHTML=`<button class="cbtn${myNone?' on':''}" onclick="myNone=!myNone;render()">No folders set</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No admin limit</button><button class="cbtn${pwDlg==='open'?' on':''}" onclick="setPw('open')">Change password</button><button class="cbtn${pwDlg==='wrong'?' on':''}" onclick="setPw('wrong')">Wrong password</button>`;
   } else if(cur==='login'){
     ct.style.display='flex';
     ct.innerHTML=[['signin','Sign in'],['firstrun','First run'],['approval','Approval'],['working','Working'],['expired','Timed out'],['revoked','Revoked']].map(([k,t])=>`<button class="cbtn${loginState===k?' on':''}" onclick="setLoginState('${k}')">${t}</button>`).join('');
@@ -2919,8 +2934,11 @@ const HELP_TOPICS = [
    'Memory holds your notes, plus patterns and summaries learned from past work. Notes are added to every chat.',[
     {t:'Add or remove a note',s:['Open Knowledge, then Memory.','Write the note and save. Tick Private to keep it to yourself.','Delete notes that are out of date.'],go:['Open Memory','memory']},
   ]],
-  /* topic */ ['account','Account and fixes','private','Your account and shortcuts','Theme, permissions, signing out and keys.',
+  /* topic */ ['account','Account and fixes','private','Your account and shortcuts','Your name, password, chat defaults, theme and keys.',
    'Open Settings from your name at the bottom of the left rail.',[
+    {t:'Change your display name',s:['Open Settings, then Profile.','Type the name teammates should see. Leave it empty to use your email’s.'],go:['Open Settings','settings']},
+    {t:'Change your password',s:['Open Settings, then Security.','Choose Change password, and type your current one and the new one.','Sign in again with the new password: every other sign-in ends too.'],go:['Open Settings','settings']},
+    {t:'Set the model and limits for new chats',s:['Open Settings, then Chat defaults.','Pick the model, the longest answer (max tokens) and the web search.'],tip:'Check what you ask for makes Sovrant ask what you mean when a message is unclear.',go:['Open Settings','settings']},
     {t:'Change the theme or permission mode',s:['Open Settings.','Choose a theme, or how Sovrant asks before using tools.'],go:['Open Settings','settings']},
     {t:'Sign out',s:['Open Settings.','Sign out here. On the web you can also sign out of all browsers.'],go:['Open Settings','settings']},
     {t:'Keyboard shortcuts',s:['Ctrl K opens the command palette.','Ctrl N starts a conversation.','On the web: / jumps to search, G then H goes Home, G then A switches Chat and Agents.','On the web: press ? to see them all.']},
@@ -3034,6 +3052,8 @@ function helpHTML(){
   if(h.has('syspick')) sysPick=true;
   if(h.has('projnone')) projNone=true;
   if(h.has('mynone')) myNone=true;
+  if(h.has('password')) { cur='settings'; pwDlg='open'; }
+  if(h.has('passwordwrong')) { cur='settings'; pwDlg='wrong'; }
   if(h.has('diskpop')) { cur='chat'; diskPop=true; }
   if(h.has('hdrmenu')) { cur='chat'; hdrMenu=true; }
   for(const st of ['folderask','savewhere','folderlimit','sysfolder','approve','approveno']) if(h.has(st)) { cur='chat'; chatState=st; }

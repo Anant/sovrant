@@ -86,6 +86,15 @@ public sealed class SessionConfig
         set => _permissionModeInt = value.HasValue ? (int)value.Value : -1;
     }
 
+    /// <summary>Phase 158: the owner's limit for one reply, or null for the install default.</summary>
+    public int? MaxTokens { get; set; }
+
+    /// <summary>Phase 158: the owner's web search, or null for the install default.</summary>
+    public Sovrant.Api.Config.WebSearchBackend? WebSearch { get; set; }
+
+    /// <summary>Phase 158: whether an unclear message is asked about before it is sent.</summary>
+    public bool IntentCheck { get; set; } = true;
+
     private long _totalInputTokens;
     private long _totalOutputTokens;
 

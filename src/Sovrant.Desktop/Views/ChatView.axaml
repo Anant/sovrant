@@ -31,6 +31,8 @@
         </Style>
         <Style Selector="Border.composer">
             <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}" />
+        </Style>
+        <Style Selector="Window.motion Border.composer">
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
@@ -687,7 +689,7 @@
                                                 <Border Width="8" Height="8" CornerRadius="4"
                                                         Background="{DynamicResource BrandPrimary}">
                                                     <Border.Styles>
-                                                        <Style Selector="Border">
+                                                        <Style Selector="Window.motion Border">
                                                             <Style.Animations>
                                                                 <Animation Duration="0:0:1" IterationCount="INFINITE">
                                                                     <KeyFrame Cue="0%">
@@ -989,7 +991,7 @@
                                                         <Border Width="8" Height="8" CornerRadius="4"
                                                                 Background="{DynamicResource BrandPrimary}">
                                                             <Border.Styles>
-                                                                <Style Selector="Border">
+                                                                <Style Selector="Window.motion Border">
                                                                     <Style.Animations>
                                                                         <Animation Duration="0:0:0.8" IterationCount="INFINITE">
                                                                             <KeyFrame Cue="0%">

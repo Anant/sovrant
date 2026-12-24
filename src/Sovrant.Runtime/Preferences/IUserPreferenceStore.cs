@@ -37,6 +37,15 @@ public static class UserPreferenceKeys
     /// <summary>The Desktop light or dark choice (<c>light</c> or <c>dark</c>); unset keeps the app default (dark).</summary>
     public const string Theme = "ui.theme";
 
+    /// <summary>Phase 158: "true" to keep the app still (no animations).</summary>
+    public const string ReduceMotion = "ui.reduce_motion";
+
+    /// <summary>Phase 158: the name shown for the person; unset uses the part of their email before '@'.</summary>
+    public const string DisplayName = "profile.display_name";
+
+    /// <summary>Phase 158: "false" to send unclear messages straight to the model instead of asking back first.</summary>
+    public const string IntentCheck = "chat.intent_check";
+
     /// <summary>Phase 140: "true" once the user has been shown the Welcome page.</summary>
     public const string WelcomeSeen = "onboarding.welcome_seen";
 

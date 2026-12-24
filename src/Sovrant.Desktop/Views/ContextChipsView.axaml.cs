@@ -17,8 +17,21 @@ public partial class ContextChipsView : UserControl
         set => SetValue(BorderlessProperty, value);
     }
 
-    static ContextChipsView() =>
+    /// <summary>True in Settings: only the model picker, narrow enough for a settings row.</summary>
+    public static readonly StyledProperty<bool> ModelOnlyProperty =
+        AvaloniaProperty.Register<ContextChipsView, bool>(nameof(ModelOnly));
+
+    public bool ModelOnly
+    {
+        get => GetValue(ModelOnlyProperty);
+        set => SetValue(ModelOnlyProperty, value);
+    }
+
+    static ContextChipsView()
+    {
         BorderlessProperty.Changed.AddClassHandler<ContextChipsView>((v, e) => v.Classes.Set("borderless", e.NewValue is true));
+        ModelOnlyProperty.Changed.AddClassHandler<ContextChipsView>((v, e) => v.Classes.Set("modelonly", e.NewValue is true));
+    }
 
     public ContextChipsView()
     {

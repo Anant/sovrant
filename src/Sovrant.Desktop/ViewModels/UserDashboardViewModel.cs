@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sovrant.Runtime.Auth;
+using Sovrant.Runtime.Preferences;
 using Sovrant.Runtime.UserDashboard;
 
 namespace Sovrant.Desktop.ViewModels;
@@ -18,6 +19,7 @@ public sealed partial class UserDashboardViewModel : ViewModelBase, IDisposable
     private readonly IPrincipalAccessor _principal;
     private readonly System.Timers.Timer _timer;
     private bool _disposed;
+    private readonly IUserPreferenceStore? _prefs;
 
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string _errorMessage = string.Empty;
@@ -33,8 +35,10 @@ public sealed partial class UserDashboardViewModel : ViewModelBase, IDisposable
         UserDashboardAggregator aggregator,
         IPrincipalAccessor principal,
         HomeGuideViewModel guide,
-        HistoryViewModel activity)
+        HistoryViewModel activity,
+        IUserPreferenceStore? prefs = null)
     {
+        _prefs = prefs;
         Guide = guide;
         Activity = activity;
         _aggregator = aggregator;
@@ -82,7 +86,8 @@ public sealed partial class UserDashboardViewModel : ViewModelBase, IDisposable
     {
         var email = (_principal as Sovrant.Desktop.Auth.DesktopPrincipalAccessor)?.Email ?? userId;
         var workspaceId = (_principal as Sovrant.Desktop.Auth.DesktopPrincipalAccessor)?.WorkspaceId;
-        await Dispatcher.UIThread.InvokeAsync(() => Guide.LoadAsync(userId, Sovrant.Runtime.Onboarding.OnboardingService.DisplayName(email),
+        var name = _prefs is null ? PersonName.FromLabel(email) : await PersonName.GetAsync(_prefs, userId, email).ConfigureAwait(false);
+        await Dispatcher.UIThread.InvokeAsync(() => Guide.LoadAsync(userId, name,
             _principal.IsAdmin, workspaceId));
     }
 

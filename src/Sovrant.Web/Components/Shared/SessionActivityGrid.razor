@@ -44,7 +44,7 @@
             <label>Person
                 <select aria-label="Person" @bind="_person" @bind:after="FilterChanged">
                     <option value="">Anyone</option>
-                    @foreach (var p in _people) { <option value="@p">@p</option> }
+                    @foreach (var p in _people) { <option value="@p">@_names.GetValueOrDefault(p, p)</option> }
                 </select>
             </label>
         }
@@ -119,7 +119,7 @@
                                 <span class="text-muted">—</span>
                             }
                         </td>
-                        @if (Shared) { <td class="text-muted hist-owner">@(item.OwnerUserId ?? "—")</td> }
+                        @if (Shared) { <td class="text-muted hist-owner">@(item.OwnerUserId is { } o ? _names.GetValueOrDefault(o, o) : "—")</td> }
                         <td class="text-muted" title="@item.UpdatedAt.LocalDateTime.ToString("f")">@When(item.UpdatedAt)</td>
                         <td class="gtact" @onclick:stopPropagation="true">
                             <details class="rmenu">
@@ -159,6 +159,7 @@
     /// <summary>The kind chip to open on (the rail's "All activity" link in Agents mode), or <c>null</c> for All.</summary>
     [Parameter] public string? InitialKind { get; set; }
     [Inject] private ISessionStore Sessions { get; set; } = default!;
+    [Inject] private Sovrant.Runtime.Preferences.IUserPreferenceStore Prefs { get; set; } = default!;
     [Inject] private IProjectService ProjectService { get; set; } = default!;
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
     [Inject] private IWorkspaceService Workspaces { get; set; } = default!;
@@ -181,6 +182,7 @@
     private string _scope = "mine";
     private string _person = "";
     private IReadOnlyList<string> _people = [];
+    private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
     private string _appliedKind = "";
     private string _error = "";
     private int _page = 1;
@@ -269,6 +271,9 @@
             _total = result.Page.Total;
             _counts = result.KindCounts;
             _people = result.Owners ?? [];
+            if (Shared)
+                foreach (var id in _people.Concat(_items.Select(i => i.OwnerUserId).OfType<string>()).Distinct(StringComparer.Ordinal).ToList())
+                    _names[id] = await Sovrant.Runtime.Preferences.PersonName.LabelAsync(Prefs, id);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

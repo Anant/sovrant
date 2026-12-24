@@ -22,6 +22,17 @@ public sealed class ActiveContextService
     public string ProjectId { get; private set; } = string.Empty;
     public string ProjectName { get; private set; } = string.Empty;
 
+    /// <summary>Phase 158 — the signed-in person's chosen name, or null for the one in their email.</summary>
+    public string? PersonName { get; private set; }
+
+    public event Action? OnPersonNameChanged;
+
+    public void SetPersonName(string? name)
+    {
+        PersonName = string.IsNullOrEmpty(name) ? null : name;
+        OnPersonNameChanged?.Invoke();
+    }
+
     /// <summary>
     /// Phase 149 — what the sidebar is showing: all conversations, those in no project, or one project. Clicking a project,
     /// one of its folders or one of its conversations selects that project (there is no separate project switcher); a project

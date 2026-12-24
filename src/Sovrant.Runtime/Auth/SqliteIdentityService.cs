@@ -243,9 +243,17 @@ internal sealed partial class SqliteIdentityService : IIdentityService
         if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < MinPasswordLength)
             throw new ArgumentException($"New password must be at least {MinPasswordLength} characters.");
 
+        // The same limit as signing in, so an unlocked screen can't be used to guess the password.
+        if (_failures.IsLocked(userId))
+            throw new UnauthorizedAccessException("Too many wrong passwords. Try again in a few minutes.");
+
         var stored = await GetPasswordHashAsync(userId, ct).ConfigureAwait(false);
         if (stored is null || !_hasher.Verify(currentPassword, stored))
+        {
+            _failures.RecordFailure(userId);
             throw new UnauthorizedAccessException("Current password is incorrect.");
+        }
+        _failures.Clear(userId);
 
         await SetPasswordHashAsync(userId, _hasher.Hash(newPassword), ct).ConfigureAwait(false);
 

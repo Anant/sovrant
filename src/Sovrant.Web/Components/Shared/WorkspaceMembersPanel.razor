@@ -3,6 +3,7 @@
 @using Sovrant.Web.Services
 @inject NavigationManager Nav
 @inject IUserService UserService
+@inject Sovrant.Runtime.Preferences.IUserPreferenceStore Prefs
 
 @* Phase 149 — the "Members & admin" tab of the Workspaces page (it used to be a page of its own at /workspaces):
    create a team workspace, see every workspace you belong to, manage its members, delete it. *@
@@ -314,7 +315,7 @@
             list.Add(new MemberItem
             {
                 UserId = m.UserId,
-                DisplayName = user?.Email ?? m.UserId,
+                DisplayName = await Sovrant.Runtime.Preferences.PersonName.LabelAsync(Prefs, m.UserId, user?.Email),
                 Role = m.Role.ToString(),
                 JoinedAt = m.JoinedAt,
             });

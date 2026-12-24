@@ -63,7 +63,7 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
 | **Built — pending UAT** | Phase 162 | Workflows never run an unreviewed plan - confirmed: the Server's scheduler ran workflows whose plan had failed, was cancelled or was still being written. A workflow created for review now waits for a person; Web, Desktop and API |
-| **Approved — after 162** | Phase 158 | Settings: a page worth opening - profile, appearance, chat defaults, permissions, security and About on one page; mocked on Web and Desktop (2026-12-13), not built |
+| **Built — pending UAT** | Phase 158 | Settings: a page worth opening - profile, appearance, chat defaults, permissions, security and About on one page; Web and Desktop (2026-12-24) |
 | **Partly done** | Phase 159 | Starter prompts - the six starter cards are hidden until each is proven; gap check written up, scripted and real-model runs still open |
 | **Built — pending UAT** | Phase 160 | Help - a nav item below Knowledge with search, common tasks and short step-by-step topics for everything a person can do; admin topics shown to admins only; Web and Desktop |
 | **Done — not yet released** | Phase 161 | Safe commands and files - people choose where Sovrant may go on disk (admin limit, project folders, personal folders, allow-at-the-moment-of-need; absorbs Phase 124), the chat header tells Sovrant folders from disk locations, structured command rules (replaces the substring check) and remembered approvals; Web and Desktop |
@@ -4831,7 +4831,7 @@ About 20 places build `~/.sovrant/...` on their own from `Environment.GetFolderP
 
 ## Phase 158 — Settings: a page worth opening
 
-**Status:** Approved and mocked on Web and Desktop (2026-12-13), not built (reviewed 2026-12-24). Settings is three bare sections (permission mode, a dark-mode switch, log out), while several things a person owns already exist in the code and have no screen.
+**Status:** Built, pending UAT (2026-12-24). Before this, Settings was three bare sections (permission mode, a dark-mode switch, log out), while several things a person owns existed in the code and had no screen.
 
 ### Why
 A person cannot change their password, see or edit their display name, set their own chat defaults or see which version they run. The identity service and the server route for changing a password exist (`ChangePassword`); the preference keys for model, provider, max tokens, intent routing and web search exist; nothing shows them.
@@ -4848,13 +4848,17 @@ A person cannot change their password, see or edit their display name, set their
 Two-factor sign-in, personal access tokens, data export, usage or cost view and a list of active sign-ins: nothing exists for them today, so they would be new features and need their own plan.
 
 ### Acceptance criteria
-- [ ] Mock updated first for Web and Desktop
-- [ ] Display name editable and shown where the person's name appears
-- [ ] Password change works end to end, with clear errors for a wrong current password and a weak new one
-- [ ] Chat defaults saved per person and used by a new chat
-- [ ] About shows the real version and data folder
-- [ ] No horizontal scroll at 1280px, readable in light and dark
-- [ ] Tests, docs and CHANGELOG updated
+- [x] Mock updated first for Web and Desktop
+- [x] Display name editable and shown where the person's name appears
+- [x] Password change works end to end, with clear errors for a wrong current password and a weak new one
+- [x] Chat defaults saved per person and used by a new chat
+- [x] About shows the real version and data folder
+- [x] No horizontal scroll at 1280px, readable in light and dark
+- [x] Tests, docs and CHANGELOG updated
+
+### Decided while building
+- **Intent check** is "ask back when a message is unclear", not the setting that picks a model by the message (Eric, 2026-12-24).
+- **Connected to a server** the display name and chat defaults are not available yet; changing the password and signing out are. The rest is Phase 146.
 
 ## Phase 159 — Starter prompts: do they actually work?
 

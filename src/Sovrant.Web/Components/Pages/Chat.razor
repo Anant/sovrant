@@ -221,12 +221,13 @@
     [Inject] private Sovrant.Runtime.Providers.IProviderProfileStore ProfileStore { get; set; } = default!;
     [Inject] private Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore WsSettings { get; set; } = default!;
     [Inject] private Sovrant.Agents.Templates.AgentTemplateRegistry AgentRegistry { get; set; } = default!;
+    [Inject] private Sovrant.Api.Config.WebSearchOptions WebSearch { get; set; } = default!;
     [Inject] private ChatSeedService ChatSeed { get; set; } = default!;
     [Inject] private Sovrant.Runtime.Governance.IAuditStore AuditStore { get; set; } = default!;
     [Inject] private Sovrant.Runtime.Knowledge.IKnowledgeAttributionStore AttributionStore { get; set; } = default!;
     [Inject] private Sovrant.Runtime.Workspaces.IWorkspaceService WorkspaceService { get; set; } = default!;
 
-    private string _userDisplayName => LocalPart(Session.Email) ?? "You";
+    private string _userDisplayName => ActiveContext.PersonName ?? LocalPart(Session.Email) ?? "You";
     private static string? LocalPart(string? email)
     {
         if (email is null) return null;
@@ -861,6 +862,8 @@
                     Me, ActiveContext.WorkspaceId, Prefs, ProfileStore, WsSettings, ct);
                 pooled.Config.ProviderProfileId = pick?.ProfileId;
                 pooled.Config.Model = pick?.Model;
+                // Phase 158: this person's own reply limit, web search and intent check, for this conversation only.
+                (await Sovrant.Runtime.Preferences.ChatDefaults.LoadAsync(Me, Prefs, WsSettings, WebSearch, ct)).ApplyTo(pooled.Config);
             }
 
             // Phase 145: this user's permission mode applies to this conversation only. Applied when the

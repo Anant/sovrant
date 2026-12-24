@@ -35,9 +35,25 @@ window.sovrantInterop = {
         }
     },
 
+    // "system" follows the computer's light or dark setting, also when it changes while the page is open.
+    applyTheme: function () {
+        const saved = this.getTheme();
+        const light = saved === 'light' || (saved === 'system' && window.matchMedia('(prefers-color-scheme: light)').matches);
+        document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
+    },
+
     setTheme: function (theme) {
-        document.documentElement.setAttribute('data-theme', theme);
         localStorage.setItem('sovrant-theme', theme);
+        this.applyTheme();
+    },
+
+    getReduceMotion: function () {
+        return localStorage.getItem('sovrant-reduce-motion') === 'true';
+    },
+
+    setReduceMotion: function (on) {
+        localStorage.setItem('sovrant-reduce-motion', on ? 'true' : 'false');
+        document.documentElement.toggleAttribute('data-reduce-motion', on);
     },
 
     getTheme: function () {
@@ -176,13 +192,10 @@ window.sovrantInterop = {
     }
 };
 
-// Apply saved theme on load
-(function () {
-    const saved = localStorage.getItem('sovrant-theme');
-    if (saved) {
-        document.documentElement.setAttribute('data-theme', saved);
-    }
-})();
+// Apply the saved theme and motion choice on load
+sovrantInterop.applyTheme();
+document.documentElement.toggleAttribute('data-reduce-motion', sovrantInterop.getReduceMotion());
+window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', function () { sovrantInterop.applyTheme(); });
 
 
 // Phase 133 — Firefox only starts an HTML5 drag when dataTransfer has data; Blazor's

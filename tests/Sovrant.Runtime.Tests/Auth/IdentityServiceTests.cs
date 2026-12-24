@@ -67,6 +67,23 @@ public sealed class IdentityServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ChangePassword_SaysWhatIsWrong_AndStopsGuessing()
+    {
+        var me = (await _identity.RegisterAsync("web@example.com", "Passw0rd-long-1")).UserId!;
+
+        var weak = await Assert.ThrowsAsync<ArgumentException>(() => _identity.ChangePasswordAsync(me, "Passw0rd-long-1", "short"));
+        Assert.Contains("at least 8 characters", weak.Message, StringComparison.Ordinal);
+
+        for (var i = 0; i < LoginThrottle.MaxFailures; i++)
+        {
+            var wrong = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _identity.ChangePasswordAsync(me, "guess", "Passw0rd-long-2"));
+            Assert.Equal("Current password is incorrect.", wrong.Message);
+        }
+        var locked = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _identity.ChangePasswordAsync(me, "Passw0rd-long-1", "Passw0rd-long-2"));
+        Assert.StartsWith("Too many wrong passwords", locked.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ConcurrentFirstSignUps_MakeOnlyOneAdmin()
     {
         var results = await Task.WhenAll(Enumerable.Range(0, 5)
