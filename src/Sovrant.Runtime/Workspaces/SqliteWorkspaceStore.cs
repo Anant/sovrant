@@ -607,6 +607,8 @@ internal sealed class SqliteWorkspaceStore(ISqliteConnectionFactory connectionFa
                 content = $content, confidence = $conf, project_id = $proj,
                 owner_user_id = $owner, is_private = $priv,
                 updated_at = $updated
+            WHERE workspace_memory.workspace_id = $wid
+              AND (workspace_memory.is_private = 0 OR workspace_memory.owner_user_id = $owner)
             """;
         cmd.Parameters.AddWithValue("$mid", entry.MemoryId);
         cmd.Parameters.AddWithValue("$wid", entry.WorkspaceId);
@@ -618,7 +620,9 @@ internal sealed class SqliteWorkspaceStore(ISqliteConnectionFactory connectionFa
         cmd.Parameters.AddWithValue("$priv", entry.IsPrivate ? 1 : 0);
         cmd.Parameters.AddWithValue("$created", Ts(entry.CreatedAt));
         cmd.Parameters.AddWithValue("$updated", Ts(entry.UpdatedAt));
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        // No row means the id belongs to another workspace, or to another person's private entry.
+        if (await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 0)
+            throw new UnauthorizedAccessException($"Memory entry '{entry.MemoryId}' cannot be changed from here.");
     }
 
     public async Task<bool> DeleteMemoryAsync(string memoryId, CancellationToken ct = default)

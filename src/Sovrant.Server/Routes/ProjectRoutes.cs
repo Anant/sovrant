@@ -113,6 +113,19 @@ internal static class ProjectRoutes
         return null;
     }
 
+    /// <summary>Access that may change the project: a Viewer can read it but not edit, archive or configure it.</summary>
+    private static async Task<IResult?> RequireProjectWrite(
+        HttpContext ctx, string projectId, IProjectService svc, CancellationToken ct)
+    {
+        var deny = await RequireProjectAccess(ctx, projectId, svc, ct).ConfigureAwait(false);
+        if (deny is not null || ctx.IsAdmin()) return deny;
+        var userId = HttpContextAuthExtensions.GetUserId(ctx) ?? string.Empty;
+        var members = await svc.ListMembersAsync(projectId, ct).ConfigureAwait(false);
+        return members.Any(m => m.Role == ProjectRole.Viewer && string.Equals(m.UserId, userId, StringComparison.Ordinal))
+            ? Results.Json(new { error = "Viewers can't change this project." }, statusCode: StatusCodes.Status403Forbidden)
+            : null;
+    }
+
     // Workspace access/manage guards live in Sovrant.Server.Auth.WorkspaceAuthGuards.
 
     // ── Project CRUD ───────────────────────────────────────────────────────
@@ -131,7 +144,7 @@ internal static class ProjectRoutes
         HttpContext ctx, string id, UpdateProjectRequest req, IProjectService svc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(req);
-        var deny = await RequireProjectAccess(ctx, id, svc, ct).ConfigureAwait(false);
+        var deny = await RequireProjectWrite(ctx, id, svc, ct).ConfigureAwait(false);
         if (deny is not null) return deny;
 
         var updated = await svc.UpdateAsync(id, req.Name, req.Slug, req.Description, ct).ConfigureAwait(false);
@@ -176,7 +189,7 @@ internal static class ProjectRoutes
     private static async Task<IResult> ArchiveProject(
         HttpContext ctx, string id, IProjectService svc, CancellationToken ct)
     {
-        var deny = await RequireProjectAccess(ctx, id, svc, ct).ConfigureAwait(false);
+        var deny = await RequireProjectWrite(ctx, id, svc, ct).ConfigureAwait(false);
         if (deny is not null) return deny;
 
         var archived = await svc.ArchiveAsync(id, ct).ConfigureAwait(false);
@@ -188,7 +201,7 @@ internal static class ProjectRoutes
     private static async Task<IResult> UnarchiveProject(
         HttpContext ctx, string id, IProjectService svc, CancellationToken ct)
     {
-        var deny = await RequireProjectAccess(ctx, id, svc, ct).ConfigureAwait(false);
+        var deny = await RequireProjectWrite(ctx, id, svc, ct).ConfigureAwait(false);
         if (deny is not null) return deny;
 
         var unarchived = await svc.UnarchiveAsync(id, ct).ConfigureAwait(false);
@@ -361,7 +374,7 @@ internal static class ProjectRoutes
     private static async Task<IResult> PutConfig(
         HttpContext ctx, string id, Dictionary<string, string> values, IProjectService svc, IFolderService folders, CancellationToken ct)
     {
-        var deny = await RequireProjectAccess(ctx, id, svc, ct).ConfigureAwait(false);
+        var deny = await RequireProjectWrite(ctx, id, svc, ct).ConfigureAwait(false);
         if (deny is not null) return deny;
 
         ArgumentNullException.ThrowIfNull(values);
