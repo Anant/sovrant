@@ -1,7 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Engine;
+using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Storage;
+using Sovrant.Runtime.Workspaces;
 using Sovrant.Server.Auth;
 
 namespace Sovrant.Server.Routes;
@@ -33,7 +36,10 @@ internal static class EngineRoutes
         // GET /v1/engine/runs/{runtimeRunId}/trace — load a run's full trace.
         app.MapGet("/v1/engine/runs/{runtimeRunId}/trace", async (
             string runtimeRunId,
+            HttpContext ctx,
             IRuntimeTraceStore traceStore,
+            ISessionStore sessionStore,
+            IWorkspaceService wsSvc,
             CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(runtimeRunId))
@@ -43,14 +49,36 @@ internal static class EngineRoutes
             if (entries.Count == 0)
                 return Results.NotFound(new { error = $"No trace found for run '{runtimeRunId}'." });
 
+            // A non-admin may read a trace only for a session they own or a workspace they belong to.
+            if (!ctx.IsAdmin())
+            {
+                var callerId = ctx.GetUserId() ?? string.Empty;
+                var first = entries[0];
+                var allowed = false;
+                if (!string.IsNullOrEmpty(first.SessionId))
+                {
+                    var owner = await sessionStore.GetOwnerAsync(
+                        IRuntimeSessionPool.PersistenceId(first.SessionId), ct).ConfigureAwait(false);
+                    allowed = owner is not null && string.Equals(owner, callerId, StringComparison.Ordinal);
+                }
+                if (!allowed && !string.IsNullOrEmpty(first.WorkspaceId))
+                    allowed = await wsSvc.IsMemberAsync(first.WorkspaceId, callerId, ct).ConfigureAwait(false);
+                if (!allowed)
+                    return Results.NotFound(new { error = $"No trace found for run '{runtimeRunId}'." });
+            }
+
             return Results.Json(new TraceResponse(runtimeRunId, entries), s_jsonOptions);
         });
 
         // GET /v1/engine/runs/in-flight — list runs with orphaned step_started rows.
+        // Operational recovery data (recover/delete below are admin-only), so this listing is too.
         app.MapGet("/v1/engine/runs/in-flight", async (
+            HttpContext ctx,
             IRuntimeTraceStore traceStore,
             CancellationToken ct) =>
         {
+            if (!ctx.IsAdmin())
+                return Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
             var ids = await traceStore.ListInFlightRunsAsync(ct);
             return Results.Json(new { runtime_run_ids = ids }, s_jsonOptions);
         });

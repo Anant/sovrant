@@ -37,10 +37,29 @@ internal static class SessionRoutes
     private static string? OwnerFilter(HttpContext ctx) =>
         ctx.IsAdmin() ? null : ctx.GetUserId();
 
-    private static IResult GetActiveSessions(IRuntimeSessionPool pool)
+    private static async Task<IResult> GetActiveSessions(
+        HttpContext ctx,
+        IRuntimeSessionPool pool,
+        ISessionStore store,
+        CancellationToken ct)
     {
         var ids = pool.GetActiveTurnSessionIds();
-        return Results.Ok(new { activeSessions = ids, count = ids.Count });
+        if (ctx.IsAdmin())
+            return Results.Ok(new { activeSessions = ids, count = ids.Count });
+
+        // A non-admin only sees their own active sessions, not every user's.
+        var me = ctx.GetUserId();
+        if (me is null)
+            return Results.Ok(new { activeSessions = Array.Empty<string>(), count = 0 });
+
+        var mine = new List<string>();
+        foreach (var id in ids)
+        {
+            var owner = await store.GetOwnerAsync(IRuntimeSessionPool.PersistenceId(id), ct).ConfigureAwait(false);
+            if (owner is not null && string.Equals(owner, me, StringComparison.Ordinal))
+                mine.Add(id);
+        }
+        return Results.Ok(new { activeSessions = mine, count = mine.Count });
     }
 
     private static async Task<IResult> ListSessions(

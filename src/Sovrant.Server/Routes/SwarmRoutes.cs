@@ -303,6 +303,14 @@ internal static class SwarmRoutes
             ISwarmEventStore store,
             CancellationToken ct) =>
         {
+            if (!HttpContextAuthExtensions.IsAdmin(ctx))
+            {
+                var callerId = HttpContextAuthExtensions.GetUserId(ctx);
+                var ownerId = await store.GetOwnerAsync(id, ct).ConfigureAwait(false);
+                if (!string.Equals(ownerId, callerId, StringComparison.Ordinal))
+                    return Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
             int? limit = int.TryParse(ctx.Request.Query["limit"].FirstOrDefault(), out var n) ? n : null;
             var children = await store.ListChildrenAsync(id, limit, ct).ConfigureAwait(false);
             return Results.Ok(new { parent_swarm_id = id, children });

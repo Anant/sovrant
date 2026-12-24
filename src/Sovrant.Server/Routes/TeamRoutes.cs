@@ -49,28 +49,56 @@ internal static class TeamRoutes
     {
         // ── Team CRUD ───────────────────────────────────────────────────
 
-        app.MapPost("/v1/teams", (CreateTeamRequest req, ITeamRegistry registry) =>
+        app.MapPost("/v1/teams", async (CreateTeamRequest req, HttpContext ctx, ITeamRegistry registry, IWorkspaceService wsSvc, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(req.Name))
                 return Results.BadRequest(new { error = "name is required." });
 
+            var isAdmin = HttpContextAuthExtensions.IsAdmin(ctx);
+            var callerId = HttpContextAuthExtensions.GetUserId(ctx) ?? string.Empty;
+
+            // A non-admin may only create a team in a workspace they belong to, and can never
+            // spoof the creator — CreatedBy is always the authenticated caller.
+            var workspaceId = req.WorkspaceId ?? string.Empty;
+            if (!isAdmin)
+            {
+                if (string.IsNullOrEmpty(workspaceId) ||
+                    !await wsSvc.IsMemberAsync(workspaceId, callerId, ct).ConfigureAwait(false))
+                    return Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
+            }
+
             var team = new TeamInfo(
                 Id: $"team-{Guid.NewGuid():N}",
-                WorkspaceId: req.WorkspaceId ?? "",
+                WorkspaceId: workspaceId,
                 ProjectId: req.ProjectId,
                 Name: req.Name,
                 Description: req.Description,
                 Origin: req.Origin ?? "user",
-                CreatedBy: req.CreatedBy ?? "system",
+                CreatedBy: isAdmin ? (req.CreatedBy ?? callerId) : callerId,
                 CreatedAt: DateTimeOffset.UtcNow);
 
             registry.CreateTeam(team);
             return Results.Json(team, s_jsonOptions, statusCode: 201);
         });
 
-        app.MapGet("/v1/teams", (string? workspaceId, ITeamRegistry registry) =>
+        app.MapGet("/v1/teams", async (string? workspaceId, HttpContext ctx, ITeamRegistry registry, IWorkspaceService wsSvc, CancellationToken ct) =>
         {
-            var teams = registry.ListTeams(workspaceId);
+            if (HttpContextAuthExtensions.IsAdmin(ctx))
+                return Results.Json(new { teams = registry.ListTeams(workspaceId) }, s_jsonOptions);
+
+            var callerId = HttpContextAuthExtensions.GetUserId(ctx) ?? string.Empty;
+
+            // A non-admin only sees teams in workspaces they belong to. With a workspace given,
+            // check membership; without one, aggregate across their own workspaces.
+            if (!string.IsNullOrEmpty(workspaceId))
+            {
+                if (!await wsSvc.IsMemberAsync(workspaceId, callerId, ct).ConfigureAwait(false))
+                    return Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
+                return Results.Json(new { teams = registry.ListTeams(workspaceId) }, s_jsonOptions);
+            }
+
+            var mine = await wsSvc.ListForUserAsync(callerId, ct).ConfigureAwait(false);
+            var teams = mine.SelectMany(ws => registry.ListTeams(ws.WorkspaceId)).ToList();
             return Results.Json(new { teams }, s_jsonOptions);
         });
 
@@ -196,13 +224,18 @@ internal static class TeamRoutes
             if (string.IsNullOrWhiteSpace(req.Goal))
                 return Results.BadRequest(new { error = "goal is required." });
 
+            // The run is attributed to the authenticated caller; a non-admin cannot spoof user_id.
+            var runUserId = HttpContextAuthExtensions.IsAdmin(ctx)
+                ? (req.UserId ?? team.CreatedBy)
+                : (HttpContextAuthExtensions.GetUserId(ctx) ?? team.CreatedBy);
+
             var request = new EnsembleRunRequest
             {
                 Goal = req.Goal,
                 TeamId = id,
                 WorkspaceId = team.WorkspaceId,
                 ProjectId = team.ProjectId,
-                UserId = req.UserId ?? team.CreatedBy,
+                UserId = runUserId,
                 Decompose = req.Decompose,
                 LockFiles = req.LockFiles,
                 QualityGate = req.QualityGate,
@@ -221,12 +254,24 @@ internal static class TeamRoutes
 
         // ── Run queries (any kind) ──────────────────────────────────────
 
-        app.MapGet("/v1/runs/{id}", async (string id, IAgentRunStore store, CancellationToken ct) =>
+        app.MapGet("/v1/runs/{id}", async (string id, HttpContext ctx, IAgentRunStore store, IWorkspaceService wsSvc, CancellationToken ct) =>
         {
             var run = await store.GetAsync(id, ct);
-            return run is null
-                ? Results.NotFound(new { error = $"run '{id}' not found" })
-                : Results.Json(run, s_jsonOptions);
+            if (run is null)
+                return Results.NotFound(new { error = $"run '{id}' not found" });
+
+            // A non-admin may read a run only if it is theirs or belongs to a workspace they are in.
+            if (!HttpContextAuthExtensions.IsAdmin(ctx))
+            {
+                var callerId = HttpContextAuthExtensions.GetUserId(ctx) ?? string.Empty;
+                var allowed = string.Equals(run.UserId, callerId, StringComparison.Ordinal)
+                    || (!string.IsNullOrEmpty(run.WorkspaceId)
+                        && await wsSvc.IsMemberAsync(run.WorkspaceId, callerId, ct).ConfigureAwait(false));
+                if (!allowed)
+                    return Results.NotFound(new { error = $"run '{id}' not found" });
+            }
+
+            return Results.Json(run, s_jsonOptions);
         });
 
         app.MapGet("/v1/runs", async (
