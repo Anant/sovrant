@@ -208,6 +208,7 @@ public static class WebSignInRevokeReasons
     public const string SignOut = "signout";
     public const string SignOutEverywhere = "signout_all";
     public const string Admin = "admin";
+    public const string PasswordChanged = "password_changed";
 }
 
 /// <summary>Phase 145 — per-browser Web sign-ins (V049 <c>web_sign_ins</c>).</summary>

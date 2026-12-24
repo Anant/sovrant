@@ -311,7 +311,8 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<Sovrant.Runtime.Auth.IPasswordHasher>(),
                 sp.GetRequiredService<Sovrant.Runtime.Workspaces.IWorkspaceService>(),
                 sp.GetRequiredService<ISqliteConnectionFactory>(),
-                sp.GetRequiredService<ILogger<Sovrant.Runtime.Auth.SqliteIdentityService>>()));
+                sp.GetRequiredService<ILogger<Sovrant.Runtime.Auth.SqliteIdentityService>>(),
+                sp.GetService<Sovrant.Runtime.Auth.IWebSignInService>()));
 
         // Swarm event store (Phase 37.5) — SQLite-backed, replaces the JSONL session store.
         services.AddSingleton<ISwarmEventStore>(sp =>

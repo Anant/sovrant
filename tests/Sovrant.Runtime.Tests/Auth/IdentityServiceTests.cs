@@ -47,7 +47,23 @@ public sealed class IdentityServiceTests : IAsyncDisposable
 
         _identity = new SqliteIdentityService(
             users, tokens, hasher, workspaces, db,
-            NullLogger<SqliteIdentityService>.Instance);
+            NullLogger<SqliteIdentityService>.Instance,
+            _webSignIns = new SqliteWebSignInService(db));
+    }
+
+    private SqliteWebSignInService _webSignIns = null!;
+
+    [Fact]
+    public async Task ChangePassword_EndsWebSignIns()
+    {
+        var registered = await _identity.RegisterAsync("web@example.com", "Passw0rd-long-1");
+        var policy = WebSignInPolicy.Default;
+        var (_, token) = await _webSignIns.CreateAsync(registered.UserId!, remember: true, userAgent: null, ipAddress: null, policy);
+
+        await _identity.ChangePasswordAsync(registered.UserId!, "Passw0rd-long-1", "Passw0rd-long-2");
+
+        var check = await _webSignIns.CheckAsync(token, policy, touch: false);
+        Assert.Equal(WebSignInStatus.Revoked, check.Status);
     }
 
     public async ValueTask DisposeAsync()

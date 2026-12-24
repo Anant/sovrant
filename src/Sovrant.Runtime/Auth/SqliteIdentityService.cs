@@ -28,6 +28,7 @@ internal sealed partial class SqliteIdentityService : IIdentityService
     private readonly IWorkspaceService _workspaces;
     private readonly ISqliteConnectionFactory _db;
     private readonly ILogger<SqliteIdentityService> _logger;
+    private readonly IWebSignInService? _webSignIns;
 
     public SqliteIdentityService(
         IUserService users,
@@ -35,8 +36,10 @@ internal sealed partial class SqliteIdentityService : IIdentityService
         IPasswordHasher hasher,
         IWorkspaceService workspaces,
         ISqliteConnectionFactory db,
-        ILogger<SqliteIdentityService> logger)
+        ILogger<SqliteIdentityService> logger,
+        IWebSignInService? webSignIns = null)
     {
+        _webSignIns = webSignIns;
         _users = users;
         _tokens = tokens;
         _hasher = hasher;
@@ -206,6 +209,9 @@ internal sealed partial class SqliteIdentityService : IIdentityService
         return new LoginResult(true, issued, user.UserId, user.Role, null);
     }
 
+    private Task RevokeWebSignInsAsync(string userId, CancellationToken ct) =>
+        _webSignIns?.RevokeAllAsync(userId, WebSignInRevokeReasons.PasswordChanged, ct: ct) ?? Task.CompletedTask;
+
     private async Task<string> IssueLoginTokenAsync(string userId, CancellationToken ct) =>
         (await _tokens.IssueAsync(userId, name: ITokenService.LoginTokenName, expiresAt: DateTimeOffset.UtcNow.AddDays(30), ct: ct).ConfigureAwait(false)).Plaintext;
 
@@ -227,6 +233,7 @@ internal sealed partial class SqliteIdentityService : IIdentityService
         // Revoke tokens minted before the change: a password change must not leave a
         // previously issued (possibly compromised) API token working.
         await _tokens.RevokeAllForUserAsync(userId, ct).ConfigureAwait(false);
+        await RevokeWebSignInsAsync(userId, ct).ConfigureAwait(false);
     }
 
     public async Task<string> GenerateResetTokenAsync(string targetUserId, CancellationToken ct = default)
@@ -312,6 +319,7 @@ internal sealed partial class SqliteIdentityService : IIdentityService
 
         // A reset is a recovery action — revoke any tokens issued before it.
         await _tokens.RevokeAllForUserAsync(userId, ct).ConfigureAwait(false);
+        await RevokeWebSignInsAsync(userId, ct).ConfigureAwait(false);
         return new ResetPasswordResult(true, null);
     }
 
