@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <!-- Pinned above the version Microsoft.Data.Sqlite brings, which has a known advisory. -->
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
     <PackageReference Include="Npgsql" Version="9.0.3" />
   </ItemGroup>
 

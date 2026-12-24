@@ -23,6 +23,9 @@ Versions correspond to tags on the `main` branch.
 
 ### Changed
 
+- **Sign-in, health check and upgrades.** `/health` no longer returns the database path or error text. "Pending" and "disabled" messages appear only after a correct password. The Web app sends a Content-Security-Policy. A changed model key is picked up within 30 seconds. The SQLite native library is updated.
+- **Credential key and approvals.** The encryption key moves from the database to `~/.sovrant/credentials/.keystore` on first use, so back up that file too and copy it to every server that shares a database. Default mode now asks before any tool that changes things, and only admins can turn approval prompts off on Server and Web.
+
 - **Pages that don't work while connected say so (Web and Desktop).** Home, Knowledge, Agents and Admin would have shown the app's own data instead of the server's. Chat, Projects, Settings and Help work. Only `/clear` and `/help` run as slash commands, and the server picks the model and tools.
 - **"Allow for turn" is gone from shell commands (Web and Desktop, Phase 161).** It allowed every command until the reply ended. The new choices cover one command. Where it is still offered (the CLI), it no longer covers commands that are asked about every time.
 - **New projects ask before using a folder on disk (Phase 161, part A).** Projects made before this, and people who set no folders, keep working without a limit. Where nobody can answer (the Server API, CI), a new project's file tools are refused until its Lead sets `folders.on_disk` with `PUT /v1/projects/{id}/config`; only the Lead can, and each folder is checked.
