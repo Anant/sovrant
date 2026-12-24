@@ -458,7 +458,7 @@ describe("SovrantClient — health endpoint", () => {
     await client.health();
 
     const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit | undefined];
-    // health() calls raw fetch without init, so no Authorization header
-    expect(init).toBeUndefined();
+    // health() passes a timeout signal, but no headers.
+    expect(init?.headers).toBeUndefined();
   });
 });

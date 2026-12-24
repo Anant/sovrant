@@ -31,7 +31,10 @@ vi.mock("react", () => {
     return { current: initial };
   }
 
-  return { useState, useCallback, useRef, __resetState: resetState };
+  // Effects only clean up on unmount, which these tests never do.
+  function useEffect(): void {}
+
+  return { useState, useCallback, useRef, useEffect, __resetState: resetState };
 });
 
 import { useChat } from "../src/hooks/use-chat.js";
