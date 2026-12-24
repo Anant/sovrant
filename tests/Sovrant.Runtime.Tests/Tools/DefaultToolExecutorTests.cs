@@ -81,6 +81,25 @@ public sealed class DefaultToolExecutorTests
                 : GovernanceVerdict.Allowed);
     }
 
+    private sealed class BlockMonitor : IGovernanceMonitor
+    {
+        public Task<GovernanceVerdict> EvaluateAsync(GovernanceContext context, CancellationToken ct = default) =>
+            Task.FromResult(new GovernanceVerdict(GovernanceAction.Block, "dangerous", "DangerousCommand"));
+    }
+
+    [Fact]
+    public async Task ABlockedCommand_IsRefusedWithoutAskingForApproval()
+    {
+        var handler = new CountingHandler(ConfirmationDecision.AllowOnce);
+        var executor = new DefaultToolExecutor(new InMemoryToolRegistry(), new ModeAwarePermissionPolicy(PermissionMode.Default),
+            new BlockMonitor(), handler, NullLogger<DefaultToolExecutor>.Instance);
+
+        var result = await executor.ExecuteAsync("Bash", EmptyInput);
+
+        Assert.Contains("Blocked by governance", result.Output, StringComparison.Ordinal);
+        Assert.Equal(0, handler.Asked);
+    }
+
     private sealed class CountingHandler(ConfirmationDecision decision) : IToolConfirmationHandler
     {
         public int Asked { get; private set; }

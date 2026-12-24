@@ -90,13 +90,34 @@ public sealed partial class DefaultToolExecutor : IToolExecutor
         var decision = _policy.Evaluate(toolName, isDestructive);
         var approvedThisCall = false;
 
+        if (decision == PolicyDecision.Deny)
+        {
+            LogDenied(_logger, toolName);
+            return new ToolExecutionResult(false,
+                $"Tool '{toolName}' is blocked in the current permission mode.", IsError: true);
+        }
+
+        // Governance comes before the approval prompt, so nobody is asked to approve a command that would
+        // then be blocked anyway.
+        var inputText = input.ValueKind == System.Text.Json.JsonValueKind.Undefined
+            ? null
+            : input.ToString();
+        var filePath = input.ValueKind != System.Text.Json.JsonValueKind.Undefined &&
+                       input.TryGetProperty("file_path", out var fp) ? fp.GetString() :
+                       input.ValueKind != System.Text.Json.JsonValueKind.Undefined &&
+                       input.TryGetProperty("path", out var p) ? p.GetString() : null;
+
+        var preContext = new GovernanceContext(GovernancePhase.Pre, toolName, inputText, FilePath: filePath);
+        var preVerdict = await _governance.EvaluateAsync(preContext, ct).ConfigureAwait(false);
+        if (preVerdict.Action == GovernanceAction.Block)
+        {
+            LogGovernanceBlocked(_logger, toolName, preVerdict.Reason);
+            return new ToolExecutionResult(false,
+                $"Blocked by governance ({preVerdict.Rule}): {preVerdict.Reason}", IsError: true);
+        }
+
         switch (decision)
         {
-            case PolicyDecision.Deny:
-                LogDenied(_logger, toolName);
-                return new ToolExecutionResult(false,
-                    $"Tool '{toolName}' is blocked in the current permission mode.", IsError: true);
-
             case PolicyDecision.RequireConfirmation:
                 if (_approvalCache is not null && _approvalCache.IsAllowed(toolName))
                     break; // user already said "always allow this turn" for this tool
@@ -167,24 +188,6 @@ public sealed partial class DefaultToolExecutor : IToolExecutor
                     _approvalCache?.Allow(toolName);
                 approvedThisCall = true;
             }
-        }
-
-        // Pre-execution governance check
-        var inputText = input.ValueKind == System.Text.Json.JsonValueKind.Undefined
-            ? null
-            : input.ToString();
-        var filePath = input.ValueKind != System.Text.Json.JsonValueKind.Undefined &&
-                       input.TryGetProperty("file_path", out var fp) ? fp.GetString() :
-                       input.ValueKind != System.Text.Json.JsonValueKind.Undefined &&
-                       input.TryGetProperty("path", out var p) ? p.GetString() : null;
-
-        var preContext = new GovernanceContext(GovernancePhase.Pre, toolName, inputText, FilePath: filePath);
-        var preVerdict = await _governance.EvaluateAsync(preContext, ct).ConfigureAwait(false);
-        if (preVerdict.Action == GovernanceAction.Block)
-        {
-            LogGovernanceBlocked(_logger, toolName, preVerdict.Reason);
-            return new ToolExecutionResult(false,
-                $"Blocked by governance ({preVerdict.Rule}): {preVerdict.Reason}", IsError: true);
         }
 
         // "Ask each time": an earlier approval or a relaxed permission mode doesn't cover this call.
