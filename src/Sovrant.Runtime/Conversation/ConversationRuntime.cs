@@ -91,6 +91,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     [LoggerMessage(Level = LogLevel.Debug, Message = "Tool dispatched: tool={ToolName}")]
     private static partial void LogToolDispatched(ILogger logger, string toolName);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Artifact scope override: caller '{UserId}' is not a member of requested workspace '{WorkspaceId}'; using their own workspace instead")]
+    private static partial void LogScopeOverride(ILogger logger, string workspaceId, string userId);
+
     [LoggerMessage(Level = LogLevel.Debug, Message = "Tool complete: tool={ToolName}, duration_ms={DurationMs}, is_error={IsError}")]
     private static partial void LogToolResult(ILogger logger, string toolName, long durationMs, bool isError);
 
@@ -661,7 +664,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
                 // the LLM omitted them. Without this the tool falls back to its
                 // own default and an artifact can land outside the user's
                 // personal workspace.
-                var toolInput = AugmentScopeIfNeeded(tu.Name, tu.Input);
+                var toolInput = await AugmentScopeIfNeededAsync(tu.Name, tu.Input, ct).ConfigureAwait(false);
 
                 yield return new RuntimeEvent.ToolUseRequested(tu.Id, tu.Name, toolInput);
 
@@ -1072,7 +1075,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     /// <see cref="JsonElement"/> when augmentation is needed; otherwise
     /// returns the original.
     /// </summary>
-    private JsonElement AugmentScopeIfNeeded(string toolName, JsonElement input)
+    private async Task<JsonElement> AugmentScopeIfNeededAsync(string toolName, JsonElement input, CancellationToken ct)
     {
         if (!s_scopeAwareTools.Contains(toolName))
             return input;
@@ -1084,25 +1087,56 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         var hasProject = input.TryGetProperty("project_id", out var projProp) && projProp.ValueKind == JsonValueKind.String;
         var hasRun = input.TryGetProperty("run_id", out var runProp) && runProp.ValueKind == JsonValueKind.String;
 
-        if (hasWorkspace && hasProject && hasRun)
-            return input;
-
         var resolvedUserId = _ownerUserId is { Length: > 0 } u ? u : WorkspaceIdentity.CurrentUserId;
         var defaultWorkspace = Environment.GetEnvironmentVariable("SOVRANT_WORKSPACE_ID")
             ?? WorkspaceIdentity.DefaultPersonalFor(resolvedUserId);
         var defaultProject = Environment.GetEnvironmentVariable("SOVRANT_PROJECT_ID")
             ?? Artifacts.ArtifactScope.DefaultProjectId;
 
+        // Security: the model must not be able to target another user's artifacts by
+        // supplying someone else's workspace_id. When a workspace service is available
+        // (shared servers), verify the caller is a member of the requested workspace;
+        // if not, ignore the supplied workspace/project and fall back to the caller's
+        // own default. Single-user Desktop has no service and is unaffected.
+        var overrideWorkspace = false;
+        if (hasWorkspace && _workspaceService is not null)
+        {
+            var requested = wsProp.GetString();
+            if (!string.IsNullOrEmpty(requested) && !string.Equals(requested, defaultWorkspace, StringComparison.Ordinal))
+            {
+                var isMember = await _workspaceService.IsMemberAsync(requested, resolvedUserId, ct).ConfigureAwait(false);
+                if (!isMember)
+                {
+                    overrideWorkspace = true;
+                    LogScopeOverride(_logger, requested, resolvedUserId);
+                }
+            }
+        }
+
+        if (hasWorkspace && hasProject && hasRun && !overrideWorkspace)
+            return input;
+
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
+            // Re-write the scope keys ourselves, so a model-supplied value can't survive
+            // as a duplicate; copy every other property through unchanged.
             foreach (var prop in input.EnumerateObject())
+            {
+                if (prop.NameEquals("workspace_id") || prop.NameEquals("project_id") || prop.NameEquals("run_id"))
+                    continue;
                 prop.WriteTo(writer);
+            }
 
-            if (!hasWorkspace) writer.WriteString("workspace_id", defaultWorkspace);
-            if (!hasProject) writer.WriteString("project_id", defaultProject);
-            if (!hasRun) writer.WriteString("run_id", _sessionId);
+            var finalWorkspace = (!hasWorkspace || overrideWorkspace) ? defaultWorkspace : wsProp.GetString()!;
+            // A foreign workspace drags its project id with it, so reset the project too.
+            var finalProject = (!hasProject || overrideWorkspace) ? defaultProject : projProp.GetString()!;
+            var finalRun = hasRun ? runProp.GetString() : _sessionId;
+
+            writer.WriteString("workspace_id", finalWorkspace);
+            writer.WriteString("project_id", finalProject);
+            if (!string.IsNullOrEmpty(finalRun)) writer.WriteString("run_id", finalRun);
             writer.WriteEndObject();
         }
 
