@@ -3,6 +3,8 @@ using Sovrant.Agents.Orchestration;
 using Sovrant.Agents.Swarm;
 using Sovrant.Agents.Teams;
 using Sovrant.Api.Types;
+using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Session;
 
 namespace Sovrant.Tools.Team;
 
@@ -22,11 +24,13 @@ public sealed class TeamRunTool : ITool
 
     private readonly IAgentOrchestrator _orchestrator;
     private readonly ITeamRegistry _teamRegistry;
+    private readonly ISessionStore? _sessions;
 
-    public TeamRunTool(IAgentOrchestrator orchestrator, ITeamRegistry teamRegistry)
+    public TeamRunTool(IAgentOrchestrator orchestrator, ITeamRegistry teamRegistry, ISessionStore? sessions = null)
     {
         _orchestrator = orchestrator;
         _teamRegistry = teamRegistry;
+        _sessions = sessions;
     }
 
     public ToolDefinition Definition => s_definition;
@@ -65,7 +69,7 @@ public sealed class TeamRunTool : ITool
             TeamId = teamId,
             WorkspaceId = team.WorkspaceId,
             ProjectId = team.ProjectId,
-            UserId = team.CreatedBy,
+            UserId = await ChatOwner.GetAsync(_sessions, ct).ConfigureAwait(false) ?? team.CreatedBy,
             Decompose = decompose,
             LockFiles = lockFiles,
             QualityGate = qualityGate,

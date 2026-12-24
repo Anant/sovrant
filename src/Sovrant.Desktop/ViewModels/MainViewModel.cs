@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Sovrant.Agents.Swarm;
+using Sovrant.Api.Ui;
 using Sovrant.Commands;
 using Sovrant.Runtime.Auth;
 
@@ -492,7 +494,7 @@ public partial class MainViewModel : ViewModelBase
         var chat = _services.GetRequiredService<ChatViewModel>();
         chat.TurnCompleted += () => _ = Sidebar.RefreshSessionsCommand.ExecuteAsync(null);
         // Phase 140 — the chat welcome's capability strip (role-aware) links into each area.
-        chat.SetAdmin(_principal.IsAdmin);
+        chat.SetAdmin(_principal.IsAdmin, StarterPrompts.Enabled && _services.GetRequiredService<ISwarmConfigStore>().GetAsync().GetAwaiter().GetResult().Enabled);
         chat.AreaRequested += page =>
         {
             NavigateFromLink(page);

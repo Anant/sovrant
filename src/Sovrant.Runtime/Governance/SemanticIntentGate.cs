@@ -57,6 +57,10 @@ public sealed partial class SemanticIntentGate : IIntentGate
     [GeneratedRegex(@"\b(create|write|generate|draft|build|make)\b.{0,30}\b(document|file|artifact|plan|report|spec|markdown|readme|template)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
     private static partial Regex CreationRequestPattern();
 
+    /// <summary>Asking for a team, swarm, workflow or pipeline is asking for the tools that make one (Phase 159).</summary>
+    [GeneratedRegex(@"\b(create|build|design|make|set\s*up|start|launch|run|assemble|orchestrate)\b.{0,40}\b(teams?|swarms?|workflows?|pipelines?)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
+    private static partial Regex OrchestrationRequestPattern();
+
     [GeneratedRegex(@"[\\/][\w.]+\.\w{1,5}\b", RegexOptions.Compiled)]
     private static partial Regex FilePathPattern();
 
@@ -187,6 +191,9 @@ public sealed partial class SemanticIntentGate : IIntentGate
         // Messages that explicitly ask to create/write/generate a document or artifact
         // always need tools, regardless of intent classification or complexity.
         if (CreationRequestPattern().IsMatch(message))
+            return true;
+
+        if (OrchestrationRequestPattern().IsMatch(message))
             return true;
 
         // Conversational never needs tools.

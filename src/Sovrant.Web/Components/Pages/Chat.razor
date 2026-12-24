@@ -65,9 +65,9 @@
                 @if (StarterPrompts.Enabled)
                 {
                     <div class="hero-suggestions">
-                        @foreach (var s in _suggestions)
+                        @foreach (var s in StarterPrompts.For(Session.IsAdmin, _swarmEnabled))
                         {
-                            <button class="suggestion-card" @onclick="() => SendSuggestion(s)">
+                            <button class="suggestion-card" @onclick="() => StartFromAsync(s)">
                                 <span class="suggestion-icon"><SovrantIcon Name="@s.Icon" /></span>
                                 <span>@s.Text</span>
                             </button>
@@ -222,6 +222,7 @@
     [Inject] private Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore WsSettings { get; set; } = default!;
     [Inject] private Sovrant.Agents.Templates.AgentTemplateRegistry AgentRegistry { get; set; } = default!;
     [Inject] private Sovrant.Api.Config.WebSearchOptions WebSearch { get; set; } = default!;
+    [Inject] private Sovrant.Agents.Swarm.ISwarmConfigStore SwarmConfigs { get; set; } = default!;
     [Inject] private ChatSeedService ChatSeed { get; set; } = default!;
     [Inject] private Sovrant.Runtime.Governance.IAuditStore AuditStore { get; set; } = default!;
     [Inject] private Sovrant.Runtime.Knowledge.IKnowledgeAttributionStore AttributionStore { get; set; } = default!;
@@ -272,7 +273,6 @@
     ];
 
     // Icon is an IconNames value (Phase 136).
-    private record Suggestion(string Icon, string Text);
 
     // Phase 140 — the chat welcome's capabilities strip. Integrations and Trust Boundary are
     // admin-only pages, so members get Projects and the Privacy card instead.
@@ -290,15 +290,7 @@
     ];
 
 
-    private static readonly Suggestion[] _suggestions =
-    [
-        new(IconNames.Agents, "Create a custom agent with tools for web research and summarization"),
-        new(IconNames.Team, "Create a team that researches a topic and produces a structured report"),
-        new(IconNames.Swarm, "Build a best-practice swarm that parallelizes tasks across agents"),
-        new(IconNames.Workflow, "Set up a workflow that monitors a project and sends daily updates"),
-        new(IconNames.Orchestration, "Orchestrate a multi-agent pipeline for code review and testing"),
-        new(IconNames.Integrations, "Connect an MCP server and create an agent that uses its tools"),
-    ];
+    private bool _swarmEnabled;
 
     private bool CanSend => !_isSending && !string.IsNullOrWhiteSpace(_inputText);
 
@@ -310,6 +302,8 @@
             catch { }
             await Sovrant.Web.Program.RuntimeReady.Task;
             await RefreshProjectIntroAsync();
+            if (StarterPrompts.Enabled)
+                _swarmEnabled = (await SwarmConfigs.GetAsync()).Enabled;
             StateHasChanged();
         }
     }
@@ -634,9 +628,14 @@
         }
     }
 
-    private async Task SendSuggestion(Suggestion s)
+    private async Task StartFromAsync(StarterPrompt starter)
     {
-        _inputText = s.Text;
+        if (starter.WebHref is { } page)
+        {
+            Nav.NavigateTo(page);
+            return;
+        }
+        _inputText = starter.Text;
         await SendAsync();
     }
 

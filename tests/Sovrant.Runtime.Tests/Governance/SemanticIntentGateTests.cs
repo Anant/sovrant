@@ -52,6 +52,18 @@ public sealed class SemanticIntentGateTests
         Assert.False(result.NeedsClarification);
     }
 
+    [Theory]
+    [InlineData("Create a team that researches a topic and produces a structured report")]
+    [InlineData("Build a best-practice swarm that parallelizes tasks across agents")]
+    [InlineData("Set up a workflow that reviews a project and writes a status update")]
+    public async Task StarterPrompts_GetTheTools(string input)
+    {
+        var result = await _gate.ClassifyAsync(input, conversationDepth: 0);
+
+        Assert.True(result.RequiresTools);
+        Assert.False(result.NeedsClarification);
+    }
+
     // ── Clear tool requests → tools required ────────────────────────────
 
     [Theory]

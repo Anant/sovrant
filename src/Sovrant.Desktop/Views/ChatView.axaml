@@ -499,80 +499,28 @@
                            Margin="0,0,0,8" />
 
                 <!-- Suggestion cards — 3 columns (Phase 140) -->
-                <UniformGrid Columns="3" HorizontalAlignment="Stretch" IsVisible="{x:Static ui:StarterPrompts.Enabled}">
-                    <Button Margin="4" Padding="14,10" CornerRadius="10"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                            Command="{Binding SuggestionCommand}" CommandParameter="Create a custom agent with tools for web research and summarization">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Agents}" Size="15"
-                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                            <TextBlock Text="Create a custom agent" FontSize="13"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Margin="4" Padding="14,10" CornerRadius="10"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                            Command="{Binding SuggestionCommand}" CommandParameter="Create a team that researches a topic and produces a structured report">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Team}" Size="15"
-                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                            <TextBlock Text="Build a team of agents" FontSize="13"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Margin="4" Padding="14,10" CornerRadius="10"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                            Command="{Binding SuggestionCommand}" CommandParameter="Build a best-practice swarm that parallelizes tasks across agents">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Swarm}" Size="15"
-                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                            <TextBlock Text="Design an agent swarm" FontSize="13"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Margin="4" Padding="14,10" CornerRadius="10"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                            Command="{Binding SuggestionCommand}" CommandParameter="Set up a workflow that monitors a project and sends daily updates">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Workflow}" Size="15"
-                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                            <TextBlock Text="Set up a workflow" FontSize="13"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Margin="4" Padding="14,10" CornerRadius="10"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                            Command="{Binding SuggestionCommand}" CommandParameter="Orchestrate a multi-agent pipeline for code review and testing">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Orchestration}" Size="15"
-                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                            <TextBlock Text="Orchestrate a pipeline" FontSize="13"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Margin="4" Padding="14,10" CornerRadius="10"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                            Command="{Binding SuggestionCommand}" CommandParameter="Connect an MCP server and create an agent that uses its tools">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Integrations}" Size="15"
-                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                            <TextBlock Text="Connect an MCP server" FontSize="13"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                        </StackPanel>
-                    </Button>
-                </UniformGrid>
+                <ItemsControl ItemsSource="{Binding Starters}" IsVisible="{x:Static ui:StarterPrompts.Enabled}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="ui:StarterPrompt">
+                            <Button Margin="4" Padding="14,10" CornerRadius="10"
+                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                    Background="{DynamicResource SurfaceCard}"
+                                    BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
+                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).StartFromCommand}"
+                                    CommandParameter="{Binding}">
+                                <DockPanel>
+                                    <ctrl:SovrantIcon IconName="{Binding Icon}" Size="15" Margin="0,0,8,0"
+                                                      Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextPrimary}" />
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <!-- Phase 140 — "What Sovrant can do": same areas as Home's guide (Phase 141), role-aware -->
                 <StackPanel Spacing="10" Margin="0,8,0,0">

@@ -4878,7 +4878,7 @@ A card we offer to a new user must work the first time. A prompt only helps if t
 ### Acceptance criteria
 - [x] Starter cards hidden on Web and Desktop (one switch)
 - [x] Inventory and gap check written up, one line per starter (first pass 2026-12-13, from reading the tool code; nothing run yet; see below)
-- [ ] Each starter has a scripted test of the tool path it needs
+- [x] Each starter has a scripted test of the tool path it needs
 - [ ] Each starter run against a real `:free` model several times, with the pass rate recorded
 - [ ] Starters that pass are switched back on; the rest are fixed or dropped
 - [ ] Docs and CHANGELOG updated
@@ -4894,6 +4894,8 @@ A card we offer to a new user must work the first time. A prompt only helps if t
 | Connect an MCP server | `McpAuth`, `ListMcpResources`, `ReadMcpResource`, proxy tools | A server is connected, and an agent can use its tools | **Gap.** No chat tool adds an MCP server (admins do it in Platform Integrations), and it also needs the agent gap fixed. |
 
 **Decision (2026-12-13):** the three gaps are recorded here, not fixed now. No new chat tools are being built for them; the starters stay hidden until this phase decides, per starter, whether to add a tool, change the starter to point at the right screen (the Agents creator, Platform Integrations), or drop it.
+
+**Update (2026-12-24):** team, swarm and workflow were run on Web and Desktop against a scripted model and fixed until each finished; `StarterPromptTests` repeats the runs. Custom agent, pipeline and MCP server now open Agents, Orchestration and Platform Integrations (agent and MCP cards for admins only). With swarms off, the swarm card opens Orchestration. The workflow starter now asks for a one-off status update, because nothing sends daily updates. Still open: real-model runs.
 
 **Related (2026-12-13):** on Desktop the chat's **+** menu row "Tools & integrations" did nothing (it toggled the old sidebar dropdown), so it now shows "Soon" like Attach files, Agent, Skill and Knowledge; the composer's own *Integrations* chip still opens the list. Web's row opens the integrations list and is unchanged. Making the **+** menu work (attach, pick an agent, a skill, Knowledge or tools for this chat) is the chat composer picker, "Planned, unscheduled".
 

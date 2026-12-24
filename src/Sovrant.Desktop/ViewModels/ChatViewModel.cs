@@ -569,10 +569,15 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
     /// </summary>
     public IReadOnlyList<CapabilityCard> Capabilities { get; private set; } = BuildCapabilities(isAdmin: false);
 
-    public void SetAdmin(bool isAdmin)
+    /// <summary>Phase 159 - the starter cards this person can use (hidden while <see cref="StarterPrompts.Enabled"/> is off).</summary>
+    public IReadOnlyList<StarterPrompt> Starters { get; private set; } = [];
+
+    public void SetAdmin(bool isAdmin, bool swarmEnabled = false)
     {
         Capabilities = BuildCapabilities(isAdmin);
         OnPropertyChanged(nameof(Capabilities));
+        Starters = StarterPrompts.For(isAdmin, swarmEnabled);
+        OnPropertyChanged(nameof(Starters));
         _ = RefreshProjectIntroAsync();
     }
 
@@ -650,9 +655,14 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private void Suggestion(string text)
+    private void StartFrom(StarterPrompt starter)
     {
-        InputText = text;
+        if (starter.DesktopPage is { } page)
+        {
+            OpenArea(page);
+            return;
+        }
+        InputText = starter.Text;
         if (SendCommand.CanExecute(null))
             SendCommand.Execute(null);
     }
