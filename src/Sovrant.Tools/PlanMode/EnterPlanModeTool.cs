@@ -30,6 +30,7 @@ public sealed class EnterPlanModeTool : ITool
         if (previous == PermissionMode.Plan)
             return Task.FromResult("Already in Plan mode.");
 
+        PlanModeMemory.Remember(_accessor, previous);
         _accessor.Mode = PermissionMode.Plan;
         return Task.FromResult($"Entered Plan mode (was: {previous}). Destructive tools are now blocked.");
     }

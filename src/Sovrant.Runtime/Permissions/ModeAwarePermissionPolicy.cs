@@ -6,13 +6,13 @@ namespace Sovrant.Runtime.Permissions;
 /// Implements permission policy based on the configured <see cref="PermissionMode"/>
 /// and Phase 59c graduated <see cref="ToolTier"/>s.
 /// <list type="bullet">
-///   <item><b>Default</b> – Allow Safe tools; require confirmation for Moderate+ destructive tools.</item>
+///   <item><b>Default</b> – Allow Safe tools; require confirmation for Moderate+ tools that change things.</item>
 ///   <item><b>AcceptEdits</b> – Allow Safe + Moderate; require confirmation for Dangerous+.</item>
 ///   <item><b>BypassPermissions</b> – Allow everything without prompting.</item>
 ///   <item><b>DontAsk</b> – Phase 59 fix: allow Safe + Moderate silently, require confirmation for
 ///     Dangerous tools, always show plan for Escalation. Set <c>SOVRANT_UNSAFE_DONTASK=true</c>
 ///     for truly unguarded mode (CI pipelines only).</item>
-///   <item><b>Plan</b> – Block all destructive (write) tools outright.</item>
+///   <item><b>Plan</b> – Block every tool that changes things.</item>
 /// </list>
 /// </summary>
 public sealed class ModeAwarePermissionPolicy : IPermissionPolicy
@@ -28,6 +28,12 @@ public sealed class ModeAwarePermissionPolicy : IPermissionPolicy
     {
         "bash", "shell", "run_command", "execute_command",
         "powershell", "repl", "taskcreate", // TaskCreate runs its command in the background
+    };
+
+    // Above the Safe tier, but only reading or keeping the model's own notes.
+    private static readonly HashSet<string> s_changesNothing = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "TodoWrite", "Skill", "TeamStatus", "SwarmStatus",
     };
 
     private readonly PermissionMode _mode;
@@ -46,6 +52,8 @@ public sealed class ModeAwarePermissionPolicy : IPermissionPolicy
     {
         var tier = GraduatedToolTiers.GetTier(toolName);
 
+        var changesThings = isDestructive || (tier != ToolTier.Safe && !s_changesNothing.Contains(toolName));
+
         return _mode switch
         {
             // BypassPermissions: always allow (admin mode).
@@ -61,7 +69,7 @@ public sealed class ModeAwarePermissionPolicy : IPermissionPolicy
             PermissionMode.DontAsk => PolicyDecision.Allow,
 
             // Plan mode: block all destructive tools.
-            PermissionMode.Plan when isDestructive => PolicyDecision.Deny,
+            PermissionMode.Plan when changesThings => PolicyDecision.Deny,
             PermissionMode.Plan => PolicyDecision.Allow,
 
             // AcceptEdits: allow file edits (Moderate), prompt for Dangerous+.
@@ -69,8 +77,8 @@ public sealed class ModeAwarePermissionPolicy : IPermissionPolicy
             PermissionMode.AcceptEdits when isDestructive => PolicyDecision.RequireConfirmation,
             PermissionMode.AcceptEdits => PolicyDecision.Allow,
 
-            // Default: allow Safe, prompt for destructive.
-            _ when isDestructive => PolicyDecision.RequireConfirmation,
+            // Default: allow Safe, prompt for anything that changes things.
+            _ when changesThings => PolicyDecision.RequireConfirmation,
             _ => PolicyDecision.Allow,
         };
     }

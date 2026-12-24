@@ -23,6 +23,9 @@ public sealed class SessionConfig
 
     private volatile string? _model;
     private volatile int _permissionModeInt = -1; // -1 = use global default
+
+    /// <summary>The mode that was in force when Plan mode was entered by the model, if it was.</summary>
+    public PermissionMode? ModeBeforePlan { get; set; }
     private IReadOnlyList<string>? _allowedMcpServers;
     private HashSet<string>? _allowedMcpServersSet;
 

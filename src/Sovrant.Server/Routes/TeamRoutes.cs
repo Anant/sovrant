@@ -118,6 +118,10 @@ internal static class TeamRoutes
             if (team is null) return Results.NotFound(new { error = $"team '{id}' not found" });
             var deny = await RequireTeamAccess(ctx, team, wsSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
+            // Deleting takes more than membership: the person who made the team, or a workspace admin.
+            if (!string.Equals(team.CreatedBy, ctx.GetUserId(), StringComparison.Ordinal)
+                && await WorkspaceAuthGuards.RequireWorkspaceManageAsync(ctx, team.WorkspaceId, wsSvc, ct).ConfigureAwait(false) is { } notManager)
+                return notManager;
             return registry.RemoveTeam(id)
                 ? Results.Ok(new { deleted = true })
                 : Results.NotFound(new { error = $"team '{id}' not found" });

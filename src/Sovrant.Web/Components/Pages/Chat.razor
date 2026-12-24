@@ -871,7 +871,12 @@
                        await Prefs.GetAsync(Me, Sovrant.Runtime.Preferences.UserPreferenceKeys.PermissionMode, ct), out var myMode)
                 && (pooled.Config.PermissionMode is null || _modeApplied != (sessionId, myMode)))
             {
-                pooled.Config.PermissionMode = myMode;
+                // Only an admin can turn approval prompts off on this shared host.
+                if (!Session.IsAdmin && myMode is Sovrant.Runtime.Permissions.PermissionMode.BypassPermissions
+                        or Sovrant.Runtime.Permissions.PermissionMode.DontAsk)
+                    pooled.Config.PermissionMode = Sovrant.Runtime.Permissions.PermissionMode.Default;
+                else
+                    pooled.Config.PermissionMode = myMode;
                 _modeApplied = (sessionId, myMode);
             }
 

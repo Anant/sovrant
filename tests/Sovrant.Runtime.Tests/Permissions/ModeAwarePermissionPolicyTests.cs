@@ -42,7 +42,7 @@ public sealed class ModeAwarePermissionPolicyTests
     public void Evaluate_PlanMode_AllowsReadTools()
     {
         var policy = new ModeAwarePermissionPolicy(PermissionMode.Plan);
-        Assert.Equal(PolicyDecision.Allow, policy.Evaluate("read_file", isDestructive: false));
+        Assert.Equal(PolicyDecision.Allow, policy.Evaluate("Read", isDestructive: false));
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class ModeAwarePermissionPolicyTests
     public void Evaluate_Default_AllowsNonDestructiveTool()
     {
         var policy = new ModeAwarePermissionPolicy(PermissionMode.Default);
-        Assert.Equal(PolicyDecision.Allow, policy.Evaluate("read_file", isDestructive: false));
+        Assert.Equal(PolicyDecision.Allow, policy.Evaluate("Read", isDestructive: false));
     }
 
     [Theory]
@@ -96,5 +96,35 @@ public sealed class ModeAwarePermissionPolicyTests
     public void IsDestructive_ReturnsExpected(string tool, bool expected)
     {
         Assert.Equal(expected, ModeAwarePermissionPolicy.IsDestructive(tool));
+    }
+}
+
+public sealed class ModeAwarePermissionPolicyChangingToolTests
+{
+    [Theory]
+    [InlineData("NotebookEdit")]
+    [InlineData("LspRename")]
+    [InlineData("EnterWorktree")]
+    [InlineData("Verify")]
+    [InlineData("MCPTool")]
+    [InlineData("some_mcp_server_tool")]
+    [InlineData("Agent")]
+    [InlineData("Workflow")]
+    public void ChangingTool_AsksInDefaultMode_AndIsRefusedInPlanMode(string tool)
+    {
+        var destructive = ModeAwarePermissionPolicy.IsDestructive(tool);
+
+        Assert.Equal(PolicyDecision.RequireConfirmation, new ModeAwarePermissionPolicy(PermissionMode.Default).Evaluate(tool, destructive));
+        Assert.Equal(PolicyDecision.Deny, new ModeAwarePermissionPolicy(PermissionMode.Plan).Evaluate(tool, destructive));
+    }
+
+    [Theory]
+    [InlineData("Read")]
+    [InlineData("ExitPlanMode")]
+    [InlineData("TodoWrite")]
+    public void ToolThatChangesNothing_IsAllowed(string tool)
+    {
+        Assert.Equal(PolicyDecision.Allow, new ModeAwarePermissionPolicy(PermissionMode.Default).Evaluate(tool, false));
+        Assert.Equal(PolicyDecision.Allow, new ModeAwarePermissionPolicy(PermissionMode.Plan).Evaluate(tool, false));
     }
 }

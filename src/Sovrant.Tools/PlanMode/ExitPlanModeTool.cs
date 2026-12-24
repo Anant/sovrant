@@ -5,7 +5,7 @@ using Sovrant.Runtime.Permissions;
 namespace Sovrant.Tools.PlanMode;
 
 /// <summary>
-/// Exits Plan mode and returns to the specified permission mode (default: <c>DontAsk</c>).
+/// Exits Plan mode and returns to the mode in force before it.
 /// </summary>
 public sealed class ExitPlanModeTool : ITool
 {
@@ -13,8 +13,7 @@ public sealed class ExitPlanModeTool : ITool
     {
         Description =
             "Exits Plan mode and restores write access. " +
-            "Optionally specify a permission_mode to switch to (default: DontAsk). " +
-            "Valid values: Default, AcceptEdits, BypassPermissions, DontAsk.",
+            "Returns to the previous permission mode, or to Default if asked.",
     };
 
     private readonly IPermissionModeAccessor _accessor;
@@ -28,15 +27,11 @@ public sealed class ExitPlanModeTool : ITool
         if (_accessor.Mode != PermissionMode.Plan)
             return Task.FromResult($"Not in Plan mode (current: {_accessor.Mode}). No change made.");
 
-        var modeStr = input.GetStringProp("permission_mode");
-        var targetMode = modeStr switch
-        {
-            "Default"            => PermissionMode.Default,
-            "AcceptEdits"        => PermissionMode.AcceptEdits,
-            "BypassPermissions"  => PermissionMode.BypassPermissions,
-            "DontAsk"            => PermissionMode.DontAsk,
-            _                    => PermissionMode.DontAsk,
-        };
+        // The model may ask for the stricter Default, but can never pick a more permissive mode
+        // than the one the person had.
+        var targetMode = input.GetStringProp("permission_mode") == "Default"
+            ? PermissionMode.Default
+            : PlanModeMemory.Recall(_accessor) ?? PermissionMode.Default;
 
         _accessor.Mode = targetMode;
         return Task.FromResult($"Exited Plan mode. Permission mode is now: {targetMode}.");
@@ -49,8 +44,8 @@ public sealed class ExitPlanModeTool : ITool
             "properties": {
                 "permission_mode": {
                     "type": "string",
-                    "description": "Permission mode to restore. Default: DontAsk.",
-                    "enum": ["Default", "AcceptEdits", "BypassPermissions", "DontAsk"]
+                    "description": "Pass Default to return to asking before changes. Otherwise the previous mode is restored.",
+                    "enum": ["Default"]
                 }
             }
         }

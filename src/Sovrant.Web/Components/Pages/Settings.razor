@@ -17,12 +17,15 @@
             <select @bind="_permissionMode" @bind:after="OnPermissionModeChanged">
                 <option value="Default">Default</option>
                 <option value="AcceptEdits">AcceptEdits</option>
-                <option value="BypassPermissions">BypassPermissions</option>
+                @if (Session.IsAdmin)
+                {
+                    <option value="BypassPermissions">BypassPermissions</option>
+                }
             </select>
             <span class="text-muted text-sm">
-                <strong>Default</strong> — ask before destructive ops.
+                <strong>Default</strong> — ask before anything that changes things.
                 <strong>AcceptEdits</strong> — auto-approve edits, ask for bash.
-                <strong>BypassPermissions</strong> — allow all.
+                <strong>BypassPermissions</strong> — allow all (admins only).
             </span>
         </div>
 
@@ -90,6 +93,8 @@
         // Phase 145: your own saved mode (it applies to your conversations only), else the install default.
         var mine = string.IsNullOrEmpty(Session.UserId) ? null : await Prefs.GetAsync(Session.UserId, UserPreferenceKeys.PermissionMode);
         _permissionMode = Enum.TryParse<PermissionMode>(mine, out var saved) ? saved.ToString() : Config.PermissionMode.ToString();
+        if (!Session.IsAdmin && _permissionMode == nameof(PermissionMode.BypassPermissions))
+            _permissionMode = nameof(PermissionMode.Default);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
