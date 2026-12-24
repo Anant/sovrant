@@ -4990,8 +4990,8 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 
 **Status:** Built 2026-12-24, pending UAT. **Confirmed** by tests against the real scheduler and executor (`UnreviewedPlanTests`): all three cases ran without review. Eric asked for it to be its own phase. Moved here from Phase 143 Part B, item 3.
 - **Built:** `IWorkflowStore.CreateForReviewAsync` creates the workflow in AwaitingHuman, so it is never in the Planning state the scheduler polls, also if the process stops halfway. A failed plan becomes Failed with the reason in the journal; a cancelled request becomes Cancelled. Both executors refuse to run a workflow created for review that has no plan yet (`409` on the API).
-- **Good to know:** when the model can't be reached or answers with nonsense, `LlmWorkflowPlanner` does not fail. It falls back to a one-step plan that repeats the goal, and that plan waits for review like any other. The apps don't say that it is a fallback.
-- **Found, not fixed here:** on Web, "Generate plan first" does not use the person's chosen model. It uses the install's default address, so with a provider set up only in the app it always gives the one-step fallback.
+- **Good to know:** when the model can't be reached or answers with nonsense, `LlmWorkflowPlanner` does not fail. It falls back to a one-step plan that repeats the goal, and that plan waits for review like any other. The Plan tab and the journal say so, and why.
+- **Also built:** "Generate plan first" uses the person's chosen model, as a run does. It used the install's default, so on Web a provider set up only in the app always gave the one-step fallback. Planning is a single request without tools.
 
 ### Why
 "Generate plan first" promises that a person reviews the plan before anything runs. From the code, that may not hold on Sovrant.Server:

@@ -142,6 +142,12 @@
 
                             <!-- Editable view: plan generated, awaiting review before first run -->
                             <StackPanel Spacing="8" IsVisible="{Binding $parent[views:WorkflowsView].((vm:WorkflowsViewModel)DataContext).IsPlanReview}">
+                                <Border IsVisible="{Binding StandInReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                        Padding="12,8" CornerRadius="6" Background="{DynamicResource SurfaceBackground}"
+                                        BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1">
+                                    <TextBlock Text="{Binding StandInReason}" FontSize="12" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextPrimary}" />
+                                </Border>
                                 <TextBlock Text="Awaiting your review. Edit the steps below, then Save, or Resume to run as-is."
                                            FontSize="11" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextMuted}" />

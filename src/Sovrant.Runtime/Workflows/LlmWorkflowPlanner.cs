@@ -2,8 +2,12 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Sovrant.Api.Routing;
+using Sovrant.Api.Types;
+using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Engine;
+using Sovrant.Runtime.Metrics;
 
 namespace Sovrant.Runtime.Workflows;
 
@@ -26,17 +30,23 @@ public sealed partial class LlmWorkflowPlanner : IWorkflowPlanner
     [LoggerMessage(Level = LogLevel.Warning, Message = "LlmWorkflowPlanner: LLM decomposition failed, falling back to simple planner: {Error}")]
     private static partial void LogFallback(ILogger logger, string error);
 
-    private readonly IRuntimeSessionPool _sessionPool;
+    private const int MaxTokens = 4096;
+
+    private readonly ISmartRouter _router;
+    private readonly SovrantConfig _config;
+    private readonly CostModelLoggerFacade? _costs;
     private readonly SimpleWorkflowPlanner _fallback = new();
     private readonly ILogger<LlmWorkflowPlanner> _logger;
 
-    private const string PlannerSessionId = "__sovrant_mission_planner__";
-
     public LlmWorkflowPlanner(
-        IRuntimeSessionPool sessionPool,
-        ILogger<LlmWorkflowPlanner>? logger = null)
+        ISmartRouter router,
+        SovrantConfig config,
+        ILogger<LlmWorkflowPlanner>? logger = null,
+        CostModelLoggerFacade? costs = null)
     {
-        _sessionPool = sessionPool ?? throw new ArgumentNullException(nameof(sessionPool));
+        _router = router ?? throw new ArgumentNullException(nameof(router));
+        _config = config ?? throw new ArgumentNullException(nameof(config));
+        _costs = costs;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<LlmWorkflowPlanner>.Instance;
     }
 
@@ -44,17 +54,11 @@ public sealed partial class LlmWorkflowPlanner : IWorkflowPlanner
     {
         ArgumentNullException.ThrowIfNull(mission);
 
-        var prompt = BuildPrompt(mission);
-
         try
         {
-            var rawJson = await AskLlmAsync(prompt, ct).ConfigureAwait(false);
-            var steps = ParseSteps(rawJson);
+            var steps = ParseSteps(await AskModelAsync(mission, ct).ConfigureAwait(false));
             if (steps.Count == 0)
-            {
-                LogFallback(_logger, "LLM returned empty step list");
-                return await _fallback.PlanAsync(mission, ct).ConfigureAwait(false);
-            }
+                return await StandInAsync(mission, "its answer had no steps", ct).ConfigureAwait(false);
 
             return new RuntimePlan(
                 Id: $"plan-{Guid.NewGuid():N}",
@@ -63,33 +67,59 @@ public sealed partial class LlmWorkflowPlanner : IWorkflowPlanner
                 Steps: steps,
                 CreatedAt: DateTimeOffset.UtcNow);
         }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // Nobody asked to stop: the model call hit its own timeout.
+            return await StandInAsync(mission, "it did not answer in time", ct).ConfigureAwait(false);
+        }
+        catch (JsonException)
+        {
+            return await StandInAsync(mission, "its answer was not a list of steps", ct).ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogFallback(_logger, ex.Message);
-            return await _fallback.PlanAsync(mission, ct).ConfigureAwait(false);
+            return await StandInAsync(mission, ex.Message, ct).ConfigureAwait(false);
         }
     }
 
-    private async Task<string> AskLlmAsync(string prompt, CancellationToken ct)
+    /// <summary>The goal as a one-step plan, marked with why there is no real one.</summary>
+    private async Task<RuntimePlan> StandInAsync(Workflow mission, string why, CancellationToken ct)
     {
-        var pooled = await _sessionPool
-            .GetOrCreateAsync(PlannerSessionId, scopedRouterOverride: null, ownerUserId: null, ct: ct)
-            .ConfigureAwait(false);
+        LogFallback(_logger, why);
+        var plan = await _fallback.PlanAsync(mission, ct).ConfigureAwait(false);
+        return plan with { StandInReason = $"The model gave no plan, so this one only repeats your goal ({why.TrimEnd('.')})." };
+    }
+
+    /// <summary>
+    /// One request on its own, with no tools and no earlier messages: a plan is only text for a person or
+    /// the executor to act on. It uses the model of the surrounding <see cref="SessionContext"/>, which
+    /// the caller sets to the workflow owner's choice, else the install default.
+    /// </summary>
+    private async Task<string> AskModelAsync(Workflow mission, CancellationToken ct)
+    {
+        var model = SessionContext.Current?.Model is { Length: > 0 } picked ? picked : _config.Model;
+        var request = new MessagesRequest(model, MaxTokens, [InputMessage.UserText(BuildPrompt(mission))]) { Stream = true };
+        var provider = await _router.RouteAsync(request, ct).ConfigureAwait(false);
 
         var text = new StringBuilder();
-        await pooled.Lock.WaitAsync(ct).ConfigureAwait(false);
-        try
+        int inputTokens = 0, outputTokens = 0;
+        await foreach (var evt in provider.StreamAsync(request, ct).ConfigureAwait(false))
         {
-            await foreach (var evt in pooled.Runtime.RunTurnAsync(prompt, ct).ConfigureAwait(false))
+            switch (evt)
             {
-                if (evt is RuntimeEvent.TextChunk tc)
-                    text.Append(tc.Text);
+                case StreamEvent.MessageStart start:
+                    inputTokens = start.Message.Usage.InputTokens;
+                    break;
+                case StreamEvent.ContentBlockDelta { Delta: ContentBlockDelta.TextDelta delta }:
+                    text.Append(delta.Text);
+                    break;
+                case StreamEvent.MessageDelta end:
+                    if (end.Usage.InputTokens > 0) inputTokens = end.Usage.InputTokens;
+                    outputTokens = end.Usage.OutputTokens;
+                    break;
             }
         }
-        finally
-        {
-            pooled.Lock.Release();
-        }
+        _costs?.RecordTurn(mission.SessionId ?? mission.Id, model, inputTokens, outputTokens);
 
         return text.ToString().Trim();
     }

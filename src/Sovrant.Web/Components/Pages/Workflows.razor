@@ -90,6 +90,10 @@
         <div class="orch-detail-section">
             @if (IsPlanReview)
             {
+                @if (WorkflowPlanReview.StandInReason(_selectedEvents) is { } standIn)
+                {
+                    <div class="status-message" role="status" style="margin-bottom:8px;">@standIn</div>
+                }
                 <p class="text-muted text-sm" style="margin-bottom:8px;">
                     Awaiting your review. Edit the steps below, then Save, or Resume to run as-is.
                 </p>

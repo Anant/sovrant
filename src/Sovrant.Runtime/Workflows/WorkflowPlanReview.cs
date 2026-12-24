@@ -28,6 +28,22 @@ public static class WorkflowPlanReview
         return plan;
     }
 
+    /// <summary>The payload of a <see cref="WorkflowEventTypes.PlanRevised"/> event for a plan the planner wrote.</summary>
+    public static string PlanRevisedPayload(RuntimePlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return JsonSerializer.Serialize(new { plan_id = plan.Id, plan_version = plan.PlanVersion, reason = plan.StandInReason });
+    }
+
+    /// <summary>
+    /// Why the current plan only repeats the goal, or null when the model wrote it or a person has edited it since.
+    /// </summary>
+    public static string? StandInReason(IReadOnlyList<WorkflowEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        return events.LastOrDefault(e => e.EventType == WorkflowEventTypes.PlanRevised) is { } revised ? ReasonFor(revised) : null;
+    }
+
     /// <summary>The reason recorded with <paramref name="workflowEvent"/> (why it failed or paused), or null.</summary>
     public static string? ReasonFor(WorkflowEvent workflowEvent)
     {

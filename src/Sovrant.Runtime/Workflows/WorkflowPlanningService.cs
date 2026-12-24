@@ -1,5 +1,9 @@
 using System.Text.Json;
+using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Engine;
+using Sovrant.Runtime.Preferences;
+using Sovrant.Runtime.Providers;
+using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Runtime.Workflows;
 
@@ -18,9 +22,21 @@ public sealed class WorkflowPlanningService
     private readonly IWorkflowStore _store;
     private readonly IWorkflowPlanner _planner;
     private readonly WorkflowSessionNotifier _sessionNotifier;
+    private readonly IUserPreferenceStore? _prefs;
+    private readonly IProviderProfileStore? _profiles;
+    private readonly IWorkspaceSettingsStore? _settings;
 
-    public WorkflowPlanningService(IWorkflowStore store, IWorkflowPlanner planner, WorkflowSessionNotifier sessionNotifier)
+    public WorkflowPlanningService(
+        IWorkflowStore store,
+        IWorkflowPlanner planner,
+        WorkflowSessionNotifier sessionNotifier,
+        IUserPreferenceStore? prefs = null,
+        IProviderProfileStore? profiles = null,
+        IWorkspaceSettingsStore? settings = null)
     {
+        _prefs = prefs;
+        _profiles = profiles;
+        _settings = settings;
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _planner = planner ?? throw new ArgumentNullException(nameof(planner));
         _sessionNotifier = sessionNotifier ?? throw new ArgumentNullException(nameof(sessionNotifier));
@@ -75,6 +91,12 @@ public sealed class WorkflowPlanningService
     {
         // Phase 154: the run's conversation is filed in the folder the caller is working in (null = the project's top level).
         await _sessionNotifier.NotifyCreatedAsync(workflow, folderId, ct).ConfigureAwait(false);
+
+        // Plan on the owner's model pick, as the run itself does. Inside a chat, the conversation already carries it.
+        var background = SessionContext.Current is null
+            ? await BackgroundModel.ContextForAsync(workflow.OwnerUserId, workflow.WorkspaceId, workflow.SessionId, _prefs, _profiles, _settings, ct).ConfigureAwait(false)
+            : null;
+        using var asOwner = background is null ? null : SessionContext.Push(background);
         var plan = await _planner.PlanAsync(workflow, ct).ConfigureAwait(false);
 
         // While the model was planning, someone may have cancelled the workflow, or written its steps
@@ -90,7 +112,7 @@ public sealed class WorkflowPlanningService
         await _store.AppendEventAsync(
             workflow.Id,
             WorkflowEventTypes.PlanRevised,
-            JsonSerializer.Serialize(new { plan_id = plan.Id, plan_version = plan.PlanVersion }),
+            WorkflowPlanReview.PlanRevisedPayload(plan),
             workflow.WorkspaceId, workflow.ProjectId, ct).ConfigureAwait(false);
 
         return (await _store.GetAsync(workflow.Id, ct).ConfigureAwait(false))!;

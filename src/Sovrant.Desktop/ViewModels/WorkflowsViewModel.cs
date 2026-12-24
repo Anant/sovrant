@@ -471,6 +471,7 @@ public partial class WorkflowsViewModel : ViewModelBase
             && WorkflowPlanReview.ReasonFor(failed) is { } failure
                 ? failure
                 : "No plan yet.";
+        item.StandInReason = WorkflowPlanReview.StandInReason(events);
         item.HasRunStarted = events.Any(e => e.EventType == WorkflowEventTypes.RunStarted);
         foreach (var e in events)
         {
@@ -534,6 +535,8 @@ public partial class WorkflowItemViewModel : ViewModelBase
     [ObservableProperty] private int _artifactCount;
     /// <summary>What the Plan tab says when there are no steps: why the workflow failed, or that there is no plan yet.</summary>
     [ObservableProperty] private string _noPlanText = "No plan yet.";
+    /// <summary>Why the plan under review only repeats the goal, or null for a real plan.</summary>
+    [ObservableProperty] private string? _standInReason;
 
     /// <summary>Whether a RunStarted event has ever been journaled for this workflow — distinguishes a pre-run plan review from a post-run acceptance pause, both of which report AwaitingHuman.</summary>
     [ObservableProperty] private bool _hasRunStarted;

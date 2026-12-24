@@ -23,7 +23,14 @@ public sealed record RuntimePlan(
     int PlanVersion,
     string Goal,
     IReadOnlyList<RuntimeStep> Steps,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt)
+{
+    /// <summary>
+    /// Set when the planner could not get a plan from the model and this one only repeats the goal: why, in
+    /// words for the person reviewing it. Null for a real plan.
+    /// </summary>
+    public string? StandInReason { get; init; }
+}
 
 /// <summary>
 /// A single step in a <see cref="RuntimePlan"/>. Carries the planner's

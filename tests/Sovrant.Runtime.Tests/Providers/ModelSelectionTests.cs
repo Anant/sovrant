@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Preferences;
 using Sovrant.Runtime.Providers;
 using Sovrant.Runtime.Storage;
@@ -94,6 +95,32 @@ public sealed class ModelSelectionTests : IAsyncDisposable
         Assert.Equal(("sam@example.com", "anthropic", "claude-opus", "s-1"),
             (context!.OwnerUserId, context.ProviderProfileId, context.Model, context.SessionId));
         Assert.Null(await BackgroundModel.ContextForAsync(null, Ws, null, _prefs, _profiles, _ws)); // no owner
+    }
+
+    [Fact]
+    public async Task Planning_A_Workflow_For_Review_Uses_The_Owners_Model()
+    {
+        await _prefs.SetAsync("sam@example.com", UserPreferenceKeys.ActiveProviderProfileId, "anthropic");
+        await _prefs.SetAsync("sam@example.com", UserPreferenceKeys.Model, "claude-opus");
+        SessionConfig? during = null;
+        var service = new Sovrant.Runtime.Workflows.WorkflowPlanningService(
+            new Sovrant.Runtime.Workflows.SqliteWorkflowStore(_storage), new ContextPlanner(() => during = SessionContext.Current),
+            new Sovrant.Runtime.Workflows.WorkflowSessionNotifier(new SqliteSessionStore(_storage)), _prefs, _profiles, _ws);
+
+        await service.GenerateAsync("goal", workspaceId: Ws, ownerUserId: "sam@example.com");
+
+        Assert.Equal("claude-opus", during?.Model);
+        Assert.Equal("anthropic", during?.ProviderProfileId);
+        Assert.Null(SessionContext.Current); // nothing leaks into the caller
+    }
+
+    private sealed class ContextPlanner(Action onPlan) : Sovrant.Runtime.Workflows.IWorkflowPlanner
+    {
+        public Task<Sovrant.Runtime.Engine.RuntimePlan> PlanAsync(Sovrant.Runtime.Workflows.Workflow mission, CancellationToken ct = default)
+        {
+            onPlan();
+            return new Sovrant.Runtime.Workflows.SimpleWorkflowPlanner().PlanAsync(mission, ct);
+        }
     }
 
     [Fact]

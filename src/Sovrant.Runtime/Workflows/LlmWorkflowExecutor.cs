@@ -122,7 +122,7 @@ public sealed partial class LlmWorkflowExecutor : IWorkflowExecutor
             await _store.AppendEventAsync(
                 mission.Id,
                 WorkflowEventTypes.PlanRevised,
-                JsonSerializer.Serialize(new { plan_id = plan.Id, plan_version = plan.PlanVersion }),
+                WorkflowPlanReview.PlanRevisedPayload(plan),
                 mission.WorkspaceId, mission.ProjectId, ct).ConfigureAwait(false);
         }
 
