@@ -132,6 +132,9 @@ public static class ServiceCollectionExtensions
             new SqliteRememberedApprovalStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
         services.AddSingleton<Folders.IFolderService, Folders.FolderService>();
         services.AddSingleton<Folders.FolderGate>();
+        services.AddSingleton<CommandApprovalGate>();
+        services.AddSingleton<IRememberedApprovalService>(sp => new RememberedApprovalService(
+            sp.GetRequiredService<IRememberedApprovalStore>(), sp.GetRequiredService<ISessionStore>(), sp.GetRequiredService<Folders.IFolderService>()));
 
         // Phase 59 — Agentic loop hardening: intent gate, plan approval,
         // execution governance, orchestration router, progress tracking.
@@ -197,7 +200,8 @@ public static class ServiceCollectionExtensions
             sp.GetService<Mcp.McpClientRegistry>(),
             sp.GetService<Governance.IAuditStore>(),
             sp.GetService<Tools.IHostToolPolicy>(),
-            sp.GetRequiredService<Folders.FolderGate>()));
+            sp.GetRequiredService<Folders.FolderGate>(),
+            sp.GetRequiredService<CommandApprovalGate>()));
 
         // Session store — SQLite primary, optional JSONL dual-write.
         services.AddSingleton<ISessionStore>(sp =>

@@ -253,6 +253,18 @@ Inside the admin limit, `FolderGate` holds a tool call to the folders of its con
 - Sub-agents use the folders of the chat that started them. Swarms that skip approval prompts still ask for a folder that is not listed.
 - Allowing a folder also approves the file operation shown on the card. A shell command still needs its own approval.
 
+### Remembered Approvals
+
+`CommandApprovalGate` runs after governance and only when the permission mode would ask. It can skip a question, never a rule: a deny rule still blocks and an "ask each time" rule still asks.
+
+| Choice | Covers | Stored as |
+|---|---|---|
+| Allow for this chat | Exactly this command, in this chat | `remembered_approvals`, kind `command`, with the session |
+| Allow for 1 hour | Exactly this command, in all chats of this person | The same, without a session and with `expires_at` |
+| Always allow commands starting with … (admins) | Commands whose first words are these, for everyone | `governance.always_allowed_commands` |
+
+`RememberableCommand` accepts only one plain command. Everything else is asked about every time and cannot be added to the admin list: chains, redirects, variables, substitutions, wrappers and inline code; package installs and publishes; network commands; deploys; commands that delete or change a lot, and most of `git`. The lists are best effort, and a remembered `npm test` runs whatever the project's test script says at that time.
+
 ### What These Checks Do Not See
 
 Shell commands are checked as text, best effort. Variables other than the home folder, scripts, `cd` to a relative folder, and plain relative names are not followed, and Windows 8.3 short names are not expanded. Tools of connected MCP servers are not checked. This is a guardrail, not an operating-system sandbox.

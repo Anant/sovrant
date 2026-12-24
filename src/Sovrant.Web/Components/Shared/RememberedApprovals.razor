@@ -1,0 +1,45 @@
+@using Sovrant.Runtime.Permissions
+@inject IRememberedApprovalService Approvals
+
+@* Phase 161 - the commands and folders this person allowed for a chat or for an hour. *@
+
+@if (_items is not null)
+{
+    <p class="text-muted text-sm">Commands and folders you allowed for a chat or for an hour. Remove one and Sovrant asks again.</p>
+    @if (_items.Count == 0)
+    {
+        <p class="text-muted text-sm">Nothing is remembered right now.</p>
+    }
+    else
+    {
+        <div class="cmdr-wrap">
+        <table class="cmdr">
+            <thead><tr><th>Allowed</th><th>Where</th><th aria-label="Revoke"></th></tr></thead>
+            <tbody>
+                @foreach (var item in _items)
+                {
+                    <tr @key="item.Id">
+                        <td><code>@item.Value</code></td>
+                        <td>@item.Holds</td>
+                        <td class="cmdr-end"><button class="btn-sm btn-secondary" @onclick="() => RevokeAsync(item)" aria-label="Revoke @item.Value">Revoke</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public string UserId { get; set; } = string.Empty;
+
+    private IReadOnlyList<RememberedApprovalItem>? _items;
+
+    protected override async Task OnInitializedAsync() => _items = await Approvals.ListAsync(UserId);
+
+    private async Task RevokeAsync(RememberedApprovalItem item)
+    {
+        await Approvals.RevokeAsync(UserId, item.Id);
+        _items = await Approvals.ListAsync(UserId);
+    }
+}

@@ -5,6 +5,7 @@
 @using Sovrant.Web.Components.Shared
 @inject IWorkspaceSettingsStore SettingsStore
 @inject LiveSettingsRegistry LiveSettings
+@inject Sovrant.Runtime.Permissions.IRememberedApprovalService Approvals
 @inject WebSessionService Session
 @inject NavigationManager Nav
 
@@ -176,6 +177,17 @@
     <p class="text-muted text-sm">Testing never runs the command. These rules are guardrails, not an operating-system sandbox: a program Sovrant starts can still do whatever its account can.</p>
     </section>
 
+    <section class="scard sfull">
+    <h2>Always-allowed commands</h2>
+    <p class="sdesc">Commands that start with these never ask. <code>npm test</code> also covers <code>npm test -- --watch</code>, not <code>npm testing</code>. A command rule always wins. Chained or dynamic shell, package installs and publishes, network commands, deploys and destructive commands can never be added.</p>
+    @LocationList(string.Empty, "Nothing is always allowed.", "Commands start with, for example npm test", _alwaysAllowed)
+    @if (_commandProblem.Length > 0)
+    {
+        <p class="cmdr-note text-sm" role="alert">@_commandProblem</p>
+    }
+    <p class="text-muted text-sm">People can also allow a command for one chat or one hour from the approval card. Those choices are listed in their Settings and can be revoked there. Right now: @_activeApprovals active.</p>
+    </section>
+
     <section class="scard">
     <h2>Blocked commands</h2>
     <p class="sdesc">Blocks any command that contains this text. To match a program and its flags, add a command rule instead.</p>
@@ -285,17 +297,22 @@
     private static string? Lock(string key) => Sovrant.Runtime.Config.EnvBackedSettings.LockedBy(key);
     private static bool Locked(string key) => Lock(key) is not null;
 
-    protected override void OnInitialized()
+    private readonly LocationEditor _alwaysAllowed = new(Sovrant.Runtime.Permissions.RememberableCommand.GetPrefixProblem, "Add");
+    private string _commandProblem = string.Empty;
+    private int _activeApprovals;
+
+    protected override async Task OnInitializedAsync()
     {
         if (!Session.IsAdmin) { Nav.NavigateTo("/", forceLoad: false); return; }
         Load();
+        _activeApprovals = await Approvals.CountCommandsAsync();
     }
 
     private string _baseline = string.Empty;
     private string Snapshot() => string.Join("\u001f", _level, _auditLog, _memberFileTools, _hostFileTools,
         string.Join("\u001e", _blockedCommands),
         _limitOff, string.Join("\u001e", _allowedLocations.Items), string.Join("\u001e", _blockedLocations.Items), string.Join("\u001e", _systemFolders.Items),
-        string.Join("\u001e", _rules), string.Join("\u001e", _disabledRules.Order(StringComparer.Ordinal)), string.Join("\u001e", _protectedFiles), string.Join("\u001e", _secretPatterns));
+        string.Join("\u001e", _alwaysAllowed.Items), string.Join("\u001e", _rules), string.Join("\u001e", _disabledRules.Order(StringComparer.Ordinal)), string.Join("\u001e", _protectedFiles), string.Join("\u001e", _secretPatterns));
     private bool IsDirty => _baseline.Length > 0 && Snapshot() != _baseline;
 
     // Every change saves as it is made (no save bar). A failed save is not retried until something else changes.
@@ -330,6 +347,7 @@
         _blockedCommands = [.. config.BlockedCommands];
         _rules = [.. config.CommandRules];
         _disabledRules = new(config.DisabledCommandRules, StringComparer.OrdinalIgnoreCase);
+        _alwaysAllowed.Items = [.. config.AlwaysAllowedCommands];
         _limitOff = config.FolderLimitOff;
         _allowedLocations.Items = [.. config.AllowedLocations];
         _blockedLocations.Items = [.. config.BlockedLocations];
@@ -370,7 +388,7 @@
             </div>
         }
         <form class="input-group input-group-tight cmdr-test" @onsubmit="() => AddLocation(list)" @onsubmit:preventDefault="true">
-            <input type="text" @bind="list.New" placeholder="@example" aria-label="@(title.Length > 0 ? title : "System folder to allow")" />
+            <input type="text" @bind="list.New" placeholder="@example" aria-label="@(title.Length > 0 ? title : list == _alwaysAllowed ? "Command to always allow" : "System folder to allow")" />
             <button type="submit" class="btn-primary btn-inline-add">@list.AddLabel</button>
         </form>
     </div>;
@@ -379,10 +397,12 @@
     {
         var location = list.New.Trim();
         if (location.Length == 0) return;
-        _folderProblem = list.GetProblem(location) ?? string.Empty;
-        if (_folderProblem.Length > 0) return;
+        var problem = list.GetProblem(location) ?? string.Empty;
+        if (list == _alwaysAllowed) _commandProblem = problem;
+        else _folderProblem = problem;
+        if (problem.Length > 0) return;
         if (!list.Items.Contains(location)) list.Items.Add(location);
-        if (list != _systemFolders) _limitOff = false;
+        if (list == _allowedLocations || list == _blockedLocations) _limitOff = false;
         list.New = string.Empty;
         _pathResult = null;
     }
@@ -438,6 +458,7 @@
         foreach (var c in _blockedCommands) config.BlockedCommands.Add(c);
         foreach (var r in _rules) config.CommandRules.Add(r);
         foreach (var id in _disabledRules) config.DisabledCommandRules.Add(id);
+        foreach (var c in _alwaysAllowed.Items) config.AlwaysAllowedCommands.Add(c);
         config.FolderLimitOff = _limitOff;
         foreach (var l in _allowedLocations.Items) config.AllowedLocations.Add(l);
         foreach (var l in _blockedLocations.Items) config.BlockedLocations.Add(l);

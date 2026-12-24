@@ -32,6 +32,11 @@ public sealed class GovernanceConfig
     [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
     public Collection<string> DisabledCommandRules { get; } = [];
 
+    /// <summary>How commands start that never ask for approval. Deny and "ask each time" rules win over it.</summary>
+    [JsonPropertyName("always_allowed_commands")]
+    [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
+    public Collection<string> AlwaysAllowedCommands { get; } = [];
+
     /// <summary>The only places Sovrant's tools may use. Empty means anywhere. See <see cref="FolderRules"/>.</summary>
     [JsonPropertyName("allowed_locations")]
     [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
@@ -120,6 +125,8 @@ public sealed class GovernanceConfig
             settings, WorkspaceSettingsKeys.GovernanceCommandRules));
         ReplaceList(config.DisabledCommandRules, WorkspaceSettingsResolver.ReadStoredList<string>(
             settings, WorkspaceSettingsKeys.GovernanceDisabledCommandRules));
+        ReplaceList(config.AlwaysAllowedCommands, WorkspaceSettingsResolver.ReadStoredList<string>(
+            settings, WorkspaceSettingsKeys.GovernanceAlwaysAllowedCommands));
 
         ReplaceList(config.AllowedLocations, WorkspaceSettingsResolver.ReadStoredList<string>(
             settings, WorkspaceSettingsKeys.GovernanceAllowedLocations));
@@ -165,6 +172,8 @@ public sealed class GovernanceConfig
             JsonSerializer.Serialize(CommandRules), ct).ConfigureAwait(false);
         await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceDisabledCommandRules,
             JsonSerializer.Serialize(DisabledCommandRules), ct).ConfigureAwait(false);
+        await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceAlwaysAllowedCommands,
+            JsonSerializer.Serialize(AlwaysAllowedCommands), ct).ConfigureAwait(false);
         await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceAllowedLocations,
             JsonSerializer.Serialize(AllowedLocations), ct).ConfigureAwait(false);
         await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceBlockedLocations,
@@ -195,6 +204,12 @@ public sealed class GovernanceConfig
         {
             if (rule.GetProblem() is { } problem)
                 throw new ArgumentException(problem, nameof(CommandRules));
+        }
+
+        foreach (var command in AlwaysAllowedCommands)
+        {
+            if (Permissions.RememberableCommand.GetPrefixProblem(command) is { } problem)
+                throw new ArgumentException(problem, nameof(AlwaysAllowedCommands));
         }
 
         foreach (var location in AllowedLocations.Concat(BlockedLocations))

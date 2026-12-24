@@ -134,6 +134,17 @@
                 </StackPanel>
             </Border>
 
+            <!-- Phase 161: commands that never ask. -->
+            <Border Classes="gsection">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <TextBlock Text="Always-allowed commands" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Commands that start with these never ask. npm test also covers npm test -- --watch, not npm testing. A command rule always wins. Chained or dynamic shell, package installs and publishes, network commands, deploys and destructive commands can never be added."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <ContentControl Content="{Binding AlwaysAllowed}" ContentTemplate="{StaticResource LocationList}" />
+                    <TextBlock Text="{Binding ActiveApprovalsText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                </StackPanel>
+            </Border>
+
             <ctrl:AutoGridPanel MinItemWidth="400" Spacing="16">
         <Border Classes="gsection">
             <StackPanel>

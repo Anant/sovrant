@@ -118,6 +118,11 @@ public partial class SettingsViewModel : ViewModelBase
 
     public bool HasFolders => Folders is not null;
 
+    /// <summary>What the person allowed for a chat or an hour; null when connected to a server.</summary>
+    public RememberedApprovalsViewModel? Approvals { get; } = RememberedApprovalsViewModel.Create();
+
+    public bool HasApprovals => Approvals is not null;
+
     public SettingsViewModel(SovrantConfig config, IPermissionModeAccessor permissionModeAccessor,
         SidebarViewModel sidebar, MutableAuthProvider authProvider, IHttpClientFactory httpFactory,
         IUserPreferenceStore prefs,

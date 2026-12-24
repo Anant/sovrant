@@ -64,6 +64,11 @@
                             <FolderRequestCard @key="tool" Request="folder" OnAnswer="answer => OnFolderAnswer.InvokeAsync((tool, answer))" />
                             continue;
                         }
+                        @if (tool.PendingRequest?.Command is { } command)
+                        {
+                            <CommandRequestCard @key="tool" Options="command" OnAnswer="decision => OnCommandAnswer.InvokeAsync((tool, decision))" />
+                            continue;
+                        }
                         <div class="tool-use-block">
                             <div class="tool-header">
                                 <span class="tool-icon"><SovrantIcon Name="@IconNames.Tool" Size="13" /></span>
@@ -174,6 +179,7 @@
     [Parameter] public EventCallback<ToolUseModel> OnApprove { get; set; }
     [Parameter] public EventCallback<ToolUseModel> OnApproveForTurn { get; set; }
     [Parameter] public EventCallback<ToolUseModel> OnDeny { get; set; }
+    [Parameter] public EventCallback<(ToolUseModel Tool, Sovrant.Runtime.Permissions.ConfirmationDecision Decision)> OnCommandAnswer { get; set; }
     [Parameter] public EventCallback<(ToolUseModel Tool, Sovrant.Runtime.Folders.FolderAnswer Answer)> OnFolderAnswer { get; set; }
 
     private string _copyLabel = "Copy";

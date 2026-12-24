@@ -22,6 +22,7 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
     private readonly IAuditStore? _auditStore;
     private readonly IHostToolPolicy? _hostToolPolicy;
     private readonly FolderGate? _folderGate;
+    private readonly CommandApprovalGate? _commandGate;
     private readonly ILogger<DefaultToolExecutor> _logger;
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Executing tool '{ToolName}'")]
@@ -32,6 +33,9 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Tool '{ToolName}' requires user confirmation")]
     private static partial void LogConfirmationRequired(ILogger logger, string toolName);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Tool '{ToolName}' runs a command that was allowed before")]
+    private static partial void LogRememberedApproval(ILogger logger, string toolName);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Tool '{ToolName}' not found in registry")]
     private static partial void LogNotFound(ILogger logger, string toolName);
@@ -77,9 +81,11 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
         McpClientRegistry? mcpRegistry,
         IAuditStore? auditStore,
         IHostToolPolicy? hostToolPolicy,
-        FolderGate? folderGate)
+        FolderGate? folderGate,
+        CommandApprovalGate? commandGate = null)
     {
         _folderGate = folderGate;
+        _commandGate = commandGate;
         _registry = registry;
         _policy = policy;
         _governance = governance;
@@ -146,6 +152,26 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
         return new ToolExecutionResult(false, $"Blocked ({Rule}): {reason}", IsError: true);
     }
 
+    private async Task<CommandApproval?> CheckCommandAsync(string toolName, JsonElement input, GovernanceVerdict verdict, CancellationToken ct) =>
+        _commandGate is null ? null
+            : await _commandGate.CheckAsync(toolName, input, asksEachTime: verdict.Action == GovernanceAction.Ask, ct).ConfigureAwait(false);
+
+    private async Task<ConfirmationDecision> AskAsync(string toolName, JsonElement input, CommandApproval? command, CancellationToken ct)
+    {
+        ConfirmationDecision decision;
+        // Waiting for the person doesn't use up the reply's own timeout (Phase 145 A8.1).
+        using (Sovrant.Runtime.Conversation.RunDeadline.Current?.PauseForApproval())
+        {
+            decision = command is null
+                ? await _confirmationHandler.RequestConfirmationAsync(toolName, input, ct).ConfigureAwait(false)
+                : await _confirmationHandler.RequestCommandAsync(toolName, input, command.Options, ct).ConfigureAwait(false);
+        }
+
+        if (command is not null && _commandGate is not null)
+            await _commandGate.RememberAsync(command, decision, ct).ConfigureAwait(false);
+        return decision;
+    }
+
     private static string? GetInputText(JsonElement input) =>
         input.ValueKind == JsonValueKind.Undefined ? null : input.ToString();
 
@@ -196,14 +222,17 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
         switch (decision)
         {
             case PolicyDecision.RequireConfirmation when !approvedThisCall:
-                if (_approvalCache is not null && _approvalCache.IsAllowed(toolName))
-                    break; // user already said "always allow this turn" for this tool
+                var command = await CheckCommandAsync(toolName, input, preVerdict, ct).ConfigureAwait(false);
+                if (command?.IsAllowed == true)
+                {
+                    LogRememberedApproval(_logger, toolName);
+                    break;
+                }
+                // Already said "always allow this turn" for this tool, unless the command is one to ask about every time.
+                if (_approvalCache is not null && _approvalCache.IsAllowed(toolName) && command?.Options.CannotRemember is null)
+                    break;
                 LogConfirmationRequired(_logger, toolName);
-                ConfirmationDecision userDecision;
-                // Waiting for the person doesn't use up the reply's own timeout (Phase 145 A8.1).
-                using (Sovrant.Runtime.Conversation.RunDeadline.Current?.PauseForApproval())
-                    userDecision = await _confirmationHandler
-                        .RequestConfirmationAsync(toolName, input, ct).ConfigureAwait(false);
+                var userDecision = await AskAsync(toolName, input, command, ct).ConfigureAwait(false);
                 if (userDecision == ConfirmationDecision.Deny)
                 {
                     LogDenied(_logger, toolName);
@@ -250,11 +279,7 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
                 _approvalCache?.IsAllowed(toolName) != true)
             {
                 LogTrustConfirmation(_logger, toolName, trustVerdict.MatchedPattern ?? "*");
-                ConfirmationDecision trustDecision;
-                // Waiting for the person doesn't use up the reply's own timeout (Phase 145 A8.1).
-                using (Sovrant.Runtime.Conversation.RunDeadline.Current?.PauseForApproval())
-                    trustDecision = await _confirmationHandler
-                        .RequestConfirmationAsync(toolName, input, ct).ConfigureAwait(false);
+                var trustDecision = await AskAsync(toolName, input, command: null, ct).ConfigureAwait(false);
                 if (trustDecision == ConfirmationDecision.Deny)
                 {
                     LogDenied(_logger, toolName);
@@ -271,11 +296,8 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
         if (preVerdict.Action == GovernanceAction.Ask && !approvedThisCall)
         {
             LogConfirmationRequired(_logger, toolName);
-            ConfirmationDecision ruleDecision;
-            // Waiting for the person doesn't use up the reply's own timeout (Phase 145 A8.1).
-            using (Sovrant.Runtime.Conversation.RunDeadline.Current?.PauseForApproval())
-                ruleDecision = await _confirmationHandler
-                    .RequestConfirmationAsync(toolName, input, ct).ConfigureAwait(false);
+            var command = await CheckCommandAsync(toolName, input, preVerdict, ct).ConfigureAwait(false);
+            var ruleDecision = await AskAsync(toolName, input, command, ct).ConfigureAwait(false);
             if (ruleDecision == ConfirmationDecision.Deny)
             {
                 LogDenied(_logger, toolName);

@@ -78,6 +78,9 @@ public static class WorkspaceSettingsKeys
     /// <summary>JSON-encoded array of the ids of built-in command rules that are switched off.</summary>
     public const string GovernanceDisabledCommandRules = "governance.disabled_command_rules";
 
+    /// <summary>JSON-encoded array of how always-allowed commands start (e.g. <c>["npm test"]</c>).</summary>
+    public const string GovernanceAlwaysAllowedCommands = "governance.always_allowed_commands";
+
     /// <summary>The only places on disk Sovrant's tools may use (JSON array of paths, <c>*</c> and <c>**</c> allowed). Empty means anywhere.</summary>
     public const string GovernanceAllowedLocations = "governance.allowed_locations";
 
