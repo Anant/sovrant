@@ -230,7 +230,7 @@ public sealed class FakeSessionStore : ISessionStore
         if (ownerUserId is not null)
             keys = keys.Where(k => _owners.TryGetValue(k, out var o) && string.Equals(o, ownerUserId, StringComparison.Ordinal));
         var result = keys
-            .Select(id => new SessionListItem(id, _titles.GetValueOrDefault(id), DateTimeOffset.UtcNow))
+            .Select(id => new SessionListItem(id, _titles.GetValueOrDefault(id), DateTimeOffset.UtcNow, OwnerUserId: _owners.GetValueOrDefault(id)))
             .ToList();
         return Task.FromResult<IReadOnlyList<SessionListItem>>(result);
     }

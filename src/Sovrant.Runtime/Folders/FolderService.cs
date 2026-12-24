@@ -80,7 +80,7 @@ internal sealed class FolderService(
     public async Task<string?> AddAsync(FolderOwner owner, string ownerId, string folder, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(folder);
-        if (GetProblem(folder) is { } problem)
+        if (FindProblem(folder) is { } problem)
             return problem;
 
         var current = await GetAsync(owner, ownerId, ct).ConfigureAwait(false);
@@ -93,7 +93,7 @@ internal sealed class FolderService(
     public async Task<string?> SetAsync(FolderOwner owner, string ownerId, IReadOnlyList<string> folders, string? saveHere, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(folders);
-        if (folders.Select(GetProblem).FirstOrDefault(p => p is not null) is { } problem)
+        if (folders.Select(FindProblem).FirstOrDefault(p => p is not null) is { } problem)
             return problem;
 
         List<string> cleaned = [.. folders.Select(Clean).Distinct(StringComparer.Ordinal)];
@@ -124,7 +124,7 @@ internal sealed class FolderService(
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentException.ThrowIfNullOrEmpty(sessionId);
-        if (GetProblem(folder) is { } problem)
+        if (FindProblem(folder) is { } problem)
             return problem;
         await approvals.AddAsync(userId, sessionId, RememberedApprovalKind.Folder, Clean(folder), ct: ct).ConfigureAwait(false);
         Changed?.Invoke(this, EventArgs.Empty);
@@ -144,7 +144,13 @@ internal sealed class FolderService(
             ? ownerId == userId
             : ProjectAccessRules.IsLead(await projects.ListMembersAsync(ownerId, ct).ConfigureAwait(false), userId);
 
-    public string? GetProblem(string folder)
+    public Task<string?> GetProblemAsync(string folder, CancellationToken ct = default) => Task.FromResult(FindProblem(folder));
+
+    public Task<string?> SuggestAsync(string? projectName = null, CancellationToken ct = default) => Task.FromResult(FindSuggestion(projectName));
+
+    public Task<string?> DescribeAdminLimitAsync(CancellationToken ct = default) => Task.FromResult(FolderWording.AdminLimit(governance.Current));
+
+    private string? FindProblem(string folder)
     {
         ArgumentNullException.ThrowIfNull(folder);
         var path = folder.Trim();
@@ -162,7 +168,7 @@ internal sealed class FolderService(
         };
     }
 
-    public string? Suggest(string? projectName = null)
+    private string? FindSuggestion(string? projectName)
     {
         var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         if (string.IsNullOrEmpty(documents))
@@ -171,7 +177,7 @@ internal sealed class FolderService(
         var invalid = Path.GetInvalidFileNameChars();
         var name = string.Concat((projectName ?? string.Empty).Where(c => !invalid.Contains(c) && c is not ('/' or '\\' or ':' or '*'))).Trim(' ', '.');
         var folder = Path.Combine(documents, name.Length == 0 ? "Sovrant" : name);
-        return GetProblem(folder) is null ? folder : null;
+        return FindProblem(folder) is null ? folder : null;
     }
 
     private async Task SaveAsync(FolderOwner owner, string ownerId, IReadOnlyList<string> folders, string? saveHere, CancellationToken ct)

@@ -1,5 +1,5 @@
 @using Sovrant.Runtime.Folders
-@inject IServiceProvider Services
+@inject IFolderService Folders
 
 @* Phase 161 - types a folder on disk. A refused one says why and offers a safe folder in Documents. *@
 
@@ -42,7 +42,7 @@
     private async Task PickAsync(string folder)
     {
         _problem = await OnPick(folder);
-        _suggestion = _problem is null ? null : Services.GetRequiredService<IFolderService>().Suggest(ProjectName);
+        _suggestion = _problem is null ? null : await Folders.SuggestAsync(ProjectName);
         if (_problem is null) _folder = string.Empty;
     }
 }

@@ -972,7 +972,9 @@ SOVRANT_SERVER_URL=http://localhost:5200
 SOVRANT_API_TOKEN=your-token
 ```
 
-The web app connects to an external `Sovrant.Server` instance. All runtime operations are delegated over SignalR (streaming turns) and REST (sessions, tools, artifacts).
+The web app connects to an external `Sovrant.Server` instance. All runtime operations are delegated over SignalR (streaming turns, approvals) and REST (sessions, projects, folders on disk, tools, artifacts).
+
+Chat, Projects, Settings and Help work this way. The other pages still read the app's own database, so they say **Not available while connected** (Phase 146). The server picks the model and the tools. `Sovrant.Desktop` connects to a server with the same client: turn it on in Settings > Connection, or set `SOVRANT_SERVER_URL`.
 
 ### How it works
 
@@ -984,7 +986,9 @@ All Blazor components depend on interfaces (`IRuntimeSessionPool`, `ISessionStor
 | `ISessionStore` | `SqliteSessionStore` | `RemoteSessionStore` (REST) |
 | `IToolRegistry` | `ToolRegistry` (local) | `RemoteToolRegistry` (REST) |
 | `IArtifactStore` | `FileArtifactStore` | `RemoteArtifactStore` (REST) |
-| `IToolConfirmationHandler` | `ToolConfirmationHandler` | `RemoteToolConfirmationHandler` (SignalR) |
+| `IProjectService`, `IWorkspaceService` | SQLite | `RemoteProjectService`, `RemoteWorkspaceService` (REST) |
+| `IFolderService`, `IRememberedApprovalService` | SQLite | `RemoteFolderService`, `RemoteRememberedApprovalService` (REST) |
+| `IToolConfirmationHandler` | the app's own | the app's own; `RemoteRuntimeSessionPool` passes it the server's questions |
 
 ### SignalR Streaming
 
@@ -992,7 +996,7 @@ In remote mode, `SignalRStreamingClient` manages the hub connection to `/hubs/ch
 
 - **Automatic reconnection** with exponential backoff (configurable base interval and max attempts)
 - **Connection state tracking** via `RemoteConnectionState` (Connected/Reconnecting/Disconnected)
-- **Tool confirmation round-trips** — `ConfirmToolAsync()` and `DenyToolAsync()` resolve server-side `TaskCompletionSource<bool>` instances
+- **Questions** — commands and folders that need approval arrive during the turn, and `AnswerAsync()` sends the person's answer
 - **Authentication** — bearer token sent via `?access_token=` query string (standard SignalR WebSocket pattern)
 
 ### When to use each mode

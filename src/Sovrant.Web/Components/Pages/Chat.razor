@@ -121,9 +121,12 @@
             <span class="privacy-label">@(_isPrivate ? "Private" : "Shared")</span>
         </button>
         }
+        @if (!Program.IsRemoteMode)
+        {
         <button class="remember-btn" title="Save a note to memory — injected into every future chat session" @onclick="() => _showRemember = !_showRemember">
             + Remember
         </button>
+        }
         @if (_tokenCount > 0)
         {
             <div class="token-counter">
@@ -169,8 +172,16 @@
                       readonly="@_isSending"></textarea>
             <div class="composer-bar">
                 @* Phase 149 — the model and integrations belong to this chat, so they sit in its composer. *@
+                @if (Program.IsRemoteMode)
+                {
+                    @* The server picks these and keeps the memory; this app's own would have no effect. *@
+                    <span class="composer-note">The server picks the model and tools</span>
+                }
+                else
+                {
                 <ChatAddMenu OnOpenIntegrations="() => _chips?.OpenIntegrationsAsync() ?? Task.CompletedTask" />
                 <ChatContextChips @ref="_chips" Placement="up" />
+                }
                 <span class="composer-bar-spacer"></span>
                 @if (_isSending)
                 {

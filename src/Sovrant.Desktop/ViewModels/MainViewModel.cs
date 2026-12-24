@@ -182,7 +182,7 @@ public partial class MainViewModel : ViewModelBase
                 OnNavigationRequested(this, "Projects");
                 break;
             case "dashboard":
-                CurrentPage = OpenHome();
+                OnNavigationRequested(this, "Dashboard");
                 break;
             case "help":
                 Sidebar.SelectedNavItem = "Help";
@@ -194,7 +194,7 @@ public partial class MainViewModel : ViewModelBase
                 break;
             case "admin" when _principal.IsAdmin:
                 Sidebar.SelectedNavItem = "CommandCenter";
-                CurrentPage = ResetCockpitToGrid();
+                OnNavigationRequested(this, "CommandCenter");
                 break;
         }
     }
@@ -216,10 +216,16 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>
     /// Phase 141 — every launch and sign-in starts on Home, with the rail showing Home (it used to
-    /// land on Agents after a sign-in, and the rail started out highlighting Chat).
+    /// land on Agents after a sign-in, and the rail started out highlighting Chat). Home isn't available
+    /// while connected to a server, so that starts on Chat.
     /// </summary>
     public void GoHome()
     {
+        if (App.IsConnectedToServer)
+        {
+            SelectGroup("chat");
+            return;
+        }
         SelectedGroup = "dashboard";
         Sidebar.SelectedNavItem = "Dashboard";
         OnNavigationRequested(this, "Dashboard");
@@ -308,6 +314,25 @@ public partial class MainViewModel : ViewModelBase
     public static bool IsAdminOnlyPage(string pageName) =>
         AdminOnlyPages.Contains(pageName) || pageName.StartsWith("Settings:Providers", StringComparison.Ordinal);
 
+    /// <summary>
+    /// The pages that work while this app is connected to a server. The rest still read this app's own database,
+    /// which would look like the server's data, so they are not shown (Phase 146 brings them over). Mirrors Web's ConnectedPages.
+    /// </summary>
+    public static bool WorksWhileConnected(string pageName)
+    {
+        ArgumentNullException.ThrowIfNull(pageName);
+        return pageName is "Chat" or "Projects" or "Settings" or "Help"
+            || pageName.StartsWith("Project:", StringComparison.Ordinal)
+            || (pageName.StartsWith("Settings:", StringComparison.Ordinal) && !IsAdminOnlyPage(pageName));
+    }
+
+    /// <summary>Says that the server doesn't answer, unless that would take away a conversation being read or written.</summary>
+    internal void ShowServerUnreachable()
+    {
+        if (CurrentPage is ChatViewModel chat && (chat.HasMessages || !string.IsNullOrEmpty(chat.InputText))) return;
+        CurrentPage = PlaceholderViewModel.ServerUnreachable();
+    }
+
     private void OnNavigationRequested(object? sender, string pageName)
     {
         // Phase 140: hiding the Admin group isn't enough. Any link (Home's guide, command
@@ -315,6 +340,11 @@ public partial class MainViewModel : ViewModelBase
         if (IsAdminOnlyPage(pageName) && !_principal.IsAdmin)
             return;
         ParkCurrentChatIfRunning();
+        if (App.IsConnectedToServer && !WorksWhileConnected(pageName))
+        {
+            CurrentPage = PlaceholderViewModel.NotWhileConnected();
+            return;
+        }
         // Phase 140 — opening any Knowledge page ticks "Explore Knowledge" on the member checklist.
         if (pageName is "Skills" or "Guidelines" or "Memory" or "Documents" or "Tools" && _principal.UserId is { Length: > 0 } uid)
             _ = _services.GetService<Sovrant.Runtime.Onboarding.OnboardingService>()?.MarkKnowledgeVisitedAsync(uid);

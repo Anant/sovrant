@@ -107,10 +107,18 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         Folders = FolderListViewModel.ForChat(() => SessionId);
     }
 
-    /// <summary>The folders on disk Sovrant may use in this chat; null when connected to a server.</summary>
+    /// <summary>The folders on disk Sovrant may use in this chat.</summary>
     public FolderListViewModel? Folders { get; }
 
     public bool HasFolders => Folders is not null;
+
+    /// <summary>
+    /// While connected, the server picks the model and integrations and keeps the memory. This app's own would have no effect, so they aren't offered.
+    /// </summary>
+    public static bool IsServerInCharge => App.IsConnectedToServer;
+
+    /// <summary>The opposite of <see cref="IsServerInCharge"/>, for the parts of the page only the embedded runtime uses.</summary>
+    public static bool IsThisAppInCharge => !App.IsConnectedToServer;
 
     private void OnActiveContextPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -150,10 +158,11 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         SessionId = sessionId;
         Messages.Clear();
 
-        var storedPrivacy = await _sessionStore.GetIsPrivateAsync(sessionId, ct).ConfigureAwait(false);
+        // Stays on the UI thread: the messages below are bound to the page, and a server really answers from another thread.
+        var storedPrivacy = await _sessionStore.GetIsPrivateAsync(sessionId, ct);
         IsSessionPrivate = storedPrivacy ?? true;
 
-        var storedAgent = await _sessionStore.GetAgentNameAsync(sessionId, ct).ConfigureAwait(false);
+        var storedAgent = await _sessionStore.GetAgentNameAsync(sessionId, ct);
         AgentName = storedAgent;
         _activeContext.ActiveAgentName = storedAgent;
 

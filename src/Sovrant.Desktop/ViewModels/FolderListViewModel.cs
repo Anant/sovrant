@@ -4,8 +4,6 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sovrant.Runtime.Folders;
-using Sovrant.Runtime.Governance;
-using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Desktop.ViewModels;
 
@@ -14,7 +12,7 @@ namespace Sovrant.Desktop.ViewModels;
 /// <param name="buttonText">What the button says.</param>
 /// <param name="use">Uses the folder; returns why it was refused, or null.</param>
 /// <param name="suggest">A safe folder to offer after a refusal.</param>
-public sealed partial class FolderEntryViewModel(string placeholder, string buttonText, Func<string, Task<string?>> use, Func<string?> suggest) : ViewModelBase
+public sealed partial class FolderEntryViewModel(string placeholder, string buttonText, Func<string, Task<string?>> use, Func<Task<string?>> suggest) : ViewModelBase
 {
     public string Placeholder => placeholder;
     public string ButtonText => buttonText;
@@ -43,7 +41,7 @@ public sealed partial class FolderEntryViewModel(string placeholder, string butt
     internal async Task UseAsync(string folder)
     {
         var problem = await use(folder);
-        Suggestion = problem is null ? null : suggest();
+        Suggestion = problem is null ? null : await suggest();
         Problem = problem;
         Folder = problem is null ? string.Empty : folder;
     }
@@ -75,13 +73,13 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
         _ownerId = ownerId;
         _canEdit = canEdit;
         _sessionId = sessionId;
-        Entry = new(sessionId is null ? @"Add a folder, for example C:\Projects\site or /home/me/site" : "Add a folder for this chat",
-            "Add", AddAsync, () => service.Suggest(projectName));
+        Entry = new(sessionId is null ? (App.IsConnectedToServer ? "Add a folder on the server, for example /srv/projects/site" : @"Add a folder, for example C:\Projects\site or /home/me/site") : "Add a folder for this chat",
+            "Add", AddAsync, () => service.SuggestAsync(projectName));
         if (sessionId is not null)
             service.Changed += OnFoldersChanged;
     }
 
-    /// <summary>A project's <b>Folders on disk</b>. Null when connected to a server, which keeps its own.</summary>
+    /// <summary>A project's <b>Folders on disk</b>.</summary>
     public static FolderListViewModel? ForProject(string projectId, string projectName, bool canEdit) =>
         Service is { } service ? new(service, FolderOwner.Project, projectId, canEdit, projectName, null) : null;
 
@@ -102,7 +100,7 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
     public FolderEntryViewModel Entry { get; }
     public bool IsChat => _sessionId is not null;
     public bool CanAdd => _canEdit;
-    public static string Note => FolderWording.NotSovrantFolders(onServer: false);
+    public static string Note => FolderWording.NotSovrantFolders(onServer: App.IsConnectedToServer);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNotice))]
@@ -134,10 +132,10 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
         var canChoose = _sessionId is null
             ? _canEdit
             : await _service.CanEditAsync(_folders.Owner, _folders.ProjectId ?? App.SovrantUserId, App.SovrantUserId);
-        Show(_folders, canChoose);
+        Show(_folders, canChoose, await _service.DescribeAdminLimitAsync());
     }
 
-    private void Show(ChatFolders folders, bool canChooseSaveHere)
+    private void Show(ChatFolders folders, bool canChooseSaveHere, string? limit)
     {
         var source = !IsChat ? null : folders.Owner == FolderOwner.Project ? "From the project" : "From your Settings";
         Rows.Clear();
@@ -149,8 +147,6 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
         SaveHere = folders.SaveHere;
         ChipText = FolderWording.Chip(folders);
         AsksForAll = folders.AsksFirst && folders.All.Count == 0;
-        var limit = (App.Services?.GetService(typeof(ILiveSettings<GovernanceConfig>)) as ILiveSettings<GovernanceConfig>)?.Current is { } config
-            ? FolderWording.AdminLimit(config) : null;
         Intro = string.Join(' ', new[] { IsChat ? null : IntroText, limit }.Where(t => t is not null));
         Notice = IsChat ? (folders.SaveHere is null ? FolderWording.NoSaveFolder(folders) : string.Empty)
             : folders.Listed.Count > 0 ? string.Empty
@@ -160,8 +156,8 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
     }
 
     private string IntroText => _owner == FolderOwner.Project
-        ? "Chats in this project can only use these folders on the computer." + (_canEdit ? string.Empty : " Only the project's Lead can change them.")
-        : "You choose where Sovrant may work on this computer. This list is for chats that are not in a project; a project has its own under its Settings.";
+        ? $"Chats in this project can only use these folders on the {(App.IsConnectedToServer ? "server" : "computer")}." + (_canEdit ? string.Empty : " Only the project's Lead can change them.")
+        : $"You choose where Sovrant may work on {(App.IsConnectedToServer ? "the server" : "this computer")}. This list is for chats that are not in a project; a project has its own under its Settings.";
 
     private async Task<string?> AddAsync(string folder)
     {
@@ -206,12 +202,18 @@ public sealed partial class FolderQuestionViewModel : ViewModelBase
         _request = request;
         _service = service;
         _answer = answer;
-        Entry = new("Full path of the folder", "Save here", SaveInAsync, () => service.Suggest(request.ProjectName));
+        Entry = new("Full path of the folder", "Save here", SaveInAsync, () => service.SuggestAsync(request.ProjectName));
         // The place the agent had in mind, unless nobody could choose it anyway.
-        if (service.GetProblem(request.Folder) is null)
-            Entry.Folder = request.Folder;
+        _ = StartInAsync(request.Folder);
     }
 
+    private async Task StartInAsync(string folder)
+    {
+        if (await _service.GetProblemAsync(folder) is null && Entry.Folder.Length == 0)
+            Entry.Folder = folder;
+    }
+
+    public static string Note => $"This folder is on the {(App.IsConnectedToServer ? "Sovrant server" : "computer")}. It is not a Sovrant folder.";
     public FolderEntryViewModel Entry { get; }
     public bool IsWhereToSave => _request.Question == FolderQuestion.WhereToSave;
     public bool IsUseFolder => !IsWhereToSave;
@@ -254,11 +256,11 @@ public sealed partial class FolderQuestionViewModel : ViewModelBase
     [RelayCommand]
     private void Decline() => _answer(FolderAnswer.Declined);
 
-    private Task<string?> SaveInAsync(string folder)
+    private async Task<string?> SaveInAsync(string folder)
     {
-        var problem = _service.GetProblem(folder);
+        var problem = await _service.GetProblemAsync(folder);
         if (problem is null)
             _answer(new(CanKeep && Keep ? FolderChoice.AllowAndKeep : FolderChoice.AllowForChat, folder));
-        return Task.FromResult(problem);
+        return problem;
     }
 }

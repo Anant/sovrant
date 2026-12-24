@@ -101,7 +101,7 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
     [ObservableProperty] private string _visibilityText = string.Empty;
     [ObservableProperty] private string _visibilityNote = string.Empty;
 
-    /// <summary>The project's folders on disk; null when connected to a server.</summary>
+    /// <summary>The project's folders on disk.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFolders))]
     private FolderListViewModel? _folders;

@@ -83,8 +83,9 @@ internal sealed class FolderGate(IFolderService folders, IProjectService project
             && await folders.CanEditAsync(chat.Owner, chat.ProjectId ?? userId, userId, ct).ConfigureAwait(false);
         var command = ToolPaths.IsShellTool(toolName) && text is not null ? ToolPaths.GetCommandText(text) ?? text : null;
 
+        var suggested = await folders.SuggestAsync(project?.Name, ct).ConfigureAwait(false);
         FolderRequest NewRequest(FolderQuestion question, ToolPath path, string folder) =>
-            new(question, path.Path, folder, path.Writes, command, project?.Name, canKeep, folders.Suggest(project?.Name));
+            new(question, path.Path, folder, path.Writes, command, project?.Name, canKeep, suggested);
 
         var asked = false;
         foreach (var path in paths)
@@ -98,7 +99,7 @@ internal sealed class FolderGate(IFolderService folders, IProjectService project
             if (chat.All.Count == 0 && IsNewFile(toolName, path.Path))
                 return await AskWhereToSaveAsync(input, NewRequest(FolderQuestion.WhereToSave, path, folder), chat, userId, sessionId, ct).ConfigureAwait(false);
 
-            if (folders.GetProblem(folder) is { } problem)
+            if (await folders.GetProblemAsync(folder, ct).ConfigureAwait(false) is { } problem)
                 return Refuse(input, $"'{path.Path}' is not in a folder this conversation may use, and it cannot be allowed from here. {problem}");
 
             var answer = await person.RequestFolderAsync(NewRequest(FolderQuestion.UseFolder, path, folder), ct).ConfigureAwait(false);

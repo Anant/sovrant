@@ -1,5 +1,4 @@
 @using Sovrant.Runtime.Folders
-@using Sovrant.Runtime.Governance
 @inject IServiceProvider Services
 @inject Sovrant.Web.Services.WebSessionService Session
 @implements IDisposable
@@ -83,13 +82,13 @@
         await LoadAsync();
     }
 
-    /// <summary>Reads the folders again. Nothing is shown where this app has no folders of its own (connected to a server).</summary>
+    /// <summary>Reads the folders again.</summary>
     private async Task LoadAsync()
     {
         if (Services.GetService<IFolderService>() is not { } folders || Me.Length == 0) return;
         _folders = await folders.GetForChatAsync(Me, SessionId);
         _canEdit = await folders.CanEditAsync(_folders.Owner, _folders.ProjectId ?? Me, Me);
-        _adminLimit = FolderWording.AdminLimit(Services.GetRequiredService<Sovrant.Runtime.Workspaces.ILiveSettings<GovernanceConfig>>().Current);
+        _adminLimit = await folders.DescribeAdminLimitAsync();
         StateHasChanged();
     }
 

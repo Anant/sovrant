@@ -30,7 +30,7 @@
                         ToolTip.Tip="{Binding KeepTip}" ToolTip.ShowOnDisabled="True" Command="{Binding AllowAndKeepCommand}" />
                 <Button Classes="gghost" Content="Decline" Margin="0,0,0,4" Command="{Binding DeclineCommand}" />
             </WrapPanel>
-            <TextBlock Text="This folder is on the computer. It is not a Sovrant folder." FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
+            <TextBlock Text="{x:Static vm:FolderQuestionViewModel.Note}" FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
         </StackPanel>
     </Border>
 </UserControl>

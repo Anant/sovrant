@@ -10,7 +10,7 @@
         <p>@(Request.ProjectName is null ? "No folder on disk is chosen yet." : "This project has no folders on disk yet.")</p>
         @if (_choosing)
         {
-            <FolderPicker Placeholder="Full path of the folder" ButtonText="Save here" Start="@StartFolder" ProjectName="@Request.ProjectName" OnPick="SaveInAsync" />
+            <FolderPicker Placeholder="Full path of the folder" ButtonText="Save here" Start="@_startFolder" ProjectName="@Request.ProjectName" OnPick="SaveInAsync" />
         }
         <div class="tool-actions">
             @if (!_choosing) { <button class="btn-approve" @onclick="() => _choosing = true">Choose a folder…</button> }
@@ -51,11 +51,14 @@
         : "Use a folder that isn't allowed yet?";
 
     // The place the agent had in mind, unless nobody could choose it anyway.
-    private string? StartFolder => Folders.GetProblem(Request.Folder) is null ? Request.Folder : null;
+    private string? _startFolder;
+
+    protected override async Task OnInitializedAsync() =>
+        _startFolder = await Folders.GetProblemAsync(Request.Folder) is null ? Request.Folder : null;
 
     private async Task<string?> SaveInAsync(string folder)
     {
-        if (Folders.GetProblem(folder) is { } problem) return problem;
+        if (await Folders.GetProblemAsync(folder) is { } problem) return problem;
         await OnAnswer.InvokeAsync(new FolderAnswer(Request.CanKeep && _keep ? FolderChoice.AllowAndKeep : FolderChoice.AllowForChat, folder));
         return null;
     }

@@ -1,11 +1,15 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Sovrant.Runtime.Artifacts;
 using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Permissions;
 using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Tools;
+using Sovrant.Runtime.Users;
+using Sovrant.Runtime.Workspaces;
 using Sovrant.Tools.Extended;
 
 namespace Sovrant.Client.Remote;
@@ -56,12 +60,23 @@ public static class SovrantClientServiceExtensions
         services.AddSingleton<ISessionFolderStore, RemoteSessionFolderStore>();
         services.AddSingleton<IProjectConversationMover, RemoteProjectConversationMover>();
         services.AddSingleton<ISessionLinkResolver, RemoteSessionLinkResolver>();
-        services.AddSingleton<IToolRegistry, RemoteToolRegistry>();
+        services.AddSingleton<RemoteToolRegistry>();
+        services.AddSingleton<IToolRegistry>(sp => sp.GetRequiredService<RemoteToolRegistry>());
         services.AddSingleton<IArtifactStore, RemoteArtifactStore>();
 
-        // Tool confirmation handler.
-        services.AddSingleton<IToolConfirmationHandler>(sp =>
-            new RemoteToolConfirmationHandler(sp.GetRequiredService<SignalRStreamingClient>()));
+        // Projects, workspaces and people, as the server knows them.
+        services.AddSingleton<ServerApi>();
+        services.AddSingleton<IProjectService, RemoteProjectService>();
+        services.AddSingleton<IWorkspaceService, RemoteWorkspaceService>();
+        services.AddSingleton<IUserService, RemoteUserService>();
+
+        // Folders on disk and remembered approvals, kept by the server (Phase 161).
+        services.AddSingleton<RemoteFolderService>();
+        services.AddSingleton<IFolderService>(sp => sp.GetRequiredService<RemoteFolderService>());
+        services.AddSingleton<IRememberedApprovalService, RemoteRememberedApprovalService>();
+
+        // The app shows the server's questions with its own handler. Without one, everything is refused.
+        services.TryAddSingleton<IToolConfirmationHandler, DenyAllConfirmationHandler>();
 
         // User input — not available in remote mode (server handles it).
         services.AddSingleton<IUserInputProvider, RemoteUserInputProvider>();

@@ -4518,6 +4518,7 @@ h1:focus, h1[tabindex="-1"]:focus { outline: none; }
 .top-context-bar .tcb-mcp-dropdown.up { top: auto; bottom: calc(100% + 4px); left: auto; right: 0; }
 .composer-bar { justify-content: flex-start; }
 .composer-bar-spacer { flex: 1; }
+.composer-note { padding: 0 6px; font-size: 12px; color: var(--text-muted); }
 .runctx { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .run-ctx-spacer { flex: 1; }
 
