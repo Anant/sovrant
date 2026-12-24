@@ -23,6 +23,8 @@ Versions correspond to tags on the `main` branch.
 
 ### Changed
 
+- **Verify asks like a shell command.** It runs the project's build and test commands, so it now needs approval wherever Bash does.
+
 - **Sign-in, health check and upgrades.** `/health` no longer returns the database path or error text. "Pending" and "disabled" messages appear only after a correct password. The Web app sends a Content-Security-Policy. A changed model key is picked up within 30 seconds. The SQLite native library is updated.
 - **Credential key and approvals.** The encryption key moves from the database to `~/.sovrant/credentials/.keystore` on first use, so back up that file too and copy it to every server that shares a database. Default mode now asks before any tool that changes things, and only admins can turn approval prompts off on Server and Web.
 

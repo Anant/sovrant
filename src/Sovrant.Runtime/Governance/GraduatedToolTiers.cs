@@ -62,7 +62,6 @@ public static class GraduatedToolTiers
         ["SkillCreate"]         = ToolTier.Moderate,
         ["EnterWorktree"]       = ToolTier.Moderate,
         ["ExitWorktree"]        = ToolTier.Moderate,
-        ["Verify"]              = ToolTier.Moderate,
         ["Artifact"]            = ToolTier.Moderate,
         ["MCPTool"]             = ToolTier.Moderate,
         ["McpProxy"]            = ToolTier.Moderate,
@@ -79,6 +78,7 @@ public static class GraduatedToolTiers
         ["PowerShell"]          = ToolTier.Dangerous,
         ["REPL"]                = ToolTier.Dangerous,
         ["TaskCreate"]          = ToolTier.Dangerous, // runs a shell command in the background
+        ["Verify"]              = ToolTier.Dangerous, // runs the project's build and test commands
 
         // ── Escalation (delegation to other agents/systems) ─────────
         ["Agent"]               = ToolTier.Escalation,

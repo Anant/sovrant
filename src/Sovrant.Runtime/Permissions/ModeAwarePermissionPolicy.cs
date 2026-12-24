@@ -28,6 +28,7 @@ public sealed class ModeAwarePermissionPolicy : IPermissionPolicy
     {
         "bash", "shell", "run_command", "execute_command",
         "powershell", "repl", "taskcreate", // TaskCreate runs its command in the background
+        "verify", // runs commands from .sovrant/verify.json
     };
 
     // Above the Safe tier, but only reading or keeping the model's own notes.

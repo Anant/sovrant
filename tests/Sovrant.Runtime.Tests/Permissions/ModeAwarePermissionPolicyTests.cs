@@ -128,3 +128,18 @@ public sealed class ModeAwarePermissionPolicyChangingToolTests
         Assert.Equal(PolicyDecision.Allow, new ModeAwarePermissionPolicy(PermissionMode.Plan).Evaluate(tool, false));
     }
 }
+
+public sealed class ModeAwarePermissionPolicyVerifyTests
+{
+    [Theory]
+    [InlineData(PermissionMode.Default, PolicyDecision.RequireConfirmation)]
+    [InlineData(PermissionMode.AcceptEdits, PolicyDecision.RequireConfirmation)]
+    [InlineData(PermissionMode.DontAsk, PolicyDecision.RequireConfirmation)]
+    [InlineData(PermissionMode.Plan, PolicyDecision.Deny)]
+    public void Verify_IsTreatedLikeAShellCommand(PermissionMode mode, PolicyDecision expected)
+    {
+        var policy = new ModeAwarePermissionPolicy(mode);
+
+        Assert.Equal(expected, policy.Evaluate("Verify", ModeAwarePermissionPolicy.IsDestructive("Verify")));
+    }
+}
