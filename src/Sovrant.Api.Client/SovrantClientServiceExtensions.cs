@@ -8,6 +8,8 @@ using Sovrant.Runtime.Permissions;
 using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Tools;
+using Sovrant.Runtime.Users;
+using Sovrant.Runtime.Workspaces;
 using Sovrant.Tools.Extended;
 
 namespace Sovrant.Client.Remote;
@@ -60,6 +62,12 @@ public static class SovrantClientServiceExtensions
         services.AddSingleton<ISessionLinkResolver, RemoteSessionLinkResolver>();
         services.AddSingleton<IToolRegistry, RemoteToolRegistry>();
         services.AddSingleton<IArtifactStore, RemoteArtifactStore>();
+
+        // Projects, workspaces and people, as the server knows them.
+        services.AddSingleton<ServerApi>();
+        services.AddSingleton<IProjectService, RemoteProjectService>();
+        services.AddSingleton<IWorkspaceService, RemoteWorkspaceService>();
+        services.AddSingleton<IUserService, RemoteUserService>();
 
         // Folders on disk and remembered approvals, kept by the server (Phase 161).
         services.AddSingleton<RemoteFolderService>();

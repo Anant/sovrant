@@ -82,7 +82,19 @@
                 <a class="btn btn-sm btn-primary" href="@($"/chat?session={Uri.EscapeDataString(waiting.SessionId ?? string.Empty)}")">Open</a>
             </div>
         }
-        @Body
+        @if (!Program.IsRemoteMode || ConnectedPages.Works("/" + Nav.ToBaseRelativePath(Nav.Uri)))
+        {
+            @Body
+        }
+        else
+        {
+            @* This page would show this app's own data, not the server's. *@
+            <div class="page-container">
+                <h1>Not available while connected</h1>
+                <p>Sovrant is connected to a server, and this page doesn't work there yet. Chat, Projects, Settings and Help do. For everything else, open Sovrant on the server itself.</p>
+                <a class="btn btn-primary" href="/">Go to Chat</a>
+            </div>
+        }
     </main>
 
     <CommandPalette @ref="_palette" OnCommandOutput="OnCommandOutput" OnInjectMessage="OnInjectMessage" />

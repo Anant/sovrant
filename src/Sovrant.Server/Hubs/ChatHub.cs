@@ -36,18 +36,23 @@ internal sealed class ChatHub : Hub
     /// instances as they are produced by the runtime. Anything that needs approval is refused.
     /// </summary>
     public IAsyncEnumerable<RuntimeEventDto> StreamTurn(string sessionId, string userMessage, CancellationToken ct) =>
-        RunAsync(sessionId, userMessage, canAnswer: false, ct);
+        RunAsync(sessionId, userMessage, canAnswer: false, null, ct);
 
     /// <summary>
     /// Streams a conversation turn to a client that can put questions to the person (Phase 161). They arrive
     /// between the events as <see cref="RuntimeEventDto.ApprovalRequested"/>, and the turn waits for
     /// <see cref="AnswerApproval"/>, <see cref="ConfirmTool"/> or <see cref="DenyTool"/>.
     /// </summary>
-    public IAsyncEnumerable<RuntimeEventDto> StreamTurnWithApprovals(string sessionId, string userMessage, CancellationToken ct) =>
-        RunAsync(sessionId, userMessage, canAnswer: true, ct);
+    /// <param name="sessionId">The conversation.</param>
+    /// <param name="userMessage">What the person wrote.</param>
+    /// <param name="permissionMode">The person's permission mode for this conversation from now on, or null to leave it.</param>
+    /// <param name="ct">Stops the turn.</param>
+    public IAsyncEnumerable<RuntimeEventDto> StreamTurnWithApprovals(
+        string sessionId, string userMessage, PermissionMode? permissionMode, CancellationToken ct) =>
+        RunAsync(sessionId, userMessage, canAnswer: true, permissionMode, ct);
 
     private async IAsyncEnumerable<RuntimeEventDto> RunAsync(
-        string sessionId, string userMessage, bool canAnswer, [EnumeratorCancellation] CancellationToken ct)
+        string sessionId, string userMessage, bool canAnswer, PermissionMode? permissionMode, [EnumeratorCancellation] CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(userMessage))
         {
@@ -84,6 +89,9 @@ internal sealed class ChatHub : Hub
             yield return Error("Failed to create session.");
             yield break;
         }
+
+        if (permissionMode is { } mode && Enum.IsDefined(mode))
+            pooled.Config.PermissionMode = mode;
 
         // The turn runs on its own so that a question can be sent while the runtime waits for the answer.
         var events = Channel.CreateUnbounded<RuntimeEventDto>(new() { SingleReader = true });

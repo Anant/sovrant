@@ -82,7 +82,7 @@
         await LoadAsync();
     }
 
-    /// <summary>Reads the folders again. Nothing is shown where this app has no folders of its own (connected to a server).</summary>
+    /// <summary>Reads the folders again.</summary>
     private async Task LoadAsync()
     {
         if (Services.GetService<IFolderService>() is not { } folders || Me.Length == 0) return;

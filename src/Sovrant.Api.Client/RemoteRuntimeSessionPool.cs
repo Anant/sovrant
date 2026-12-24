@@ -40,10 +40,12 @@ public sealed class RemoteRuntimeSessionPool : IRuntimeSessionPool
     {
         var key = ownerUserId is not null ? $"{sessionId}###{ownerUserId}" : sessionId;
 
-        var entry = _pool.GetOrAdd(key, _ => new RemoteSessionEntry(
-            new RemoteConversationRuntime(_signalR, sessionId, _person, _folders),
+        var entry = _pool.GetOrAdd(key, _ =>
+        {
             // The app's own handler shows a question to the owner of the conversation it belongs to.
-            new SessionConfig { SessionId = sessionId, OwnerUserId = ownerUserId }));
+            var config = new SessionConfig { SessionId = sessionId, OwnerUserId = ownerUserId };
+            return new RemoteSessionEntry(new RemoteConversationRuntime(_signalR, config, _person, _folders), config);
+        });
 
         entry.Touch();
         return Task.FromResult(new PooledSession(entry.Runtime, entry.Lock, entry.Config));
@@ -103,20 +105,21 @@ public sealed class RemoteRuntimeSessionPool : IRuntimeSessionPool
 public sealed class RemoteConversationRuntime : IConversationRuntime
 {
     private readonly SignalRStreamingClient _signalR;
-    private readonly string _sessionId;
+    private readonly SessionConfig _config;
+    private PermissionMode? _sentMode;
 
     private readonly IToolConfirmationHandler _person;
     private readonly RemoteFolderService _folders;
 
-    public RemoteConversationRuntime(SignalRStreamingClient signalR, string sessionId, IToolConfirmationHandler person, RemoteFolderService folders)
+    public RemoteConversationRuntime(SignalRStreamingClient signalR, SessionConfig config, IToolConfirmationHandler person, RemoteFolderService folders)
     {
         _signalR = signalR;
-        _sessionId = sessionId;
+        _config = config;
         _person = person;
         _folders = folders;
     }
 
-    public string SessionId => _sessionId;
+    public string SessionId => _config.SessionId!;
 
     public async IAsyncEnumerable<RuntimeEvent> RunTurnAsync(
         string userMessage,
@@ -127,7 +130,10 @@ public sealed class RemoteConversationRuntime : IConversationRuntime
         List<Task<bool>> answers = [];
         try
         {
-            await foreach (var dto in _signalR.StreamTurnAsync(_sessionId, userMessage, ct))
+            // Only a change is sent, so plan mode, which the server switches itself, is not undone by the next message.
+            var mode = _config.PermissionMode == _sentMode ? null : _config.PermissionMode;
+            _sentMode = _config.PermissionMode;
+            await foreach (var dto in _signalR.StreamTurnAsync(SessionId, userMessage, mode, ct))
             {
                 if (dto is { Type: RuntimeEventDto.ApprovalRequested, Approval: { } question })
                 {

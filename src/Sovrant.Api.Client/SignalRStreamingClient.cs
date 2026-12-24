@@ -75,12 +75,13 @@ public sealed class SignalRStreamingClient : IAsyncDisposable
     public async IAsyncEnumerable<RuntimeEventDto> StreamTurnAsync(
         string sessionId,
         string userMessage,
+        PermissionMode? permissionMode = null,
         [EnumeratorCancellation] CancellationToken ct = default)
     {
         await EnsureConnectedAsync(ct);
 
         await foreach (var dto in _connection.StreamAsync<RuntimeEventDto>(
-            "StreamTurnWithApprovals", sessionId, userMessage, ct))
+            "StreamTurnWithApprovals", sessionId, userMessage, permissionMode, ct))
         {
             yield return dto;
         }

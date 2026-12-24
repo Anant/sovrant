@@ -32,7 +32,7 @@ public sealed class RemoteSessionStore : ISessionStore
         var doc = JsonDocument.Parse(json);
 
         var entries = new List<SessionEntry>();
-        if (doc.RootElement.TryGetProperty("entries", out var arr))
+        if (doc.RootElement.TryGetProperty("messages", out var arr))
         {
             foreach (var item in arr.EnumerateArray())
             {
@@ -47,9 +47,12 @@ public sealed class RemoteSessionStore : ISessionStore
         return entries;
     }
 
+    /// <summary>A server admin sees everyone's conversations, unless only their own are asked for.</summary>
+    private static Uri SessionsUri(string? ownerUserId) => new(ownerUserId is null ? "/v1/sessions" : "/v1/sessions?mine=true", UriKind.Relative);
+
     public async Task<IReadOnlyList<string>> ListAsync(string? ownerUserId = null, CancellationToken ct = default)
     {
-        var response = await _http.GetAsync(new Uri("/v1/sessions", UriKind.Relative), ct);
+        var response = await _http.GetAsync(SessionsUri(ownerUserId), ct);
         if (!response.IsSuccessStatusCode)
             return [];
 
@@ -116,7 +119,7 @@ public sealed class RemoteSessionStore : ISessionStore
 
     public async Task<IReadOnlyList<SessionListItem>> ListWithTitlesAsync(string? ownerUserId = null, CancellationToken ct = default)
     {
-        var response = await _http.GetAsync(new Uri("/v1/sessions", UriKind.Relative), ct);
+        var response = await _http.GetAsync(SessionsUri(ownerUserId), ct);
         if (!response.IsSuccessStatusCode)
             return [];
 
@@ -175,13 +178,15 @@ public sealed class RemoteSessionStore : ISessionStore
         await _http.PatchAsync(new Uri($"/v1/sessions/{Uri.EscapeDataString(sessionId)}/privacy", UriKind.Relative), content, ct);
     }
 
-    public Task<bool?> GetIsPrivateAsync(string sessionId, CancellationToken ct = default)
-    {
-        // The remote sessions endpoint does not currently surface privacy on
-        // its detail payload. Treat unknown as "use the default" (the UI
-        // assumes private when null is returned).
-        return Task.FromResult<bool?>(null);
-    }
+    public async Task<bool?> GetIsPrivateAsync(string sessionId, CancellationToken ct = default) =>
+        (await FindAsync(sessionId, ct))?.IsPrivate;
+
+    public async Task<string?> GetProjectIdAsync(string sessionId, CancellationToken ct = default) =>
+        (await FindAsync(sessionId, ct))?.ProjectId;
+
+    /// <summary>The conversation as the list shows it, or null when it has no message yet.</summary>
+    private async Task<SessionListItem?> FindAsync(string sessionId, CancellationToken ct) =>
+        (await ListWithTitlesAsync(ct: ct)).FirstOrDefault(s => s.SessionId == sessionId);
 
     public async Task<IReadOnlyList<SessionListItem>> SearchAsync(string query, string? ownerUserId = null, int limit = 50, CancellationToken ct = default)
     {

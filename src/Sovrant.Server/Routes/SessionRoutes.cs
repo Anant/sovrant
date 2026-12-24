@@ -23,6 +23,7 @@ internal static class SessionRoutes
         app.MapGet("/v1/sessions", ListSessions);
         app.MapGet("/v1/sessions/active", GetActiveSessions);
         app.MapGet("/v1/sessions/{id}", GetSession);
+        app.MapPatch("/v1/sessions/{id}", RenameSession);
         app.MapDelete("/v1/sessions/{id}", DeleteSession);
         app.MapPut("/v1/sessions/{id}/config", PutSessionConfig);
         app.MapGet("/v1/sessions/{id}/config", GetSessionConfig);
@@ -59,7 +60,9 @@ internal static class SessionRoutes
 
         // Phase 133 — each row carries its folder and its derived link labels, so
         // remote-mode sidebars render the same folder tree as embedded mode.
-        var listed = await store.ListWithTitlesAsync(OwnerFilter(ctx), ct).ConfigureAwait(false);
+        // An admin sees everyone's, unless only their own are asked for.
+        var owner = string.Equals(ctx.Request.Query["mine"].FirstOrDefault(), "true", StringComparison.OrdinalIgnoreCase) ? ctx.GetUserId() : OwnerFilter(ctx);
+        var listed = await store.ListWithTitlesAsync(owner, ct).ConfigureAwait(false);
         var visible = listed.Where(s => !SessionLabels.IsSystemSession(s.SessionId)).ToList();
         var labelled = await linkResolver.WithLabelsAsync(visible, ct).ConfigureAwait(false);
         var items = labelled.Select(SessionSummaryDto.From).ToList();
@@ -114,6 +117,27 @@ internal static class SessionRoutes
             TotalInputTokens = totalInput,
             TotalOutputTokens = totalOutput,
         });
+    }
+
+    /// <summary>Renames the caller's own conversation.</summary>
+    private static async Task<IResult> RenameSession(
+        string id,
+        SessionTitleRequest req,
+        HttpContext ctx,
+        ISessionStore store,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(req);
+        if (!InputValidation.IsValidSessionId(id))
+            return Results.BadRequest(new { error = "Invalid session ID format." });
+        if (string.IsNullOrWhiteSpace(req.Title) || req.Title.Length > 200)
+            return Results.BadRequest(new { error = "title must be 1 to 200 characters." });
+        // A conversation can get its title before its first message, so it may not exist yet.
+        if (ctx.GetUserId() is not { } me || (await store.GetOwnerAsync(id, ct).ConfigureAwait(false) ?? me) != me)
+            return Results.NotFound(new { error = $"Session '{id}' not found." });
+
+        await store.SetTitleAsync(id, req.Title.Trim(), me, ct).ConfigureAwait(false);
+        return Results.Ok(new { updated = true });
     }
 
     private static async Task<IResult> DeleteSession(
@@ -333,6 +357,8 @@ internal sealed class SessionConfigUpdateRequest
     [JsonPropertyName("permission_mode")]
     public string? PermissionMode { get; init; }
 }
+
+internal sealed record SessionTitleRequest([property: JsonPropertyName("title")] string? Title);
 
 internal sealed class SessionDetailDto
 {

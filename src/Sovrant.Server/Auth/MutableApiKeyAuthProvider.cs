@@ -1,5 +1,6 @@
 using Sovrant.Api.Auth;
 using Sovrant.Runtime.Mcp;
+using Sovrant.Server.ServerConfig;
 
 namespace Sovrant.Server.Auth;
 
@@ -9,7 +10,7 @@ namespace Sovrant.Server.Auth;
 /// <see cref="LlmApiKeyCredentialKey"/>. The decrypted value is cached in memory
 /// after first load so the hot path doesn't hit disk per LLM call.
 /// </summary>
-internal sealed class MutableApiKeyAuthProvider : IAuthProvider
+internal sealed class MutableApiKeyAuthProvider : IAuthProvider, IBaseUrlOverride
 {
     /// <summary>Storage key used by the server to persist the LLM API key.</summary>
     public const string LlmApiKeyCredentialKey = CredentialKeys.LlmApiKey;
@@ -17,7 +18,16 @@ internal sealed class MutableApiKeyAuthProvider : IAuthProvider
     private readonly ICredentialStore _store;
     private volatile string? _cached;
 
-    public MutableApiKeyAuthProvider(ICredentialStore store) => _store = store;
+    private readonly MutableServerConfig _config;
+
+    public MutableApiKeyAuthProvider(ICredentialStore store, MutableServerConfig config)
+    {
+        _store = store;
+        _config = config;
+    }
+
+    /// <summary>The provider the server is set up for. Without this every request went to api.openai.com.</summary>
+    public Uri? BaseUrl => Uri.TryCreate(_config.LlmBaseUrl, UriKind.Absolute, out var url) ? url : null;
 
     /// <inheritdoc/>
     public async ValueTask<string> GetAuthHeaderAsync(CancellationToken ct)
