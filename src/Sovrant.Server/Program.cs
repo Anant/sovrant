@@ -106,7 +106,9 @@ builder.Services.AddHttpClient("ScopedProvider");
 builder.Services.AddHttpClient("WebhookCallback", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(30);
-});
+})
+// Checked again when the connection is made, so redirects and DNS rebinding cannot reach private addresses.
+.ConfigurePrimaryHttpMessageHandler(Sovrant.Tools.Core.OutboundAddressGuard.CreateHandler);
 builder.Services.AddSingleton<WebhookCallbackService>();
 
 // Session eviction background service — TTL sweep + LRU cap (Phase 9.1).
@@ -165,28 +167,32 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
         .WithHeaders("Content-Type", "Accept", "Authorization", "X-Session-Id", "X-Workspace-Id", "X-Project-Id", "X-Folder-Id")
         .AllowCredentials()));
 
-// Per-session rate limiting — keyed on session_id from the request body or "anonymous".
+// Rate limiting. "per-session" is keyed on the signed-in user (not on a header the client chooses);
+// "auth" covers the unauthenticated sign-in routes and is keyed on the client address.
 var rateLimitRpm = int.TryParse(
     Environment.GetEnvironmentVariable("SOVRANT_RATE_LIMIT_RPM"), out var rpm) ? rpm : 60;
+var authRateLimitRpm = int.TryParse(
+    Environment.GetEnvironmentVariable("SOVRANT_AUTH_RATE_LIMIT_RPM"), out var authRpm) ? authRpm : 20;
 
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("per-session", httpContext =>
-    {
-        // Key on X-Session-Id header (set by proxies) or the connection IP.
-        // Never fall back to a shared bucket — each client gets its own limit.
-        var key = httpContext.Request.Headers["X-Session-Id"].FirstOrDefault()
-                  ?? httpContext.Connection.RemoteIpAddress?.ToString()
-                  ?? httpContext.Connection.Id;
+    options.AddPolicy("per-session", httpContext => PerMinute(
+        httpContext.GetUserId()
+            ?? httpContext.Connection.RemoteIpAddress?.ToString()
+            ?? httpContext.Connection.Id,
+        rateLimitRpm));
+    options.AddPolicy("auth", httpContext => PerMinute(
+        httpContext.Connection.RemoteIpAddress?.ToString() ?? httpContext.Connection.Id,
+        authRateLimitRpm));
 
-        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+    static RateLimitPartition<string> PerMinute(string key, int limit) =>
+        RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = rateLimitRpm,
+            PermitLimit = limit,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0,
         });
-    });
 });
 
 // ── App pipeline ──────────────────────────────────────────────────────────────
@@ -202,9 +208,10 @@ if (bootstrapConfig.HasTls)
     app.UseHttpsRedirection();
 
 app.UseCors();
-app.UseRateLimiter();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseMiddleware<BearerTokenMiddleware>();
+// After authentication, so limits can be keyed on the signed-in user.
+app.UseRateLimiter();
 app.UseMiddleware<Sovrant.Server.Middleware.ETagMiddleware>();
 app.UseMiddleware<Sovrant.Server.Middleware.WorkspaceContextMiddleware>();
 app.UseMiddleware<Sovrant.Server.Middleware.ProjectContextMiddleware>();

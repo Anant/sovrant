@@ -21,6 +21,7 @@ internal sealed partial class SqliteIdentityService : IIdentityService
     private const string StatusPending = "pending";
     private const string StatusActive = "active";
 
+    private readonly LoginThrottle _failures = new();
     private readonly IUserService _users;
     private readonly ITokenService _tokens;
     private readonly IPasswordHasher _hasher;
@@ -137,7 +138,8 @@ internal sealed partial class SqliteIdentityService : IIdentityService
         {
             await SetSettingAsync(RegistrationOpenKey, "0", ct).ConfigureAwait(false);
 
-            var issued = issueToken ? await IssueLoginTokenAsync(user.UserId, ct).ConfigureAwait(false) : null;
+            _failures.Clear(user.UserId);
+        var issued = issueToken ? await IssueLoginTokenAsync(user.UserId, ct).ConfigureAwait(false) : null;
 
             LogRegistered(_logger, user.UserId, role);
             return new RegisterResult(true, issued, user.UserId, role, null);
@@ -184,9 +186,16 @@ internal sealed partial class SqliteIdentityService : IIdentityService
             return new LoginResult(false, null, null, null, "Your account has been disabled. Contact an administrator.");
         }
 
+        if (_failures.IsLocked(user.UserId))
+        {
+            LogLoginFailed(_logger, email, "too many attempts");
+            return new LoginResult(false, null, null, null, "Too many failed sign-in attempts. Try again in a few minutes.");
+        }
+
         var storedHash = await GetPasswordHashAsync(user.UserId, ct).ConfigureAwait(false);
         if (storedHash is null || !_hasher.Verify(password, storedHash))
         {
+            _failures.RecordFailure(user.UserId);
             LogLoginFailed(_logger, email, "wrong password");
             return new LoginResult(false, null, null, null, "Invalid email or password.");
         }

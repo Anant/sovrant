@@ -11,12 +11,12 @@ internal static class AuthRoutes
 {
     public static void Map(WebApplication app)
     {
-        app.MapPost("/v1/auth/register", RegisterAsync);
-        app.MapPost("/v1/auth/login", LoginAsync);
+        app.MapPost("/v1/auth/register", RegisterAsync).RequireRateLimiting("auth");
+        app.MapPost("/v1/auth/login", LoginAsync).RequireRateLimiting("auth");
         app.MapPost("/v1/auth/logout", LogoutAsync);
         app.MapGet("/v1/auth/me", MeAsync);
-        app.MapPost("/v1/auth/change-password", ChangePasswordAsync);
-        app.MapPost("/v1/auth/use-reset-token", UseResetTokenAsync);
+        app.MapPost("/v1/auth/change-password", ChangePasswordAsync).RequireRateLimiting("auth");
+        app.MapPost("/v1/auth/use-reset-token", UseResetTokenAsync).RequireRateLimiting("auth");
         app.MapPost("/v1/auth/registration/open", OpenRegistrationAsync);
         app.MapPost("/v1/auth/registration/close", CloseRegistrationAsync);
         app.MapGet("/v1/auth/registration/status", GetRegistrationStatusAsync);
