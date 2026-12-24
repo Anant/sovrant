@@ -62,7 +62,7 @@ else
     private EditorState? _editing;
 
     private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions().Build();
+        .UseAdvancedExtensions().DisableHtml().Build();
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 

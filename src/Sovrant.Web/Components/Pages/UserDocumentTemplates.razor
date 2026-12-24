@@ -92,7 +92,7 @@ else
     private EditorState? _editing;
 
     private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions().Build();
+        .UseAdvancedExtensions().DisableHtml().Build();
 
     private const string NewTemplate = """
         ---
