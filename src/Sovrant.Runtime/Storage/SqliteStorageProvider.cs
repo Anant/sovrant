@@ -64,7 +64,9 @@ public sealed partial class SqliteStorageProvider : IStorageProvider, ISqliteCon
         }
 
         _connectionString = $"Data Source={_dbPath};Mode=ReadWriteCreate;Cache=Shared";
-        _readOnlyConnectionString = $"Data Source={_dbPath};Mode=ReadOnly;Cache=Shared";
+        // Not the shared cache: connections in it all follow the mode of the one that opened first, so a
+        // read-only one opening first (a health check on an idle app) would make every write fail.
+        _readOnlyConnectionString = $"Data Source={_dbPath};Mode=ReadOnly;Cache=Private";
     }
 
     private readonly string _readOnlyConnectionString;
