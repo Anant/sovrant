@@ -62,7 +62,8 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 155 | Command Center on the shared Activity grid - the admin operations screen reuses the Activity grid (icons, chips, one-line rows, paging) for its session table, keeps Needs attention and masked private rows, and adds person / workspace filters |
 | **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
-| **Approved — next** | Phase 158 | Settings: a page worth opening - profile, appearance, chat defaults, permissions, security and About on one page; mocked on Web and Desktop (2026-12-13), not built |
+| **Next — not yet confirmed** | Phase 162 | Workflows never run an unreviewed plan - a workflow whose plan failed, or is still being written, may be picked up and run by the Server's scheduler; confirm, then fix, before Settings (158) |
+| **Approved — after 162** | Phase 158 | Settings: a page worth opening - profile, appearance, chat defaults, permissions, security and About on one page; mocked on Web and Desktop (2026-12-13), not built |
 | **Partly done** | Phase 159 | Starter prompts - the six starter cards are hidden until each is proven; gap check written up, scripted and real-model runs still open |
 | **Built — pending UAT** | Phase 160 | Help - a nav item below Knowledge with search, common tasks and short step-by-step topics for everything a person can do; admin topics shown to admins only; Web and Desktop |
 | **In progress** | Phase 161 | Safe commands and files - people choose where Sovrant may go on disk (admin limit, project folders, personal folders, allow-at-the-moment-of-need; absorbs Phase 124), the chat header tells Sovrant folders from disk locations, structured command rules (replaces the substring check) and remembered approvals; Web and Desktop |
@@ -4135,7 +4136,7 @@ The 2.0.0 release review compared every server route with every JS SDK call. Fea
    - **MCP trust rules:** the 4 routes under `/v1/workspaces/{workspaceId}/mcp-trust-rules`.
    - **Artifacts:** delete, zip and single-file download.
 2. **Safe SDK retries:** `fetchWithRetry` retries every method on 429/5xx, including non-idempotent POSTs such as `createWorkflow` and `runWorkflow`. Retry only idempotent methods (GET/PUT/DELETE/PATCH), or use an idempotency key on POSTs.
-3. **Workflow left behind when planning fails:** `WorkflowPlanningService.GenerateAsync` creates the workflow before planning. If planning throws, the workflow stays in Planning and the background scheduler may pick it up and run it. That has been true in the apps since Phase 129. Mark it Failed, or delete it, when planning fails.
+3. **Workflow left behind when planning fails:** moved to Phase 162.
 4. **SDK checks in CI:** add a CI workflow (none exists) that runs `tsc --noEmit` and `vitest` for `sdk/js`, alongside `dotnet test`, so SDK changes are compiled and tested automatically.
 5. **Request-field consistency:** audit request records for missing `JsonPropertyName` attributes, the bug class behind the create-binding fix above. Decide whether privacy's `isPrivate` stays camelCase or moves to `is_private`, accepting both for a transition.
 
@@ -4979,3 +4980,33 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 - [x] The chat header shows one breadcrumb for Sovrant folders and a separate "Folders:" chip for disk, with Move and the agent in a ⋯ menu
 - [x] Every screen above exists on Web and Desktop and is checked in running apps
 - [x] Wording says "guardrails, not an OS sandbox"; tests, docs and CHANGELOG updated
+
+---
+
+## Phase 162 — Workflows never run an unreviewed plan
+
+**Status:** Next, ahead of Phase 158. **Not yet confirmed** (2026-12-24): found by reading the code during the roadmap review, not reproduced. Eric asked for it to be its own phase. Moved here from Phase 143 Part B, item 3.
+
+### Why
+"Generate plan first" promises that a person reviews the plan before anything runs. From the code, that may not hold on Sovrant.Server:
+
+- `WorkflowPlanningService.GenerateAsync` saves the workflow as Planning, then asks the model for a plan. Only a successful plan moves it to AwaitingHuman, so a failed or cancelled request leaves it in Planning.
+- `WorkflowSchedulerService` lists every Planning and Running workflow each tick (20 seconds by default) and runs it. With no saved plan, the executor makes a new one and starts at once.
+- The same gap may exist while a slow plan is still being written, even when planning succeeds.
+
+The scheduler runs only in Sovrant.Server. Web and Desktop create workflows the same way, so they are affected only if a Server uses the same database.
+
+### What ships
+1. A test that reproduces each case, or a note here that it cannot happen.
+2. If confirmed, a workflow created for review is never run by the scheduler until a person runs it. Workflows created to run straight away still use Planning and must keep working, so leaving Planning out of the scheduler is not enough.
+3. A failed plan is shown as failed, with the reason, on Web, Desktop and the API.
+
+### Acceptance criteria
+- [ ] Confirmed or ruled out by a test: planning fails, planning is cancelled, planning takes longer than a scheduler tick
+- [ ] A workflow waiting for its plan or review is never run by the scheduler
+- [ ] Workflows created to run straight away still run, also after a Server restart
+- [ ] A failed plan is shown with its reason on Web and Desktop, checked in both running apps
+- [ ] Tests, docs and CHANGELOG updated
+
+### Relationship to other phases
+- **Phase 129** (plan review and the scheduler), **Phase 143** (where this was first noted).
