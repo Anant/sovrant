@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Sovrant.Runtime.Artifacts;
 using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Permissions;
 using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Session;
@@ -59,9 +61,13 @@ public static class SovrantClientServiceExtensions
         services.AddSingleton<IToolRegistry, RemoteToolRegistry>();
         services.AddSingleton<IArtifactStore, RemoteArtifactStore>();
 
-        // Tool confirmation handler.
-        services.AddSingleton<IToolConfirmationHandler>(sp =>
-            new RemoteToolConfirmationHandler(sp.GetRequiredService<SignalRStreamingClient>()));
+        // Folders on disk and remembered approvals, kept by the server (Phase 161).
+        services.AddSingleton<RemoteFolderService>();
+        services.AddSingleton<IFolderService>(sp => sp.GetRequiredService<RemoteFolderService>());
+        services.AddSingleton<IRememberedApprovalService, RemoteRememberedApprovalService>();
+
+        // The app shows the server's questions with its own handler. Without one, everything is refused.
+        services.TryAddSingleton<IToolConfirmationHandler, DenyAllConfirmationHandler>();
 
         // User input — not available in remote mode (server handles it).
         services.AddSingleton<IUserInputProvider, RemoteUserInputProvider>();

@@ -114,6 +114,14 @@ public sealed class RuntimeEventDto
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "JSON serialization DTO")]
     public string? AuthorizationUrl { get; init; }
 
+    /// <summary>For <see cref="ApprovalRequested"/>: what the person is asked (Phase 161).</summary>
+    [JsonPropertyName("approval")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Permissions.ApprovalQuestion? Approval { get; init; }
+
+    /// <summary>The type of a question the client has to answer. It is not a <see cref="RuntimeEvent"/>.</summary>
+    public const string ApprovalRequested = "approval_requested";
+
     /// <summary>Maps a core <see cref="RuntimeEvent"/> to its DTO form.</summary>
     public static RuntimeEventDto FromEvent(RuntimeEvent ev) => ev switch
     {

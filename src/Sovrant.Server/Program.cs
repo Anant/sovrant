@@ -72,6 +72,10 @@ builder.Services.AddSingleton<IAuthProvider, MutableApiKeyAuthProvider>();
 builder.Services.AddSingleton<IPermissionModeAccessor, SessionAwarePermissionModeAdapter>();
 builder.Services.AddSingleton<IPermissionPolicy, MutablePermissionPolicy>();
 
+// Questions to the person travel over the chat hub; everything else that needs approval is refused (Phase 161).
+builder.Services.AddSingleton<Sovrant.Server.Hubs.HubApprovals>();
+builder.Services.AddSingleton<IToolConfirmationHandler>(sp => sp.GetRequiredService<Sovrant.Server.Hubs.HubApprovals>());
+
 // ILogger (non-generic) needed by typed HTTP client providers.
 builder.Services.AddSingleton<ILogger>(sp =>
     sp.GetRequiredService<ILoggerFactory>().CreateLogger("Sovrant.Server"));
@@ -264,6 +268,7 @@ StatusRoutes.Map(app);
 ModelsRoutes.Map(app);
 SessionRoutes.Map(app);
 SessionFolderRoutes.Map(app);
+DiskFolderRoutes.Map(app);
 UsageRoutes.Map(app);
 WebhookRoutes.Map(app);
 McpAuthRoutes.Map(app);

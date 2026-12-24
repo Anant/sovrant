@@ -1,14 +1,12 @@
 @using Sovrant.Runtime.Folders
-@using Sovrant.Runtime.Governance
 @inject IFolderService Folders
-@inject Sovrant.Runtime.Workspaces.ILiveSettings<GovernanceConfig> Governance
 
 @* Phase 161 - a project's "Folders on disk", or a person's "Folders Sovrant may use". *@
 
 @if (_folders is not null)
 {
     <div class="fold-list">
-        <p class="text-muted text-sm">@Intro @FolderWording.AdminLimit(Governance.Current)</p>
+        <p class="text-muted text-sm">@Intro @_adminLimit</p>
         @if (_folders.Listed.Count == 0)
         {
             <div class="fold-state fold-warn" role="status">
@@ -44,6 +42,7 @@
 
     private ChatFolders? _folders;
     private string? _loadedFor;
+    private string? _adminLimit;
 
     private bool IsProject => Owner == FolderOwner.Project;
     private string Intro => IsProject
@@ -57,7 +56,11 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync() => _folders = await Folders.GetAsync(Owner, OwnerId);
+    private async Task LoadAsync()
+    {
+        _folders = await Folders.GetAsync(Owner, OwnerId);
+        _adminLimit = await Folders.DescribeAdminLimitAsync();
+    }
 
     private async Task<string?> AddAsync(string folder)
     {

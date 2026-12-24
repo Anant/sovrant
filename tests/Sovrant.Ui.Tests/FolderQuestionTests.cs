@@ -32,7 +32,7 @@ public sealed class FolderQuestionTests
 
         public Task<string?> AddAsync(FolderOwner owner, string ownerId, string folder, CancellationToken ct = default)
         {
-            if (GetProblem(folder) is { } problem) return Task.FromResult<string?>(problem);
+            if (Problem(folder) is { } problem) return Task.FromResult<string?>(problem);
             _listed.Add(folder);
             _saveHere ??= folder;
             return Done();
@@ -44,8 +44,10 @@ public sealed class FolderQuestionTests
         public Task<string?> AddForChatAsync(string userId, string sessionId, string folder, CancellationToken ct = default) { _added.Add(folder); return Done(); }
         public Task RemoveForChatAsync(string userId, string sessionId, string folder, CancellationToken ct = default) { _added.Remove(folder); return Done(); }
         public Task<bool> CanEditAsync(FolderOwner owner, string ownerId, string userId, CancellationToken ct = default) => Task.FromResult(true);
-        public string? GetProblem(string folder) => folder == SystemFolder ? "That is a system folder." : null;
-        public string? Suggest(string? projectName = null) => Documents;
+        public Task<string?> GetProblemAsync(string folder, CancellationToken ct = default) => Task.FromResult(Problem(folder));
+        private static string? Problem(string folder) => folder == SystemFolder ? "That is a system folder." : null;
+        public Task<string?> SuggestAsync(string? projectName = null, CancellationToken ct = default) => Task.FromResult<string?>(Documents);
+        public Task<string?> DescribeAdminLimitAsync(CancellationToken ct = default) => Task.FromResult<string?>(null);
 
         private Task<string?> Done()
         {

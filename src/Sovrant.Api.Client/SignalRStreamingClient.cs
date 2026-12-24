@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Logging;
 using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Permissions;
 
 namespace Sovrant.Client.Remote;
 
@@ -68,7 +69,8 @@ public sealed class SignalRStreamingClient : IAsyncDisposable
     }
 
     /// <summary>
-    /// Streams a conversation turn, yielding <see cref="RuntimeEventDto"/> as they arrive.
+    /// Streams a conversation turn, yielding <see cref="RuntimeEventDto"/> as they arrive. Questions for the
+    /// person come as <see cref="RuntimeEventDto.ApprovalRequested"/> and wait for <see cref="AnswerAsync"/>.
     /// </summary>
     public async IAsyncEnumerable<RuntimeEventDto> StreamTurnAsync(
         string sessionId,
@@ -78,25 +80,15 @@ public sealed class SignalRStreamingClient : IAsyncDisposable
         await EnsureConnectedAsync(ct);
 
         await foreach (var dto in _connection.StreamAsync<RuntimeEventDto>(
-            "StreamTurn", sessionId, userMessage, ct))
+            "StreamTurnWithApprovals", sessionId, userMessage, ct))
         {
             yield return dto;
         }
     }
 
-    /// <summary>Confirms a pending tool execution.</summary>
-    public async Task ConfirmToolAsync(string toolUseId, CancellationToken ct = default)
-    {
-        await EnsureConnectedAsync(ct);
-        await _connection.InvokeAsync("ConfirmTool", toolUseId, ct);
-    }
-
-    /// <summary>Denies a pending tool execution.</summary>
-    public async Task DenyToolAsync(string toolUseId, CancellationToken ct = default)
-    {
-        await EnsureConnectedAsync(ct);
-        await _connection.InvokeAsync("DenyTool", toolUseId, ct);
-    }
+    /// <summary>Answers a question the server asked during a turn.</summary>
+    public Task AnswerAsync(string questionId, ApprovalAnswer answer, CancellationToken ct = default) =>
+        _connection.InvokeAsync("AnswerApproval", questionId, answer, ct);
 
     /// <summary>Cancels the current turn for a session.</summary>
     public async Task CancelTurnAsync(string sessionId, CancellationToken ct = default)

@@ -1,7 +1,10 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using Microsoft.AspNetCore.SignalR;
 using Sovrant.Api.Routing;
 using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Folders;
+using Sovrant.Runtime.Permissions;
 
 namespace Sovrant.Client.Remote;
 
@@ -15,9 +18,14 @@ public sealed class RemoteRuntimeSessionPool : IRuntimeSessionPool
     private readonly ConcurrentDictionary<string, RemoteSessionEntry> _pool = new(StringComparer.Ordinal);
     private readonly SignalRStreamingClient _signalR;
 
-    public RemoteRuntimeSessionPool(SignalRStreamingClient signalR)
+    private readonly IToolConfirmationHandler _person;
+    private readonly RemoteFolderService _folders;
+
+    public RemoteRuntimeSessionPool(SignalRStreamingClient signalR, IToolConfirmationHandler person, RemoteFolderService folders)
     {
         _signalR = signalR;
+        _person = person;
+        _folders = folders;
     }
 
     public int ActiveCount => _pool.Count;
@@ -33,7 +41,9 @@ public sealed class RemoteRuntimeSessionPool : IRuntimeSessionPool
         var key = ownerUserId is not null ? $"{sessionId}###{ownerUserId}" : sessionId;
 
         var entry = _pool.GetOrAdd(key, _ => new RemoteSessionEntry(
-            new RemoteConversationRuntime(_signalR, sessionId)));
+            new RemoteConversationRuntime(_signalR, sessionId, _person, _folders),
+            // The app's own handler shows a question to the owner of the conversation it belongs to.
+            new SessionConfig { SessionId = sessionId, OwnerUserId = ownerUserId }));
 
         entry.Touch();
         return Task.FromResult(new PooledSession(entry.Runtime, entry.Lock, entry.Config));
@@ -74,10 +84,15 @@ public sealed class RemoteRuntimeSessionPool : IRuntimeSessionPool
     {
         public IConversationRuntime Runtime { get; }
         public SemaphoreSlim Lock { get; } = new(1, 1);
-        public SessionConfig Config { get; } = new();
+        public SessionConfig Config { get; }
         public DateTimeOffset LastAccess { get; private set; } = DateTimeOffset.UtcNow;
 
-        public RemoteSessionEntry(IConversationRuntime runtime) => Runtime = runtime;
+        public RemoteSessionEntry(IConversationRuntime runtime, SessionConfig config)
+        {
+            Runtime = runtime;
+            Config = config;
+        }
+
         public void Touch() => LastAccess = DateTimeOffset.UtcNow;
     }
 }
@@ -90,10 +105,15 @@ public sealed class RemoteConversationRuntime : IConversationRuntime
     private readonly SignalRStreamingClient _signalR;
     private readonly string _sessionId;
 
-    public RemoteConversationRuntime(SignalRStreamingClient signalR, string sessionId)
+    private readonly IToolConfirmationHandler _person;
+    private readonly RemoteFolderService _folders;
+
+    public RemoteConversationRuntime(SignalRStreamingClient signalR, string sessionId, IToolConfirmationHandler person, RemoteFolderService folders)
     {
         _signalR = signalR;
         _sessionId = sessionId;
+        _person = person;
+        _folders = folders;
     }
 
     public string SessionId => _sessionId;
@@ -102,11 +122,58 @@ public sealed class RemoteConversationRuntime : IConversationRuntime
         string userMessage,
         [EnumeratorCancellation] CancellationToken ct = default)
     {
-        await foreach (var dto in _signalR.StreamTurnAsync(_sessionId, userMessage, ct))
+        // Cancelled when the turn ends for any reason, so no card stays open for a turn that is over.
+        using var turn = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        List<Task<bool>> answers = [];
+        try
         {
-            var ev = dto.ToEvent();
-            if (ev is not null)
-                yield return ev;
+            await foreach (var dto in _signalR.StreamTurnAsync(_sessionId, userMessage, ct))
+            {
+                if (dto is { Type: RuntimeEventDto.ApprovalRequested, Approval: { } question })
+                {
+                    // Not awaited: other work in this turn keeps streaming while the person decides.
+                    answers.Add(AnswerAsync(question, turn.Token));
+                    continue;
+                }
+
+                if (dto.ToEvent() is { } ev)
+                    yield return ev;
+                if (dto.Type == "tool_result" && answers.RemoveAll(a => a is { IsCompletedSuccessfully: true, Result: true }) > 0)
+                    _folders.NotifyChanged(); // The server added the folder before it ran the tool.
+            }
+        }
+        finally
+        {
+            await turn.CancelAsync();
+            await Task.WhenAll(answers);
+        }
+    }
+
+    /// <summary>Asks the person and sends the answer. Returns whether a folder was allowed.</summary>
+    private async Task<bool> AnswerAsync(ApprovalQuestion question, CancellationToken ct)
+    {
+        try
+        {
+            ApprovalAnswer answer;
+            if (question.Folder is { } folder)
+            {
+                var chosen = await _person.RequestFolderAsync(folder, ct);
+                answer = new(chosen.Choice == FolderChoice.Decline ? ConfirmationDecision.Deny : ConfirmationDecision.AllowOnce, chosen);
+            }
+            else
+            {
+                var input = question.Input ?? default;
+                answer = new(question.Command is { } command
+                    ? await _person.RequestCommandAsync(question.ToolName, input, command, ct)
+                    : await _person.RequestConfirmationAsync(question.ToolName, input, ct));
+            }
+
+            await _signalR.AnswerAsync(question.QuestionId, answer, ct);
+            return answer.Folder is { Choice: not FolderChoice.Decline };
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or HubException)
+        {
+            return false; // The turn ended or the connection closed; the server refuses what was still open.
         }
     }
 
