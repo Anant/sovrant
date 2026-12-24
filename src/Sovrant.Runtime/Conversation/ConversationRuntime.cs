@@ -252,6 +252,16 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         }
     }
 
+    /// <summary>Starts <paramref name="work"/> with the async-local state of <paramref name="flow"/>.</summary>
+    private static Task<T> RunInFlow<T>(ExecutionContext? flow, Func<Task<T>> work)
+    {
+        if (flow is null)
+            return work();
+        Task<T>? started = null;
+        ExecutionContext.Run(flow, _ => started = work(), null);
+        return started!;
+    }
+
     /// <inheritdoc/>
     public async IAsyncEnumerable<RuntimeEvent> RunTurnAsync(
         string userMessage,
@@ -296,6 +306,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         using var running = Auth.RunningWork.Track(
             SessionContext.Current?.OwnerUserId ?? _ownerUserId ?? Auth.AmbientPrincipal.Current?.UserId, turnCts);
         ct = turnCts.Token;
+        // The scopes above are async-local. After each event this method yields, it goes on in the caller's flow, where
+        // they are not set, so tools run in the flow captured here.
+        var turnFlow = ExecutionContext.Capture();
 
         // Read for every message: the person can change the folders between two of them.
         var folderNote = _folders is not null && HostToolsAvailable()
@@ -678,7 +691,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
                 ToolExecutionResult execResult;
                 try
                 {
-                    execResult = await _toolExecutor.ExecuteAsync(tu.Name, toolInput, ct).ConfigureAwait(false);
+                    execResult = await RunInFlow(turnFlow, () => _toolExecutor.ExecuteAsync(tu.Name, toolInput, ct)).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (!originalCt.IsCancellationRequested)
                 {

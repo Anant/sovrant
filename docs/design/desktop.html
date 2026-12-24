@@ -1800,12 +1800,12 @@ function workflowDetailHTML(sel){
 function welcomeHTML(){
   /* Phase 140 — the empty chat fills the main area: larger mark and title (Rahul's #28 polish),
      a wider suggestion grid, and a compact "What Sovrant can do" strip linking to each area. */
-  const sugg=[[ICONS.agents,'Create a custom agent with tools for web research and summarization'],
+  const sugg=[[ICONS.agents,'Create a custom agent'],
     [ICONS.team,'Create a team that researches a topic and produces a structured report'],
     [ICONS.swarm,'Build a best-practice swarm that parallelizes tasks across agents'],
-    [ICONS.workflow,'Set up a workflow that monitors a project and sends daily updates'],
-    [ICONS.orchestration,'Orchestrate a multi-agent pipeline for code review and testing'],
-    [ICONS.integrations,'Connect an MCP server and create an agent that uses its tools']];
+    [ICONS.workflow,'Set up a workflow that reviews a project and writes a status update'],
+    [ICONS.orchestration,'Set up a pipeline of agents for code review and testing'],
+    [ICONS.integrations,'Connect an MCP server']];
   const caps=[['agents','Agents','Your own assistants'],['team','Teams & Swarms','Agents working together'],
     ['workflow','Workflows','Planned, scheduled work'],['knowledge','Knowledge','Skills, memory, docs'],
     ['integrations','Integrations','MCP tools and platforms'],['trust','Trust Boundary','Redaction and controls']];

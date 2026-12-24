@@ -24,6 +24,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Changed
 
+- **The chat starters work (Web and Desktop, Phase 159).** Asking for a team, swarm or workflow in chat now offers the tools for it. What chat makes belongs to the person who asked, so it shows in their Workflows and activity. A swarm turned on in Orchestration runs without a restart, and its answer includes what the agents wrote. **Allow for this turn** and the pause of the reply timer during an approval now hold for the whole reply. Three starters that chat cannot finish (a custom agent, a pipeline, an MCP server) open the right screen instead. The cards stay hidden until they have been run against real models.
 - **Changing a password while connected to a server works.** It used to report success without changing anything. After too many wrong tries it asks you to wait, like signing in does.
 - **Switching provider keeps your max tokens (Web and Desktop).** Picking a model or provider used to replace it with the provider's own.
 - **Verify asks like a shell command.** It runs the project's build and test commands, so it now needs approval wherever Bash does.

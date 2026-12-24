@@ -5,6 +5,8 @@ using Sovrant.Agents.Teams;
 using Sovrant.Agents.Templates;
 using Sovrant.Api.Types;
 using Sovrant.Runtime.Artifacts;
+using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Tools.Team;
@@ -24,44 +26,47 @@ public sealed class TeamCreateTool : ITool
     private readonly ITeamRegistry _registry;
     private readonly AgentTemplateRegistry? _templates;
     private readonly WorkspaceContext? _workspace;
+    private readonly ISessionStore? _sessions;
 
     public TeamCreateTool(ITeamRegistry registry, AgentTemplateRegistry? templates = null)
         : this(registry, workspace: null, templates)
     {
     }
 
-    public TeamCreateTool(ITeamRegistry registry, WorkspaceContext? workspace, AgentTemplateRegistry? templates = null)
+    public TeamCreateTool(ITeamRegistry registry, WorkspaceContext? workspace, AgentTemplateRegistry? templates = null, ISessionStore? sessions = null)
     {
         _registry = registry;
         _templates = templates;
         _workspace = workspace;
+        _sessions = sessions;
     }
 
     public ToolDefinition Definition => s_definition;
 
-    public Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
+    public async Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
     {
         var name = input.GetStringProp("name");
         if (string.IsNullOrWhiteSpace(name))
-            return Task.FromResult("Error: 'name' is required.");
+            return "Error: 'name' is required.";
 
         var teamName = GetStringOrNull(input, "team_name") ?? "default";
         var workspaceId = _workspace?.ArtifactScope?.WorkspaceId ?? WorkspaceIdentity.DefaultPersonal();
         var projectId = _workspace?.ArtifactScope?.ProjectId ?? ArtifactScope.DefaultProjectId;
-        var teamId = EnsureTeam(workspaceId, projectId, teamName);
+        var teamId = EnsureTeam(workspaceId, projectId, teamName,
+            await ChatOwner.GetAsync(_sessions, ct).ConfigureAwait(false) ?? "system");
 
         // Optional template — provides defaults for prompt, tools, and model level.
         var templateName = GetStringOrNull(input, "template");
         var template = templateName is not null ? _templates?.TryGet(templateName) : null;
         if (templateName is not null && template is null)
-            return Task.FromResult($"Error: unknown template '{templateName}'. " +
-                "Use the 'templates' field on TeamStatus to list available templates.");
+            return $"Error: unknown template '{templateName}'. " +
+                "Use the 'templates' field on TeamStatus to list available templates.";
 
         // prompt is required unless a template provides it.
         var promptRaw = GetStringOrNull(input, "prompt");
         var prompt = promptRaw ?? template?.SystemPrompt;
         if (string.IsNullOrWhiteSpace(prompt))
-            return Task.FromResult("Error: 'prompt' is required (or specify a 'template').");
+            return "Error: 'prompt' is required (or specify a 'template').";
 
         var roleStr = input.GetStringProp("role", template?.Role.ToString() ?? "general");
         if (!Enum.TryParse<AgentRole>(roleStr, ignoreCase: true, out var role))
@@ -105,7 +110,7 @@ public sealed class TeamCreateTool : ITool
             status = "created",
         });
 
-        return Task.FromResult(result);
+        return result;
     }
 
     /// <summary>
@@ -114,7 +119,7 @@ public sealed class TeamCreateTool : ITool
     /// (in-memory test registry), returns a synthetic ID — the member can still
     /// be registered without a persisted team.
     /// </summary>
-    private string EnsureTeam(string workspaceId, string projectId, string teamName)
+    private string EnsureTeam(string workspaceId, string projectId, string teamName, string createdBy)
     {
         try
         {
@@ -132,7 +137,7 @@ public sealed class TeamCreateTool : ITool
                 Name: teamName,
                 Description: teamName == "default" ? "Default team for this workspace/project." : null,
                 Origin: "tool-created",
-                CreatedBy: "system",
+                CreatedBy: createdBy,
                 CreatedAt: DateTimeOffset.UtcNow);
             _registry.CreateTeam(team);
             return team.Id;

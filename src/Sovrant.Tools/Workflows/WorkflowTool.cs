@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Sovrant.Api.Types;
+using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Workflows;
 
 namespace Sovrant.Tools.Workflows;
@@ -24,12 +26,15 @@ public sealed class WorkflowTool : ITool
     private readonly IWorkflowStore _store;
     private readonly IWorkflowExecutor _executor;
     private readonly WorkflowSessionNotifier _sessionNotifier;
+    private readonly ISessionStore? _sessions;
 
-    public WorkflowTool(IWorkflowStore store, IWorkflowExecutor executor, WorkflowSessionNotifier sessionNotifier)
+    public WorkflowTool(IWorkflowStore store, IWorkflowExecutor executor, WorkflowSessionNotifier sessionNotifier,
+        ISessionStore? sessions = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _executor = executor ?? throw new ArgumentNullException(nameof(executor));
         _sessionNotifier = sessionNotifier ?? throw new ArgumentNullException(nameof(sessionNotifier));
+        _sessions = sessions;
     }
 
     public ToolDefinition Definition => s_definition;
@@ -58,12 +63,15 @@ public sealed class WorkflowTool : ITool
         if (string.IsNullOrWhiteSpace(goal))
             return "Error: 'goal' is required for action 'create'.";
 
+        var person = await ChatOwner.GetAsync(_sessions, ct).ConfigureAwait(false);
         var workflow = await _store.CreateAsync(
             goal,
-            sessionId: input.GetStringProp("session_id"),
-            workspaceId: input.GetStringProp("workspace_id"),
-            projectId: input.GetStringProp("project_id"),
-            ownerUserId: input.GetStringProp("owner_user_id"),
+            // A person's workflow gets a conversation of its own, like one made in Workflows.
+            sessionId: person is null ? input.GetStringProp("session_id") : null,
+            workspaceId: Named(input, "workspace_id"),
+            projectId: Named(input, "project_id"),
+            // Theirs whatever the model passed, so it shows in their Workflows page.
+            ownerUserId: person ?? Named(input, "owner_user_id"),
             ct: ct).ConfigureAwait(false);
         await _sessionNotifier.NotifyCreatedAsync(workflow, ct).ConfigureAwait(false);
 
@@ -90,6 +98,9 @@ public sealed class WorkflowTool : ITool
         var workflowId = input.GetStringProp("workflow_id");
         if (string.IsNullOrWhiteSpace(workflowId))
             return "Error: 'workflow_id' is required for action 'run'.";
+
+        if (await FindAsync(workflowId, ct).ConfigureAwait(false) is null)
+            return $"Error: workflow '{workflowId}' not found.";
 
         try
         {
@@ -126,7 +137,7 @@ public sealed class WorkflowTool : ITool
         if (string.IsNullOrWhiteSpace(workflowId))
             return "Error: 'workflow_id' is required for action 'get'.";
 
-        var workflow = await _store.GetAsync(workflowId, ct).ConfigureAwait(false);
+        var workflow = await FindAsync(workflowId, ct).ConfigureAwait(false);
         if (workflow is null)
             return $"Workflow '{workflowId}' not found.";
 
@@ -160,6 +171,9 @@ public sealed class WorkflowTool : ITool
         if (string.IsNullOrWhiteSpace(workflowId))
             return "Error: 'workflow_id' is required for action 'events'.";
 
+        if (await FindAsync(workflowId, ct).ConfigureAwait(false) is null)
+            return $"Workflow '{workflowId}' not found.";
+
         var events = await _store.GetEventsAsync(workflowId, ct).ConfigureAwait(false);
         return JsonSerializer.Serialize(events.Select(e => new
         {
@@ -172,7 +186,7 @@ public sealed class WorkflowTool : ITool
 
     private async Task<string> ListAsync(JsonElement input, CancellationToken ct)
     {
-        var owner = input.GetStringProp("owner_user_id");
+        var owner = await ChatOwner.GetAsync(_sessions, ct).ConfigureAwait(false) ?? Named(input, "owner_user_id");
         var statusText = input.GetStringProp("status");
         WorkflowStatus? statusFilter = null;
         if (!string.IsNullOrWhiteSpace(statusText)
@@ -199,6 +213,19 @@ public sealed class WorkflowTool : ITool
             },
             created_at = m.CreatedAt,
         }).ToArray());
+    }
+
+    private static string? Named(JsonElement input, string property) =>
+        input.GetStringProp(property) is { Length: > 0 } value ? value : null;
+
+    /// <summary>The workflow, when it is one this chat's person may use.</summary>
+    private async Task<Workflow?> FindAsync(string workflowId, CancellationToken ct)
+    {
+        var workflow = await _store.GetAsync(workflowId, ct).ConfigureAwait(false);
+        return workflow is null || await ChatOwner.GetAsync(_sessions, ct).ConfigureAwait(false) is not { } person
+               || string.Equals(workflow.OwnerUserId, person, StringComparison.Ordinal)
+            ? workflow
+            : null;
     }
 
     private static JsonElement CreateSchema() => JsonDocument.Parse("""

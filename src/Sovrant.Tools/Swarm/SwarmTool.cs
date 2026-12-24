@@ -5,6 +5,7 @@ using Sovrant.Agents.Swarm;
 using Sovrant.Agents.Swarm.Bus;
 using Sovrant.Api.Types;
 using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Storage;
 using Sovrant.Runtime.Workspaces;
 
@@ -30,6 +31,10 @@ public sealed class SwarmTool : ITool
     private readonly ISwarmStateTracker _stateTracker;
     private readonly ISwarmProgressReporter _progress;
     private readonly IAgentRunStore? _runStore;
+    private readonly ISwarmConfigStore? _savedConfig;
+    private readonly ISessionStore? _sessions;
+    private readonly bool _enabledAtStart;
+    private readonly string _permissionsAtStart;
 
     public SwarmTool(
         SwarmConfig config,
@@ -38,9 +43,16 @@ public sealed class SwarmTool : ITool
         SwarmQualityGate qualityGate,
         ISwarmStateTracker stateTracker,
         ISwarmProgressReporter progress,
-        IAgentRunStore? runStore = null)
+        IAgentRunStore? runStore = null,
+        ISwarmConfigStore? savedConfig = null,
+        ISessionStore? sessions = null)
     {
+        ArgumentNullException.ThrowIfNull(config);
         _config = config;
+        _savedConfig = savedConfig;
+        _sessions = sessions;
+        _enabledAtStart = config.Enabled;
+        _permissionsAtStart = config.Permissions;
         _decomposer = decomposer;
         _orchestrator = orchestrator;
         _qualityGate = qualityGate;
@@ -53,8 +65,9 @@ public sealed class SwarmTool : ITool
 
     public async Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
     {
-        if (!_config.Enabled)
-            return "Error: Swarm orchestration is disabled. Use /swarm enable to turn it on.";
+        var current = await CurrentConfigAsync(ct).ConfigureAwait(false);
+        if (!current.Enabled)
+            return "Error: Swarm orchestration is disabled. Turn it on in Orchestration, or use /swarm enable.";
 
         var prompt = input.GetStringProp("prompt");
         if (string.IsNullOrWhiteSpace(prompt))
@@ -66,7 +79,7 @@ public sealed class SwarmTool : ITool
         var parentSwarmId = input.GetStringProp("parent_swarm_id");
 
         // Merge per-call federation override into a config clone
-        var config = MergeFederation(_config, federationRaw, parentSwarmId);
+        var config = MergeFederation(current, federationRaw, parentSwarmId);
 
         // Phase 1: Decompose
         SwarmPlan plan;
@@ -115,6 +128,22 @@ public sealed class SwarmTool : ITool
     }
 
     /// <summary>
+    /// The settings as saved in Orchestration now, not as they were when the app started. A <c>/swarm</c> command typed
+    /// since then still wins, because it changes the shared <see cref="SwarmConfig"/> without saving it.
+    /// </summary>
+    private async Task<SwarmConfig> CurrentConfigAsync(CancellationToken ct)
+    {
+        if (_savedConfig is null)
+            return _config;
+        var saved = await _savedConfig.GetAsync(ct: ct).ConfigureAwait(false);
+        if (_config.Enabled != _enabledAtStart)
+            saved.Enabled = _config.Enabled;
+        if (!string.Equals(_config.Permissions, _permissionsAtStart, StringComparison.Ordinal))
+            saved.Permissions = _config.Permissions;
+        return saved;
+    }
+
+    /// <summary>
     /// Phase 133 — when the swarm is launched from a chat, records a <c>swarm</c>
     /// run linked to that conversation so its sidebar row can show "Swarm · n runs".
     /// Best-effort: a ledger failure never blocks or fails the swarm itself.
@@ -125,7 +154,7 @@ public sealed class SwarmTool : ITool
             return null;
         try
         {
-            var userId = turn.OwnerUserId is { Length: > 0 } u ? u : WorkspaceIdentity.CurrentUserId;
+            var userId = await ChatOwner.GetAsync(_sessions, ct).ConfigureAwait(false) ?? WorkspaceIdentity.CurrentUserId;
             var runId = $"run-{Guid.NewGuid():N}";
             await _runStore.CreateAsync(new AgentRunRecord(
                 RunId: runId,
@@ -237,6 +266,10 @@ public sealed class SwarmTool : ITool
         {
             sb.Append("- **").Append(task.Id).Append("** [").Append(task.Status.ToString()).Append("]: ").AppendLine(task.Description);
         }
+
+        // What the agents wrote, so the chat can answer with it.
+        if (!string.IsNullOrWhiteSpace(result.CombinedOutput))
+            sb.AppendLine().AppendLine(result.CombinedOutput.Trim());
 
         if (result.QualityGate is { } qg)
         {
