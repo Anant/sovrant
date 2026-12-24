@@ -75,10 +75,15 @@ internal static class WebhookRoutes
 
         await router.InitializeAsync(ct).ConfigureAwait(false);
 
-        // ── Derive session ID from source + user_id ─────────────────────────
-        var sessionId = $"webhook:{req.Source}:{req.UserId}";
+        // ── Derive session ID, isolated per authenticated owner ─────────────
+        // Webhook sessions are keyed by (source, external user), but must also be scoped to
+        // the authenticated caller — otherwise any account could read or continue another
+        // account's webhook conversation. Bind the owner into the id (hashed, so the account
+        // id is never echoed back in responses or callbacks) and stamp it on the session row.
+        var ownerUserId = ctx.GetUserId();
+        var sessionId = $"webhook:{WebhookOwnerTag(ownerUserId)}:{req.Source}:{req.UserId}";
 
-        var pooled = await sessionPool.GetOrCreateAsync(sessionId, ct: ct).ConfigureAwait(false);
+        var pooled = await sessionPool.GetOrCreateAsync(sessionId, ownerUserId: ownerUserId, ct: ct).ConfigureAwait(false);
         var runtime = pooled.Runtime;
         var sessionLock = pooled.Lock;
         var sessionConfig = pooled.Config;
@@ -144,6 +149,18 @@ internal static class WebhookRoutes
             // Synchronous mode: return the full result inline.
             await ctx.Response.WriteAsJsonAsync(response, ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Short, stable tag for the authenticated owner, used to isolate webhook sessions per
+    /// account without echoing the account id into responses or callbacks. "anon" when there
+    /// is no authenticated user (the endpoint requires auth, so this is a defensive fallback).
+    /// </summary>
+    private static string WebhookOwnerTag(string? ownerUserId)
+    {
+        if (string.IsNullOrEmpty(ownerUserId)) return "anon";
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ownerUserId));
+        return Convert.ToHexStringLower(hash.AsSpan(0, 8));
     }
 
     private static async Task<WebhookResponse> RunTurnAsync(

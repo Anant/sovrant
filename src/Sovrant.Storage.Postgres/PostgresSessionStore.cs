@@ -14,6 +14,20 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
     {
         using var conn = factory.CreateConnection();
 
+        // Reject appends to a session owned by someone else — mirrors SqliteSessionStore so
+        // a caller cannot write into another user's conversation. Null owner is unenforced.
+        if (ownerUserId is not null)
+        {
+            using var ownerCmd = conn.CreateCommand();
+            ownerCmd.CommandText = "SELECT user_id FROM sessions WHERE session_id = $1";
+            ownerCmd.Parameters.AddWithValue(sessionId);
+            if (await ownerCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string existingOwner
+                && !string.Equals(existingOwner, ownerUserId, StringComparison.Ordinal))
+            {
+                throw new UnauthorizedAccessException($"Session '{sessionId}' is owned by another user.");
+            }
+        }
+
         // New conversations are private by default, matching SqliteSessionStore (the column's
         // DEFAULT 0 only exists for rows that predate V030).
         using var ensureCmd = conn.CreateCommand();

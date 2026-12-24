@@ -86,7 +86,10 @@ internal static class ChatRoutes
             // owned session (R4-M3).
             if (!ctx.IsAdmin())
             {
-                var recordedOwner = await sessionStore.GetOwnerAsync(req.SessionId, ct).ConfigureAwait(false);
+                // Check ownership against the persistence id (everything before a "::" provider
+                // suffix), so "victim::provider" is checked against the real session "victim".
+                var persistenceId = IRuntimeSessionPool.PersistenceId(req.SessionId);
+                var recordedOwner = await sessionStore.GetOwnerAsync(persistenceId, ct).ConfigureAwait(false);
                 if (recordedOwner is not null
                     && (ownerUserId is null
                         || !string.Equals(recordedOwner, ownerUserId, StringComparison.Ordinal)))

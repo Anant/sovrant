@@ -77,9 +77,7 @@ internal sealed class RuntimeSessionPool : IRuntimeSessionPool
         }
 
         // Strip the composite key suffix for JSONL persistence.
-        var persistenceId = sessionId.Contains("::", StringComparison.Ordinal)
-            ? sessionId[..sessionId.IndexOf("::", StringComparison.Ordinal)]
-            : sessionId;
+        var persistenceId = IRuntimeSessionPool.PersistenceId(sessionId);
 
         await runtime.InitializeSessionAsync(persistenceId, ownerUserId, ct).ConfigureAwait(false);
 

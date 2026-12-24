@@ -8,6 +8,18 @@ namespace Sovrant.Runtime.Conversation;
 public interface IRuntimeSessionPool
 {
     /// <summary>
+    /// The id a session is persisted and owner-checked under: everything before a provider
+    /// "::" suffix. Callers that check ownership must use this, not the raw session id, so a
+    /// request like <c>victim::provider</c> is checked against the real session <c>victim</c>.
+    /// </summary>
+    static string PersistenceId(string sessionId)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+        var idx = sessionId.IndexOf("::", StringComparison.Ordinal);
+        return idx >= 0 ? sessionId[..idx] : sessionId;
+    }
+
+    /// <summary>
     /// Returns the existing runtime for <paramref name="sessionId"/>, or creates and initialises
     /// a new one (replaying any persisted JSONL history) if none exists yet.
     /// The returned <see cref="PooledSession"/> includes a per-session lock for turn serialization.

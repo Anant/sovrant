@@ -32,6 +32,23 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
     {
         using var connection = connectionFactory.CreateConnection();
 
+        // Reject appends to a session that already belongs to someone else. An existing
+        // row's owner is authoritative, so a caller must not be able to write into another
+        // user's conversation — e.g. by addressing it with a provider '::' suffix that the
+        // pool strips before this point. Null owner = single-user/unauthenticated context,
+        // where ownership is not enforced (matches LoadAsync).
+        if (ownerUserId is not null)
+        {
+            using var ownerCmd = connection.CreateCommand();
+            ownerCmd.CommandText = "SELECT user_id FROM sessions WHERE session_id = $sid";
+            ownerCmd.Parameters.AddWithValue("$sid", sessionId);
+            if (await ownerCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string existingOwner
+                && !string.Equals(existingOwner, ownerUserId, StringComparison.Ordinal))
+            {
+                throw new UnauthorizedAccessException($"Session '{sessionId}' is owned by another user.");
+            }
+        }
+
         // Ensure the session row exists. INSERT OR IGNORE means the owner is
         // only written on first-touch — later appends cannot overwrite the
         // recorded owner, which is what makes ownership stable.
