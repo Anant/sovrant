@@ -40,7 +40,7 @@
         <div class="toggle-card toggle-card-bare">
             <div>
                 <div class="toggle-title">Allow file and shell tools on this server</div>
-                <div class="toggle-desc">Read, write, search and run commands on this server — for everyone, admins included. These tools run as the server's own account with no folder limits, so an agent could reach other people's files, the database and the server's settings. Leave off unless this server is used by one trusted team.</div>
+                <div class="toggle-desc">Read, write, search and run commands on this server — for everyone, admins included. These tools run as the server's own account, so an agent could reach other people's files, the database and the server's settings. Leave off unless this server is used by one trusted team.</div>
                 <EnvLockNote Variable="@Lock(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceHostFileTools)" />
             </div>
             <label class="switch">
@@ -60,6 +60,51 @@
             </label>
         </div>
     </div>
+    </section>
+
+    <section class="scard sfull">
+    <h2>Where Sovrant may go on disk · admin limit</h2>
+    @if (HasFolderLimit)
+    {
+        <div class="fold-state fold-ok" role="status"><SovrantIcon Name="@IconNames.Done" /><div><b>Limit set.</b> The file and shell tools can only use the allowed locations, and never the blocked ones.</div></div>
+    }
+    else
+    {
+        <div class="fold-state fold-warn" role="status">
+            <SovrantIcon Name="@IconNames.Warning" />
+            <div><b>No limit set.</b> Sovrant's file and shell tools can use anywhere this account can, including other people's files and the database. Everyone shares this server, so set a limit.</div>
+            @if (_limitOff)
+            {
+                <button class="btn-primary btn-inline-add" @onclick="() => { _limitOff = false; _pathResult = null; }">Set a limit</button>
+            }
+        </div>
+    }
+    <div class="fold-cols">
+        @LocationList("Allowed locations", "Empty means no limit.", @"C:\Projects\** or /srv/projects/**", _allowedLocations)
+        @LocationList("Blocked locations", "Nothing blocked.", @"C:\Users\*\AppData\**", _blockedLocations)
+    </div>
+    <p class="text-muted text-sm">These are places on the Sovrant server, not on your own computer. The folders in the left rail are Sovrant's own way of filing conversations and are not affected. A blocked location wins over an allowed one. <code>*</code> matches one level, <code>**</code> everything inside.</p>
+    <h3 class="cmdr-h">System folders</h3>
+    <p class="sdesc">Folders the server needs to run, such as <code>C:\Windows</code>, <code>C:\Program Files</code>, <code>/etc</code> and <code>/usr</code>, or a whole drive. Sovrant does not save there, even with no limit set. To make an exception, allow the folder here. Deleting a system folder is a separate command rule and stays blocked.</p>
+    @LocationList(string.Empty, "No exceptions.", @"C:\ProgramData\OurApp", _systemFolders)
+    @if (_folderProblem.Length > 0)
+    {
+        <p class="cmdr-note text-sm" role="alert">@_folderProblem</p>
+    }
+    <h3 class="cmdr-h">Try a path</h3>
+    <form class="input-group input-group-tight cmdr-test" @onsubmit="TryPath" @onsubmit:preventDefault="true">
+        <input type="text" @bind="_tryPath" placeholder="Type a path to see how it resolves" aria-label="Path to try" />
+        <button type="submit" class="btn-primary btn-inline-add">Check</button>
+    </form>
+    @if (_pathResult is { } path)
+    {
+        <div class="cmdr-result" role="status">
+            <code>@path.Path</code>
+            <span class="cmdr-badge @(path.Outcome == FolderOutcome.Allowed ? "fold-allowed" : "cmdr-deny")">@path.Label</span>
+            <span>@path.Reason</span>
+        </div>
+    }
+    <p class="text-muted text-sm">These rules are guardrails, not an operating-system sandbox. They stop Sovrant's own file and shell tools. A program Sovrant starts can still do whatever this account can.</p>
     </section>
 
     <section class="scard sfull">
@@ -212,6 +257,23 @@
     private string _ruleProblem = string.Empty;
     private string _testCommand = string.Empty;
     private CommandTestResult? _testResult;
+    private readonly LocationEditor _allowedLocations = new(FolderRules.GetLocationProblem, "Add");
+    private readonly LocationEditor _blockedLocations = new(FolderRules.GetLocationProblem, "Add");
+    private readonly LocationEditor _systemFolders = new(FolderRules.GetSystemFolderProblem, "Allow this system folder");
+    private bool _limitOff;
+    private string _folderProblem = string.Empty;
+    private string _tryPath = string.Empty;
+    private FolderCheck? _pathResult;
+    private bool HasFolderLimit => !_limitOff && _allowedLocations.Items.Count + _blockedLocations.Items.Count > 0;
+
+    private sealed class LocationEditor(Func<string, string?> getProblem, string addLabel)
+    {
+        public List<string> Items { get; set; } = [];
+        public string New { get; set; } = string.Empty;
+        public string AddLabel => addLabel;
+        public string? GetProblem(string location) => getProblem(location);
+    }
+
     private List<string> _protectedFiles = [];
     private List<string> _secretPatterns = [];
     private string _newBlockedCmd = string.Empty;
@@ -232,6 +294,7 @@
     private string _baseline = string.Empty;
     private string Snapshot() => string.Join("\u001f", _level, _auditLog, _memberFileTools, _hostFileTools,
         string.Join("\u001e", _blockedCommands),
+        _limitOff, string.Join("\u001e", _allowedLocations.Items), string.Join("\u001e", _blockedLocations.Items), string.Join("\u001e", _systemFolders.Items),
         string.Join("\u001e", _rules), string.Join("\u001e", _disabledRules.Order(StringComparer.Ordinal)), string.Join("\u001e", _protectedFiles), string.Join("\u001e", _secretPatterns));
     private bool IsDirty => _baseline.Length > 0 && Snapshot() != _baseline;
 
@@ -267,6 +330,10 @@
         _blockedCommands = [.. config.BlockedCommands];
         _rules = [.. config.CommandRules];
         _disabledRules = new(config.DisabledCommandRules, StringComparer.OrdinalIgnoreCase);
+        _limitOff = config.FolderLimitOff;
+        _allowedLocations.Items = [.. config.AllowedLocations];
+        _blockedLocations.Items = [.. config.BlockedLocations];
+        _systemFolders.Items = [.. config.AllowedSystemFolders];
         _protectedFiles = [.. config.ProtectedFiles];
         _secretPatterns = [.. config.SecretPatterns];
         _baseline = Snapshot();
@@ -291,6 +358,43 @@
 
     private void TestCommand() =>
         _testResult = string.IsNullOrWhiteSpace(_testCommand) ? null : CommandRules.Test(BuildConfig(), _testCommand.Trim());
+
+    private RenderFragment LocationList(string title, string empty, string example, LocationEditor list) => @<div class="fold-list">
+        @if (title.Length > 0) { <h3 class="cmdr-h">@title</h3> }
+        @if (list.Items.Count == 0) { <p class="text-muted text-sm">@empty</p> }
+        @foreach (var location in list.Items)
+        {
+            <div class="gov-item gov-item-default">
+                <code class="gov-item-text">@location</code>
+                <button class="btn-sm btn-danger" @onclick="() => RemoveLocation(list, location)" aria-label="Remove @location">Remove</button>
+            </div>
+        }
+        <form class="input-group input-group-tight cmdr-test" @onsubmit="() => AddLocation(list)" @onsubmit:preventDefault="true">
+            <input type="text" @bind="list.New" placeholder="@example" aria-label="@(title.Length > 0 ? title : "System folder to allow")" />
+            <button type="submit" class="btn-primary btn-inline-add">@list.AddLabel</button>
+        </form>
+    </div>;
+
+    private void AddLocation(LocationEditor list)
+    {
+        var location = list.New.Trim();
+        if (location.Length == 0) return;
+        _folderProblem = list.GetProblem(location) ?? string.Empty;
+        if (_folderProblem.Length > 0) return;
+        if (!list.Items.Contains(location)) list.Items.Add(location);
+        if (list != _systemFolders) _limitOff = false;
+        list.New = string.Empty;
+        _pathResult = null;
+    }
+
+    private void RemoveLocation(LocationEditor list, string location)
+    {
+        list.Items.Remove(location);
+        _pathResult = null;
+    }
+
+    private void TryPath() =>
+        _pathResult = string.IsNullOrWhiteSpace(_tryPath) ? null : FolderRules.Check(BuildConfig(), _tryPath.Trim());
 
     private static string ActionLabel(CommandRuleAction action) => action == CommandRuleAction.Deny ? "Deny" : "Ask each time";
 
@@ -334,6 +438,10 @@
         foreach (var c in _blockedCommands) config.BlockedCommands.Add(c);
         foreach (var r in _rules) config.CommandRules.Add(r);
         foreach (var id in _disabledRules) config.DisabledCommandRules.Add(id);
+        config.FolderLimitOff = _limitOff;
+        foreach (var l in _allowedLocations.Items) config.AllowedLocations.Add(l);
+        foreach (var l in _blockedLocations.Items) config.BlockedLocations.Add(l);
+        foreach (var l in _systemFolders.Items) config.AllowedSystemFolders.Add(l);
         foreach (var f in _protectedFiles) config.ProtectedFiles.Add(f);
         foreach (var p in _secretPatterns) config.SecretPatterns.Add(p);
         return config;

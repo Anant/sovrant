@@ -757,7 +757,7 @@
   .cbar .mcpmenu{top:auto;bottom:36px;left:0;right:auto}
   .runctx{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap} .chip{white-space:nowrap}
 
-  /* Safe commands and files (Phase 161, proposed): admin limit, project and personal folders on disk, the chat's Files chip, approval cards. */
+  /* Safe commands and files (Phase 161, proposed): admin limit, project and personal folders on disk, the chat's Folders chip, approval cards. */
   .fx{display:flex;flex-direction:column;gap:12px;padding:14px 16px;font-size:12.5px;color:var(--t2);line-height:1.55}
   .fx-st{display:flex;align-items:center;gap:12px;border-radius:10px;padding:11px 14px;border:1px solid;color:var(--t1)}
   .fx-st.ok{background:color-mix(in srgb,var(--ok) 10%,transparent);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
@@ -2395,7 +2395,7 @@ function chatHTML(s){
         <div class="bub">Your OpenRouter key is expired — the API returns <code>401 API key expired</code> on every request. Two other things surfaced in the log: Ollama is being called although it isn't configured, and a request was rejected for sending 144 tools against a 128 limit.</div>
         <div class="ameta"><span>gemma-4-31b-it</span><span>·</span><span>6.2s</span><span>·</span><span class="act" title="Copy reply">Copy</span></div>
       </div></div>
-      ${chatState==='folderlimit'?fsDeniedHTML():''}${chatState==='folderask'?fsAskPendingHTML():''}${chatState==='savewhere'?fsSavePendingHTML():''}
+      ${chatState==='folderlimit'||chatState==='sysfolder'?fsDeniedHTML():''}${chatState==='folderask'?fsAskPendingHTML():''}${chatState==='savewhere'?fsSavePendingHTML():''}
       ${chatState==='stream' ? `<div class="msg u"><div class="who">AM</div><div class="bub">Rotate the key and confirm chats work again.</div></div>
       <div class="msg a"><div class="who">${sv(I.chat,2)}</div><div>
         <div class="cnote">Earlier messages were summarised to fit the model's context window.</div>
@@ -2594,15 +2594,15 @@ function renderInner(){
     ct.innerHTML=[['thread','Thread'],['stream','Streaming'],['welcome','Welcome']].map(([k,t])=>cb(k,t)).join('')+sep
       +[['sessions','Session list'],['switcher','Workspace picker'],['projmenu','Project menu'],['menu','Folder menu'],['bulk','Bulk select'],['drag','Dragging'],['dragno','Refused drop'],['empty','First project']].map(([k,t])=>cb(k,t)).join('')+sep
       +[['create','New project'],['move','Move dialog'],['movewarn','Move: widens access'],['palette','Palette'],['keys','Shortcuts']].map(([k,t])=>cb(k,t)).join('')+sep
-      +sep+[['folderask','Folder approval'],['savewhere','Where to save'],['folderlimit','Outside admin limit'],['approve','Command approval'],['approveno','Never remembered']].map(([k,t])=>cb(k,t)).join('')
-      +`<button class="cbtn${diskPop?' on':''}" onclick="diskPop=!diskPop;render()">Files popover</button><button class="cbtn${hdrMenu?' on':''}" onclick="hdrMenu=!hdrMenu;diskPop=false;render()">More menu</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No admin limit</button><button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">Project: no folders</button><button class="cbtn${welcomeRole==='member'?' on':''}" onclick="setWelcomeRole(welcomeRole==='admin'?'member':'admin')">Member view</button>`+sep
+      +sep+[['folderask','Folder approval'],['savewhere','Where to save'],['folderlimit','Outside admin limit'],['sysfolder','System folder'],['approve','Command approval'],['approveno','Never remembered']].map(([k,t])=>cb(k,t)).join('')
+      +`<button class="cbtn${diskPop?' on':''}" onclick="diskPop=!diskPop;render()">Folders popover</button><button class="cbtn${hdrMenu?' on':''}" onclick="hdrMenu=!hdrMenu;diskPop=false;render()">More menu</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No admin limit</button><button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">Project: no folders</button><button class="cbtn${sysPick?' on':''}" onclick="sysPick=!sysPick;render()">System folder chosen</button><button class="cbtn${welcomeRole==='member'?' on':''}" onclick="setWelcomeRole(welcomeRole==='admin'?'member':'admin')">Member view</button>`+sep
       +`<button class="cbtn${multiWs?'':' on'}" onclick="toggleMultiWs()">Single workspace</button><button class="cbtn${convPriv?' on':''}" onclick="toggleConvPriv()">Private conversation</button><button class="cbtn${plusMenu?' on':''}" onclick="togglePlusMenu()">Add menu</button>`;
   } else if(cur==='projects'){
     ct.style.display='flex';
     const po=(k,t)=>`<button class="cbtn${projOverlay===k?' on':''}" onclick="setProjOverlay('${k}')">${t}</button>`;
     ct.innerHTML=[['lead','Lead'],['contrib','Contributor']].map(([k,t])=>`<button class="cbtn${projRole===k?' on':''}" onclick="setProjRole('${k}')">${t}</button>`).join('')
       +'<span class="tsep"></span>'+[['team','Team project'],['private','Private project']].map(([k,t])=>`<button class="cbtn${projById('q3').vis===k?' on':''}" onclick="setProjVis('${k}')">${t}</button>`).join('')
-      +'<span class="tsep"></span>'+`<button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">No folders set</button>`
+      +'<span class="tsep"></span>'+`<button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">No folders set</button><button class="cbtn${sysPick?' on':''}" onclick="sysPick=!sysPick;render()">System folder chosen</button>`
       +'<span class="tsep"></span>'+po('menu','Project menu')+po('confirm','Team → Private confirm')+po('delete','Delete confirm')+po('create','New project');
   } else if(cur==='orchestration'){
     ct.style.display='flex';
@@ -2714,11 +2714,20 @@ function buildIconRef(){
 /* ---- Safe commands and files (Phase 161, proposed). Admin limit > project folders > personal folders > ask at the moment of need.
    "Folder" = a Sovrant folder (filing); "location" / "folder on disk" = a place on the computer. The disk glyph is not in VOCAB yet; add IconNames.Disk when building. ---- */
 const DISK_ICON='<line x1="22" x2="2" y1="12" y2="12"></line><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" x2="6.01" y1="16" y2="16"></line><line x1="10" x2="10.01" y1="16" y2="16"></line>';
-const FS_ALLOWED=['C:\\Projects\\**','D:\\Clients\\**'], FS_BLOCKED=['C:\\Projects\\secrets\\**','C:\\Users\\*\\AppData\\**'];
+const FS_ALLOWED=['C:\\Projects\\**','D:\\Clients\\**','C:\\Users\\*\\Documents\\**'], FS_BLOCKED=['C:\\Projects\\secrets\\**','C:\\Users\\*\\AppData\\**'];
 const PROJ_FS=['C:\\Projects\\q3-launch','D:\\Clients\\acme\\shared'], PROJ_SAVE='C:\\Projects\\q3-launch', MY_SAVE='C:\\Users\\alex\\Documents\\Notes', MY_FS=['C:\\Users\\alex\\Documents\\Notes'], CHAT_FS=['D:\\Clients\\acme\\assets'];
-let fsOpen=false, hdrMenu=false, diskPop=false, projNone=false, myNone=false;
+let fsOpen=false, hdrMenu=false, diskPop=false, projNone=false, myNone=false, sysPick=false;
+let sysTry='C:\\Windows\\System32'; const SYS_OK=[];
 function fsRe(p){ const e=p.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*\*/g,'\u0000').replace(/\*/g,'[^\\\\]*').replace(/\u0000/g,'.*'); return new RegExp('^'+e+'$','i'); }
+/* System folders (asked for 2026-12-24): refused wherever a folder is chosen, limit or no limit. Only an admin can allow one, in Governance. */
+const SYS_RE=/^([a-z]:\\?$|[a-z]:\\(windows|program files( \(x86\))?|programdata|recovery|boot)(\\|$)|[a-z]:\\users\\?$|\/$|\/(bin|sbin|lib\w*|boot|dev|proc|sys|etc|usr|system|library|applications)(\/|$)|\/(home|users|root|var|opt)\/?$)/i;
+const fsSys=p=>SYS_RE.test(p.trim())&&!SYS_OK.some(x=>p.toLowerCase().startsWith(x.toLowerCase()));
+function fsPick(b){ const i=b.parentElement.querySelector('input'); if(fsSys(i.value)){ sysTry=i.value.trim(); sysPick=true; } else sysPick=false; render(); }
+function fsPickHTML(ph,safe){ const esc=v=>v.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+  return `<div class="fx-add"><input class="inpb" placeholder="${ph}"${sysPick?` value="${esc(sysTry)}" aria-invalid="true" style="border-color:var(--warn)"`:''}><button class="btn" onclick="fsPick(this)">Add</button></div>`
+  +(sysPick?`<div class="fx-st warn" role="alert">${sv(ICONS.warning,2)}<div><b>That is a system folder.</b> The server needs it to run, so Sovrant does not work there. Try <span class="fm">${safe}</span> instead.</div><span class="sp"></span><button class="btn pri" style="flex-shrink:0" onclick="sysPick=false;render()">Use this folder</button></div>`:''); }
 function fsCheck(p){
+  if(fsSys(p)) return ['b-warn','Refused','a system folder; an admin has to allow it'];
   const b=(fsOpen?[]:FS_BLOCKED).find(x=>fsRe(x).test(p)); if(b) return ['b-warn','Blocked','inside the blocked location '+b];
   if(fsOpen) return ['b-ok','Allowed','no admin limit is set'];
   const a=FS_ALLOWED.find(x=>fsRe(x).test(p)); return a?['b-ok','Allowed','inside '+a]:['b-warn','Not allowed','outside every allowed location'];
@@ -2727,7 +2736,7 @@ function fsRows(list,opt){ opt=opt||{};
   return list.length ? list.map(p=>`<div class="fx-row">${opt.noicon?'':sv(DISK_ICON,2)}<span class="fm" title="${p}">${p}</span>${opt.src?`<span class="src">${opt.src}</span>`:''}${opt.save!==undefined?(p===opt.save?`<span class="badge b-brand" style="margin:0" title="New files go here unless you name another place">Save here</span>`:(opt.rm===false?'':`<button class="btn ghost fx-mk" title="Make this the folder where new files are saved">Save here</button>`)):''}${opt.rm===false?'':`<button class="fx-rm" title="Remove" aria-label="Remove ${p}">×</button>`}</div>`).join('')
     : `<div class="fx-empty">${opt.empty||'None yet.'}</div>`; }
 function fsAddHTML(ph,btn){ return `<div class="fx-add"><input class="inpb" placeholder="${ph}"><button class="btn">${btn||'Add'}</button></div>`; }
-const FX_NOTE='These are places on this computer. The folders in the left rail (like Proposals) are Sovrant’s own way of filing conversations and are not affected.';
+const FX_NOTE='These are places on the Sovrant server, not on your own computer. The folders in the left rail (like Proposals) are Sovrant’s own way of filing conversations and are not affected.';
 
 /* Governance: the admin limit, command rules, always-allowed commands. */
 function govSafetyHTML(){
@@ -2740,13 +2749,17 @@ function govSafetyHTML(){
   return `<div class="sgrid fxg">
   <div class="fsec fx-wide"><h4>Where Sovrant may go on disk · admin limit</h4><div class="fx">
     ${fsOpen
-      ? `<div class="fx-st warn">${sv(ICONS.warning,2)}<div><b>No limit set.</b> Sovrant’s file and shell tools can use anywhere this account can, including other people’s files and the database. People can still narrow it for their own projects.</div><span class="sp"></span><button class="btn pri">Set a limit</button></div>`
+      ? `<div class="fx-st warn">${sv(ICONS.warning,2)}<div><b>No limit set.</b> Sovrant’s file and shell tools can use anywhere this account can, including other people’s files and the database. Everyone shares this server, so set a limit.</div><span class="sp"></span><button class="btn pri" style="flex-shrink:0">Set a limit</button></div>`
       : `<div class="fx-st ok">${sv(ICONS.done,2)}<div><b>Limit set.</b> The file and shell tools can only use the allowed locations, and never the blocked ones. Projects and people can narrow this, never widen it.</div></div>`}
     <div class="fx-cols">
       <div class="fx-l"><h5>Allowed locations</h5>${fsRows(fsOpen?[]:FS_ALLOWED,{empty:'Empty means no limit.'})}${fsAddHTML('C:\\Projects\\**')}</div>
       <div class="fx-l"><h5>Blocked locations</h5>${fsRows(fsOpen?[]:FS_BLOCKED,{empty:'Nothing blocked.'})}${fsAddHTML('C:\\Users\\*\\AppData\\**')}</div>
     </div>
     <div class="fx-hint">${sv(DISK_ICON,2)}<span>${FX_NOTE} A blocked location wins over an allowed one. <code>*</code> matches one level, <code>**</code> everything inside.</span></div>
+    <div class="fx-l"><h5>System folders · refused unless allowed here</h5>
+      <div class="fd" style="margin:0 0 6px">Folders the server needs to run, such as <code>C:\\Windows</code>, <code>C:\\Program Files</code>, <code>/etc</code> and <code>/usr</code>, or a whole drive. Nobody can choose one, even with no limit set. Sovrant suggests a folder in Documents instead. To make an exception, allow it here. Deleting a system folder is a separate command rule and stays blocked.</div>
+      ${fsRows(SYS_OK,{empty:'No exceptions.'})}
+      <div class="fx-add"><input class="inpb" placeholder="C:\\ProgramData\\OurApp"><button class="btn">Allow this system folder</button></div></div>
     <div><h5 style="margin:0 0 6px;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--t3)">Try a path</h5>
       ${fsAddHTML('Type a path to see how it resolves','Check')}
       <table class="fx-t" style="margin-top:6px"><tbody>${ex}</tbody></table></div>
@@ -2770,11 +2783,11 @@ function govSafetyHTML(){
 function projFsHTML(){
   const lead=projRole==='lead';
   return `<div class="fsec"><h4>Folders on disk</h4><div class="fx">
-    <div class="fd" style="margin:0">Chats in this project can only use these folders on the computer${fsOpen?'':', inside the admin limit'}. ${lead?'':'Only the project’s Lead can change them.'}</div>
+    <div class="fd" style="margin:0">Chats in this project can only use these folders on the server${fsOpen?'':', inside the admin limit'}. ${lead?'':'Only the project’s Lead can change them.'}</div>
     ${projNone
       ? `<div class="fx-st warn">${sv(ICONS.warning,2)}<div><b>No folders set.</b> Sovrant asks before using any folder, and where to save the first new file. You can allow a folder for this chat or for this project.</div></div>`
       : fsRows(PROJ_FS,{rm:lead,save:PROJ_SAVE})}
-    ${lead?fsAddHTML('Add a folder, for example C:\\Projects\\site'):''}
+    ${lead?fsPickHTML('Add a folder, for example C:\\Projects\\site','C:\\Users\\alex\\Documents\\Q3 launch'):''}
     ${projNone?'':`<div class="fx-hint">${sv(DISK_ICON,2)}<span><b>Save here</b> is where Sovrant puts new files for this project, unless you name another place. It must be one of these folders.</span></div>`}
     <div class="fx-hint">${sv(DISK_ICON,2)}<span>${FX_NOTE}</span></div>
   </div></div>`;
@@ -2787,7 +2800,7 @@ function myFsHTML(){
     ${myNone
       ? `<div class="fx-st warn">${sv(ICONS.warning,2)}<div><b>No folders set.</b> Sovrant asks before using any folder.</div></div>`
       : fsRows(MY_FS,{save:MY_SAVE})}
-    ${fsAddHTML('Add a folder, for example C:\\Users\\alex\\Documents')}
+    ${fsPickHTML('Add a folder, for example C:\\Users\\alex\\Documents','C:\\Users\\alex\\Documents\\Sovrant')}
     ${myNone?'':`<div class="fx-hint">${sv(DISK_ICON,2)}<span><b>Save here</b> is where new files from chats outside a project go.</span></div>`}
     <div class="fx-hint">${sv(DISK_ICON,2)}<span>${FX_NOTE}</span></div>
   </div></div>
@@ -2800,10 +2813,10 @@ function myFsHTML(){
   </div></div></div>`;
 }
 
-/* Chat: the Files chip says what disk access applies here; its popover lets you change it. */
+/* Chat: the Folders chip says what disk access applies here; its popover lets you change it. */
 function diskChipHTML(){
   const n=(projNone?0:PROJ_FS.length)+(chatState==='folderask'||chatState==='savewhere'?0:CHAT_FS.length);
-  const t = n===0 ? 'Files: ask' : `Files: ${n}`;
+  const t = n===0 ? 'Folders: ask' : `Folders: ${n}`;
   return `<span class="disk${n===0?' open':''}" onclick="diskPop=!diskPop;hdrMenu=false;render()" title="Folders on disk Sovrant may use in this chat. These are not Sovrant folders.">${sv(DISK_ICON,2)}${t}</span>`;
 }
 function diskPopHTML(){
@@ -2811,13 +2824,13 @@ function diskPopHTML(){
     <div class="fx-save">${projNone?`<span>No save folder yet. Sovrant will ask where to save the first new file.</span>`:`<span>New files go to</span><span class="fm" title="${PROJ_SAVE}">${PROJ_SAVE}</span><button class="btn ghost fx-mk">Change</button>`}</div>
     ${projNone?`<div class="fx-empty">None from the project yet. Sovrant asks before using a folder.</div>`:fsRows(PROJ_FS,{src:'From the project · Q3 launch',rm:false})}
     ${fsRows(CHAT_FS,{src:'Added for this chat'})}
-    ${fsAddHTML('Add a folder for this chat')}
-    <div class="fx-hint">${sv(DISK_ICON,2)}<span>${fsOpen?'Your admin has not set a limit. ':'Your admin limits Sovrant to <span class="fm">C:\\Projects\\**</span> and <span class="fm">D:\\Clients\\**</span>, so nothing outside those can be added. '}${FX_NOTE}</span></div></div>`;
+    ${fsPickHTML('Add a folder for this chat','C:\\Users\\alex\\Documents\\Q3 launch')}
+    <div class="fx-hint">${sv(DISK_ICON,2)}<span>${fsOpen?'Your admin has not set a limit. ':'Your admin limits Sovrant to <span class="fm">C:\\Projects\\**</span>, <span class="fm">D:\\Clients\\**</span> and people’s <span class="fm">Documents</span>, so nothing outside those can be added. '}${FX_NOTE}</span></div></div>`;
 }
 function fsDeniedHTML(){
-  const admin=welcomeRole!=='member';
+  const admin=welcomeRole!=='member', sys=chatState==='sysfolder';
   return `<div class="msg a"><div class="who">${sv(I.chat,2)}</div><div>
-    <div class="fx-deny">${sv(ICONS.warning,2)}<div><b>Write blocked</b><div class="fm">C:\\Windows\\System32\\drivers\\etc\\hosts</div><p>That place is outside the admin limit, so it can’t be allowed from here. ${admin?'You can change the limit under <a style="color:var(--brand);cursor:pointer" onclick="go(\'governance\')">Governance</a>.':'Ask your admin if you need it.'}</p></div></div>
+    <div class="fx-deny">${sv(ICONS.warning,2)}<div><b>Write blocked</b><div class="fm">${sys?'C:\\Windows\\System32\\drivers\\etc\\hosts':'D:\\Finance\\budget.xlsx'}</div><p>${sys?'That is in a system folder. The server needs it to run, so it can’t be allowed from here.':'That place is outside the admin limit, so it can’t be allowed from here.'} ${admin?(sys?'An exception can be made under':'You can change the limit under')+' <a style="color:var(--brand);cursor:pointer" onclick="go(\'governance\')">Governance</a>.':'Ask your admin if you need it.'}</p></div></div>
     <div class="bub">I can’t change that file. I can save the edited copy in <code>C:\\Projects\\q3-launch</code>, this project’s save folder, instead. Want me to do that?</div></div></div>`;
 }
 function fsSavePendingHTML(){
@@ -2833,13 +2846,13 @@ function fsAskPendingHTML(){
 function fsApprovalHTML(){
   const st=chatState, lead=projRole==='lead', admin=welcomeRole!=='member';
   if(st==='savewhere') return `<div class="fx-appr"><div class="ah">${sv(DISK_ICON,2)}Where should I save <span class="fm" style="font-weight:500">launch-report.md</span>?</div>
-    This project has no folders on disk yet.
-    <div class="bt" style="margin-top:10px"><button class="btn pri">Choose a folder…</button><button class="btn">Save in C:\\Projects\\q3-launch</button><button class="btn ghost">Don’t save a file</button></div>
+    ${sysPick?`<div class="fx-st warn" role="alert" style="margin-top:8px">${sv(ICONS.warning,2)}<div><b>That is a system folder.</b> The server needs <span class="fm">${sysTry.replace(/[&<>]/g,'')}</span> to run, so Sovrant does not save there. Choose another folder, or use the one below.</div></div>`:'This project has no folders on disk yet.'}
+    <div class="bt" style="margin-top:10px"><button class="btn pri">Choose a folder…</button><button class="btn">Save in Documents\\Q3 launch</button><button class="btn ghost">Don’t save a file</button></div>
     <label class="fine" style="display:flex;gap:7px;align-items:center;margin-top:10px"><input type="checkbox" checked> Use this folder as the project’s <b>Save here</b> folder${lead?'':' (only the Lead can; it will be used for this chat)'}</label></div>`;
   if(st==='folderask') return `<div class="fx-appr"><div class="ah">${sv(DISK_ICON,2)}Use a folder that isn’t allowed yet?</div>
-    Sovrant wants to write to <span class="fm">D:\\Clients\\acme\\assets\\logo.svg</span>. The folder <span class="fm">D:\\Clients\\acme\\assets</span> is inside your admin’s limit.
+    Sovrant wants to write to <span class="fm">D:\\Clients\\acme\\assets\\logo.svg</span>. The folder <span class="fm">D:\\Clients\\acme\\assets</span> ${fsOpen?'is not on this project’s list':'is inside your admin’s limit'}.
     <div class="bt" style="margin-top:10px"><button class="btn pri">Allow for this chat</button><button class="btn"${lead?'':' disabled title="Only the project’s Lead can add folders to the project"'}>Allow for this project</button><button class="btn ghost">Decline</button></div>
-    <div class="fine">This folder is on the computer. It is not a Sovrant folder.</div></div>`;
+    <div class="fine">This folder is on the Sovrant server. It is not a Sovrant folder.</div></div>`;
   const nr = st==='approveno', cmd = nr?'npm install express':'npm test';
   return `<div class="fx-appr"><div class="ah">${sv(ICONS.warning,2)}Run this command?</div><span class="cmd fm">${cmd}</span>
     <div class="bt"><button class="btn pri">Allow once</button>${nr?'':`<button class="btn">Allow for this chat</button><button class="btn">Allow for 1 hour</button>${admin?`<button class="btn">Always allow commands starting with “npm test”</button>`:''}`}<button class="btn ghost">Decline</button></div>
@@ -3016,11 +3029,12 @@ function helpHTML(){
   if(h.has('history')) { cur='dashboard'; homeTab='activity'; }
   for(const k of ['agentlib','orchestration','workflows','users','workspaces','providers','governance','trust','diagnostics','platformint','systemint','command']) if(h.has(k)) cur=k;
   if(h.has('fsopen')) fsOpen=true;
+  if(h.has('syspick')) sysPick=true;
   if(h.has('projnone')) projNone=true;
   if(h.has('mynone')) myNone=true;
   if(h.has('diskpop')) { cur='chat'; diskPop=true; }
   if(h.has('hdrmenu')) { cur='chat'; hdrMenu=true; }
-  for(const st of ['folderask','savewhere','folderlimit','approve','approveno']) if(h.has(st)) { cur='chat'; chatState=st; }
+  for(const st of ['folderask','savewhere','folderlimit','sysfolder','approve','approveno']) if(h.has(st)) { cur='chat'; chatState=st; }
   if(h.has('help')) cur='help';
   for(const t of HELP_TOPICS) if(h.has('help-'+t[0])) { cur='help'; helpTopic=t[0]; }
   if(h.has('helpall')) { cur='help'; helpAll=true; }

@@ -87,6 +87,39 @@ public sealed class DesktopCommandRulesTests
         Assert.Single(GovernanceConfig.Load(store).CommandRules);
     }
 
+    [Fact]
+    public void TheFolderLimit_StartsOff_AndTurningItOffKeepsTheLocations()
+    {
+        var store = new MemorySettings();
+        var vm = new GovernanceViewModel(store);
+        Assert.True(vm.IsFolderLimitOff);
+
+        vm.SetFolderLimitCommand.Execute(null);
+        Assert.True(vm.HasNoLocations);
+        vm.AllowedLocations.NewLocation = "work";
+        vm.AllowedLocations.AddCommand.Execute(null);
+        Assert.NotEmpty(vm.AllowedLocations.Problem);
+        vm.AllowedLocations.NewLocation = @"C:\Projects\**";
+        vm.AllowedLocations.AddCommand.Execute(null);
+        Assert.Equal(FolderOutcome.NotAllowed, Try(vm, @"D:\a.txt"));
+        Assert.True(GovernanceConfig.Load(store).HasFolderLimit);
+
+        vm.TurnOffFolderLimitCommand.Execute(null);
+        Assert.Equal(FolderOutcome.Allowed, Try(vm, @"D:\a.txt"));
+        Assert.Equal(FolderOutcome.SystemFolder, Try(vm, @"C:\Windows\a.txt"));
+
+        var reopened = new GovernanceViewModel(store);
+        Assert.True(reopened.IsFolderLimitOff);
+        Assert.Equal(@"C:\Projects\**", Assert.Single(reopened.AllowedLocations.Items));
+    }
+
+    private static FolderOutcome? Try(GovernanceViewModel vm, string path)
+    {
+        vm.PathToTry = path;
+        vm.TryPathCommand.Execute(null);
+        return vm.PathResult?.Outcome;
+    }
+
     [AvaloniaFact]
     public void TheScreen_ShowsTheRules_AndTestsACommand()
     {

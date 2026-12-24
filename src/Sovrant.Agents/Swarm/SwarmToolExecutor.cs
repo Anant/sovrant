@@ -115,6 +115,16 @@ internal sealed class SwarmToolExecutor : IToolExecutor
             if (!_registry.TryGetHandler(toolName, out var handler) || handler is null)
                 return new ToolExecutionResult(false, $"Unknown tool: {toolName}", IsError: true);
 
+            // Skipping the prompts does not skip the rules.
+            if (_inner is IToolGuard guard)
+            {
+                var check = await guard.CheckAsync(toolName, input, ct).ConfigureAwait(false);
+                if (check.Block is not null)
+                    return check.Block;
+                if (check.MustAsk)
+                    return await _inner.ExecuteAsync(toolName, input, ct).ConfigureAwait(false);
+            }
+
             try
             {
                 var output = await handler(input, ct).ConfigureAwait(false);

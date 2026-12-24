@@ -9,7 +9,7 @@ using Sovrant.Runtime.Permissions;
 namespace Sovrant.Runtime.Tools;
 
 /// <summary>Executes tools after evaluating them against the active permission policy and governance rules.</summary>
-public sealed partial class DefaultToolExecutor : IToolExecutor
+public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
 {
     private readonly IToolRegistry _registry;
     private readonly IPermissionPolicy _policy;
@@ -74,17 +74,53 @@ public sealed partial class DefaultToolExecutor : IToolExecutor
     }
 
     /// <inheritdoc/>
+    public async Task<ToolGuardResult> CheckAsync(string toolName, JsonElement input, CancellationToken ct = default)
+    {
+        if (GetHostBlock(toolName) is { } hostBlock)
+            return new(hostBlock, MustAsk: false);
+
+        var (verdict, block) = await EvaluateGovernanceAsync(toolName, input, ct).ConfigureAwait(false);
+        return new(block, MustAsk: verdict.Action == GovernanceAction.Ask);
+    }
+
+    private ToolExecutionResult? GetHostBlock(string toolName)
+    {
+        if (_hostToolPolicy?.GetBlockReason(toolName) is not { } reason)
+            return null;
+        LogDenied(_logger, toolName);
+        return new ToolExecutionResult(false, reason, IsError: true);
+    }
+
+    private async Task<(GovernanceVerdict Verdict, ToolExecutionResult? Block)> EvaluateGovernanceAsync(
+        string toolName, JsonElement input, CancellationToken ct)
+    {
+        var filePath = input.ValueKind != JsonValueKind.Undefined &&
+                       input.TryGetProperty("file_path", out var fp) ? fp.GetString() :
+                       input.ValueKind != JsonValueKind.Undefined &&
+                       input.TryGetProperty("path", out var p) ? p.GetString() : null;
+
+        var context = new GovernanceContext(GovernancePhase.Pre, toolName, GetInputText(input), FilePath: filePath);
+        var verdict = await _governance.EvaluateAsync(context, ct).ConfigureAwait(false);
+        if (verdict.Action != GovernanceAction.Block)
+            return (verdict, null);
+
+        LogGovernanceBlocked(_logger, toolName, verdict.Reason);
+        return (verdict, new ToolExecutionResult(false,
+            $"Blocked by governance ({verdict.Rule}): {verdict.Reason}", IsError: true));
+    }
+
+    private static string? GetInputText(JsonElement input) =>
+        input.ValueKind == JsonValueKind.Undefined ? null : input.ToString();
+
+    /// <inheritdoc/>
     public async Task<ToolExecutionResult> ExecuteAsync(
         string toolName,
         JsonElement input,
         CancellationToken ct = default)
     {
         // Host policy first (shared Web servers): refused outright, before any approval prompt.
-        if (_hostToolPolicy?.GetBlockReason(toolName) is { } hostBlock)
-        {
-            LogDenied(_logger, toolName);
-            return new ToolExecutionResult(false, hostBlock, IsError: true);
-        }
+        if (GetHostBlock(toolName) is { } hostBlock)
+            return hostBlock;
 
         var isDestructive = ModeAwarePermissionPolicy.IsDestructive(toolName);
         var decision = _policy.Evaluate(toolName, isDestructive);
@@ -99,22 +135,9 @@ public sealed partial class DefaultToolExecutor : IToolExecutor
 
         // Governance comes before the approval prompt, so nobody is asked to approve a command that would
         // then be blocked anyway.
-        var inputText = input.ValueKind == System.Text.Json.JsonValueKind.Undefined
-            ? null
-            : input.ToString();
-        var filePath = input.ValueKind != System.Text.Json.JsonValueKind.Undefined &&
-                       input.TryGetProperty("file_path", out var fp) ? fp.GetString() :
-                       input.ValueKind != System.Text.Json.JsonValueKind.Undefined &&
-                       input.TryGetProperty("path", out var p) ? p.GetString() : null;
-
-        var preContext = new GovernanceContext(GovernancePhase.Pre, toolName, inputText, FilePath: filePath);
-        var preVerdict = await _governance.EvaluateAsync(preContext, ct).ConfigureAwait(false);
-        if (preVerdict.Action == GovernanceAction.Block)
-        {
-            LogGovernanceBlocked(_logger, toolName, preVerdict.Reason);
-            return new ToolExecutionResult(false,
-                $"Blocked by governance ({preVerdict.Rule}): {preVerdict.Reason}", IsError: true);
-        }
+        var (preVerdict, governanceBlock) = await EvaluateGovernanceAsync(toolName, input, ct).ConfigureAwait(false);
+        if (governanceBlock is not null)
+            return governanceBlock;
 
         switch (decision)
         {
@@ -216,7 +239,7 @@ public sealed partial class DefaultToolExecutor : IToolExecutor
             var output = await handler(input, ct).ConfigureAwait(false);
 
             // Post-execution governance check
-            var postContext = new GovernanceContext(GovernancePhase.Post, toolName, inputText, output);
+            var postContext = new GovernanceContext(GovernancePhase.Post, toolName, GetInputText(input), output);
             var postVerdict = await _governance.EvaluateAsync(postContext, ct).ConfigureAwait(false);
             if (postVerdict.Action == GovernanceAction.Warn)
                 output = $"[Governance warning — {postVerdict.Rule}: {postVerdict.Reason}]\n{output}";
@@ -289,6 +312,21 @@ public sealed partial class DefaultToolExecutor : IToolExecutor
         }
     }
 
+    private const string OffloadPrefix = "sovrant_";
+
+    /// <summary>
+    /// Whether <paramref name="path"/> is a large result this class saved, which the agent has to be able to read
+    /// back whatever the folder limit says.
+    /// </summary>
+    internal static bool IsOffloadedOutput(string path)
+    {
+        var name = Path.GetFileNameWithoutExtension(path);
+        return name.StartsWith(OffloadPrefix, StringComparison.Ordinal)
+            && name.Length > 32 && Guid.TryParseExact(name[^32..], "N", out _)
+            && path == Path.Combine(Path.GetTempPath(), Path.GetFileName(path))
+            && File.Exists(path) && new FileInfo(path).LinkTarget is null;
+    }
+
     private static async Task<string> OffloadToTempFileAsync(
         string toolName,
         string content,
@@ -296,7 +334,7 @@ public sealed partial class DefaultToolExecutor : IToolExecutor
     {
         // Sanitize tool name to prevent path traversal in temp file names.
         var safeName = SanitizeToolName(toolName);
-        var tempPath = Path.Combine(Path.GetTempPath(), $"sovrant_{safeName}_{Guid.NewGuid():N}.txt");
+        var tempPath = Path.Combine(Path.GetTempPath(), $"{OffloadPrefix}{safeName}_{Guid.NewGuid():N}.txt");
         await File.WriteAllTextAsync(tempPath, content, ct).ConfigureAwait(false);
         return $"[Large output ({content.Length:N0} bytes) written to: {tempPath}]";
     }

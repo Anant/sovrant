@@ -155,6 +155,17 @@ public static class McpServerSetup
         {
             if (logger is not null) s_logToolCall(logger, toolName, null);
             var input = ConvertArguments(arguments);
+
+            // Nobody can be asked over MCP, but the command rules and folder limits still hold.
+            if (services.GetService<IToolExecutor>() is IToolGuard guard)
+            {
+                var check = await guard.CheckAsync(toolName, input, ct).ConfigureAwait(false);
+                var refusal = check.Block?.Output
+                    ?? (check.MustAsk ? $"'{toolName}' needs a person's approval for this call, and nobody can be asked over MCP." : null);
+                if (refusal is not null)
+                    return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = refusal }] };
+            }
+
             var result = await handler(input, ct).ConfigureAwait(false);
             if (logger is not null) s_logToolCompleted(logger, toolName, null);
             return new CallToolResult

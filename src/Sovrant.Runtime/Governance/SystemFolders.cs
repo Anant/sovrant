@@ -16,7 +16,7 @@ internal static class SystemFolders
     // Only the folder itself: what people and apps keep inside is theirs to remove.
     private static readonly string[] FoldersOnly =
     [
-        "/home", "/root", "/var", "/var/lib", "/var/log", "/opt", "/srv", "/mnt", "/media", "/run",
+        "/", "/home", "/root", "/var", "/var/lib", "/var/log", "/opt", "/srv", "/mnt", "/media", "/run",
         "/users", "/applications", "/library", "/volumes", "/private",
         "?:", "?:/users", "?:/programdata",
     ];

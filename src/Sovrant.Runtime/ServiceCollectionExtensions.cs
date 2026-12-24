@@ -127,6 +127,7 @@ public static class ServiceCollectionExtensions
             sp => sp.GetRequiredService<Workspaces.LiveSettings<GovernanceConfig>>());
         services.AddSingleton(sp => sp.GetRequiredService<Workspaces.ILiveSettings<GovernanceConfig>>().Current);
         services.AddSingleton<IGovernanceMonitor, GovernanceMonitor>();
+        services.AddSingleton<IFolderAccess, GovernanceFolderAccess>();
 
         // Phase 59 — Agentic loop hardening: intent gate, plan approval,
         // execution governance, orchestration router, progress tracking.

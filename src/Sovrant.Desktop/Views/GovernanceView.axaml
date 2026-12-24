@@ -6,6 +6,40 @@
              x:DataType="vm:GovernanceViewModel"
              Background="{DynamicResource SurfaceBackground}">
 
+    <UserControl.Resources>
+        <!-- Phase 161: a list of places on disk with an add row. -->
+        <DataTemplate x:Key="LocationList" x:DataType="vm:LocationListViewModel">
+            <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Title}" IsVisible="{Binding HasTitle}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                <TextBlock Text="{Binding EmptyText}" IsVisible="{Binding !Items.Count}" FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                <ItemsControl ItemsSource="{Binding Items}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <DockPanel Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Classes="gghost" Content="Remove" FontSize="11"
+                                        Command="{Binding $parent[ItemsControl].((vm:LocationListViewModel)DataContext).RemoveCommand}"
+                                        CommandParameter="{Binding}" />
+                                <Border Classes="gmeta" HorizontalAlignment="Left">
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                </Border>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Grid.Column="0" Text="{Binding NewLocation}" PlaceholderText="{Binding Example}" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="1" Classes="gsec" Content="{Binding AddLabel}" Command="{Binding AddCommand}" />
+                </Grid>
+                <TextBlock Text="{Binding Problem}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusWarnText}"
+                           IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <!-- Phase 153: sections in a responsive grid; every change saves as it is made (no save bar). -->
     <ScrollViewer Padding="32,24" HorizontalScrollBarVisibility="Disabled">
         <StackPanel MaxWidth="880" Spacing="18">
@@ -132,7 +166,7 @@
                                       Command="{Binding ToggleHostFileToolsCommand}" IsEnabled="{Binding HostToolsLock.IsEditable}" />
                         <StackPanel Spacing="3">
                             <TextBlock Text="Allow file and shell tools on Web and Server" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
-                    <TextBlock Text="For everyone, admins included. They run as the server's own account with no folder limits, so an agent could reach other people's files, the database and the server's settings. Leave off unless one trusted team uses the server. Doesn't affect this desktop app." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="For everyone, admins included. They run as the server's own account, so an agent could reach other people's files, the database and the server's settings. Leave off unless one trusted team uses the server. Doesn't affect this desktop app." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
                             <TextBlock Text="{Binding HostToolsLock.Note}" IsVisible="{Binding HostToolsLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextSecondary}" />
                         </StackPanel>
@@ -145,7 +179,7 @@
                                       Command="{Binding ToggleMemberFileToolsCommand}" IsEnabled="{Binding MemberToolsLock.IsEditable}" />
                         <StackPanel Spacing="3">
                             <TextBlock Text="Let members use file and shell tools (Web)" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
-                    <TextBlock Text="These tools run as the server's account with no folder limits, so a member's agent could reach other people's files. Only applies when the switch above is on; otherwise nobody can use them on Web or Server." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="These tools run as the server's account, so a member's agent could reach other people's files. Only applies when the switch above is on; otherwise nobody can use them on Web or Server." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
                             <TextBlock Text="{Binding MemberToolsLock.Note}" IsVisible="{Binding MemberToolsLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextSecondary}" />
                         </StackPanel>
@@ -250,6 +284,58 @@
             </StackPanel>
         </Border>
             </ctrl:AutoGridPanel>
+
+            <!-- Phase 161: last and off by default, because on Desktop people choose their own folders. -->
+            <Border Classes="gsection">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <TextBlock Text="Folder limit for managed computers" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsFolderLimitOff}">
+                        <TextBlock Grid.Column="0" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}"
+                                   Text="Off. Sovrant may use any folder on this computer that you can, except to save in system folders. Set a limit only if your organization manages this computer and needs to control where Sovrant may go." />
+                        <Button Grid.Column="1" Classes="gsec" Content="Set a limit" Command="{Binding SetFolderLimitCommand}" />
+                    </Grid>
+                    <StackPanel IsVisible="{Binding IsFolderLimitOn}" Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Panel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock IsVisible="{Binding !HasNoLocations}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"
+                                           Text="Limit set. The file and shell tools can only use the allowed locations, and never the blocked ones." />
+                                <TextBlock IsVisible="{Binding HasNoLocations}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusWarnText}"
+                                           Text="Nothing is limited yet. Add a location below." />
+                            </Panel>
+                            <Button Grid.Column="1" Classes="gsec" Content="Turn off" Command="{Binding TurnOffFolderLimitCommand}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                            <ContentControl Grid.Column="0" Content="{Binding AllowedLocations}" ContentTemplate="{StaticResource LocationList}" />
+                            <ContentControl Grid.Column="1" Content="{Binding BlockedLocations}" ContentTemplate="{StaticResource LocationList}" />
+                        </Grid>
+                        <TextBlock Text="A blocked location wins over an allowed one. * matches one level, ** everything inside. The folders in the left rail are Sovrant's own way of filing conversations and are not affected."
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                    </StackPanel>
+                    <TextBlock Text="System folders" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Folders the computer needs to run, such as C:\Windows, C:\Program Files, /etc and /usr, or a whole drive. Sovrant does not save there, even with no limit set. To make an exception, allow the folder here. Deleting a system folder is a separate command rule and stays blocked."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <ContentControl Content="{Binding AllowedSystemFolders}" ContentTemplate="{StaticResource LocationList}" />
+                    <TextBlock Text="Try a path" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource TextPrimary}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Grid.Column="0" Text="{Binding PathToTry}" PlaceholderText="Type a path to see how it resolves" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding TryPathCommand}" />
+                            </TextBox.KeyBindings>
+                        </TextBox>
+                        <Button Grid.Column="1" Classes="gpri" Content="Check" Command="{Binding TryPathCommand}" />
+                    </Grid>
+                    <StackPanel IsVisible="{Binding HasPathResult}" Spacing="2">
+                        <TextBlock Text="{Binding PathResult.Path}" FontFamily="Consolas,Menlo,monospace" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding PathResult.Label}" IsVisible="{Binding IsPathAllowed}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusPassText}" />
+                            <TextBlock Text="{Binding PathResult.Label}" IsVisible="{Binding IsPathRefused}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusFailText}" />
+                            <TextBlock Text="{Binding PathResult.Reason}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="These rules are guardrails, not an operating-system sandbox. They stop Sovrant's own file and shell tools. A program Sovrant starts can still do whatever this account can."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                </StackPanel>
+            </Border>
 
             <TextBlock Text="Configuration is saved to the workspace settings database." FontSize="11" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextMuted}" />

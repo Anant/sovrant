@@ -5,11 +5,12 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.FileSystemGlobbing;
 using Microsoft.Extensions.FileSystemGlobbing.Abstractions;
 using Sovrant.Api.Types;
+using Sovrant.Runtime.Governance;
 
 namespace Sovrant.Tools.Core;
 
 /// <summary>Searches file contents for a regular-expression pattern.</summary>
-public sealed class GrepTool : ITool
+public sealed class GrepTool(IFolderAccess? folders = null) : ITool
 {
     private const int MaxMatchLines = 500;
 
@@ -60,6 +61,7 @@ public sealed class GrepTool : ITool
         foreach (var file in files)
         {
             ct.ThrowIfCancellationRequested();
+            if (folders?.CanRead(file) == false) continue;
             try
             {
                 var fileLines = await File.ReadAllLinesAsync(file, ct).ConfigureAwait(false);
