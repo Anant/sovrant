@@ -208,6 +208,13 @@ Deleting a system folder also counts as dangerous (`SystemFolders`), for `rm -r`
 
 It judges the path as written. It does not follow a `cd` or a symlink, or see deletes made through `find -delete`, a pipe into `Remove-Item`, or a script.
 
+Admins manage these as **command rules** in Governance (Web and Desktop). Each built-in rule can be switched off. An added rule (`CommandRule`) has a program, optional subcommand and flags, an action and a message for the agent:
+
+- **Deny:** the command does not run at Standard or Strict. A deny rule always wins.
+- **Ask each time:** a person must approve every matching call. An earlier approval or a relaxed permission mode does not count. Where nobody can answer, the command does not run.
+
+Rules are stored in `governance.command_rules` and `governance.disabled_command_rules`, and are not applied at Minimal. **Test a command** uses the same code as the real check and runs nothing.
+
 These checks are guardrails, not an OS sandbox. They do not expand variables, run scripts or follow aliases, and they do not replace the tier-based permission system.
 
 ---

@@ -9,6 +9,9 @@ public enum GovernanceAction
     /// <summary>Allow but include a warning in the output.</summary>
     Warn,
 
+    /// <summary>Run only if a person approves this very call. An earlier "allow" does not count.</summary>
+    Ask,
+
     /// <summary>Block the operation entirely.</summary>
     Block,
 }

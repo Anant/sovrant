@@ -88,6 +88,7 @@ public sealed partial class DefaultToolExecutor : IToolExecutor
 
         var isDestructive = ModeAwarePermissionPolicy.IsDestructive(toolName);
         var decision = _policy.Evaluate(toolName, isDestructive);
+        var approvedThisCall = false;
 
         switch (decision)
         {
@@ -113,6 +114,7 @@ public sealed partial class DefaultToolExecutor : IToolExecutor
                 }
                 if (userDecision == ConfirmationDecision.AllowForTurn)
                     _approvalCache?.Allow(toolName);
+                approvedThisCall = true;
                 break;
         }
 
@@ -163,6 +165,7 @@ public sealed partial class DefaultToolExecutor : IToolExecutor
                 }
                 if (trustDecision == ConfirmationDecision.AllowForTurn)
                     _approvalCache?.Allow(toolName);
+                approvedThisCall = true;
             }
         }
 
@@ -182,6 +185,25 @@ public sealed partial class DefaultToolExecutor : IToolExecutor
             LogGovernanceBlocked(_logger, toolName, preVerdict.Reason);
             return new ToolExecutionResult(false,
                 $"Blocked by governance ({preVerdict.Rule}): {preVerdict.Reason}", IsError: true);
+        }
+
+        // "Ask each time": an earlier approval or a relaxed permission mode doesn't cover this call.
+        if (preVerdict.Action == GovernanceAction.Ask && !approvedThisCall)
+        {
+            LogConfirmationRequired(_logger, toolName);
+            ConfirmationDecision ruleDecision;
+            // Waiting for the person doesn't use up the reply's own timeout (Phase 145 A8.1).
+            using (Sovrant.Runtime.Conversation.RunDeadline.Current?.PauseForApproval())
+                ruleDecision = await _confirmationHandler
+                    .RequestConfirmationAsync(toolName, input, ct).ConfigureAwait(false);
+            if (ruleDecision == ConfirmationDecision.Deny)
+            {
+                LogDenied(_logger, toolName);
+                return new ToolExecutionResult(false,
+                    $"Not approved ({preVerdict.Rule}): {preVerdict.Reason}", IsError: true);
+            }
+            if (ruleDecision == ConfirmationDecision.AllowForTurn)
+                _approvalCache?.Allow(toolName);
         }
 
         LogExecuting(_logger, toolName);

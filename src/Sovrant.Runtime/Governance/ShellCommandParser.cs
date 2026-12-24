@@ -85,6 +85,8 @@ internal static class ShellCommandParser
                 return;
             }
 
+            // A wrapper is a program too, so a rule about sudo itself can match.
+            commands.Add([program, .. words.Skip(start + 1)]);
             start = SkipWrapperArguments(words, start + 1, wrapper, commands, depth);
         }
     }
@@ -376,7 +378,7 @@ internal static class ShellCommandParser
     private static readonly System.Buffers.SearchValues<char> AssignmentNameChars =
         System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_");
 
-    private static string ProgramName(string word)
+    internal static string ProgramName(string word)
     {
         var name = word[(word.LastIndexOfAny(['/', '\\']) + 1)..];
         if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))

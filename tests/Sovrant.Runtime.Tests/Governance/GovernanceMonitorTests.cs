@@ -62,6 +62,26 @@ public sealed class GovernanceMonitorTests
         Assert.Equal(GovernanceAction.Block, (await CreateMonitor(GovernanceLevel.Strict).EvaluateAsync(ctx)).Action);
     }
 
+    [Theory]
+    [InlineData(GovernanceLevel.Minimal, GovernanceAction.Allow, GovernanceAction.Allow)]
+    [InlineData(GovernanceLevel.Standard, GovernanceAction.Ask, GovernanceAction.Block)]
+    [InlineData(GovernanceLevel.Strict, GovernanceAction.Ask, GovernanceAction.Block)]
+    public async Task Pre_AdminRules_ApplyAboveMinimal_AndTellTheAgentWhy(GovernanceLevel level, GovernanceAction ask, GovernanceAction deny)
+    {
+        var config = new GovernanceConfig { GovernanceLevelName = level.ToString(), AuditLog = false };
+        config.CommandRules.Add(new CommandRule("npm", "publish", Action: CommandRuleAction.Ask));
+        config.CommandRules.Add(new CommandRule("terraform", "destroy", Message: "Ask the platform team."));
+        using var monitor = new GovernanceMonitor(LiveSettings.Static(config), NullAuditStore.Instance, NullLogger<GovernanceMonitor>.Instance);
+
+        var asked = await monitor.EvaluateAsync(new GovernanceContext(GovernancePhase.Pre, "Bash", ToolInput: """{"command":"npm publish"}"""));
+        var denied = await monitor.EvaluateAsync(new GovernanceContext(GovernancePhase.Pre, "Bash", ToolInput: """{"command":"terraform destroy"}"""));
+
+        Assert.Equal(ask, asked.Action);
+        Assert.Equal(deny, denied.Action);
+        if (level != GovernanceLevel.Minimal)
+            Assert.Contains("Ask the platform team.", denied.Reason, StringComparison.Ordinal);
+    }
+
     // Tools hand over their arguments as JSON, so quotes arrive escaped.
     [Theory]
     [InlineData("Bash", """{"command":"rm  -rf /"}""")]

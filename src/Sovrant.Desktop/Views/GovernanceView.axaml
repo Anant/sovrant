@@ -20,6 +20,86 @@
                 </StackPanel>
             </DockPanel>
 
+            <!-- Phase 161: command rules, full width above the grid. -->
+            <Border Classes="gsection">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Command rules" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="A rule matches the program, subcommand and flags, also inside quotes, &amp;&amp; chains, VAR=x prefixes and wrappers like sh -c, env and timeout. The message is shown to the agent so it can tell you why."
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                        <TextBlock Text="Rules are not applied at the Minimal level." FontSize="12" Foreground="{DynamicResource StatusWarnText}"
+                                   IsVisible="{Binding AreRulesIgnored}" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="5*,6*,110,80">
+                        <TextBlock Grid.Column="0" Text="Rule" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="Matches" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Grid.Column="2" Text="Action" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding CommandRuleRows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CommandRuleRow">
+                                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" Padding="0,6">
+                                    <Grid ColumnDefinitions="5*,6*,110,80">
+                                        <StackPanel Grid.Column="0" Spacing="1" Margin="0,0,10,0" VerticalAlignment="Center" Opacity="{Binding RowOpacity}">
+                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                            <TextBlock Text="{Binding Source}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="1" Margin="0,0,10,0" VerticalAlignment="Center" Opacity="{Binding RowOpacity}">
+                                            <TextBlock Text="{Binding Matches}" FontFamily="Consolas,Menlo,monospace" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                            <TextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                                        </StackPanel>
+                                        <Panel Grid.Column="2" VerticalAlignment="Center" Opacity="{Binding RowOpacity}">
+                                            <TextBlock Text="{Binding Action}" IsVisible="{Binding IsDeny}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusFailText}" />
+                                            <TextBlock Text="{Binding Action}" IsVisible="{Binding IsAsk}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusWarnText}" />
+                                        </Panel>
+                                        <Panel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <ToggleSwitch IsVisible="{Binding IsBuiltIn}" OnContent="" OffContent="" MinWidth="0"
+                                                          AutomationProperties.Name="{Binding Name}"
+                                                          IsChecked="{Binding IsOn, Mode=OneWay}"
+                                                          Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).ToggleBuiltInRuleCommand}"
+                                                          CommandParameter="{Binding}" />
+                                            <Button IsVisible="{Binding IsAdded}" Classes="gghost" Content="Remove" FontSize="11"
+                                                    Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveCommandRuleCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </Panel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid ColumnDefinitions="2*,2*,2*,140,4*,Auto" ColumnSpacing="8">
+                        <TextBox Grid.Column="0" Text="{Binding NewRuleProgram}" PlaceholderText="Program" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                        <TextBox Grid.Column="1" Text="{Binding NewRuleSubcommand}" PlaceholderText="Subcommand" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                        <TextBox Grid.Column="2" Text="{Binding NewRuleFlags}" PlaceholderText="Flags" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                        <ComboBox Grid.Column="3" ItemsSource="{Binding RuleActionOptions}" SelectedItem="{Binding NewRuleAction, Mode=TwoWay}" FontSize="12" Height="34" CornerRadius="8" HorizontalAlignment="Stretch" AutomationProperties.Name="Action" />
+                        <TextBox Grid.Column="4" Text="{Binding NewRuleMessage}" PlaceholderText="Message to the agent" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                        <Button Grid.Column="5" Classes="gpri" Content="Add rule" Command="{Binding AddCommandRuleCommand}" />
+                    </Grid>
+                    <TextBlock Text="{Binding RuleProblem}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusWarnText}"
+                               IsVisible="{Binding RuleProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Text="Test a command" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource TextPrimary}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Grid.Column="0" Text="{Binding TestCommandText}" PlaceholderText="Type a command" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding TestCommandCommand}" />
+                            </TextBox.KeyBindings>
+                        </TextBox>
+                        <Button Grid.Column="1" Classes="gpri" Content="Test" Command="{Binding TestCommandCommand}" />
+                    </Grid>
+                    <StackPanel IsVisible="{Binding HasTestResult}" Spacing="2">
+                        <TextBlock Text="{Binding TestResult.Command}" FontFamily="Consolas,Menlo,monospace" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding TestResult.Label}" IsVisible="{Binding IsTestBlocked}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusFailText}" />
+                            <TextBlock Text="{Binding TestResult.Label}" IsVisible="{Binding IsTestCaution}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusWarnText}" />
+                            <TextBlock Text="{Binding TestResult.Label}" IsVisible="{Binding IsTestNoRule}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                            <TextBlock Text="{Binding TestResult.Reason}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="Testing never runs the command. These rules are guardrails, not an operating-system sandbox: a program Sovrant starts can still do whatever its account can."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                </StackPanel>
+            </Border>
+
             <ctrl:AutoGridPanel MinItemWidth="400" Spacing="16">
         <Border Classes="gsection">
             <StackPanel>
@@ -77,7 +157,7 @@
             <StackPanel>
                 <StackPanel Margin="14,12,14,8" Spacing="3">
                     <TextBlock Text="Blocked commands" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
-                    <TextBlock Text="Commands agents are never allowed to run." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="Blocks any command that contains this text. To match a program and its flags, add a command rule instead." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
                     <TextBlock Text="{Binding BlockedLock.Note}" IsVisible="{Binding BlockedLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextSecondary}" />
                 </StackPanel>

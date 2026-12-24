@@ -78,7 +78,7 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         Config: config,
         Level: config.Level,
         SecretDetector: new SecretDetector(config.SecretPatterns),
-        CommandDetector: new DangerousCommandDetector(config.BlockedCommands),
+        CommandDetector: DangerousCommandDetector.From(config),
         ConfigProtection: new ConfigProtectionRule(config.ProtectedFiles));
 
     /// <inheritdoc/>
@@ -128,7 +128,7 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
                 }
                 return verdict;
 
-            case GovernanceAction.Warn:
+            case GovernanceAction.Warn or GovernanceAction.Ask:
                 LogWarn(_logger, verdict.Rule, verdict.Reason, context.ToolName, context.SessionId ?? "unknown");
                 if (rules.Level == GovernanceLevel.Minimal)
                 {
@@ -147,17 +147,9 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         // Check for dangerous commands in shell tools
         if (ShellTools.Contains(context.ToolName) && !string.IsNullOrEmpty(context.ToolInput))
         {
-            var runs = rules.CommandDetector.CheckRuns(GetCommandText(context.ToolInput) ?? context.ToolInput);
-            var dangerousPattern = runs ?? FindDangerousPattern(rules.CommandDetector, context.ToolInput);
-            if (dangerousPattern is not null)
-            {
-                return new GovernanceVerdict(GovernanceAction.Block,
-                    $"Dangerous command detected: '{dangerousPattern}'",
-                    "DangerousCommand")
-                {
-                    BlocksAtStandard = runs is not null,
-                };
-            }
+            var command = GetCommandText(context.ToolInput) ?? context.ToolInput;
+            if (rules.CommandDetector.Find(command, rules.Level, context.ToolInput) is { } match)
+                return ToVerdict(match);
 
             // Commit quality gate: check for git commit
             if (context.ToolInput.Contains("git commit", StringComparison.OrdinalIgnoreCase))
@@ -206,10 +198,17 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         }
     }
 
-    private static string? FindDangerousPattern(DangerousCommandDetector detector, string toolInput) =>
-        GetCommandText(toolInput) is { } command
-            ? detector.Check(command) ?? detector.Match(toolInput)
-            : detector.Check(toolInput);
+    private static GovernanceVerdict ToVerdict(CommandMatch match)
+    {
+        var action = match.Kind == CommandMatchKind.Ask ? GovernanceAction.Ask : GovernanceAction.Block;
+        var reason = match.IsBuiltIn
+            ? $"Dangerous command detected: '{match.Found}'"
+            : $"A command rule covers '{match.Found}'{(match.Message.Length > 0 ? $": {match.Message}" : string.Empty)}";
+        return new GovernanceVerdict(action, reason, match.IsBuiltIn ? "DangerousCommand" : "CommandRule")
+        {
+            BlocksAtStandard = match.Kind == CommandMatchKind.Deny,
+        };
+    }
 
     private static GovernanceVerdict EvaluatePost(GovernanceContext context, RuleSet rules)
     {
