@@ -9,9 +9,9 @@ public enum GovernanceLevel
     /// <summary>Audit only — log events but never block or warn.</summary>
     Minimal,
 
-    /// <summary>Audit + warn — log events and surface warnings in tool output.</summary>
+    /// <summary>Audit + warn — log events and surface warnings in tool output. Dangerous commands are blocked.</summary>
     Standard,
 
-    /// <summary>Audit + block — log events and block dangerous operations.</summary>
+    /// <summary>Audit + block — log events and block dangerous operations, including text that only mentions one.</summary>
     Strict,
 }

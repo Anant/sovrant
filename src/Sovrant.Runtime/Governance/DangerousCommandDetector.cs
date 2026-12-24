@@ -26,17 +26,28 @@ internal sealed class DangerousCommandDetector
         "chmod -R 777",
         "mkfs.",
         "dd if=/dev/zero",
-        ":(){:|:&};:",
+        ForkBomb,
         "shutdown",
         "reboot",
         "halt",
         "poweroff",
     ];
 
+    private static readonly string[] SqlPatterns = ["DROP TABLE", "DROP DATABASE", "TRUNCATE TABLE"];
+
     private static readonly string[] GitOptionsWithValue =
         ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"];
 
+    // Database patterns are SQL, so they only run when handed to one of these.
+    private static readonly HashSet<string> SqlClients = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "psql", "mysql", "mariadb", "sqlite3", "sqlcmd",
+    };
+
+    private const string ForkBomb = ":(){:|:&};:";
+
     private readonly List<string> _patterns;
+    private readonly List<string> _extraPatterns = [];
 
     internal DangerousCommandDetector(IEnumerable<string>? extraPatterns = null)
     {
@@ -45,7 +56,10 @@ internal sealed class DangerousCommandDetector
         {
             foreach (var p in extraPatterns)
             {
-                if (!string.IsNullOrWhiteSpace(p) && !_patterns.Contains(p, StringComparer.OrdinalIgnoreCase))
+                if (string.IsNullOrWhiteSpace(p))
+                    continue;
+                _extraPatterns.Add(p);
+                if (!_patterns.Contains(p, StringComparer.OrdinalIgnoreCase))
                     _patterns.Add(p);
             }
         }
@@ -59,8 +73,61 @@ internal sealed class DangerousCommandDetector
 
         // The text as written is always checked, so nothing the parser misreads is let through.
         return Match(command)
-            ?? ShellCommandParser.Parse(command).SelectMany(NormalForms).Select(Match).FirstOrDefault(m => m is not null);
+            ?? ShellCommandParser.Parse(command).SelectMany(NormalForms).Select(Match).FirstOrDefault(m => m is not null)
+            ?? CheckRuns(command);
     }
+
+    /// <summary>
+    /// Returns what is dangerous about a command that would really be run, or null. Stricter than
+    /// <see cref="Check"/>: the program, subcommand and flags must match, so naming a pattern
+    /// (<c>grep shutdown log.txt</c>) or removing one directory (<c>rm -rf ./build</c>) does not
+    /// count. Commands an admin added to the blocked list always count.
+    /// </summary>
+    internal string? CheckRuns(string command)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+            return null;
+        if (command.Contains(ForkBomb, StringComparison.Ordinal))
+            return ForkBomb;
+
+        var commands = ShellCommandParser.Parse(command);
+        return commands.Select(FindDangerousRun).FirstOrDefault(m => m is not null)
+            ?? commands.SelectMany(NormalForms).Prepend(command)
+                .Select(text => _extraPatterns.Find(p => text.Contains(p, StringComparison.OrdinalIgnoreCase)))
+                .FirstOrDefault(m => m is not null);
+    }
+
+    private static string? FindDangerousRun(IReadOnlyList<string> words)
+    {
+        var program = words[0].ToUpperInvariant();
+        var (_, operands) = SplitArguments(words.Skip(1));
+        switch (program)
+        {
+            case "RM":
+                return NormalizeRemove(words).FirstOrDefault(IsRemoveEverything);
+            case "GIT":
+                return NormalizeGit(words).FirstOrDefault();
+            case "CHMOD" when operands is ["777" or "0777", ..]:
+                return "chmod 777";
+            case "DD" when operands.Contains("if=/dev/zero", StringComparer.Ordinal):
+                return "dd if=/dev/zero";
+            case "SHUTDOWN" or "REBOOT" or "HALT" or "POWEROFF":
+                return words[0];
+            case "SYSTEMCTL" when operands is ["reboot" or "halt" or "poweroff", ..]:
+                return operands[0];
+            case var _ when program.StartsWith("MKFS.", StringComparison.Ordinal):
+                return words[0];
+            case var _ when SqlClients.Contains(program):
+                var text = NormalForms(words).First();
+                return SqlPatterns.FirstOrDefault(p => text.Contains(p, StringComparison.OrdinalIgnoreCase));
+            default:
+                return null;
+        }
+    }
+
+    // The root, home or current folder itself, or everything directly inside it.
+    private static bool IsRemoveEverything(string normalizedRemove) =>
+        normalizedRemove["rm -rf ".Length..].TrimEnd('*').TrimEnd('/') is "" or "~" or "." or ".." or "/.";
 
     /// <summary>Returns the first pattern found in <paramref name="text"/> exactly as written.</summary>
     internal string? Match(string text) =>

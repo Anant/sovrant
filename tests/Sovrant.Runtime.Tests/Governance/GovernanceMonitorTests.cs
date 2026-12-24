@@ -30,13 +30,13 @@ public sealed class GovernanceMonitorTests
     }
 
     [Fact]
-    public async Task Pre_DangerousCommand_Standard_Warns()
+    public async Task Pre_DangerousCommand_Standard_Blocks()
     {
         var monitor = CreateMonitor(GovernanceLevel.Standard);
         var ctx = new GovernanceContext(GovernancePhase.Pre, "Bash", ToolInput: "rm -rf /");
         var verdict = await monitor.EvaluateAsync(ctx);
 
-        Assert.Equal(GovernanceAction.Warn, verdict.Action);
+        Assert.Equal(GovernanceAction.Block, verdict.Action);
         Assert.Equal("DangerousCommand", verdict.Rule);
     }
 
@@ -48,6 +48,18 @@ public sealed class GovernanceMonitorTests
         var verdict = await monitor.EvaluateAsync(ctx);
 
         Assert.Equal(GovernanceAction.Allow, verdict.Action);
+    }
+
+    [Theory]
+    [InlineData("""{"command":"grep -rn shutdown src"}""")]
+    [InlineData("""{"command":"rm -rf ./build"}""")]
+    [InlineData("""{"command":"ls","description":"before the reboot"}""")]
+    public async Task Pre_DangerousTextThatIsNotRun_WarnsAtStandardAndBlocksAtStrict(string input)
+    {
+        var ctx = new GovernanceContext(GovernancePhase.Pre, "Bash", ToolInput: input);
+
+        Assert.Equal(GovernanceAction.Warn, (await CreateMonitor(GovernanceLevel.Standard).EvaluateAsync(ctx)).Action);
+        Assert.Equal(GovernanceAction.Block, (await CreateMonitor(GovernanceLevel.Strict).EvaluateAsync(ctx)).Action);
     }
 
     // Tools hand over their arguments as JSON, so quotes arrive escaped.

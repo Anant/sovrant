@@ -122,12 +122,10 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
                     LogAudit(_logger, verdict.Rule, verdict.Reason, context.ToolName);
                     return GovernanceVerdict.Allowed;
                 }
-                if (rules.Level == GovernanceLevel.Standard)
+                if (rules.Level == GovernanceLevel.Standard && !verdict.BlocksAtStandard)
                 {
-                    // Standard mode: downgrade block to warn
                     return verdict with { Action = GovernanceAction.Warn };
                 }
-                // Strict mode: keep block
                 return verdict;
 
             case GovernanceAction.Warn:
@@ -151,9 +149,15 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         {
             var dangerousPattern = FindDangerousPattern(rules.CommandDetector, context.ToolInput);
             if (dangerousPattern is not null)
+            {
+                var command = GetCommandText(context.ToolInput) ?? context.ToolInput;
                 return new GovernanceVerdict(GovernanceAction.Block,
                     $"Dangerous command detected: '{dangerousPattern}'",
-                    "DangerousCommand");
+                    "DangerousCommand")
+                {
+                    BlocksAtStandard = rules.CommandDetector.CheckRuns(command) is not null,
+                };
+            }
 
             // Commit quality gate: check for git commit
             if (context.ToolInput.Contains("git commit", StringComparison.OrdinalIgnoreCase))

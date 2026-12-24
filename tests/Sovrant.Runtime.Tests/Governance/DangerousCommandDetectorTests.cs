@@ -210,6 +210,59 @@ public sealed class DangerousCommandDetectorTests
         Assert.Equal("npm publish", detector.Check("CI=1 timeout 60 npm  'publish'"));
     }
 
+    // --- Commands that would really run, which Standard blocks ---
+
+    [Theory]
+    [InlineData("rm -rf /")]
+    [InlineData("rm  -rf /")]
+    [InlineData("rm -rf /*")]
+    [InlineData("rm -rf ~")]
+    [InlineData("rm -rf ~/*")]
+    [InlineData("rm -fr .")]
+    [InlineData("rm -rf ./")]
+    [InlineData("rm -rf \"$HOME\"")]
+    [InlineData("sh -c \"rm -rf /\"")]
+    [InlineData("FOO=1 git push --force main")]
+    [InlineData("git push -f origin master")]
+    [InlineData("timeout 5 git reset --hard")]
+    [InlineData("psql -c 'drop  table users'")]
+    [InlineData("sqlite3 app.db 'TRUNCATE TABLE users'")]
+    [InlineData("mysql -e 'DROP DATABASE shop'")]
+    [InlineData("chmod 777 file")]
+    [InlineData("chmod -R 0777 dir")]
+    [InlineData("mkfs.ext4 /dev/sda1")]
+    [InlineData("dd of=/dev/sda if=/dev/zero")]
+    [InlineData(":(){:|:&};:")]
+    [InlineData("sudo shutdown -h now")]
+    [InlineData("reboot")]
+    [InlineData("/sbin/halt")]
+    [InlineData("systemctl poweroff")]
+    public void CheckRuns_DangerousCommand_Detects(string command)
+    {
+        Assert.NotNull(_detector.CheckRuns(command));
+        Assert.NotNull(_detector.Check(command));
+    }
+
+    [Theory]
+    [InlineData("rm -rf ./build")]
+    [InlineData("rm -rf /tmp/work")]
+    [InlineData("rm -rf .cache")]
+    [InlineData("grep -rn shutdown src")]
+    [InlineData("dotnet test --filter Shutdown")]
+    [InlineData("echo 'rm -rf /'")]
+    [InlineData("git commit -m 'explain git reset --hard'")]
+    [InlineData("git log --grep 'DROP TABLE'")]
+    [InlineData("cat docs/reboot.md")]
+    public void CheckRuns_CommandThatOnlyMentionsAPattern_ReturnsNull(string command) =>
+        Assert.Null(_detector.CheckRuns(command));
+
+    [Theory]
+    [InlineData("deploy --to-prod")]
+    [InlineData("timeout 5 deploy  --to-prod")]
+    [InlineData("echo deploy --to-prod")]
+    public void CheckRuns_CustomBlockedCommand_AlwaysCounts(string command) =>
+        Assert.NotNull(new DangerousCommandDetector(["deploy --to-prod"]).CheckRuns(command));
+
     // --- Ordinary commands stay quiet ---
 
     [Theory]
