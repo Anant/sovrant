@@ -175,6 +175,11 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
         delEntries.Parameters.AddWithValue("$sid", sessionId);
         await delEntries.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
+        using var delApprovals = connection.CreateCommand();
+        delApprovals.CommandText = "DELETE FROM remembered_approvals WHERE session_id = $sid";
+        delApprovals.Parameters.AddWithValue("$sid", sessionId);
+        await delApprovals.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
         using var delSession = connection.CreateCommand();
         delSession.CommandText = "DELETE FROM sessions WHERE session_id = $sid";
         delSession.Parameters.AddWithValue("$sid", sessionId);

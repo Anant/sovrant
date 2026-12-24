@@ -3,6 +3,7 @@
              xmlns:ctrl="using:Sovrant.Desktop.Controls"
              xmlns:ui="using:Sovrant.Api.Ui"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:shared="using:Sovrant.Desktop.Views.Shared"
              x:Class="Sovrant.Desktop.Views.ProjectPageView"
              x:DataType="vm:ProjectPageViewModel"
              Background="{DynamicResource SurfaceBackground}">
@@ -197,6 +198,11 @@
                                 <Button Classes="seg" Classes.on="{Binding IsPrivate}" Content="Private" IsEnabled="{Binding IsLead}"
                                         Command="{Binding OpenPrivateDialogCommand}" Padding="14,6" CornerRadius="8" />
                             </StackPanel>
+                        </StackPanel></Border>
+
+                        <Border Classes="pcard" IsVisible="{Binding HasFolders}"><StackPanel Spacing="8">
+                            <TextBlock Text="Folders on disk" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                            <shared:FolderListView DataContext="{Binding Folders}" />
                         </StackPanel></Border>
 
                         <Border Classes="pcard"><StackPanel Spacing="8">

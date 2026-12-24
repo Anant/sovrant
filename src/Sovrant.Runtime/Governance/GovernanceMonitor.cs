@@ -30,15 +30,6 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         FolderLimit Folders,
         ConfigProtectionRule ConfigProtection);
 
-    // Tool names that execute shell commands
-    private static readonly HashSet<string> ShellTools = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Bash", "PowerShell", "REPL", "TaskCreate",
-    };
-
-    // Arguments that hold what a shell tool runs: "code" for REPL, "command" for the rest
-    private static readonly string[] CommandProperties = ["command", "code"];
-
     // Tool names that modify files
     private static readonly HashSet<string> FileModifyTools = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -104,7 +95,7 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         // Log bash commands (post-execution audit)
         if (rules.Config.AuditLog &&
             context.Phase == GovernancePhase.Post &&
-            ShellTools.Contains(context.ToolName) &&
+            ToolPaths.IsShellTool(context.ToolName) &&
             !string.IsNullOrEmpty(context.ToolInput))
         {
             await _auditStore.LogBashCommandAsync(
@@ -150,9 +141,9 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
     private static GovernanceVerdict EvaluatePre(GovernanceContext context, RuleSet rules)
     {
         // Check for dangerous commands in shell tools
-        if (ShellTools.Contains(context.ToolName) && !string.IsNullOrEmpty(context.ToolInput))
+        if (ToolPaths.IsShellTool(context.ToolName) && !string.IsNullOrEmpty(context.ToolInput))
         {
-            var command = GetCommandText(context.ToolInput) ?? context.ToolInput;
+            var command = ToolPaths.GetCommandText(context.ToolInput) ?? context.ToolInput;
             var match = rules.CommandDetector.Find(command, rules.Level, context.ToolInput);
             if (match?.Kind == CommandMatchKind.Deny)
                 return ToVerdict(match);
@@ -204,34 +195,6 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// Shell tools pass their arguments as JSON, where quotes and other characters are escaped.
-    /// Returns what the tool would run, or null when the input is not such an object.
-    /// </summary>
-    private static string? GetCommandText(string toolInput)
-    {
-        if (!toolInput.AsSpan().TrimStart().StartsWith("{"))
-            return null;
-
-        try
-        {
-            using var document = JsonDocument.Parse(toolInput);
-            // All of them are checked: a tool ignores arguments it does not know, so a harmless
-            // "command" beside REPL's "code" must not hide the code.
-            var texts = CommandProperties
-                .Select(name => document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-                    ? value.GetString()
-                    : null)
-                .Where(text => text is not null)
-                .ToList();
-            return texts.Count == 0 ? null : string.Join('\n', texts);
-        }
-        catch (JsonException)
-        {
-            return null; // A plain command can start with a brace too: { cmd; }
-        }
     }
 
     private static GovernanceVerdict ToVerdict(CommandMatch match)

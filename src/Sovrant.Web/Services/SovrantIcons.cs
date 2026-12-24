@@ -74,6 +74,7 @@ internal static class SovrantIcons
         [IconNames.FileSlides] = Lucide.Presentation,
         [IconNames.FileMarkdown] = Lucide.FileCode,
         // Status
+        [IconNames.Disk] = Lucide.HardDrive,
         [IconNames.Private] = Lucide.Lock,
         [IconNames.Public] = Lucide.LockOpen,
         [IconNames.Done] = Lucide.CircleCheck,

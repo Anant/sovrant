@@ -1,0 +1,124 @@
+@using Sovrant.Runtime.Folders
+@using Sovrant.Runtime.Governance
+@inject IServiceProvider Services
+@inject Sovrant.Web.Services.WebSessionService Session
+@implements IDisposable
+
+@* Phase 161 - the folders on disk Sovrant may use in this chat. Counts folders, not files. *@
+
+@if (_folders is not null)
+{
+    <button class="fold-chip @(_folders.AsksFirst && _folders.All.Count == 0 ? "ask" : "")" aria-expanded="@(_open ? "true" : "false")" @onclick="ToggleAsync"
+            title="Folders on disk Sovrant may use in this chat. These are not Sovrant folders.">
+        <SovrantIcon Name="@IconNames.Disk" /> @FolderWording.Chip(_folders)
+    </button>
+    @if (_open)
+    {
+        <div class="pop-shade" @onclick="() => _open = false"></div>
+        <div class="fold-pop" role="dialog" aria-label="Folders on disk Sovrant may use in this chat">
+            <h6>Folders on disk Sovrant may use in this chat</h6>
+            <div class="fold-save">
+                @if (_folders.SaveHere is { } saveHere)
+                {
+                    <span>New files go to</span><code title="@saveHere">@saveHere</code>
+                    @if (_canEdit && _folders.Listed.Count > 1)
+                    {
+                        <button class="btn-sm" @onclick="() => _changing = !_changing">@(_changing ? "Done" : "Change")</button>
+                    }
+                }
+                else
+                {
+                    <span>@FolderWording.NoSaveFolder(_folders)</span>
+                }
+            </div>
+            @foreach (var folder in _folders.Listed)
+            {
+                <FolderRow @key="@("l" + folder)" Folder="@folder" Source="@(_folders.Owner == FolderOwner.Project ? "From the project" : "From your Settings")"
+                           IsSaveHere="folder == _folders.SaveHere"
+                           OnSaveHere="@(_changing ? EventCallback.Factory.Create(this, () => SaveHereAsync(folder)) : default)" />
+            }
+            @foreach (var folder in _folders.AddedForChat)
+            {
+                <FolderRow @key="@("c" + folder)" Folder="@folder" Source="Added for this chat" IsSaveHere="folder == _folders.SaveHere"
+                           OnRemove="@(EventCallback.Factory.Create(this, () => RemoveAsync(folder)))" />
+            }
+            <FolderPicker Placeholder="Add a folder for this chat" OnPick="AddAsync" />
+            <div class="fold-hint"><SovrantIcon Name="@IconNames.Disk" /><span>@_adminLimit @FolderWording.NotSovrantFolders(onServer: true)</span></div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public string SessionId { get; set; } = string.Empty;
+
+    /// <summary>Only to reload when the conversation moves to another project.</summary>
+    [Parameter] public string? ProjectId { get; set; }
+
+    private ChatFolders? _folders;
+    private bool _open;
+    private bool _changing;
+    private bool _canEdit;
+    private string? _adminLimit;
+    private (string, string?)? _loadedFor;
+
+    private string Me => Session.UserId ?? string.Empty;
+
+    protected override void OnInitialized()
+    {
+        if (Services.GetService<IFolderService>() is { } folders) folders.Changed += OnFoldersChanged;
+    }
+
+    public void Dispose()
+    {
+        if (Services.GetService<IFolderService>() is { } folders) folders.Changed -= OnFoldersChanged;
+    }
+
+    private void OnFoldersChanged(object? sender, EventArgs e) => _ = InvokeAsync(LoadAsync);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == (SessionId, ProjectId)) return;
+        _loadedFor = (SessionId, ProjectId);
+        _open = false;
+        await LoadAsync();
+    }
+
+    /// <summary>Reads the folders again. Nothing is shown where this app has no folders of its own (connected to a server).</summary>
+    private async Task LoadAsync()
+    {
+        if (Services.GetService<IFolderService>() is not { } folders || Me.Length == 0) return;
+        _folders = await folders.GetForChatAsync(Me, SessionId);
+        _canEdit = await folders.CanEditAsync(_folders.Owner, _folders.ProjectId ?? Me, Me);
+        _adminLimit = FolderWording.AdminLimit(Services.GetRequiredService<Sovrant.Runtime.Workspaces.ILiveSettings<GovernanceConfig>>().Current);
+        StateHasChanged();
+    }
+
+    private async Task ToggleAsync()
+    {
+        _open = !_open;
+        _changing = false;
+        if (_open) await LoadAsync();
+    }
+
+    private IFolderService Folders => Services.GetRequiredService<IFolderService>();
+
+    private async Task<string?> AddAsync(string folder)
+    {
+        var problem = await Folders.AddForChatAsync(Me, SessionId, folder);
+        await LoadAsync();
+        return problem;
+    }
+
+    private async Task RemoveAsync(string folder)
+    {
+        await Folders.RemoveForChatAsync(Me, SessionId, folder);
+        await LoadAsync();
+    }
+
+    private async Task SaveHereAsync(string folder)
+    {
+        await Folders.SetSaveHereAsync(_folders!.Owner, _folders.ProjectId ?? Me, folder);
+        _changing = false;
+        await LoadAsync();
+    }
+}

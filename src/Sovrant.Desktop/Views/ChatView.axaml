@@ -5,6 +5,7 @@
              xmlns:conv="using:Sovrant.Desktop.Converters"
              xmlns:ctrl="using:Sovrant.Desktop.Controls"
              xmlns:views="using:Sovrant.Desktop.Views"
+             xmlns:shared="using:Sovrant.Desktop.Views.Shared"
              xmlns:knowledge="using:Sovrant.Runtime.Knowledge"
              xmlns:session="using:Sovrant.Runtime.Session"
              x:Class="Sovrant.Desktop.Views.ChatView"
@@ -13,6 +14,21 @@
 
     <!-- Phase 137 — composer box, icon Send/Stop, user bubble (docs/design/desktop.html, Chat). -->
     <UserControl.Styles>
+        <Style Selector="Button.folders-chip">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="9,3" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.folders-chip.ask">
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusWarnText}" />
+            <Setter Property="Foreground" Value="{DynamicResource StatusWarnText}" />
+        </Style>
         <Style Selector="Border.composer">
             <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}" />
             <Setter Property="Transitions">
@@ -95,17 +111,54 @@
         <Border DockPanel.Dock="Top" IsVisible="{Binding HasMessages}"
                 MinHeight="44" Padding="16,6"
                 BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
-            <DockPanel DataContext="{Binding $parent[Window].((vm:MainViewModel)DataContext).Sidebar}"
-                       x:DataType="vm:SidebarViewModel">
-                <Button DockPanel.Dock="Right" Background="Transparent" CornerRadius="8" Padding="10,5"
-                        Command="{Binding MoveCurrentSessionCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Folder}" Size="14"
-                              Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
-                        <TextBlock Text="Move" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
-                    </StackPanel>
-                </Button>
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <!-- Phase 161: the folders on disk this chat may use. Counts folders, not files. -->
+                    <Button x:Name="FoldersChip" Classes="folders-chip" Classes.ask="{Binding Folders.AsksForAll, FallbackValue=False}" IsVisible="{Binding HasFolders}"
+                            ToolTip.Tip="Folders on disk Sovrant may use in this chat. These are not Sovrant folders.">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Disk}" Size="13" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Folders.ChipText, FallbackValue=''}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight" ShowMode="Standard">
+                                <StackPanel Width="420" Spacing="10">
+                                    <TextBlock Text="Folders on disk Sovrant may use in this chat" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                                    <ScrollViewer MaxHeight="460">
+                                        <shared:FolderListView DataContext="{Binding Folders}" />
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button Background="Transparent" CornerRadius="8" Padding="10,5" Command="{Binding TogglePrivacyCommand}"
+                            ToolTip.Tip="Private: only you can open this conversation. Shared: everyone who can open the project or workspace can.">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ctrl:SovrantIcon IconName="{Binding IsSessionPrivate, Converter={x:Static vm:BoolToLockIconConverter.Instance}}" Size="14"
+                                  Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding IsSessionPrivate, Converter={x:Static vm:BoolToPrivacyLabelConverter.Instance}}" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </Button>
+                    <Button DataContext="{Binding $parent[Window].((vm:MainViewModel)DataContext).Sidebar}" x:DataType="vm:SidebarViewModel"
+                            Background="Transparent" CornerRadius="8" Padding="8,5" ToolTip.Tip="More" AutomationProperties.Name="More">
+                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.More}" Size="15" Foreground="{DynamicResource TextSecondary}" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Move" Command="{Binding MoveCurrentSessionCommand}">
+                                    <MenuItem.Icon><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Folder}" Size="14" /></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="Open project" Command="{Binding OpenCurrentProjectCommand}" IsVisible="{Binding HasCurrentProject}">
+                                    <MenuItem.Icon><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Projects}" Size="14" /></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="{Binding ActiveContext.ActiveAgentName, StringFormat='Agent: {0}'}" IsEnabled="False"
+                                          IsVisible="{Binding ActiveContext.ActiveAgentName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                            DataContext="{Binding $parent[Window].((vm:MainViewModel)DataContext).Sidebar}" x:DataType="vm:SidebarViewModel"
+                            ToolTip.Tip="Where this conversation is filed in Sovrant. These are not folders on disk.">
                     <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Folder}" Size="13"
                           Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding CurrentPath}" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
@@ -318,6 +371,7 @@
                 <!-- Phase 99 — privacy toggle (lock icon), always visible so a fresh
                      session can be made public before any message is sent. -->
                 <Button DockPanel.Dock="Left"
+                        IsVisible="{Binding !HasMessages}"
                         Command="{Binding TogglePrivacyCommand}"
                         Padding="8,3"
                         CornerRadius="10"
@@ -833,13 +887,16 @@
                                                           IsVisible="{Binding ToolUses.Count}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="vm:ToolUseViewModel">
+                                                        <Panel>
+                                                        <shared:FolderQuestionView DataContext="{Binding FolderQuestion}"
+                                                                                   IsVisible="{Binding $parent[Panel].((vm:ToolUseViewModel)DataContext).IsPendingFolder, FallbackValue=False}" />
                                                         <Border Margin="0,4"
                                                                 Padding="10,8"
                                                                 CornerRadius="8"
                                                                 Background="{DynamicResource ToolUseBackground}"
                                                                 BorderBrush="{DynamicResource SurfaceBorder}"
                                                                 BorderThickness="1"
-                                                                IsVisible="{Binding IsPendingConfirmation}">
+                                                                IsVisible="{Binding IsPendingTool}">
                                                             <StackPanel Spacing="4">
                                                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                                                     <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Tool}" Size="13" VerticalAlignment="Center" />
@@ -909,6 +966,7 @@
                                                                 </StackPanel>
                                                             </StackPanel>
                                                         </Border>
+                                                        </Panel>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>

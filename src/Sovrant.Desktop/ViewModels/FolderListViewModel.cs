@@ -1,0 +1,264 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Sovrant.Runtime.Folders;
+using Sovrant.Runtime.Governance;
+using Sovrant.Runtime.Workspaces;
+
+namespace Sovrant.Desktop.ViewModels;
+
+/// <summary>Types or picks one folder on disk. A refused one says why and offers a safe folder in Documents.</summary>
+/// <param name="placeholder">The example in the empty box.</param>
+/// <param name="buttonText">What the button says.</param>
+/// <param name="use">Uses the folder; returns why it was refused, or null.</param>
+/// <param name="suggest">A safe folder to offer after a refusal.</param>
+public sealed partial class FolderEntryViewModel(string placeholder, string buttonText, Func<string, Task<string?>> use, Func<string?> suggest) : ViewModelBase
+{
+    public string Placeholder => placeholder;
+    public string ButtonText => buttonText;
+
+    [ObservableProperty]
+    private string _folder = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(ProblemText))]
+    private string? _problem;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSuggestion), nameof(ProblemText))]
+    private string? _suggestion;
+
+    public bool HasProblem => Problem is not null;
+    public bool HasSuggestion => Suggestion is not null;
+    public string ProblemText => Suggestion is null ? Problem ?? string.Empty : $"{Problem} Try {Suggestion} instead.";
+
+    [RelayCommand]
+    private Task Add() => string.IsNullOrWhiteSpace(Folder) ? Task.CompletedTask : UseAsync(Folder.Trim());
+
+    [RelayCommand]
+    private Task UseSuggestion() => Suggestion is { } folder ? UseAsync(folder) : Task.CompletedTask;
+
+    internal async Task UseAsync(string folder)
+    {
+        var problem = await use(folder);
+        Suggestion = problem is null ? null : suggest();
+        Problem = problem;
+        Folder = problem is null ? string.Empty : folder;
+    }
+}
+
+/// <summary>One folder on disk in a list.</summary>
+public sealed record FolderRowViewModel(string Path, string? Source, bool IsSaveHere, bool CanBeSaveHere, bool CanRemove)
+{
+    public bool HasSource => Source is not null;
+}
+
+/// <summary>
+/// The folders on disk of a project, of the person, or of one chat (Phase 161). The same rows, buttons and
+/// refusals everywhere; only where they are kept differs.
+/// </summary>
+public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
+{
+    private readonly IFolderService _service;
+    private readonly FolderOwner _owner;
+    private readonly string _ownerId;
+    private readonly Func<string>? _sessionId;
+    private readonly bool _canEdit;
+    private ChatFolders? _folders;
+
+    private FolderListViewModel(IFolderService service, FolderOwner owner, string ownerId, bool canEdit, string? projectName, Func<string>? sessionId)
+    {
+        _service = service;
+        _owner = owner;
+        _ownerId = ownerId;
+        _canEdit = canEdit;
+        _sessionId = sessionId;
+        Entry = new(sessionId is null ? @"Add a folder, for example C:\Projects\site or /home/me/site" : "Add a folder for this chat",
+            "Add", AddAsync, () => service.Suggest(projectName));
+        if (sessionId is not null)
+            service.Changed += OnFoldersChanged;
+    }
+
+    /// <summary>A project's <b>Folders on disk</b>. Null when connected to a server, which keeps its own.</summary>
+    public static FolderListViewModel? ForProject(string projectId, string projectName, bool canEdit) =>
+        Service is { } service ? new(service, FolderOwner.Project, projectId, canEdit, projectName, null) : null;
+
+    /// <summary>The person's own <b>Folders Sovrant may use</b>.</summary>
+    public static FolderListViewModel? ForPerson() =>
+        Service is { } service ? new(service, FolderOwner.Person, App.SovrantUserId, canEdit: true, null, null) : null;
+
+    /// <summary>What applies in one chat, for the header's <b>Folders</b> chip.</summary>
+    public static FolderListViewModel? ForChat(Func<string> sessionId) =>
+        Service is { } service ? new(service, FolderOwner.Person, App.SovrantUserId, canEdit: true, null, sessionId) : null;
+
+    internal static FolderListViewModel ForTest(IFolderService service, FolderOwner owner, string ownerId, bool canEdit = true, Func<string>? sessionId = null) =>
+        new(service, owner, ownerId, canEdit, null, sessionId);
+
+    private static IFolderService? Service => App.Services?.GetService(typeof(IFolderService)) as IFolderService;
+
+    public ObservableCollection<FolderRowViewModel> Rows { get; } = [];
+    public FolderEntryViewModel Entry { get; }
+    public bool IsChat => _sessionId is not null;
+    public bool CanAdd => _canEdit;
+    public static string Note => FolderWording.NotSovrantFolders(onServer: false);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotice))]
+    private string _notice = string.Empty;
+
+    [ObservableProperty]
+    private string _intro = string.Empty;
+
+    [ObservableProperty]
+    private string _chipText = string.Empty;
+
+    [ObservableProperty]
+    private bool _asksForAll;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSaveHere))]
+    private string? _saveHere;
+
+    public bool HasSaveHere => SaveHere is not null;
+    public bool HasNotice => Notice.Length > 0;
+    public bool ShowSaveHint => !IsChat && HasSaveHere;
+
+    [RelayCommand]
+    internal async Task LoadAsync()
+    {
+        _folders = _sessionId is null
+            ? await _service.GetAsync(_owner, _ownerId)
+            : await _service.GetForChatAsync(App.SovrantUserId, _sessionId());
+        var canChoose = _sessionId is null
+            ? _canEdit
+            : await _service.CanEditAsync(_folders.Owner, _folders.ProjectId ?? App.SovrantUserId, App.SovrantUserId);
+        Show(_folders, canChoose);
+    }
+
+    private void Show(ChatFolders folders, bool canChooseSaveHere)
+    {
+        var source = !IsChat ? null : folders.Owner == FolderOwner.Project ? "From the project" : "From your Settings";
+        Rows.Clear();
+        foreach (var folder in folders.Listed)
+            Rows.Add(new(folder, source, folder == folders.SaveHere, canChooseSaveHere && folder != folders.SaveHere, !IsChat && _canEdit));
+        foreach (var folder in folders.AddedForChat)
+            Rows.Add(new(folder, "Added for this chat", folder == folders.SaveHere, false, true));
+
+        SaveHere = folders.SaveHere;
+        ChipText = FolderWording.Chip(folders);
+        AsksForAll = folders.AsksFirst && folders.All.Count == 0;
+        var limit = (App.Services?.GetService(typeof(ILiveSettings<GovernanceConfig>)) as ILiveSettings<GovernanceConfig>)?.Current is { } config
+            ? FolderWording.AdminLimit(config) : null;
+        Intro = string.Join(' ', new[] { IsChat ? null : IntroText, limit }.Where(t => t is not null));
+        Notice = IsChat ? (folders.SaveHere is null ? FolderWording.NoSaveFolder(folders) : string.Empty)
+            : folders.Listed.Count > 0 ? string.Empty
+            : folders.AsksFirst ? "No folders set. Sovrant asks before using any folder, and where to save the first new file."
+            : "No folders set. Sovrant may use any folder except the ones the system needs. Add one, and it asks before using any other.";
+        OnPropertyChanged(nameof(ShowSaveHint));
+    }
+
+    private string IntroText => _owner == FolderOwner.Project
+        ? "Chats in this project can only use these folders on the computer." + (_canEdit ? string.Empty : " Only the project's Lead can change them.")
+        : "You choose where Sovrant may work on this computer. This list is for chats that are not in a project; a project has its own under its Settings.";
+
+    private async Task<string?> AddAsync(string folder)
+    {
+        var problem = _sessionId is null
+            ? await _service.AddAsync(_owner, _ownerId, folder)
+            : await _service.AddForChatAsync(App.SovrantUserId, _sessionId(), folder);
+        await LoadAsync();
+        return problem;
+    }
+
+    [RelayCommand]
+    private async Task RemoveAsync(FolderRowViewModel row)
+    {
+        if (_sessionId is null) await _service.RemoveAsync(_owner, _ownerId, row.Path);
+        else await _service.RemoveForChatAsync(App.SovrantUserId, _sessionId(), row.Path);
+        await LoadAsync();
+    }
+
+    [RelayCommand]
+    private async Task SaveInAsync(FolderRowViewModel row)
+    {
+        await _service.SetSaveHereAsync(_folders?.Owner ?? _owner, _folders?.ProjectId ?? _ownerId, row.Path);
+        await LoadAsync();
+    }
+
+    private void OnFoldersChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() => LoadCommand.Execute(null));
+
+    public void Dispose() => _service.Changed -= OnFoldersChanged;
+}
+
+/// <summary>The card that asks whether a tool may use a folder, or where to save the first new file.</summary>
+public sealed partial class FolderQuestionViewModel : ViewModelBase
+{
+    private readonly FolderRequest _request;
+    private readonly IFolderService _service;
+    private readonly Action<FolderAnswer> _answer;
+
+    public FolderQuestionViewModel(FolderRequest request, IFolderService service, Action<FolderAnswer> answer)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(service);
+        _request = request;
+        _service = service;
+        _answer = answer;
+        Entry = new("Full path of the folder", "Save here", SaveInAsync, () => service.Suggest(request.ProjectName));
+        // The place the agent had in mind, unless nobody could choose it anyway.
+        if (service.GetProblem(request.Folder) is null)
+            Entry.Folder = request.Folder;
+    }
+
+    public FolderEntryViewModel Entry { get; }
+    public bool IsWhereToSave => _request.Question == FolderQuestion.WhereToSave;
+    public bool IsUseFolder => !IsWhereToSave;
+    public bool CanKeep => _request.CanKeep;
+    public string? Command => _request.Command;
+    public bool HasSuggestion => IsWhereToSave && _request.SuggestedFolder is not null;
+    public string SuggestionText => $"Save in Documents/{Path.GetFileName(_request.SuggestedFolder)}";
+    public string? SuggestedFolder => _request.SuggestedFolder;
+    public string KeepButtonText => _request.ProjectName is null ? "Add to my folders" : "Allow for this project";
+    public string? KeepTip => CanKeep ? null : "Only the project's Lead can add folders to the project";
+    public string KeepText => _request.ProjectName is null ? "Use this folder as my Save here folder"
+        : "Use this folder as the project's Save here folder" + (CanKeep ? string.Empty : " (only the Lead can; it will be used for this chat)");
+
+    public string Heading => IsWhereToSave
+        ? $"Where should I save {Path.GetFileName(_request.Path)}?"
+        : "Use a folder that isn't allowed yet?";
+
+    public string Text => IsWhereToSave
+        ? _request.ProjectName is null ? "No folder on disk is chosen yet." : "This project has no folders on disk yet."
+        : $"{FolderWording.Wants(_request)} {_request.Path}. The folder {_request.Folder} is not on {(_request.ProjectName is null ? "your list" : "this project's list")}.";
+
+    [ObservableProperty]
+    private bool _isChoosing;
+
+    [ObservableProperty]
+    private bool _keep = true;
+
+    [RelayCommand]
+    private void Choose() => IsChoosing = true;
+
+    [RelayCommand]
+    private Task SaveInSuggested() => _request.SuggestedFolder is { } folder ? SaveInAsync(folder) : Task.CompletedTask;
+
+    [RelayCommand]
+    private void AllowForChat() => _answer(new(FolderChoice.AllowForChat));
+
+    [RelayCommand]
+    private void AllowAndKeep() => _answer(new(FolderChoice.AllowAndKeep));
+
+    [RelayCommand]
+    private void Decline() => _answer(FolderAnswer.Declined);
+
+    private Task<string?> SaveInAsync(string folder)
+    {
+        var problem = _service.GetProblem(folder);
+        if (problem is null)
+            _answer(new(CanKeep && Keep ? FolderChoice.AllowAndKeep : FolderChoice.AllowForChat, folder));
+        return Task.FromResult(problem);
+    }
+}

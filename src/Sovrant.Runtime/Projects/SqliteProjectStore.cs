@@ -51,6 +51,9 @@ internal sealed class SqliteProjectStore : IProjectService
         cmd.Parameters.AddWithValue("$updated", Ts(project.UpdatedAt));
         await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
+        // New projects ask before using a folder on disk (Phase 161). Older ones keep having no limit.
+        await SetConfigAsync(project.ProjectId, new Dictionary<string, string> { [Folders.FolderKeys.Folders] = "[]" }, ct).ConfigureAwait(false);
+
         // The creator is the Lead. A creator who isn't in the workspace can't be added; the project then has no Lead.
         if (creatorUserId is not null)
             await AppointLeadAsync(project.ProjectId, creatorUserId, ct).ConfigureAwait(false);

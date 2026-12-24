@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Sovrant.Runtime.Folders;
 
 namespace Sovrant.Runtime.Permissions;
 
@@ -33,6 +34,12 @@ public interface IToolConfirmationHandler
     /// <param name="ct">A cancellation token.</param>
     /// <returns>The user's decision.</returns>
     Task<ConfirmationDecision> RequestConfirmationAsync(string toolName, JsonElement input, CancellationToken ct);
+
+    /// <summary>
+    /// Asks whether a tool may use a folder that is not allowed yet, or where a new file should go.
+    /// Hosts that have no such question decline, and the tool call is refused.
+    /// </summary>
+    Task<FolderAnswer> RequestFolderAsync(FolderRequest request, CancellationToken ct) => Task.FromResult(FolderAnswer.Declined);
 }
 
 /// <summary>

@@ -104,7 +104,13 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             _confirmationHandler.ConfirmationRequested += OnConfirmationRequested;
 
         _activeContext.PropertyChanged += OnActiveContextPropertyChanged;
+        Folders = FolderListViewModel.ForChat(() => SessionId);
     }
+
+    /// <summary>The folders on disk Sovrant may use in this chat; null when connected to a server.</summary>
+    public FolderListViewModel? Folders { get; }
+
+    public bool HasFolders => Folders is not null;
 
     private void OnActiveContextPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -444,6 +450,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
                 _confirmationHandler.ConfirmationRequested -= OnConfirmationRequested;
 
             _activeContext.PropertyChanged -= OnActiveContextPropertyChanged;
+            Folders?.Dispose();
         }
     }
 

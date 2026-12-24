@@ -237,6 +237,24 @@ These checks are guardrails, not an OS sandbox. They do not expand variables, ru
 - The limit holds at every governance level, because an admin set it on purpose. With no limit, the system folder check follows the level like other blocks: it does not apply at Minimal.
 - Swarms that skip approval prompts, and tools called over MCP, go through the same command rules and folder limit (`IToolGuard`).
 
+### Folders of a Project, a Person and a Chat
+
+Inside the admin limit, `FolderGate` holds a tool call to the folders of its conversation. It runs after governance, so it can narrow the limit and never widen it.
+
+| Where | Stored as | Who changes it |
+|---|---|---|
+| Project | `project_config`: `folders.on_disk` (JSON array), `folders.save_here` | Its Lead |
+| Person, for chats outside a project | The same keys in the user preferences | The person |
+| One chat | `remembered_approvals` with kind `folder` | The person |
+
+- No value means no limit (installs and projects from before Phase 161). An empty array means "ask first"; new projects start that way.
+- A folder that is not listed is asked for in the chat. With nobody to ask, the call is refused and logged as `directory_access_denied`.
+- System folders, whole drives and places outside the admin limit are never offered and cannot be added.
+- Sub-agents use the folders of the chat that started them. Swarms that skip approval prompts still ask for a folder that is not listed.
+- Allowing a folder also approves the file operation shown on the card. A shell command still needs its own approval.
+
+### What These Checks Do Not See
+
 Shell commands are checked as text, best effort. Variables other than the home folder, scripts, `cd` to a relative folder, and plain relative names are not followed, and Windows 8.3 short names are not expanded. Tools of connected MCP servers are not checked. This is a guardrail, not an operating-system sandbox.
 
 ## Governance & Secret Detection

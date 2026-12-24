@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Permissions;
 
 namespace Sovrant.Web.Adapters;
@@ -37,14 +38,27 @@ public sealed class BlazorConfirmationHandler : IToolConfirmationHandler
     /// Phase 145 A8.2: waits for the person to answer. With none of their tabs open the request waits —
     /// until they open one, the run is stopped, or it reaches the run time limit — instead of being refused.
     /// </summary>
-    public async Task<ConfirmationDecision> RequestConfirmationAsync(string toolName, JsonElement input, CancellationToken ct)
+    public Task<ConfirmationDecision> RequestConfirmationAsync(string toolName, JsonElement input, CancellationToken ct) =>
+        AskAsync(new ConfirmationRequest(toolName, input), ct);
+
+    /// <summary>Asks about a folder on disk, in the same way and with the same waiting (Phase 161).</summary>
+    public async Task<FolderAnswer> RequestFolderAsync(FolderRequest request, CancellationToken ct)
+    {
+        var question = new ConfirmationRequest("Folder on disk", default) { Folder = request };
+        return await AskAsync(question, ct).ConfigureAwait(false) == ConfirmationDecision.Deny
+            ? FolderAnswer.Declined
+            : question.FolderAnswer;
+    }
+
+    private async Task<ConfirmationDecision> AskAsync(ConfirmationRequest request, CancellationToken ct)
     {
         var session = SessionContext.Current;
         var owner = session?.OwnerUserId ?? AmbientPrincipal.Current?.UserId;
         if (string.IsNullOrEmpty(owner))
             return ConfirmationDecision.Deny; // unknown requester: never broadcast
 
-        var request = new ConfirmationRequest(toolName, input) { OwnerUserId = owner, SessionId = session?.SessionId };
+        request.OwnerUserId = owner;
+        request.SessionId = session?.SessionId;
         lock (_gate) _pending.Add(request);
         Deliver(owner);
         PendingChanged?.Invoke(owner);
@@ -123,8 +137,11 @@ public sealed class ConfirmationRequest
     public string ToolName { get; }
     public JsonElement Input { get; }
     /// <summary>Whose run is asking, and in which conversation (Phase 145 A8.2).</summary>
-    public string? OwnerUserId { get; init; }
-    public string? SessionId { get; init; }
+    public string? OwnerUserId { get; internal set; }
+    public string? SessionId { get; internal set; }
+    /// <summary>The question about a folder on disk, when it is one.</summary>
+    public FolderRequest? Folder { get; init; }
+    internal FolderAnswer FolderAnswer { get; private set; } = FolderAnswer.Declined;
     internal BlazorConfirmationHandler.Subscription? DeliveredTo { get; set; }
     public bool IsAnswered => Task.IsCompleted;
     public Task<ConfirmationDecision> Task => _tcs.Task;
@@ -137,5 +154,13 @@ public sealed class ConfirmationRequest
 
     public void Approve() => _tcs.TrySetResult(ConfirmationDecision.AllowOnce);
     public void ApproveForTurn() => _tcs.TrySetResult(ConfirmationDecision.AllowForTurn);
+    /// <summary>Answers a question about a folder.</summary>
+    public void AnswerFolder(FolderAnswer answer)
+    {
+        FolderAnswer = answer;
+        if (answer.Choice == FolderChoice.Decline) Deny();
+        else Approve();
+    }
+
     public void Deny() => _tcs.TrySetResult(ConfirmationDecision.Deny);
 }

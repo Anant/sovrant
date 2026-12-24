@@ -101,6 +101,13 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
     [ObservableProperty] private string _visibilityText = string.Empty;
     [ObservableProperty] private string _visibilityNote = string.Empty;
 
+    /// <summary>The project's folders on disk; null when connected to a server.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFolders))]
+    private FolderListViewModel? _folders;
+
+    public bool HasFolders => Folders is not null;
+
     // Team -> Private confirm
     [ObservableProperty] private bool _isConfirmPrivateOpen;
 
@@ -216,6 +223,7 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
                 IsPinned = pinned;
                 IsLead = ProjectAccessRules.IsLead(_memberRecords, Me);
                 CanManage = isWsManager || IsLead;
+                Folders = FolderListViewModel.ForProject(_projectId, project.Name, IsLead);
                 Fill(Members, memberRows.OrderBy(r => r.Role).ThenBy(r => r.Email, StringComparer.OrdinalIgnoreCase));
                 Fill(Conversations, convs.OrderByDescending(c => c.UpdatedAt));
                 Fill(Files, files.Select(f => ToFileRow(f.Entry)));

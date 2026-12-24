@@ -227,8 +227,9 @@ public sealed class SqliteProjectStoreTests : IAsyncDisposable
         });
 
         var config = await _projectService.GetConfigAsync(proj.ProjectId);
-        Assert.Equal(2, config.Count);
         Assert.Equal("gpt-4o", config["model"]);
+        Assert.Equal("100", config["budget"]);
+        Assert.Equal("[]", config[Sovrant.Runtime.Folders.FolderKeys.Folders]); // new projects ask before using a folder
     }
 
     [Fact]

@@ -4905,7 +4905,7 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 
 ## Phase 161 — Safe commands and files
 
-**Status:** Proposed (2026-12-17). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 161" in `docs/design/README.md`); design approved 2026-12-24. Built so far: the matching in part B (`ShellCommandParser`, used by `DangerousCommandDetector`), and blocking at the default Standard level, including commands that delete system folders (asked for 2026-12-24); then the rest of part B: command rules in Governance on Web and Desktop, with built-in switches, admin rules, ask each time and **Test a command**. Then the admin limit from part A, with system folders refused for saving. Not built: the rest of part A (project and personal folders, asking at the moment of need, Save here, the Folders chip) and part C. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
+**Status:** Proposed (2026-12-17). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 161" in `docs/design/README.md`); design approved 2026-12-24. Built so far: the matching in part B (`ShellCommandParser`, used by `DangerousCommandDetector`), and blocking at the default Standard level, including commands that delete system folders (asked for 2026-12-24); then the rest of part B: command rules in Governance on Web and Desktop, with built-in switches, admin rules, ask each time and **Test a command**. Then the admin limit from part A, with system folders refused for saving. Then the rest of part A: project and personal folders, asking at the moment of need, Save here, and the chat header with the Folders chip. Not built: part C. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
 
 ### Why
 - The file and shell tools run as the server's or desktop user's OS account and can read and write anywhere. Nobody, admin or user, can say where Sovrant may go on disk (the old Phase 124 only gave admins a global list).
@@ -4953,14 +4953,14 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 ### Acceptance criteria
 - [x] With allowed locations `/home/projects/**`, a Read of `/etc/passwd` is blocked and logged as `directory_access_denied`; a Read under `/home/projects/` works
 - [x] A blocked location inside an allowed one still blocks Write
-- [ ] A project's folders narrow what its chats can use; a person's folders narrow chats outside projects; neither can widen the admin limit
-- [ ] The approval card's "Allow for this chat / this project" adds the folder and the retry succeeds; outside the admin limit only Decline is offered
+- [x] A project's folders narrow what its chats can use; a person's folders narrow chats outside projects; neither can widen the admin limit
+- [x] The approval card's "Allow for this chat / this project" adds the folder and the retry succeeds; outside the admin limit only Decline is offered
 - [x] `../`, symlink and drive-letter-case escapes are evaluated correctly
-- [ ] Nothing set changes nothing; all existing tests pass
+- [x] Nothing set changes nothing; all existing tests pass
 - [x] `rm  -rf /`, `sh -c "rm -rf /"`, `FOO=1 git push --force main` and `timeout 5 git reset --hard` are caught; every old pattern is still caught
 - [ ] "Allow for this chat" and "for 1 hour" skip the next matching command confirmation, expire correctly and can be revoked; a deny rule beats any remembered allow; the never-rememberable commands always ask
-- [ ] New files go to the **Save here** folder; with none set, Sovrant asks where to save and can keep the answer; it can never be outside the allowed folders
-- [ ] A system folder is refused in project settings, personal settings, the Folders popover, *Where to save* and the approval card, with a safe folder offered; an admin exception in Governance allows it
-- [ ] The chat header shows one breadcrumb for Sovrant folders and a separate "Folders:" chip for disk, with Move and the agent in a ⋯ menu
+- [x] New files go to the **Save here** folder; with none set, Sovrant asks where to save and can keep the answer; it can never be outside the allowed folders
+- [x] A system folder is refused in project settings, personal settings, the Folders popover, *Where to save* and the approval card, with a safe folder offered; an admin exception in Governance allows it
+- [x] The chat header shows one breadcrumb for Sovrant folders and a separate "Folders:" chip for disk, with Move and the agent in a ⋯ menu
 - [ ] Every screen above exists on Web and Desktop and is checked in running apps
 - [ ] Wording says "guardrails, not an OS sandbox"; tests, docs and CHANGELOG updated

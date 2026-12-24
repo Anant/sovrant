@@ -281,6 +281,22 @@ public partial class SidebarViewModel
             row.IsRunning = row.IsSession && (_activeSessions?.HasSession(row.Id) ?? false);
     }
 
+    /// <summary>The project of the open conversation, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCurrentProject))]
+    private string? _currentProjectId;
+
+    public bool HasCurrentProject => CurrentProjectId is not null;
+
+    /// <summary>The open conversation was read again; it may have moved to another project.</summary>
+    public event EventHandler? CurrentHeaderChanged;
+
+    [RelayCommand]
+    private void OpenCurrentProject()
+    {
+        if (CurrentProjectId is { } id) OpenProject(id);
+    }
+
     private void UpdateCurrentHeader()
     {
         var item = _sessionItems.FirstOrDefault(s => s.SessionId == CurrentSessionId);
@@ -291,6 +307,8 @@ public partial class SidebarViewModel
         CurrentPath = projectName is null
             ? (string.IsNullOrEmpty(path) ? "Unfiled" : path)
             : string.IsNullOrEmpty(path) ? projectName : $"{projectName} › {path}";
+        CurrentProjectId = projectName is null ? null : item?.ProjectId;
+        CurrentHeaderChanged?.Invoke(this, EventArgs.Empty);
         CurrentTitle = item is null ? SessionFolderTree.UntitledText : SessionFolderTree.DisplayTitle(item);
         CurrentLabels.Clear();
         foreach (var label in item?.Labels ?? [])

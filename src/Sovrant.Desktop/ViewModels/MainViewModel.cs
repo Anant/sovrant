@@ -108,6 +108,8 @@ public partial class MainViewModel : ViewModelBase
 
         sidebar.CanManageProviders = principal.IsAdmin;
         sidebar.NavigationRequested += OnNavigationRequested;
+        // The chat may have been filed in another project, which has its own folders on disk.
+        sidebar.CurrentHeaderChanged += (_, _) => (CurrentPage as ChatViewModel)?.Folders?.LoadCommand.Execute(null);
         commandPalette.TargetProvider = sidebar.PaletteTargets;
         commandPalette.TargetChosen += OnPaletteTargetChosen;
         sidebar.SessionResumeRequested += OnSessionResumeRequested;

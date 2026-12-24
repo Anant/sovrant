@@ -94,6 +94,23 @@ public sealed class ProjectVisibilityRoutesTests : IClassFixture<SovrantWebAppFa
     }
 
     [Fact]
+    public async Task FoldersOnDisk_AreChangedByTheLeadOnly_AndChecked()
+    {
+        var team = await NewTeamAsync();
+        var id = await CreateProjectAsync(team, team.Lead, "Site");
+        var folder = Path.Combine(Path.GetTempPath(), "sovrant-site");
+        Task<HttpResponseMessage> Put(Person by, params string[] folders) => Send(HttpMethod.Put, $"/v1/projects/{id}/config", by,
+            Json(new Dictionary<string, string> { ["folders.on_disk"] = JsonSerializer.Serialize(folders) }));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Put(team.Member, folder)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(team.Lead, "/etc")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Put(team.Lead, folder)).StatusCode);
+
+        var config = (await JsonAsync(await Send(HttpMethod.Get, $"/v1/projects/{id}/config", team.Member))).GetProperty("config");
+        Assert.Equal(folder, config.GetProperty("folders.save_here").GetString());
+    }
+
+    [Fact]
     public async Task Create_InvalidVisibility_Is400()
     {
         var team = await NewTeamAsync();
