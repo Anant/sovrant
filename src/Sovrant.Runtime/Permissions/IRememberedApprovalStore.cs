@@ -23,6 +23,9 @@ public interface IRememberedApprovalStore
     /// <summary>The person's approvals that still hold: for one conversation when <paramref name="sessionId"/> is given, else all.</summary>
     Task<IReadOnlyList<RememberedApproval>> ListAsync(string userId, string? sessionId = null, CancellationToken ct = default);
 
+    /// <summary>How many approvals of this kind hold right now, for everyone together.</summary>
+    Task<int> CountAsync(RememberedApprovalKind kind, CancellationToken ct = default);
+
     /// <summary>Forgets one approval. False when this person has no such approval.</summary>
     Task<bool> RevokeAsync(string userId, string approvalId, CancellationToken ct = default);
 }

@@ -140,6 +140,12 @@
                     </TextBlock>
                 </StackPanel>
 
+                <!-- Phase 161: what was allowed from the approval cards. -->
+                <StackPanel Spacing="10" IsVisible="{Binding HasApprovals}">
+                    <TextBlock Text="Remembered approvals" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0" />
+                    <shared:RememberedApprovalsView DataContext="{Binding Approvals}" />
+                </StackPanel>
+
                 <!-- Appearance section -->
                 <TextBlock Text="Appearance" FontSize="16" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextPrimary}"

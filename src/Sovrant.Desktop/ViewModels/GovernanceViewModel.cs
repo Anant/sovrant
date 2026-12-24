@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sovrant.Runtime.Governance;
+using Sovrant.Runtime.Permissions;
 using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Desktop.ViewModels;
@@ -161,6 +162,12 @@ public partial class GovernanceViewModel : ViewModelBase
     public bool AreRulesIgnored => string.Equals(SelectedLevel, "Minimal", StringComparison.OrdinalIgnoreCase);
     public ObservableCollection<string> SecretPatterns { get; } = [];
 
+    // Phase 161: commands that never ask, for everyone.
+    public LocationListViewModel AlwaysAllowed { get; }
+
+    [ObservableProperty]
+    private string _activeApprovalsText = string.Empty;
+
     // Phase 161: the optional folder limit. On Desktop people choose their own folders, so it starts switched off.
     public LocationListViewModel AllowedLocations { get; }
     public LocationListViewModel BlockedLocations { get; }
@@ -188,19 +195,33 @@ public partial class GovernanceViewModel : ViewModelBase
 
     private readonly IWorkspaceSettingsStore? _settings;
     private readonly LiveSettingsRegistry? _liveSettings;
+    private readonly IRememberedApprovalService? _approvals;
 
-    public GovernanceViewModel(IWorkspaceSettingsStore? settings = null, LiveSettingsRegistry? liveSettings = null)
+    public GovernanceViewModel(IWorkspaceSettingsStore? settings = null, LiveSettingsRegistry? liveSettings = null, IRememberedApprovalService? approvals = null)
     {
+        _approvals = approvals;
+        AlwaysAllowed = new(string.Empty, "Nothing is always allowed.", "Commands start with, for example npm test", "Add", RememberableCommand.GetPrefixProblem, SaveConfig);
         _settings = settings;
         _liveSettings = liveSettings;
         AllowedLocations = new("Allowed locations", "Empty means anywhere.", @"C:\Projects\** or /home/me/work/**", "Add", FolderRules.GetLocationProblem, FoldersChanged);
         BlockedLocations = new("Blocked locations", "Nothing blocked.", @"C:\Users\*\AppData\**", "Add", FolderRules.GetLocationProblem, FoldersChanged);
         AllowedSystemFolders = new(string.Empty, "No exceptions.", @"C:\ProgramData\OurApp", "Allow this system folder", FolderRules.GetSystemFolderProblem, FoldersChanged);
         LoadConfig();
+        _ = CountApprovalsAsync();
     }
 
     [RelayCommand]
-    private void Refresh() => LoadConfig();
+    private Task RefreshAsync()
+    {
+        LoadConfig();
+        return CountApprovalsAsync();
+    }
+
+    private async Task CountApprovalsAsync()
+    {
+        var active = _approvals is null ? 0 : await _approvals.CountCommandsAsync();
+        ActiveApprovalsText = $"People can also allow a command for one chat or one hour from the approval card. Those choices are listed in their Settings and can be revoked there. Right now: {active} active.";
+    }
 
     [RelayCommand]
     private void AddBlockedCommand()
@@ -370,6 +391,7 @@ public partial class GovernanceViewModel : ViewModelBase
         _disabledRules.UnionWith(config.DisabledCommandRules);
         ShowRules();
 
+        AlwaysAllowed.Show(config.AlwaysAllowedCommands);
         AllowedLocations.Show(config.AllowedLocations);
         BlockedLocations.Show(config.BlockedLocations);
         AllowedSystemFolders.Show(config.AllowedSystemFolders);
@@ -402,6 +424,8 @@ public partial class GovernanceViewModel : ViewModelBase
             config.CommandRules.Add(rule);
         foreach (var id in _disabledRules)
             config.DisabledCommandRules.Add(id);
+        foreach (var command in AlwaysAllowed.Items)
+            config.AlwaysAllowedCommands.Add(command);
         config.FolderLimitOff = !IsFolderLimitOn;
         foreach (var l in AllowedLocations.Items)
             config.AllowedLocations.Add(l);

@@ -95,6 +95,7 @@
                              OnApprove="ApproveTool"
                              OnApproveForTurn="ApproveToolForTurn"
                              OnDeny="DenyTool"
+                             OnCommandAnswer="AnswerCommand"
                              OnFolderAnswer="AnswerFolder" />
             }
         }
@@ -486,7 +487,7 @@
 
     private void OnConfirmationRequested(ConfirmationRequest request)
     {
-        InvokeAsync(() =>
+        InvokeAsync(async () =>
         {
             // Phase 145 A8.2: a request from another conversation stays waiting — the banner at the top
             // links to it, and its card appears when that conversation is opened.
@@ -494,6 +495,7 @@
                 return;
             ShowApprovalCard(request);
             StateHasChanged();
+            await ScrollToBottom(); // the reply waits for this card, so it has to be in view
         });
     }
 
@@ -516,7 +518,7 @@
                 Status = "Awaiting approval...",
                 IsPendingConfirmation = true,
                 PendingRequest = request,
-                Result = request.Folder?.Path ?? request.Input.ToString(),
+                Result = request.Folder?.Path ?? request.Command?.Command ?? request.Input.ToString(),
             });
         }
     }
@@ -1048,6 +1050,21 @@
         tool.PendingRequest?.ApproveForTurn();
         tool.IsPendingConfirmation = false;
         tool.Status = "Approved (turn)";
+        StateHasChanged();
+    }
+
+    private void AnswerCommand((ToolUseModel Tool, Sovrant.Runtime.Permissions.ConfirmationDecision Decision) answered)
+    {
+        var (tool, decision) = answered;
+        if (decision == Sovrant.Runtime.Permissions.ConfirmationDecision.Deny)
+        {
+            DenyTool(tool);
+            return;
+        }
+
+        tool.PendingRequest?.Answer(decision);
+        tool.IsPendingConfirmation = false;
+        tool.Status = "Approved";
         StateHasChanged();
     }
 

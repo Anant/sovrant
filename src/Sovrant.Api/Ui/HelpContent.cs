@@ -125,6 +125,8 @@ public static class HelpContent
             new("chat", Basics, IconNames.Chat, "Chatting", "Send, stop, remember, keep private or share.",
                 "Every conversation is saved. You decide whether only you can see it.",
                 [
+                    How("Answer when Sovrant asks to run a command", ["Read the command on the card.", "Choose Allow once, Allow for this chat, Allow for 1 hour, or Decline.", "To undo one, open your Settings and find Remembered approvals."],
+                        "An approval covers that exact command. Installs, network, deploy and delete commands ask every time."),
                     How("Keep a conversation private or share it", ["Open the conversation.", "Click Private or Shared at the top of the chat."],
                         "Shared means people in your workspace, and admins, can see it."),
                     How("Save something for every future chat", ["Click Remember in the chat.", "Write the note, and tick Private if it is only for you.", "Save. The note is added to Memory."],
@@ -234,7 +236,8 @@ public static class HelpContent
                     How("Approve or remove people", ["Open Admin, then Users.", "Approve, disable or sign someone out."], go: HelpTarget.Users),
                     How("Set what agents may do", ["Open Governance for permissions, blocked commands and protected files.", "Open Trust Boundary to clean prompts before they leave."], go: HelpTarget.Governance),
                     How("Stop or approve a command", ["Open Governance and find Command rules.", "Enter the program, for example npm, and a subcommand such as publish.", "Choose Deny or Ask each time, then Add rule.", "Check it with Test a command. Nothing is run."], go: HelpTarget.Governance),
-                    How("Limit where Sovrant may go on disk", ["Open Governance and find the folder limit.", "Add the allowed locations. Everything else is then refused.", "Add blocked locations for exceptions inside them.", "Check it with Try a path."], tip: "On Desktop the limit is meant for managed computers and starts switched off.", go: HelpTarget.Governance),
+                    How("Always allow a command", ["Open Governance and find Always-allowed commands.", "Enter how it starts, for example npm test, then Add.", "Or choose Always allow on the card when Sovrant asks."], tip: "It applies to everyone. A command rule still wins. Installs, network, deploy and delete commands always ask.", go: HelpTarget.Governance),
+                    How("Limit where Sovrant may go on disk", ["Open Governance and find the folder limit.", "Add the allowed locations. Everything else is then refused.", "Add blocked locations for exceptions inside them.", "Check it with Try a path."], tip: "These rules are guardrails, not an operating-system sandbox: a program Sovrant starts can still do what its account can. On Desktop the limit is meant for managed computers and starts switched off.", go: HelpTarget.Governance),
                     How("Check health and activity", ["Diagnostics shows provider and system health.", "Command Center shows what is running now."], go: HelpTarget.Diagnostics),
                 ], AdminOnly: true),
         ];

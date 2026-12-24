@@ -541,7 +541,7 @@ public partial class MessageViewModel : ViewModelBase
             Status = "Awaiting approval...",
             IsPendingConfirmation = true,
             PendingRequest = request,
-            Result = request.Folder?.Path ?? request.Input.ToString(),
+            Result = request.Folder?.Path ?? request.Command?.Command ?? request.Input.ToString(),
         });
     }
 
@@ -630,13 +630,30 @@ public partial class ToolUseViewModel : ViewModelBase
 
     private FolderQuestionViewModel? _folderQuestion;
 
-    public bool IsPendingTool => IsPendingConfirmation && PendingRequest?.Folder is null;
+    /// <summary>The card for a shell command (Phase 161), instead of the usual approval.</summary>
+    public CommandQuestionViewModel? CommandQuestion => _commandQuestion ??=
+        PendingRequest?.Command is { } options ? new(options, AnswerCommand) : null;
+
+    private CommandQuestionViewModel? _commandQuestion;
+
+    public bool IsPendingTool => IsPendingConfirmation && PendingRequest is not ({ Folder: not null } or { Command: not null });
+    public bool IsPendingCommand => IsPendingConfirmation && PendingRequest?.Command is not null;
     public bool IsPendingFolder => IsPendingConfirmation && PendingRequest?.Folder is not null;
 
     partial void OnIsPendingConfirmationChanged(bool value)
     {
         OnPropertyChanged(nameof(IsPendingTool));
         OnPropertyChanged(nameof(IsPendingFolder));
+        OnPropertyChanged(nameof(IsPendingCommand));
+    }
+
+    private void AnswerCommand(Sovrant.Runtime.Permissions.ConfirmationDecision decision)
+    {
+        var allowed = decision != Sovrant.Runtime.Permissions.ConfirmationDecision.Deny;
+        PendingRequest?.Answer(decision);
+        IsPendingConfirmation = false;
+        Status = allowed ? "Approved" : "Denied";
+        IsError = !allowed;
     }
 
     private void AnswerFolder(FolderAnswer answer)

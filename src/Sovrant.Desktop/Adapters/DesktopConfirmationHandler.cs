@@ -32,6 +32,12 @@ public sealed class DesktopConfirmationHandler : IToolConfirmationHandler
         return await AskAsync(new ConfirmationRequest(toolName, input), ct);
     }
 
+    /// <summary>Asks about a shell command, with the choices to remember the answer (Phase 161).</summary>
+    public async Task<ConfirmationDecision> RequestCommandAsync(string toolName, JsonElement input, CommandApprovalOptions options, CancellationToken ct) =>
+        ConfirmationRequested is null
+            ? ConfirmationDecision.Deny
+            : await AskAsync(new ConfirmationRequest(toolName, input) { Command = options }, ct);
+
     /// <summary>Asks about a folder on disk (Phase 161).</summary>
     public async Task<FolderAnswer> RequestFolderAsync(FolderRequest request, CancellationToken ct)
     {
@@ -62,6 +68,9 @@ public sealed class ConfirmationRequest
     public string ToolName { get; }
     public JsonElement Input { get; }
 
+    /// <summary>What to offer for a shell command, when it is one.</summary>
+    public CommandApprovalOptions? Command { get; init; }
+
     /// <summary>The question about a folder on disk, when it is one.</summary>
     public FolderRequest? Folder { get; init; }
 
@@ -83,6 +92,7 @@ public sealed class ConfirmationRequest
         else Approve();
     }
 
+    public void Answer(ConfirmationDecision decision) => _tcs.TrySetResult(decision);
     public void Approve() => _tcs.TrySetResult(ConfirmationDecision.AllowOnce);
     public void ApproveForTurn() => _tcs.TrySetResult(ConfirmationDecision.AllowForTurn);
     public void Deny() => _tcs.TrySetResult(ConfirmationDecision.Deny);

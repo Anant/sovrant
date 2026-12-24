@@ -890,6 +890,8 @@
                                                         <Panel>
                                                         <shared:FolderQuestionView DataContext="{Binding FolderQuestion}"
                                                                                    IsVisible="{Binding $parent[Panel].((vm:ToolUseViewModel)DataContext).IsPendingFolder, FallbackValue=False}" />
+                                                        <shared:CommandQuestionView DataContext="{Binding CommandQuestion}"
+                                                                                    IsVisible="{Binding $parent[Panel].((vm:ToolUseViewModel)DataContext).IsPendingCommand, FallbackValue=False}" />
                                                         <Border Margin="0,4"
                                                                 Padding="10,8"
                                                                 CornerRadius="8"

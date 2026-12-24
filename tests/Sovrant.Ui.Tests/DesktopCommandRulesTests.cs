@@ -76,6 +76,23 @@ public sealed class DesktopCommandRulesTests
     }
 
     [Fact]
+    public void AlwaysAllowedCommands_AreCheckedAndSaved()
+    {
+        var store = new MemorySettings();
+        var vm = new GovernanceViewModel(store);
+
+        vm.AlwaysAllowed.NewLocation = "npm install";
+        vm.AlwaysAllowed.AddCommand.Execute(null);
+        Assert.NotEmpty(vm.AlwaysAllowed.Problem);
+        vm.AlwaysAllowed.NewLocation = "npm test";
+        vm.AlwaysAllowed.AddCommand.Execute(null);
+
+        Assert.Equal(["npm test"], new GovernanceViewModel(store).AlwaysAllowed.Items);
+        vm.AlwaysAllowed.RemoveCommand.Execute("npm test");
+        Assert.Empty(GovernanceConfig.Load(store).AlwaysAllowedCommands);
+    }
+
+    [Fact]
     public void ChangingOtherSettings_KeepsTheRules()
     {
         var store = new MemorySettings();

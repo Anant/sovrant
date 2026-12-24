@@ -41,6 +41,10 @@ public sealed class BlazorConfirmationHandler : IToolConfirmationHandler
     public Task<ConfirmationDecision> RequestConfirmationAsync(string toolName, JsonElement input, CancellationToken ct) =>
         AskAsync(new ConfirmationRequest(toolName, input), ct);
 
+    /// <summary>Asks about a shell command, with the choices to remember the answer (Phase 161).</summary>
+    public Task<ConfirmationDecision> RequestCommandAsync(string toolName, JsonElement input, CommandApprovalOptions options, CancellationToken ct) =>
+        AskAsync(new ConfirmationRequest(toolName, input) { Command = options }, ct);
+
     /// <summary>Asks about a folder on disk, in the same way and with the same waiting (Phase 161).</summary>
     public async Task<FolderAnswer> RequestFolderAsync(FolderRequest request, CancellationToken ct)
     {
@@ -139,6 +143,8 @@ public sealed class ConfirmationRequest
     /// <summary>Whose run is asking, and in which conversation (Phase 145 A8.2).</summary>
     public string? OwnerUserId { get; internal set; }
     public string? SessionId { get; internal set; }
+    /// <summary>What to offer for a shell command, when it is one.</summary>
+    public CommandApprovalOptions? Command { get; init; }
     /// <summary>The question about a folder on disk, when it is one.</summary>
     public FolderRequest? Folder { get; init; }
     internal FolderAnswer FolderAnswer { get; private set; } = FolderAnswer.Declined;
@@ -154,6 +160,7 @@ public sealed class ConfirmationRequest
 
     public void Approve() => _tcs.TrySetResult(ConfirmationDecision.AllowOnce);
     public void ApproveForTurn() => _tcs.TrySetResult(ConfirmationDecision.AllowForTurn);
+    public void Answer(ConfirmationDecision decision) => _tcs.TrySetResult(decision);
     /// <summary>Answers a question about a folder.</summary>
     public void AnswerFolder(FolderAnswer answer)
     {

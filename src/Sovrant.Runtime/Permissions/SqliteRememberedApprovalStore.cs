@@ -70,6 +70,16 @@ internal sealed class SqliteRememberedApprovalStore(ISqliteConnectionFactory con
         return approvals;
     }
 
+    public async Task<int> CountAsync(RememberedApprovalKind kind, CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM remembered_approvals WHERE kind = $kind AND (expires_at IS NULL OR expires_at > $now)";
+        cmd.Parameters.AddWithValue("$kind", ToDb(kind));
+        cmd.Parameters.AddWithValue("$now", ToDb(_time.GetUtcNow()));
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
+    }
+
     public async Task<bool> RevokeAsync(string userId, string approvalId, CancellationToken ct = default)
     {
         using var connection = connectionFactory.CreateConnection();
