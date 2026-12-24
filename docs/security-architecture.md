@@ -193,13 +193,20 @@ Token-level scopes are stored in the database but are not yet enforced at the to
 
 It covers Bash, PowerShell, REPL and TaskCreate. What happens on a match depends on the governance level:
 
-| Level | A dangerous command that would run | Text that only mentions one, or `rm -rf` on one folder |
+| Level | A dangerous command that would run | Text that only mentions one, or `rm -rf` on an ordinary folder |
 |---|---|---|
 | Strict | Blocked | Blocked |
 | Standard (default) | Blocked | Runs, with a warning on the result |
 | Minimal | Runs | Runs |
 
 "Would run" means the program, subcommand and flags match, for example `rm -rf /` but not `grep shutdown log.txt` or `rm -rf ./build`. Commands added in `governance.blocked_commands` always count. Code in other languages (REPL Python, for example) is only searched as text, so at Standard it gets a warning.
+
+Deleting a system folder also counts as dangerous (`SystemFolders`), for `rm -r`, `Remove-Item -Recurse`, `rd /s` and `del /s`:
+
+- The folder and everything in it: `/bin`, `/sbin`, `/lib*`, `/boot`, `/dev`, `/proc`, `/sys`, `/etc`, `/usr` (but not inside `/usr/local` or `/usr/src`), macOS `/System`, and on any Windows drive `Windows`, `Program Files`, `Recovery` and `Boot`.
+- Only the folder itself: `/home`, `/root`, `/var`, `/var/lib`, `/var/log`, `/opt`, `/srv`, `/mnt`, `/media`, `/run`, macOS `/Users`, `/Applications`, `/Library`, `/Volumes`, and on Windows the drive root, `Users` and `ProgramData`.
+
+It judges the path as written. It does not follow a `cd` or a symlink, or see deletes made through `find -delete`, a pipe into `Remove-Item`, or a script.
 
 These checks are guardrails, not an OS sandbox. They do not expand variables, run scripts or follow aliases, and they do not replace the tier-based permission system.
 

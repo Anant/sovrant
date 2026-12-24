@@ -147,15 +147,15 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         // Check for dangerous commands in shell tools
         if (ShellTools.Contains(context.ToolName) && !string.IsNullOrEmpty(context.ToolInput))
         {
-            var dangerousPattern = FindDangerousPattern(rules.CommandDetector, context.ToolInput);
+            var runs = rules.CommandDetector.CheckRuns(GetCommandText(context.ToolInput) ?? context.ToolInput);
+            var dangerousPattern = runs ?? FindDangerousPattern(rules.CommandDetector, context.ToolInput);
             if (dangerousPattern is not null)
             {
-                var command = GetCommandText(context.ToolInput) ?? context.ToolInput;
                 return new GovernanceVerdict(GovernanceAction.Block,
                     $"Dangerous command detected: '{dangerousPattern}'",
                     "DangerousCommand")
                 {
-                    BlocksAtStandard = rules.CommandDetector.CheckRuns(command) is not null,
+                    BlocksAtStandard = runs is not null,
                 };
             }
 

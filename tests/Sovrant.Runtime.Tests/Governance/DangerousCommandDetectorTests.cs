@@ -243,6 +243,66 @@ public sealed class DangerousCommandDetectorTests
         Assert.NotNull(_detector.Check(command));
     }
 
+    // --- System folders ---
+
+    [Theory]
+    [InlineData("rm -rf /etc")]
+    [InlineData("rm -rf /etc/")]
+    [InlineData("rm -rf /etc/*")]
+    [InlineData("rm -r /etc")]
+    [InlineData("rm --recursive /usr/bin")]
+    [InlineData("rm -rf build /usr/lib")]
+    [InlineData("rm -rf //etc")]
+    [InlineData("rm -rf /tmp/../etc")]
+    [InlineData("sudo rm -rf '/boot'")]
+    [InlineData("sh -c 'cd /tmp && rm -rf /etc/nginx'")]
+    [InlineData("rm -rf /var")]
+    [InlineData("rm -rf /home")]
+    [InlineData("rm -rf /System/Library")]
+    [InlineData("rm -rf /Library")]
+    [InlineData("rm -rf /private/etc")]
+    [InlineData("rm -rf /Applications")]
+    [InlineData("rm -rf /c/Windows")]
+    [InlineData("rm -rf /mnt/c/Windows/System32")]
+    [InlineData(@"rm -r -fo C:\Windows")]
+    [InlineData(@"Remove-Item -Recurse -Force C:\Windows\System32")]
+    [InlineData(@"Remove-Item -Path 'C:\Program Files' -Recurse")]
+    [InlineData(@"Remove-Item 'C:\Program Files (x86)\App' -rec")]
+    [InlineData(@"Remove-Item C:\temp,C:\Windows -Recurse")]
+    [InlineData(@"ri $env:windir\System32 -Recurse")]
+    [InlineData("Remove-Item $env:SystemRoot -Recurse")]
+    [InlineData(@"rd /s /q C:\Windows")]
+    [InlineData(@"rd /s /q C:\")]
+    [InlineData(@"cmd /c ""rmdir /S /Q %SystemRoot%""")]
+    [InlineData(@"del /s /q C:\Windows\*.*")]
+    [InlineData("rmdir /s /q d:/Users")]
+    public void CheckRuns_DeletingASystemFolder_Detects(string command)
+    {
+        Assert.NotNull(_detector.CheckRuns(command));
+        Assert.NotNull(_detector.Check(command));
+    }
+
+    [Theory]
+    [InlineData("rm -rf /home/alex/project/build")]
+    [InlineData("rm -rf /var/lib/apt/lists/*")]
+    [InlineData("rm -rf /opt/app/cache")]
+    [InlineData("rm -rf /usr/local/share/app")]
+    [InlineData("rm -rf /usr/src/app/node_modules")]
+    [InlineData("rm -rf /private/tmp/work")]
+    [InlineData("rm -rf /etcetera")]
+    [InlineData("rm -rf etc")]
+    [InlineData("rm -rf /mnt/data/old")]
+    [InlineData("rm -rf /c/Projects/site/bin")]
+    [InlineData(@"Remove-Item -Recurse C:\Projects\site\bin")]
+    [InlineData(@"Remove-Item -Recurse C:\Users\alex\old")]
+    [InlineData(@"Remove-Item -Recurse C:\WindowsApps-copy")]
+    [InlineData(@"rd /s /q bin\Debug")]
+    [InlineData("rm -f /etc/app.conf")]
+    [InlineData("ls -r /etc")]
+    [InlineData("echo rm -rf /etc")]
+    public void CheckRuns_DeletingAnotherFolder_ReturnsNull(string command) =>
+        Assert.Null(_detector.CheckRuns(command));
+
     [Theory]
     [InlineData("rm -rf ./build")]
     [InlineData("rm -rf /tmp/work")]
