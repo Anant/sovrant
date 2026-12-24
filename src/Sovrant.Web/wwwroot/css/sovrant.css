@@ -5009,3 +5009,16 @@ h1:focus, h1[tabindex="-1"]:focus { outline: none; }
 .cmdr-h { font-size: 13px; font-weight: 600; margin: 6px 0 0; }
 .cmdr-result code { white-space: pre-wrap; }
 .cmdr-result { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--text-secondary); }
+
+/* Phase 161 - folder limit on Governance. */
+.fold-state { display: flex; align-items: center; gap: 12px; padding: 11px 14px; font-size: 13px; color: var(--text-primary); border: 1px solid; border-radius: 10px; }
+.fold-state > div { flex: 1; }
+.fold-state button { flex-shrink: 0; }
+.fold-ok { border-color: var(--status-pass-text); }
+.fold-warn { border-color: var(--status-warn-text); }
+.fold-allowed { color: var(--status-pass-text); }
+.fold-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.fold-list { display: flex; flex-direction: column; gap: 8px; }
+.fold-state svg { width: 16px; height: 16px; flex-shrink: 0; }
+.fold-ok svg { color: var(--status-pass-text); }
+.fold-warn svg { color: var(--status-warn-text); }

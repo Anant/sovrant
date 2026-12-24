@@ -17,6 +17,50 @@ public sealed record CommandRuleRow(string Name, string Matches, string Source, 
     public double RowOpacity => IsOn ? 1 : 0.65;
 }
 
+/// <summary>One editable list of places on disk.</summary>
+public partial class LocationListViewModel(string title, string emptyText, string example, string addLabel, Func<string, string?> getProblem, Action changed)
+    : ViewModelBase
+{
+    public string Title => title;
+    public bool HasTitle => title.Length > 0;
+    public string EmptyText => emptyText;
+    public string Example => example;
+    public string AddLabel => addLabel;
+    public ObservableCollection<string> Items { get; } = [];
+
+    [ObservableProperty]
+    private string _newLocation = string.Empty;
+
+    [ObservableProperty]
+    private string _problem = string.Empty;
+
+    [RelayCommand]
+    private void Add()
+    {
+        var location = NewLocation.Trim();
+        if (location.Length == 0) return;
+        Problem = getProblem(location) ?? string.Empty;
+        if (Problem.Length > 0) return;
+        if (!Items.Contains(location)) Items.Add(location);
+        NewLocation = string.Empty;
+        changed();
+    }
+
+    [RelayCommand]
+    private void Remove(string location)
+    {
+        Items.Remove(location);
+        changed();
+    }
+
+    internal void Show(IEnumerable<string> locations)
+    {
+        Items.Clear();
+        foreach (var location in locations)
+            Items.Add(location);
+    }
+}
+
 public partial class GovernanceViewModel : ViewModelBase
 {
     [ObservableProperty]
@@ -117,6 +161,31 @@ public partial class GovernanceViewModel : ViewModelBase
     public bool AreRulesIgnored => string.Equals(SelectedLevel, "Minimal", StringComparison.OrdinalIgnoreCase);
     public ObservableCollection<string> SecretPatterns { get; } = [];
 
+    // Phase 161: the optional folder limit. On Desktop people choose their own folders, so it starts switched off.
+    public LocationListViewModel AllowedLocations { get; }
+    public LocationListViewModel BlockedLocations { get; }
+    public LocationListViewModel AllowedSystemFolders { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFolderLimitOff), nameof(HasNoLocations))]
+    private bool _isFolderLimitOn;
+
+    public bool IsFolderLimitOff => !IsFolderLimitOn;
+
+    /// <summary>Switched on but still empty, so nothing is limited yet.</summary>
+    public bool HasNoLocations => IsFolderLimitOn && AllowedLocations.Items.Count + BlockedLocations.Items.Count == 0;
+
+    [ObservableProperty]
+    private string _pathToTry = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPathResult), nameof(IsPathAllowed), nameof(IsPathRefused))]
+    private FolderCheck? _pathResult;
+
+    public bool HasPathResult => PathResult is not null;
+    public bool IsPathAllowed => PathResult?.Outcome == FolderOutcome.Allowed;
+    public bool IsPathRefused => HasPathResult && !IsPathAllowed;
+
     private readonly IWorkspaceSettingsStore? _settings;
     private readonly LiveSettingsRegistry? _liveSettings;
 
@@ -124,6 +193,9 @@ public partial class GovernanceViewModel : ViewModelBase
     {
         _settings = settings;
         _liveSettings = liveSettings;
+        AllowedLocations = new("Allowed locations", "Empty means anywhere.", @"C:\Projects\** or /home/me/work/**", "Add", FolderRules.GetLocationProblem, FoldersChanged);
+        BlockedLocations = new("Blocked locations", "Nothing blocked.", @"C:\Users\*\AppData\**", "Add", FolderRules.GetLocationProblem, FoldersChanged);
+        AllowedSystemFolders = new(string.Empty, "No exceptions.", @"C:\ProgramData\OurApp", "Allow this system folder", FolderRules.GetSystemFolderProblem, FoldersChanged);
         LoadConfig();
     }
 
@@ -194,6 +266,31 @@ public partial class GovernanceViewModel : ViewModelBase
             CommandRuleRows.Add(new(rule.Name, rule.Matches, "Built in", string.Empty, true, !_disabledRules.Contains(rule.Id), rule.Id, null));
         foreach (var rule in _rules)
             CommandRuleRows.Add(new(rule.Matches, rule.Matches, "Added by an admin", rule.Message, rule.Action == CommandRuleAction.Deny, true, null, rule));
+    }
+
+    [RelayCommand]
+    private void SetFolderLimit()
+    {
+        IsFolderLimitOn = true;
+        FoldersChanged();
+    }
+
+    [RelayCommand]
+    private void TurnOffFolderLimit()
+    {
+        IsFolderLimitOn = false;
+        FoldersChanged();
+    }
+
+    [RelayCommand]
+    private void TryPath() =>
+        PathResult = string.IsNullOrWhiteSpace(PathToTry) ? null : FolderRules.Check(BuildConfig(), PathToTry.Trim());
+
+    private void FoldersChanged()
+    {
+        PathResult = null;
+        OnPropertyChanged(nameof(HasNoLocations));
+        SaveConfig();
     }
 
     [RelayCommand]
@@ -273,6 +370,11 @@ public partial class GovernanceViewModel : ViewModelBase
         _disabledRules.UnionWith(config.DisabledCommandRules);
         ShowRules();
 
+        AllowedLocations.Show(config.AllowedLocations);
+        BlockedLocations.Show(config.BlockedLocations);
+        AllowedSystemFolders.Show(config.AllowedSystemFolders);
+        IsFolderLimitOn = config.HasFolderLimit;
+
         ProtectedFiles.Clear();
         foreach (var f in config.ProtectedFiles)
             ProtectedFiles.Add(f);
@@ -300,6 +402,13 @@ public partial class GovernanceViewModel : ViewModelBase
             config.CommandRules.Add(rule);
         foreach (var id in _disabledRules)
             config.DisabledCommandRules.Add(id);
+        config.FolderLimitOff = !IsFolderLimitOn;
+        foreach (var l in AllowedLocations.Items)
+            config.AllowedLocations.Add(l);
+        foreach (var l in BlockedLocations.Items)
+            config.BlockedLocations.Add(l);
+        foreach (var l in AllowedSystemFolders.Items)
+            config.AllowedSystemFolders.Add(l);
         foreach (var f in ProtectedFiles)
             config.ProtectedFiles.Add(f);
         foreach (var p in SecretPatterns)

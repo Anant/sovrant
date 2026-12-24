@@ -4905,7 +4905,7 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 
 ## Phase 161 — Safe commands and files
 
-**Status:** Proposed (2026-12-17). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 161" in `docs/design/README.md`); design approved 2026-12-24. Built so far: the matching in part B (`ShellCommandParser`, used by `DangerousCommandDetector`), and blocking at the default Standard level, including commands that delete system folders (asked for 2026-12-24); then the rest of part B: command rules in Governance on Web and Desktop, with built-in switches, admin rules, ask each time and **Test a command**. Not built: parts A and C. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
+**Status:** Proposed (2026-12-17). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 161" in `docs/design/README.md`); design approved 2026-12-24. Built so far: the matching in part B (`ShellCommandParser`, used by `DangerousCommandDetector`), and blocking at the default Standard level, including commands that delete system folders (asked for 2026-12-24); then the rest of part B: command rules in Governance on Web and Desktop, with built-in switches, admin rules, ask each time and **Test a command**. Then the admin limit from part A, with system folders refused for saving. Not built: the rest of part A (project and personal folders, asking at the moment of need, Save here, the Folders chip) and part C. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
 
 ### Why
 - The file and shell tools run as the server's or desktop user's OS account and can read and write anywhere. Nobody, admin or user, can say where Sovrant may go on disk (the old Phase 124 only gave admins a global list).
@@ -4917,17 +4917,18 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 ### Words used (everywhere in the app and Help)
 - **Folder** = a Sovrant folder: how conversations are filed (rail, Move, the chat header). Not on disk.
 - **Location** or **folder on disk** = a place on the computer's disk that Sovrant's file and shell tools may use.
-- The chat header is one breadcrumb for the Sovrant folders (lock on a private project) plus a separate **Files:** chip for disk, the Shared/Private toggle, and a ⋯ menu for Move, Open project and the agent.
+- The chat header is one breadcrumb for the Sovrant folders (lock on a private project) plus a separate **Folders:** chip for disk, the Shared/Private toggle, and a ⋯ menu for Move, Open project and the agent.
 
 ### What ships
 **A. Three layers of disk access, each narrowing the one above**
-1. **Admin limit (Governance).** Optional outer fence: **Allowed locations** and **Blocked locations**, one glob per line. Block wins over allow. Empty = no limit, so nothing changes until an admin sets one. Matters most on a shared server, where no one can grant access to other people's files or the database.
+1. **Admin limit (Governance).** Optional outer fence: **Allowed locations** and **Blocked locations**, one glob per line. Block wins over allow. Empty = no limit, so nothing changes until an admin sets one. Matters most on a shared server, where no one can grant access to other people's files or the database. On Desktop people manage their own folders, so the limit is presented there as an option for managed computers, after everything else and off by default (asked for 2026-12-24).
 2. **Your folders.** Each project has **Folders on disk** (project Settings tab, edited by its Lead): chats in the project may only use those. Each person has **Folders Sovrant may use** (Settings) for chats outside a project. Both sit inside the admin limit and can never widen it.
 3. **At the moment of need.** When a tool tries to use a folder that is not allowed, the chat shows what was blocked and the approval card offers **Allow for this chat**, **Allow for this project** (Lead) or **Decline**. Outside the admin limit the card says so and offers only Decline.
 4. **When nothing is set:** existing installs and projects behave as today (no limit). New projects start as **Ask before using a folder**. An admin can set a limit at any time.
 5. Paths are made absolute, `..` is resolved and symlinks are followed before matching; Windows drive-letter case is folded. Checked before Read, Write, Edit, Glob, Grep, and before a shell command that names a path (best effort: shell parsing is not exact). A denial is a governance Block, logged as `directory_access_denied`, and the agent sees a tool error that names the fix.
-6. **Save here.** One of a project's folders (or of a person's folders) is marked **Save here**: new files Sovrant creates go there unless the person names another place. It must be one of the allowed folders (and inside the admin limit); changing it is a click in the folder list or **Change** in the chat's Files popover. With nothing set, Sovrant asks where to save the first new file ("Choose a folder...", or use a suggested folder), with a tick to keep the choice as the project's **Save here** folder (Leads only; others get it for that chat). The agent's instructions name the Save here folder so it stops writing wherever it likes.
-7. Storage: admin rules in `server_settings`; project folders on the project; personal folders in user preferences. Additive migration, empty by default. The `SwarmToolExecutor` working-directory guard noted under Phase 124 is folded in.
+6. **Save here.** One of a project's folders (or of a person's folders) is marked **Save here**: new files Sovrant creates go there unless the person names another place. It must be one of the allowed folders (and inside the admin limit); changing it is a click in the folder list or **Change** in the chat's Folders popover. With nothing set, Sovrant asks where to save the first new file ("Choose a folder...", or use a suggested folder), with a tick to keep the choice as the project's **Save here** folder (Leads only; others get it for that chat). The agent's instructions name the Save here folder so it stops writing wherever it likes.
+7. **System folders are refused (asked for 2026-12-24).** Wherever a folder is chosen, or asked for at the moment of need, a folder the operating system needs (the `SystemFolders` list) or a whole drive is turned down, even with no admin limit set. The person is told why and offered a folder in Documents that is inside the admin limit. Only an admin can allow one, under **System folders** in Governance. An exception never unblocks deleting it.
+8. Storage: admin rules in `server_settings`; project folders on the project; personal folders in user preferences. Additive migration, empty by default. The `SwarmToolExecutor` working-directory guard noted under Phase 124 is folded in.
 
 **B. Command rules replacing the substring check.** A rule has a program, optional subcommand and flags, an action (**deny**, or **ask each time**) and a message the agent sees. Matching looks inside quotes, `&&` and `;` chains, `VAR=x` prefixes and wrappers (`sh -c`, `env`, `timeout`, `nice`). Today's patterns become built-in rules (nothing gets weaker); admins add rules or switch built-ins off. Governance has a **Test a command** box.
 
@@ -4950,15 +4951,16 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 - Confirm where tool confirmations are raised in the engine before building the approval cards.
 
 ### Acceptance criteria
-- [ ] With allowed locations `/home/projects/**`, a Read of `/etc/passwd` is blocked and logged as `directory_access_denied`; a Read under `/home/projects/` works
-- [ ] A blocked location inside an allowed one still blocks Write
+- [x] With allowed locations `/home/projects/**`, a Read of `/etc/passwd` is blocked and logged as `directory_access_denied`; a Read under `/home/projects/` works
+- [x] A blocked location inside an allowed one still blocks Write
 - [ ] A project's folders narrow what its chats can use; a person's folders narrow chats outside projects; neither can widen the admin limit
 - [ ] The approval card's "Allow for this chat / this project" adds the folder and the retry succeeds; outside the admin limit only Decline is offered
-- [ ] `../`, symlink and drive-letter-case escapes are evaluated correctly
+- [x] `../`, symlink and drive-letter-case escapes are evaluated correctly
 - [ ] Nothing set changes nothing; all existing tests pass
 - [x] `rm  -rf /`, `sh -c "rm -rf /"`, `FOO=1 git push --force main` and `timeout 5 git reset --hard` are caught; every old pattern is still caught
 - [ ] "Allow for this chat" and "for 1 hour" skip the next matching command confirmation, expire correctly and can be revoked; a deny rule beats any remembered allow; the never-rememberable commands always ask
 - [ ] New files go to the **Save here** folder; with none set, Sovrant asks where to save and can keep the answer; it can never be outside the allowed folders
-- [ ] The chat header shows one breadcrumb for Sovrant folders and a separate "Files:" chip for disk, with Move and the agent in a ⋯ menu
+- [ ] A system folder is refused in project settings, personal settings, the Folders popover, *Where to save* and the approval card, with a safe folder offered; an admin exception in Governance allows it
+- [ ] The chat header shows one breadcrumb for Sovrant folders and a separate "Folders:" chip for disk, with Move and the agent in a ⋯ menu
 - [ ] Every screen above exists on Web and Desktop and is checked in running apps
 - [ ] Wording says "guardrails, not an OS sandbox"; tests, docs and CHANGELOG updated

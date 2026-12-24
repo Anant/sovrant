@@ -219,6 +219,26 @@ These checks are guardrails, not an OS sandbox. They do not expand variables, ru
 
 ---
 
+
+### Folder Limit
+
+`FolderLimit` checks every path a file tool uses (Read, Write, Edit, NotebookEdit, Glob, Grep, LS, Verify, EnterWorktree and the Lsp tools) and the paths a shell command names. A refusal is logged as `directory_access_denied`.
+
+| Setting | Meaning |
+|---|---|
+| `governance.allowed_locations` | The only places the tools may use. Empty means anywhere. |
+| `governance.blocked_locations` | Places they may never use, also inside an allowed one. |
+| `governance.folder_limit_off` | Switches both lists off without losing them. |
+| `governance.allowed_system_folders` | System folders an admin allowed. |
+
+- `*` matches one level and `**` everything inside. A plain folder includes its contents.
+- Paths are made absolute, `..` is resolved and links are followed before matching. Drive paths ignore case. Glob and Grep leave out files the limit does not allow.
+- Saving into a system folder (see the list above) is refused even with no limit. Reading one is refused only when allowed locations are set.
+- The limit holds at every governance level, because an admin set it on purpose. With no limit, the system folder check follows the level like other blocks: it does not apply at Minimal.
+- Swarms that skip approval prompts, and tools called over MCP, go through the same command rules and folder limit (`IToolGuard`).
+
+Shell commands are checked as text, best effort. Variables other than the home folder, scripts, `cd` to a relative folder, and plain relative names are not followed, and Windows 8.3 short names are not expanded. Tools of connected MCP servers are not checked. This is a guardrail, not an operating-system sandbox.
+
 ## Governance & Secret Detection
 
 `SecretDetector` scans content for common secret patterns:

@@ -31,6 +31,8 @@ internal static class ShellCommandParser
         ["time"] = new(["-f", "-o"]),
     };
 
+    private sealed record Found(List<IReadOnlyList<string>> Commands, ICollection<string>? RedirectTargets);
+
     private static readonly HashSet<string> PosixShells = new(StringComparer.OrdinalIgnoreCase)
     {
         "sh", "bash", "zsh", "dash", "ksh",
@@ -50,23 +52,30 @@ internal static class ShellCommandParser
     /// Returns each simple command as its words, unquoted, with variable assignments and wrappers
     /// removed. The first word is the program name without its directory.
     /// </summary>
-    internal static IReadOnlyList<IReadOnlyList<string>> Parse(string script)
+    /// <param name="redirectTargets">Receives the files that redirections such as <c>&gt; file</c> name.</param>
+    internal static IReadOnlyList<IReadOnlyList<string>> Parse(string script, ICollection<string>? redirectTargets = null)
     {
-        var commands = new List<IReadOnlyList<string>>();
-        ParseScript(script, commands, depth: 0);
-        return commands;
+        var found = new Found([], redirectTargets);
+        ParseScript(script, found, depth: 0);
+        return found.Commands;
     }
 
-    private static void ParseScript(string script, List<IReadOnlyList<string>> commands, int depth)
+    /// <summary>Whether the command only starts another one, which <see cref="Parse"/> returns on its own.</summary>
+    internal static bool HoldsAnotherCommand(IReadOnlyList<string> command) =>
+        Wrappers.ContainsKey(command[0])
+        || string.Equals(command[0], "eval", StringComparison.OrdinalIgnoreCase)
+        || ScriptFlagIndex(command) >= 0;
+
+    private static void ParseScript(string script, Found found, int depth)
     {
         if (depth >= MaxDepth)
             return;
 
-        foreach (var words in Tokenize(script, commands, depth))
-            AddCommand(words, commands, depth);
+        foreach (var words in Tokenize(script, found, depth))
+            AddCommand(words, found, depth);
     }
 
-    private static void AddCommand(List<string> words, List<IReadOnlyList<string>> commands, int depth)
+    private static void AddCommand(List<string> words, Found found, int depth)
     {
         var start = 0;
         while (true)
@@ -80,19 +89,19 @@ internal static class ShellCommandParser
             if (!Wrappers.TryGetValue(program, out var wrapper))
             {
                 List<string> command = [program, .. words.Skip(start + 1)];
-                commands.Add(command);
-                ParseInnerScript(command, commands, depth);
+                found.Commands.Add(command);
+                ParseInnerScript(command, found, depth);
                 return;
             }
 
             // A wrapper is a program too, so a rule about sudo itself can match.
-            commands.Add([program, .. words.Skip(start + 1)]);
-            start = SkipWrapperArguments(words, start + 1, wrapper, commands, depth);
+            found.Commands.Add([program, .. words.Skip(start + 1)]);
+            start = SkipWrapperArguments(words, start + 1, wrapper, found, depth);
         }
     }
 
     private static int SkipWrapperArguments(
-        List<string> words, int index, Wrapper wrapper, List<IReadOnlyList<string>> commands, int depth)
+        List<string> words, int index, Wrapper wrapper, Found found, int depth)
     {
         while (index < words.Count && words[index].StartsWith('-'))
         {
@@ -102,7 +111,7 @@ internal static class ShellCommandParser
 
             // env -S runs its value as a command line.
             if (option is "-S" or "--split-string" && index < words.Count)
-                ParseScript(words[index], commands, depth + 1);
+                ParseScript(words[index], found, depth + 1);
             else if (wrapper.OptionsWithValue.Contains(option, StringComparer.Ordinal))
                 index++;
         }
@@ -110,31 +119,50 @@ internal static class ShellCommandParser
         return index + wrapper.Operands;
     }
 
-    private static void ParseInnerScript(List<string> command, List<IReadOnlyList<string>> commands, int depth)
+    private static void ParseInnerScript(List<string> command, Found found, int depth)
     {
         var program = command[0];
         if (string.Equals(program, "eval", StringComparison.OrdinalIgnoreCase))
         {
-            ParseScript(string.Join(' ', command.Skip(1)), commands, depth + 1);
+            ParseScript(string.Join(' ', command.Skip(1)), found, depth + 1);
         }
         else if (PosixShells.Contains(program))
         {
             // Options may sit between -c and the script, so every later word is looked at.
-            var flag = command.FindIndex(1, w => w.StartsWith('-') && !w.StartsWith("--", StringComparison.Ordinal) && w.Contains('c', StringComparison.Ordinal));
+            var flag = ScriptFlagIndex(command);
             if (flag < 0)
                 return;
             foreach (var word in command.Skip(flag + 1))
-                ParseScript(word, commands, depth + 1);
+                ParseScript(word, found, depth + 1);
         }
         else if (PowerShells.Contains(program) || string.Equals(program, "cmd", StringComparison.OrdinalIgnoreCase))
         {
-            var flag = command.FindIndex(1, w => w.ToUpperInvariant() is "-C" or "-COMMAND" or "/C" or "/K");
+            var flag = ScriptFlagIndex(command);
             if (flag >= 0)
-                ParseScript(string.Join(' ', command.Skip(flag + 1)), commands, depth + 1);
+                ParseScript(string.Join(' ', command.Skip(flag + 1)), found, depth + 1);
         }
     }
 
-    private static List<List<string>> Tokenize(string script, List<IReadOnlyList<string>> commands, int depth)
+    /// <summary>Where the option that introduces a script is, as in <c>sh -c</c> and <c>cmd /c</c>; -1 without one.</summary>
+    private static int ScriptFlagIndex(IReadOnlyList<string> command)
+    {
+        var isPosix = PosixShells.Contains(command[0]);
+        if (!isPosix && !PowerShells.Contains(command[0]) && !string.Equals(command[0], "cmd", StringComparison.OrdinalIgnoreCase))
+            return -1;
+
+        for (var i = 1; i < command.Count; i++)
+        {
+            var word = command[i];
+            if (isPosix
+                ? word.StartsWith('-') && !word.StartsWith("--", StringComparison.Ordinal) && word.Contains('c', StringComparison.Ordinal)
+                : word.ToUpperInvariant() is "-C" or "-COMMAND" or "/C" or "/K")
+                return i;
+        }
+
+        return -1;
+    }
+
+    private static List<List<string>> Tokenize(string script, Found found, int depth)
     {
         var result = new List<List<string>>();
         var words = new List<string>();
@@ -146,7 +174,9 @@ internal static class ShellCommandParser
         {
             if (!inWord)
                 return;
-            if (!isRedirectTarget)
+            if (isRedirectTarget)
+                found.RedirectTargets?.Add(word.ToString());
+            else
                 words.Add(word.ToString());
             word.Clear();
             inWord = false;
@@ -191,7 +221,7 @@ internal static class ShellCommandParser
 
                 case '"' when FindClosingDoubleQuote(script, i + 1) is var end and >= 0:
                     var quoted = script[(i + 1)..end];
-                    ParseSubstitutions(quoted, commands, depth);
+                    ParseSubstitutions(quoted, found, depth);
                     Append(UnescapeDoubleQuoted(quoted));
                     i = end + 1;
                     break;
@@ -204,7 +234,7 @@ internal static class ShellCommandParser
                 case '$' when next == '(':
                 case '`' when script.IndexOf('`', i + 1) >= 0:
                     var close = FindSubstitutionEnd(script, i, out var contentStart);
-                    ParseScript(script[contentStart..close], commands, depth + 1);
+                    ParseScript(script[contentStart..close], found, depth + 1);
                     i = Math.Min(close + 1, script.Length);
                     Append(script[(contentStart - (c == '$' ? 2 : 1))..i]);
                     break;
@@ -255,7 +285,7 @@ internal static class ShellCommandParser
     }
 
     /// <summary>Parses the commands in <c>$(...)</c> and backticks, which still run inside double quotes.</summary>
-    private static void ParseSubstitutions(string text, List<IReadOnlyList<string>> commands, int depth)
+    private static void ParseSubstitutions(string text, Found found, int depth)
     {
         var i = 0;
         while (i < text.Length)
@@ -268,7 +298,7 @@ internal static class ShellCommandParser
                      (text[i] == '`' && text.IndexOf('`', i + 1) >= 0))
             {
                 var close = FindSubstitutionEnd(text, i, out var contentStart);
-                ParseScript(text[contentStart..close], commands, depth + 1);
+                ParseScript(text[contentStart..close], found, depth + 1);
                 i = close + 1;
             }
             else

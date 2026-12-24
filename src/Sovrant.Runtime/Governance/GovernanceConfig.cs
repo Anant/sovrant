@@ -32,6 +32,29 @@ public sealed class GovernanceConfig
     [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
     public Collection<string> DisabledCommandRules { get; } = [];
 
+    /// <summary>The only places Sovrant's tools may use. Empty means anywhere. See <see cref="FolderRules"/>.</summary>
+    [JsonPropertyName("allowed_locations")]
+    [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
+    public Collection<string> AllowedLocations { get; } = [];
+
+    /// <summary>Places Sovrant's tools may never use, also inside an allowed one.</summary>
+    [JsonPropertyName("blocked_locations")]
+    [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
+    public Collection<string> BlockedLocations { get; } = [];
+
+    /// <summary>Switches the two lists above off without losing them.</summary>
+    [JsonPropertyName("folder_limit_off")]
+    public bool FolderLimitOff { get; set; }
+
+    /// <summary>Whether <see cref="AllowedLocations"/> and <see cref="BlockedLocations"/> are applied.</summary>
+    [JsonIgnore]
+    public bool HasFolderLimit => !FolderLimitOff && (AllowedLocations.Count > 0 || BlockedLocations.Count > 0);
+
+    /// <summary>System folders an admin allowed, which are refused otherwise.</summary>
+    [JsonPropertyName("allowed_system_folders")]
+    [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
+    public Collection<string> AllowedSystemFolders { get; } = [];
+
     [JsonPropertyName("protected_files")]
     [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
     public Collection<string> ProtectedFiles { get; } = [];
@@ -98,6 +121,16 @@ public sealed class GovernanceConfig
         ReplaceList(config.DisabledCommandRules, WorkspaceSettingsResolver.ReadStoredList<string>(
             settings, WorkspaceSettingsKeys.GovernanceDisabledCommandRules));
 
+        ReplaceList(config.AllowedLocations, WorkspaceSettingsResolver.ReadStoredList<string>(
+            settings, WorkspaceSettingsKeys.GovernanceAllowedLocations));
+        ReplaceList(config.BlockedLocations, WorkspaceSettingsResolver.ReadStoredList<string>(
+            settings, WorkspaceSettingsKeys.GovernanceBlockedLocations));
+        config.FolderLimitOff = WorkspaceSettingsResolver.ResolveBool(
+            settings, WorkspaceSettingsKeys.GovernanceFolderLimitOff,
+            "SOVRANT_GOVERNANCE_FOLDER_LIMIT_OFF", fallback: false);
+        ReplaceList(config.AllowedSystemFolders, WorkspaceSettingsResolver.ReadStoredList<string>(
+            settings, WorkspaceSettingsKeys.GovernanceAllowedSystemFolders));
+
         ReplaceList(config.ProtectedFiles, WorkspaceSettingsResolver.ResolveStringList(
             settings, WorkspaceSettingsKeys.GovernanceProtectedFiles,
             "SOVRANT_GOVERNANCE_PROTECTED_FILES", fallback: config.ProtectedFiles));
@@ -132,6 +165,14 @@ public sealed class GovernanceConfig
             JsonSerializer.Serialize(CommandRules), ct).ConfigureAwait(false);
         await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceDisabledCommandRules,
             JsonSerializer.Serialize(DisabledCommandRules), ct).ConfigureAwait(false);
+        await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceAllowedLocations,
+            JsonSerializer.Serialize(AllowedLocations), ct).ConfigureAwait(false);
+        await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceBlockedLocations,
+            JsonSerializer.Serialize(BlockedLocations), ct).ConfigureAwait(false);
+        await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceFolderLimitOff,
+            FolderLimitOff ? "true" : "false", ct).ConfigureAwait(false);
+        await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceAllowedSystemFolders,
+            JsonSerializer.Serialize(AllowedSystemFolders), ct).ConfigureAwait(false);
         await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceProtectedFiles,
             JsonSerializer.Serialize(ProtectedFiles), ct).ConfigureAwait(false);
         await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceSecretPatterns,
@@ -154,6 +195,18 @@ public sealed class GovernanceConfig
         {
             if (rule.GetProblem() is { } problem)
                 throw new ArgumentException(problem, nameof(CommandRules));
+        }
+
+        foreach (var location in AllowedLocations.Concat(BlockedLocations))
+        {
+            if (FolderRules.GetLocationProblem(location) is { } problem)
+                throw new ArgumentException(problem, nameof(AllowedLocations));
+        }
+
+        foreach (var folder in AllowedSystemFolders)
+        {
+            if (FolderRules.GetSystemFolderProblem(folder) is { } problem)
+                throw new ArgumentException(problem, nameof(AllowedSystemFolders));
         }
 
         foreach (var pattern in SecretPatterns)

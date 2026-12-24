@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Sovrant.Api.Types;
 using Sovrant.Agents.Shared;
 using Sovrant.Agents.Swarm;
 using Sovrant.Runtime.Tools;
@@ -118,6 +119,39 @@ public sealed class SwarmToolExecutorTests
 
         Assert.False(result.IsError);
         Assert.Equal(["Read"], inner.Calls);
+    }
+
+    [Fact]
+    public async Task SkippingThePrompts_DoesNotSkipTheRules()
+    {
+        var ran = 0;
+        var registry = new InMemoryToolRegistry();
+        registry.Register(new ToolDefinition("Read", JsonDocument.Parse("{}").RootElement), (_, _) => { ran++; return Task.FromResult("ran"); });
+
+        async Task<(string Output, int InnerCalls)> Run(ToolGuardResult rules)
+        {
+            var inner = new GuardedExecutor(rules);
+            var executor = new SwarmToolExecutor(inner, new FileLockManager(), "this-task", bypassConfirmation: true, registry);
+            return ((await executor.ExecuteAsync("Read", FilePathInput(s_target))).Output, inner.Calls);
+        }
+
+        Assert.Equal(("blocked", 0), await Run(new(new ToolExecutionResult(false, "blocked", IsError: true), MustAsk: false)));
+        Assert.Equal(("asked", 1), await Run(new(null, MustAsk: true)));
+        Assert.Equal(0, ran);
+        Assert.Equal(("ran", 0), await Run(new(null, MustAsk: false)));
+    }
+
+    private sealed class GuardedExecutor(ToolGuardResult rules) : IToolExecutor, IToolGuard
+    {
+        public int Calls { get; private set; }
+
+        public Task<ToolGuardResult> CheckAsync(string toolName, JsonElement input, CancellationToken ct = default) => Task.FromResult(rules);
+
+        public Task<ToolExecutionResult> ExecuteAsync(string toolName, JsonElement input, CancellationToken ct = default)
+        {
+            Calls++;
+            return Task.FromResult(new ToolExecutionResult(true, "asked"));
+        }
     }
 
     private static JsonElement FilePathInput(string path) =>

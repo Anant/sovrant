@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Sovrant.Runtime.Tools;
 using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Runtime.Governance;
@@ -26,6 +27,7 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         GovernanceLevel Level,
         SecretDetector SecretDetector,
         DangerousCommandDetector CommandDetector,
+        FolderLimit Folders,
         ConfigProtectionRule ConfigProtection);
 
     // Tool names that execute shell commands
@@ -79,6 +81,7 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         Level: config.Level,
         SecretDetector: new SecretDetector(config.SecretPatterns),
         CommandDetector: DangerousCommandDetector.From(config),
+        Folders: FolderLimit.From(config),
         ConfigProtection: new ConfigProtectionRule(config.ProtectedFiles));
 
     /// <inheritdoc/>
@@ -116,6 +119,8 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         {
             case GovernanceAction.Block:
                 LogBlock(_logger, verdict.Rule, verdict.Reason, context.ToolName, context.SessionId ?? "unknown");
+                if (verdict.BlocksAlways)
+                    return verdict;
                 if (rules.Level == GovernanceLevel.Minimal)
                 {
                     // Minimal mode: downgrade block to audit-only
@@ -148,7 +153,14 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         if (ShellTools.Contains(context.ToolName) && !string.IsNullOrEmpty(context.ToolInput))
         {
             var command = GetCommandText(context.ToolInput) ?? context.ToolInput;
-            if (rules.CommandDetector.Find(command, rules.Level, context.ToolInput) is { } match)
+            var match = rules.CommandDetector.Find(command, rules.Level, context.ToolInput);
+            if (match?.Kind == CommandMatchKind.Deny)
+                return ToVerdict(match);
+
+            // A folder denial wins over a rule that only asks or warns.
+            if (CheckFolders(ToolPaths.OfCommand(command), rules.Folders) is { } folderVerdict)
+                return folderVerdict;
+            if (match is not null)
                 return ToVerdict(match);
 
             // Commit quality gate: check for git commit
@@ -157,6 +169,9 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
                     "git commit detected — consider running /verify first",
                     "CommitQualityGate");
         }
+
+        if (CheckFolders(ToolPaths.OfFileTool(context.ToolName, context.ToolInput), rules.Folders) is { } denied)
+            return denied;
 
         // Check for config file protection on file-modifying tools
         if (FileModifyTools.Contains(context.ToolName))
@@ -168,6 +183,27 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         }
 
         return GovernanceVerdict.Allowed;
+    }
+
+    private static GovernanceVerdict? CheckFolders(IEnumerable<ToolPath> paths, FolderLimit folders)
+    {
+        foreach (var (path, writes) in paths)
+        {
+            var check = folders.Check(path, writes);
+            if (check.Outcome == FolderOutcome.Allowed || DefaultToolExecutor.IsOffloadedOutput(path))
+                continue;
+
+            var advice = check.Outcome == FolderOutcome.SystemFolder
+                ? "The computer needs that folder to run. Use another folder, such as one in Documents, or ask an admin to allow it under Governance."
+                : "Use another folder, or ask an admin to change the limit under Governance.";
+            return new GovernanceVerdict(GovernanceAction.Block, $"'{path}' is {check.Reason.Replace("the path cannot", "a path that cannot", StringComparison.Ordinal)}. {advice}", "directory_access_denied")
+            {
+                BlocksAtStandard = true,
+                BlocksAlways = folders.IsSet, // An admin drew this line; a relaxed level does not erase it.
+            };
+        }
+
+        return null;
     }
 
     /// <summary>

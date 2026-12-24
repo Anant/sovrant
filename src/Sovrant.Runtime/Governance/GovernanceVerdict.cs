@@ -28,6 +28,9 @@ public sealed record GovernanceVerdict(GovernanceAction Action, string Reason, s
     /// </summary>
     internal bool BlocksAtStandard { get; init; }
 
+    /// <summary>Whether a <see cref="GovernanceAction.Block"/> holds at every level, even <see cref="GovernanceLevel.Minimal"/>.</summary>
+    internal bool BlocksAlways { get; init; }
+
     /// <summary>A pre-built verdict for allowed operations.</summary>
     public static GovernanceVerdict Allowed { get; } = new(GovernanceAction.Allow, string.Empty);
 }

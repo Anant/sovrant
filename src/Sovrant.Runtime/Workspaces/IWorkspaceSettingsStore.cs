@@ -78,6 +78,18 @@ public static class WorkspaceSettingsKeys
     /// <summary>JSON-encoded array of the ids of built-in command rules that are switched off.</summary>
     public const string GovernanceDisabledCommandRules = "governance.disabled_command_rules";
 
+    /// <summary>The only places on disk Sovrant's tools may use (JSON array of paths, <c>*</c> and <c>**</c> allowed). Empty means anywhere.</summary>
+    public const string GovernanceAllowedLocations = "governance.allowed_locations";
+
+    /// <summary>Places on disk Sovrant's tools may never use (JSON array of paths).</summary>
+    public const string GovernanceBlockedLocations = "governance.blocked_locations";
+
+    /// <summary>Whether the two location lists are switched off (they are kept).</summary>
+    public const string GovernanceFolderLimitOff = "governance.folder_limit_off";
+
+    /// <summary>System folders an admin allowed (JSON array of paths).</summary>
+    public const string GovernanceAllowedSystemFolders = "governance.allowed_system_folders";
+
     /// <summary>JSON-encoded array of protected file globs (e.g. <c>[".env", "*.key"]</c>).</summary>
     public const string GovernanceProtectedFiles = "governance.protected_files";
 

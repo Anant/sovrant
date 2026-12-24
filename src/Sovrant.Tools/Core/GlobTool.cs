@@ -2,11 +2,12 @@ using System.Text.Json;
 using Microsoft.Extensions.FileSystemGlobbing;
 using Microsoft.Extensions.FileSystemGlobbing.Abstractions;
 using Sovrant.Api.Types;
+using Sovrant.Runtime.Governance;
 
 namespace Sovrant.Tools.Core;
 
 /// <summary>Finds files matching a glob pattern, sorted by modification time.</summary>
-public sealed class GlobTool : ITool
+public sealed class GlobTool(IFolderAccess? folders = null) : ITool
 {
     private static readonly ToolDefinition s_definition = new("Glob", CreateSchema())
     {
@@ -42,7 +43,11 @@ public sealed class GlobTool : ITool
         const int MaxResults = 1000;
         var allPaths = result.Files
             .Select(f => Path.Combine(searchPath, f.Path))
+            .Where(f => folders?.CanRead(f) != false)
             .ToList();
+
+        if (allPaths.Count == 0)
+            return Task.FromResult("No files found.");
 
         var totalCount = allPaths.Count;
 

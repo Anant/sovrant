@@ -230,6 +230,7 @@ public static class HelpContent
                     How("Approve or remove people", ["Open Admin, then Users.", "Approve, disable or sign someone out."], go: HelpTarget.Users),
                     How("Set what agents may do", ["Open Governance for permissions, blocked commands and protected files.", "Open Trust Boundary to clean prompts before they leave."], go: HelpTarget.Governance),
                     How("Stop or approve a command", ["Open Governance and find Command rules.", "Enter the program, for example npm, and a subcommand such as publish.", "Choose Deny or Ask each time, then Add rule.", "Check it with Test a command. Nothing is run."], go: HelpTarget.Governance),
+                    How("Limit where Sovrant may go on disk", ["Open Governance and find the folder limit.", "Add the allowed locations. Everything else is then refused.", "Add blocked locations for exceptions inside them.", "Check it with Try a path."], tip: "On Desktop the limit is meant for managed computers and starts switched off.", go: HelpTarget.Governance),
                     How("Check health and activity", ["Diagnostics shows provider and system health.", "Command Center shows what is running now."], go: HelpTarget.Diagnostics),
                 ], AdminOnly: true),
         ];
