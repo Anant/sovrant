@@ -72,6 +72,12 @@ public static class WorkspaceSettingsKeys
     /// <summary>JSON-encoded array of blocked shell commands (e.g. <c>["rm -rf /", ":(){ :|:&amp; };:"]</c>).</summary>
     public const string GovernanceBlockedCommands = "governance.blocked_commands";
 
+    /// <summary>JSON-encoded array of the command rules an admin added (see <c>CommandRule</c>).</summary>
+    public const string GovernanceCommandRules = "governance.command_rules";
+
+    /// <summary>JSON-encoded array of the ids of built-in command rules that are switched off.</summary>
+    public const string GovernanceDisabledCommandRules = "governance.disabled_command_rules";
+
     /// <summary>JSON-encoded array of protected file globs (e.g. <c>[".env", "*.key"]</c>).</summary>
     public const string GovernanceProtectedFiles = "governance.protected_files";
 

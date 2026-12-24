@@ -70,4 +70,85 @@ public sealed class DefaultToolExecutorTests
         Assert.True(result.IsError);
         Assert.Contains("denied", result.Output, StringComparison.OrdinalIgnoreCase);
     }
+
+    // --- "Ask each time" command rules (Phase 161) ---
+
+    private sealed class AskMonitor : IGovernanceMonitor
+    {
+        public Task<GovernanceVerdict> EvaluateAsync(GovernanceContext context, CancellationToken ct = default) =>
+            Task.FromResult(context.Phase == GovernancePhase.Pre
+                ? new GovernanceVerdict(GovernanceAction.Ask, "npm publish asks each time", "CommandRule")
+                : GovernanceVerdict.Allowed);
+    }
+
+    private sealed class BlockMonitor : IGovernanceMonitor
+    {
+        public Task<GovernanceVerdict> EvaluateAsync(GovernanceContext context, CancellationToken ct = default) =>
+            Task.FromResult(new GovernanceVerdict(GovernanceAction.Block, "dangerous", "DangerousCommand"));
+    }
+
+    [Fact]
+    public async Task ABlockedCommand_IsRefusedWithoutAskingForApproval()
+    {
+        var handler = new CountingHandler(ConfirmationDecision.AllowOnce);
+        var executor = new DefaultToolExecutor(new InMemoryToolRegistry(), new ModeAwarePermissionPolicy(PermissionMode.Default),
+            new BlockMonitor(), handler, NullLogger<DefaultToolExecutor>.Instance);
+
+        var result = await executor.ExecuteAsync("Bash", EmptyInput);
+
+        Assert.Contains("Blocked by governance", result.Output, StringComparison.Ordinal);
+        Assert.Equal(0, handler.Asked);
+    }
+
+    private sealed class CountingHandler(ConfirmationDecision decision) : IToolConfirmationHandler
+    {
+        public int Asked { get; private set; }
+
+        public Task<ConfirmationDecision> RequestConfirmationAsync(string toolName, JsonElement input, CancellationToken ct)
+        {
+            Asked++;
+            return Task.FromResult(decision);
+        }
+    }
+
+    private static DefaultToolExecutor CreateAskingExecutor(PermissionMode mode, CountingHandler handler, IPerTurnApprovalCache? cache = null)
+    {
+        var registry = new InMemoryToolRegistry();
+        registry.Register(MakeDefinition("Bash"), (_, _) => Task.FromResult("done"));
+        return new DefaultToolExecutor(registry, new ModeAwarePermissionPolicy(mode), new AskMonitor(), handler,
+            NullLogger<DefaultToolExecutor>.Instance, cache);
+    }
+
+    [Fact]
+    public async Task AskRule_AsksEveryTime_EvenWhenPermissionsAreBypassed()
+    {
+        var handler = new CountingHandler(ConfirmationDecision.AllowForTurn);
+        var executor = CreateAskingExecutor(PermissionMode.BypassPermissions, handler, new PerTurnApprovalCache());
+
+        Assert.True((await executor.ExecuteAsync("Bash", EmptyInput)).Success);
+        Assert.True((await executor.ExecuteAsync("Bash", EmptyInput)).Success);
+
+        Assert.Equal(2, handler.Asked);
+    }
+
+    [Fact]
+    public async Task AskRule_DoesNotAskTwiceForOneCall()
+    {
+        var handler = new CountingHandler(ConfirmationDecision.AllowOnce);
+
+        Assert.True((await CreateAskingExecutor(PermissionMode.Default, handler).ExecuteAsync("Bash", EmptyInput)).Success);
+
+        Assert.Equal(1, handler.Asked);
+    }
+
+    [Fact]
+    public async Task AskRule_Declined_DoesNotRunAndSaysWhy()
+    {
+        var executor = CreateAskingExecutor(PermissionMode.BypassPermissions, new CountingHandler(ConfirmationDecision.Deny));
+
+        var result = await executor.ExecuteAsync("Bash", EmptyInput);
+
+        Assert.True(result.IsError);
+        Assert.Contains("npm publish asks each time", result.Output, StringComparison.Ordinal);
+    }
 }

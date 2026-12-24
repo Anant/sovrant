@@ -22,6 +22,16 @@ public sealed class GovernanceConfig
     [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
     public Collection<string> BlockedCommands { get; } = [];
 
+    /// <summary>Command rules an admin added.</summary>
+    [JsonPropertyName("command_rules")]
+    [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
+    public Collection<CommandRule> CommandRules { get; } = [];
+
+    /// <summary>Ids of the built-in command rules an admin switched off (see <see cref="Governance.CommandRules.BuiltIn"/>).</summary>
+    [JsonPropertyName("disabled_command_rules")]
+    [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
+    public Collection<string> DisabledCommandRules { get; } = [];
+
     [JsonPropertyName("protected_files")]
     [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
     public Collection<string> ProtectedFiles { get; } = [];
@@ -83,6 +93,11 @@ public sealed class GovernanceConfig
             settings, WorkspaceSettingsKeys.GovernanceBlockedCommands,
             "SOVRANT_GOVERNANCE_BLOCKED_COMMANDS", fallback: config.BlockedCommands));
 
+        ReplaceList(config.CommandRules, WorkspaceSettingsResolver.ReadStoredList<CommandRule>(
+            settings, WorkspaceSettingsKeys.GovernanceCommandRules));
+        ReplaceList(config.DisabledCommandRules, WorkspaceSettingsResolver.ReadStoredList<string>(
+            settings, WorkspaceSettingsKeys.GovernanceDisabledCommandRules));
+
         ReplaceList(config.ProtectedFiles, WorkspaceSettingsResolver.ResolveStringList(
             settings, WorkspaceSettingsKeys.GovernanceProtectedFiles,
             "SOVRANT_GOVERNANCE_PROTECTED_FILES", fallback: config.ProtectedFiles));
@@ -95,7 +110,7 @@ public sealed class GovernanceConfig
     }
 
     /// <summary>
-    /// Persists this config's five governance fields to the global
+    /// Persists this config's governance fields to the global
     /// <see cref="IWorkspaceSettingsStore"/> row. Lists are JSON-encoded.
     /// </summary>
     public async Task SaveToStoreAsync(IWorkspaceSettingsStore store, CancellationToken ct = default)
@@ -113,6 +128,10 @@ public sealed class GovernanceConfig
             HostFileTools ? "true" : "false", ct).ConfigureAwait(false);
         await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceBlockedCommands,
             JsonSerializer.Serialize(BlockedCommands), ct).ConfigureAwait(false);
+        await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceCommandRules,
+            JsonSerializer.Serialize(CommandRules), ct).ConfigureAwait(false);
+        await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceDisabledCommandRules,
+            JsonSerializer.Serialize(DisabledCommandRules), ct).ConfigureAwait(false);
         await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceProtectedFiles,
             JsonSerializer.Serialize(ProtectedFiles), ct).ConfigureAwait(false);
         await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceSecretPatterns,
@@ -131,6 +150,12 @@ public sealed class GovernanceConfig
                 $"GovernanceLevelName must be a valid {nameof(GovernanceLevel)}; got '{GovernanceLevelName}'.",
                 nameof(GovernanceLevelName));
 
+        foreach (var rule in CommandRules)
+        {
+            if (rule.GetProblem() is { } problem)
+                throw new ArgumentException(problem, nameof(CommandRules));
+        }
+
         foreach (var pattern in SecretPatterns)
         {
             try
@@ -146,7 +171,7 @@ public sealed class GovernanceConfig
         }
     }
 
-    private static void ReplaceList(Collection<string> target, IReadOnlyList<string> source)
+    private static void ReplaceList<T>(Collection<T> target, IReadOnlyList<T> source)
     {
         if (ReferenceEquals(target, source)) return;
         target.Clear();

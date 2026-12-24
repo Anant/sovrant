@@ -131,6 +131,24 @@ public static class WorkspaceSettingsResolver
         return true;
     }
 
+    /// <summary>
+    /// Reads a JSON list that has no environment variable. Empty when it is not set or cannot be read.
+    /// </summary>
+    internal static IReadOnlyList<T> ReadStoredList<T>(IWorkspaceSettingsStore? settings, string key)
+    {
+        if (settings is null || ReadGlobal(settings, key) is not { Length: > 0 } raw)
+            return [];
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<T>>(raw) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
     private static string? ReadGlobal(IWorkspaceSettingsStore settings, string key)
     {
         try

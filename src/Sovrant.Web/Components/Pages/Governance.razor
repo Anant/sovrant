@@ -19,7 +19,7 @@
                 <EnvLockNote Variable="@Lock(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceLevel)" />
             </div>
             <select class="gov-field-input" @bind="_level" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceLevel)">
-                <option value="permissive">Permissive</option>
+                <option value="minimal">Minimal</option>
                 <option value="standard">Standard</option>
                 <option value="strict">Strict</option>
             </select>
@@ -62,8 +62,78 @@
     </div>
     </section>
 
+    <section class="scard sfull">
+    <h2>Command rules</h2>
+    <p class="sdesc">A rule matches the program, subcommand and flags, also inside quotes, <code>&amp;&amp;</code> chains, <code>VAR=x</code> prefixes and wrappers like <code>sh -c</code>, <code>env</code> and <code>timeout</code>. The message is shown to the agent so it can tell you why.</p>
+    @if (_level == "minimal")
+    {
+        <p class="cmdr-note text-sm" role="status">Rules are not applied at the Minimal level.</p>
+    }
+    <div class="cmdr-wrap">
+    <table class="cmdr">
+        <thead><tr><th>Rule</th><th>Matches</th><th>Action</th><th aria-label="Switch or remove"></th></tr></thead>
+        <tbody>
+            @foreach (var rule in CommandRules.BuiltIn)
+            {
+                var on = !_disabledRules.Contains(rule.Id);
+                <tr class="@(on ? null : "cmdr-off")">
+                    <td><b>@rule.Name</b><span class="cmdr-src">Built in</span></td>
+                    <td><code>@rule.Matches</code></td>
+                    <td><span class="cmdr-badge cmdr-deny">Deny</span></td>
+                    <td class="cmdr-end">
+                        <label class="switch" title="@(on ? "Switch off" : "Switch on")">
+                            <input type="checkbox" checked="@on" @onchange="() => ToggleBuiltIn(rule.Id)" aria-label="@rule.Name" />
+                            <span class="slider"></span>
+                        </label>
+                    </td>
+                </tr>
+            }
+            @foreach (var rule in _rules)
+            {
+                <tr>
+                    <td><b>@rule.Matches</b><span class="cmdr-src">Added by an admin</span></td>
+                    <td><code>@rule.Matches</code>@if (rule.Message.Length > 0) { <span class="cmdr-src">“@rule.Message”</span> }</td>
+                    <td><span class="cmdr-badge @(rule.Action == CommandRuleAction.Deny ? "cmdr-deny" : "cmdr-ask")">@ActionLabel(rule.Action)</span></td>
+                    <td class="cmdr-end"><button class="btn-sm btn-danger" @onclick="() => _rules.Remove(rule)" aria-label="Remove the rule for @rule.Matches">Remove</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    </div>
+    <form class="cmdr-add" @onsubmit="AddRule" @onsubmit:preventDefault="true">
+        <input type="text" @bind="_ruleProgram" placeholder="Program" aria-label="Program" />
+        <input type="text" @bind="_ruleSubcommand" placeholder="Subcommand" aria-label="Subcommand" />
+        <input type="text" @bind="_ruleFlags" placeholder="Flags" aria-label="Flags" />
+        <select @bind="_ruleAction" aria-label="Action">
+            <option value="@CommandRuleAction.Deny">Deny</option>
+            <option value="@CommandRuleAction.Ask">Ask each time</option>
+        </select>
+        <input type="text" class="cmdr-msg" @bind="_ruleMessage" placeholder="Message to the agent" aria-label="Message to the agent" />
+        <button type="submit" class="btn-primary btn-inline-add">Add rule</button>
+    </form>
+    @if (_ruleProblem.Length > 0)
+    {
+        <p class="cmdr-note text-sm" role="alert">@_ruleProblem</p>
+    }
+    <h3 class="cmdr-h">Test a command</h3>
+    <form class="input-group input-group-tight cmdr-test" @onsubmit="TestCommand" @onsubmit:preventDefault="true">
+        <input type="text" @bind="_testCommand" placeholder="Type a command" aria-label="Command to test" />
+        <button type="submit" class="btn-primary btn-inline-add">Test</button>
+    </form>
+    @if (_testResult is { } result)
+    {
+        <div class="cmdr-result" role="status">
+            <code>@result.Command</code>
+            <span class="cmdr-badge @TestClass(result.Outcome)">@result.Label</span>
+            <span>@result.Reason</span>
+        </div>
+    }
+    <p class="text-muted text-sm">Testing never runs the command. These rules are guardrails, not an operating-system sandbox: a program Sovrant starts can still do whatever its account can.</p>
+    </section>
+
     <section class="scard">
     <h2>Blocked commands</h2>
+    <p class="sdesc">Blocks any command that contains this text. To match a program and its flags, add a command rule instead.</p>
     <EnvLockNote Variable="@Lock(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceBlockedCommands)" />
     <div class="input-group input-group-tight">
         <input type="text" @bind="_newBlockedCmd" placeholder="e.g. rm -rf /" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceBlockedCommands)" />
@@ -132,6 +202,16 @@
     private bool _memberFileTools;
     private bool _hostFileTools;
     private List<string> _blockedCommands = [];
+    private List<CommandRule> _rules = [];
+    private HashSet<string> _disabledRules = new(StringComparer.OrdinalIgnoreCase);
+    private string _ruleProgram = string.Empty;
+    private string _ruleSubcommand = string.Empty;
+    private string _ruleFlags = string.Empty;
+    private CommandRuleAction _ruleAction = CommandRuleAction.Deny;
+    private string _ruleMessage = string.Empty;
+    private string _ruleProblem = string.Empty;
+    private string _testCommand = string.Empty;
+    private CommandTestResult? _testResult;
     private List<string> _protectedFiles = [];
     private List<string> _secretPatterns = [];
     private string _newBlockedCmd = string.Empty;
@@ -151,7 +231,8 @@
 
     private string _baseline = string.Empty;
     private string Snapshot() => string.Join("\u001f", _level, _auditLog, _memberFileTools, _hostFileTools,
-        string.Join("\u001e", _blockedCommands), string.Join("\u001e", _protectedFiles), string.Join("\u001e", _secretPatterns));
+        string.Join("\u001e", _blockedCommands),
+        string.Join("\u001e", _rules), string.Join("\u001e", _disabledRules.Order(StringComparer.Ordinal)), string.Join("\u001e", _protectedFiles), string.Join("\u001e", _secretPatterns));
     private bool IsDirty => _baseline.Length > 0 && Snapshot() != _baseline;
 
     // Every change saves as it is made (no save bar). A failed save is not retried until something else changes.
@@ -174,15 +255,51 @@
     private void Load()
     {
         var config = GovernanceConfig.Load(SettingsStore);
-        _level = config.GovernanceLevelName;
+        _level = config.Level switch
+        {
+            GovernanceLevel.Minimal => "minimal",
+            GovernanceLevel.Strict => "strict",
+            _ => "standard",
+        };
         _auditLog = config.AuditLog;
         _memberFileTools = config.MemberFileTools;
         _hostFileTools = config.HostFileTools;
         _blockedCommands = [.. config.BlockedCommands];
+        _rules = [.. config.CommandRules];
+        _disabledRules = new(config.DisabledCommandRules, StringComparer.OrdinalIgnoreCase);
         _protectedFiles = [.. config.ProtectedFiles];
         _secretPatterns = [.. config.SecretPatterns];
         _baseline = Snapshot();
     }
+
+    private void ToggleBuiltIn(string id)
+    {
+        if (!_disabledRules.Remove(id)) _disabledRules.Add(id);
+        _testResult = null;
+    }
+
+    private void AddRule()
+    {
+        var rule = CommandRule.Create(_ruleProgram, _ruleSubcommand, _ruleFlags, _ruleAction, _ruleMessage);
+        _ruleProblem = rule.GetProblem()
+            ?? (_rules.Exists(rule.HasSameMatchAs) ? "There is already a rule for this command. Remove it first." : string.Empty);
+        if (_ruleProblem.Length > 0) return;
+        _rules.Add(rule);
+        _testResult = null;
+        _ruleProgram = _ruleSubcommand = _ruleFlags = _ruleMessage = string.Empty;
+    }
+
+    private void TestCommand() =>
+        _testResult = string.IsNullOrWhiteSpace(_testCommand) ? null : CommandRules.Test(BuildConfig(), _testCommand.Trim());
+
+    private static string ActionLabel(CommandRuleAction action) => action == CommandRuleAction.Deny ? "Deny" : "Ask each time";
+
+    private static string TestClass(CommandTestOutcome outcome) => outcome switch
+    {
+        CommandTestOutcome.Blocked => "cmdr-deny",
+        CommandTestOutcome.NoRule => "cmdr-none",
+        _ => "cmdr-ask",
+    };
 
     private void AddBlockedCommand()
     {
@@ -211,16 +328,22 @@
         }
     }
 
+    private GovernanceConfig BuildConfig()
+    {
+        var config = new GovernanceConfig { GovernanceLevelName = _level, AuditLog = _auditLog, MemberFileTools = _memberFileTools, HostFileTools = _hostFileTools };
+        foreach (var c in _blockedCommands) config.BlockedCommands.Add(c);
+        foreach (var r in _rules) config.CommandRules.Add(r);
+        foreach (var id in _disabledRules) config.DisabledCommandRules.Add(id);
+        foreach (var f in _protectedFiles) config.ProtectedFiles.Add(f);
+        foreach (var p in _secretPatterns) config.SecretPatterns.Add(p);
+        return config;
+    }
+
     private async Task SaveConfigAsync()
     {
         try
         {
-            var config = new GovernanceConfig { GovernanceLevelName = _level, AuditLog = _auditLog, MemberFileTools = _memberFileTools, HostFileTools = _hostFileTools };
-            foreach (var c in _blockedCommands) config.BlockedCommands.Add(c);
-            foreach (var f in _protectedFiles) config.ProtectedFiles.Add(f);
-            foreach (var p in _secretPatterns) config.SecretPatterns.Add(p);
-
-            await config.SaveToStoreAsync(SettingsStore);
+            await BuildConfig().SaveToStoreAsync(SettingsStore);
             LiveSettings.ReloadAll();
             _baseline = Snapshot();
             _status = "Saved.";

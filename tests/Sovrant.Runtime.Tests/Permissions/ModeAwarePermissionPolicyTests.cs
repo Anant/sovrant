@@ -74,6 +74,20 @@ public sealed class ModeAwarePermissionPolicyTests
     }
 
     [Theory]
+    [InlineData("Bash")]
+    [InlineData("PowerShell")]
+    [InlineData("REPL")]
+    [InlineData("TaskCreate")]
+    public void EveryToolThatRunsCommands_AsksInDefaultMode_AndIsRefusedInPlanMode(string tool)
+    {
+        var isDestructive = ModeAwarePermissionPolicy.IsDestructive(tool);
+
+        Assert.Equal(PolicyDecision.RequireConfirmation, new ModeAwarePermissionPolicy(PermissionMode.Default).Evaluate(tool, isDestructive));
+        Assert.Equal(PolicyDecision.RequireConfirmation, new ModeAwarePermissionPolicy(PermissionMode.AcceptEdits).Evaluate(tool, isDestructive));
+        Assert.Equal(PolicyDecision.Deny, new ModeAwarePermissionPolicy(PermissionMode.Plan).Evaluate(tool, isDestructive));
+    }
+
+    [Theory]
     [InlineData("bash", true)]
     [InlineData("write_file", true)]
     [InlineData("edit_file", true)]

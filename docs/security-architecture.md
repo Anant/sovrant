@@ -167,8 +167,8 @@ Tools are classified into four tiers:
 | Tier | Examples | Default behaviour |
 |---|---|---|
 | Safe | Read, Glob, Grep, WebFetch, WebSearch | Always allowed |
-| Moderate | WriteFile, EditFile, TaskCreate, MCP* | Allowed in AcceptEdits+ |
-| Dangerous | Bash, PowerShell, REPL | Requires confirmation |
+| Moderate | WriteFile, EditFile, MCP* | Allowed in AcceptEdits+ |
+| Dangerous | Bash, PowerShell, REPL, TaskCreate | Requires confirmation |
 | Escalation | Agent, Swarm, TeamCreate, Workflow | Requires confirmation |
 
 Unknown tools default to Moderate.
@@ -207,6 +207,13 @@ Deleting a system folder also counts as dangerous (`SystemFolders`), for `rm -r`
 - Only the folder itself: `/home`, `/root`, `/var`, `/var/lib`, `/var/log`, `/opt`, `/srv`, `/mnt`, `/media`, `/run`, macOS `/Users`, `/Applications`, `/Library`, `/Volumes`, and on Windows the drive root, `Users` and `ProgramData`.
 
 It judges the path as written. It does not follow a `cd` or a symlink, or see deletes made through `find -delete`, a pipe into `Remove-Item`, or a script.
+
+Admins manage these as **command rules** in Governance (Web and Desktop). Each built-in rule can be switched off. An added rule (`CommandRule`) has a program, optional subcommand and flags, an action and a message for the agent:
+
+- **Deny:** the command does not run at Standard or Strict. A deny rule always wins.
+- **Ask each time:** a person must approve every matching call. An earlier approval or a relaxed permission mode does not count. Where nobody can answer, the command does not run.
+
+Rules are stored in `governance.command_rules` and `governance.disabled_command_rules`, and are not applied at Minimal. **Test a command** uses the same code as the real check and runs nothing.
 
 These checks are guardrails, not an OS sandbox. They do not expand variables, run scripts or follow aliases, and they do not replace the tier-based permission system.
 

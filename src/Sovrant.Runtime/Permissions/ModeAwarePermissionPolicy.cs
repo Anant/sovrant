@@ -27,6 +27,7 @@ public sealed class ModeAwarePermissionPolicy : IPermissionPolicy
     private static readonly HashSet<string> s_bashTools = new(StringComparer.OrdinalIgnoreCase)
     {
         "bash", "shell", "run_command", "execute_command",
+        "powershell", "repl", "taskcreate", // TaskCreate runs its command in the background
     };
 
     private readonly PermissionMode _mode;

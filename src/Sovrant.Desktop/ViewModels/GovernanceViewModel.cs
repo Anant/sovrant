@@ -6,6 +6,17 @@ using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Desktop.ViewModels;
 
+/// <summary>One row of the command rules table: a built-in rule with a switch, or an admin's rule that can be removed.</summary>
+public sealed record CommandRuleRow(string Name, string Matches, string Source, string Message, bool IsDeny, bool IsOn, string? BuiltInId, CommandRule? Rule)
+{
+    public bool IsBuiltIn => BuiltInId is not null;
+    public bool IsAdded => Rule is not null;
+    public bool IsAsk => !IsDeny;
+    public bool HasMessage => Message.Length > 0;
+    public string Action => IsDeny ? "Deny" : "Ask each time";
+    public double RowOpacity => IsOn ? 1 : 0.65;
+}
+
 public partial class GovernanceViewModel : ViewModelBase
 {
     [ObservableProperty]
@@ -27,6 +38,7 @@ public partial class GovernanceViewModel : ViewModelBase
 
     /// <summary>The level shown in the selector. Picking another one saves it at once, like every other control here (it used to be display-only on Desktop; Web could change it).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AreRulesIgnored))]
     private string _selectedLevel = "Standard";
 
     private bool _loading;
@@ -35,6 +47,7 @@ public partial class GovernanceViewModel : ViewModelBase
     {
         if (_loading || string.IsNullOrEmpty(value) || string.Equals(value, GovernanceLevel, StringComparison.OrdinalIgnoreCase)) return;
         GovernanceLevel = value;
+        TestResult = null;
         SaveConfig();
     }
 
@@ -62,6 +75,46 @@ public partial class GovernanceViewModel : ViewModelBase
 
     public ObservableCollection<string> BlockedCommands { get; } = [];
     public ObservableCollection<string> ProtectedFiles { get; } = [];
+
+    // Phase 161: command rules.
+    private readonly List<CommandRule> _rules = [];
+    private readonly HashSet<string> _disabledRules = new(StringComparer.OrdinalIgnoreCase);
+
+    public ObservableCollection<CommandRuleRow> CommandRuleRows { get; } = [];
+    public IReadOnlyList<string> RuleActionOptions { get; } = ["Deny", "Ask each time"];
+
+    [ObservableProperty]
+    private string _newRuleProgram = string.Empty;
+
+    [ObservableProperty]
+    private string _newRuleSubcommand = string.Empty;
+
+    [ObservableProperty]
+    private string _newRuleFlags = string.Empty;
+
+    [ObservableProperty]
+    private string _newRuleAction = "Deny";
+
+    [ObservableProperty]
+    private string _newRuleMessage = string.Empty;
+
+    [ObservableProperty]
+    private string _ruleProblem = string.Empty;
+
+    [ObservableProperty]
+    private string _testCommandText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTestResult), nameof(IsTestBlocked), nameof(IsTestCaution), nameof(IsTestNoRule))]
+    private CommandTestResult? _testResult;
+
+    public bool HasTestResult => TestResult is not null;
+    public bool IsTestBlocked => TestResult?.Outcome == CommandTestOutcome.Blocked;
+    public bool IsTestCaution => TestResult?.Outcome is CommandTestOutcome.Asks or CommandTestOutcome.Warns;
+    public bool IsTestNoRule => TestResult?.Outcome == CommandTestOutcome.NoRule;
+
+    /// <summary>At Minimal the rules are listed but not applied, so the screen says so.</summary>
+    public bool AreRulesIgnored => string.Equals(SelectedLevel, "Minimal", StringComparison.OrdinalIgnoreCase);
     public ObservableCollection<string> SecretPatterns { get; } = [];
 
     private readonly IWorkspaceSettingsStore? _settings;
@@ -92,6 +145,55 @@ public partial class GovernanceViewModel : ViewModelBase
     {
         BlockedCommands.Remove(command);
         SaveConfig();
+    }
+
+    [RelayCommand]
+    private void AddCommandRule()
+    {
+        var action = NewRuleAction == "Deny" ? CommandRuleAction.Deny : CommandRuleAction.Ask;
+        var rule = CommandRule.Create(NewRuleProgram, NewRuleSubcommand, NewRuleFlags, action, NewRuleMessage);
+        RuleProblem = rule.GetProblem()
+            ?? (_rules.Exists(rule.HasSameMatchAs) ? "There is already a rule for this command. Remove it first." : string.Empty);
+        if (RuleProblem.Length > 0) return;
+        _rules.Add(rule);
+        NewRuleProgram = NewRuleSubcommand = NewRuleFlags = NewRuleMessage = string.Empty;
+        RulesChanged();
+    }
+
+    [RelayCommand]
+    private void RemoveCommandRule(CommandRuleRow row)
+    {
+        if (row.Rule is null) return;
+        _rules.Remove(row.Rule);
+        RulesChanged();
+    }
+
+    [RelayCommand]
+    private void ToggleBuiltInRule(CommandRuleRow row)
+    {
+        if (row.BuiltInId is null) return;
+        if (!_disabledRules.Remove(row.BuiltInId)) _disabledRules.Add(row.BuiltInId);
+        RulesChanged();
+    }
+
+    [RelayCommand]
+    private void TestCommand() =>
+        TestResult = string.IsNullOrWhiteSpace(TestCommandText) ? null : CommandRules.Test(BuildConfig(), TestCommandText.Trim());
+
+    private void RulesChanged()
+    {
+        ShowRules();
+        TestResult = null;
+        SaveConfig();
+    }
+
+    private void ShowRules()
+    {
+        CommandRuleRows.Clear();
+        foreach (var rule in CommandRules.BuiltIn)
+            CommandRuleRows.Add(new(rule.Name, rule.Matches, "Built in", string.Empty, true, !_disabledRules.Contains(rule.Id), rule.Id, null));
+        foreach (var rule in _rules)
+            CommandRuleRows.Add(new(rule.Matches, rule.Matches, "Added by an admin", rule.Message, rule.Action == CommandRuleAction.Deny, true, null, rule));
     }
 
     [RelayCommand]
@@ -165,6 +267,12 @@ public partial class GovernanceViewModel : ViewModelBase
         foreach (var cmd in config.BlockedCommands)
             BlockedCommands.Add(cmd);
 
+        _rules.Clear();
+        _rules.AddRange(config.CommandRules);
+        _disabledRules.Clear();
+        _disabledRules.UnionWith(config.DisabledCommandRules);
+        ShowRules();
+
         ProtectedFiles.Clear();
         foreach (var f in config.ProtectedFiles)
             ProtectedFiles.Add(f);
@@ -172,6 +280,31 @@ public partial class GovernanceViewModel : ViewModelBase
         SecretPatterns.Clear();
         foreach (var p in config.SecretPatterns)
             SecretPatterns.Add(p);
+    }
+
+    private GovernanceConfig BuildConfig()
+    {
+        var config = new GovernanceConfig
+        {
+            GovernanceLevelName = Enum.TryParse<Sovrant.Runtime.Governance.GovernanceLevel>(GovernanceLevel, ignoreCase: true, out var lvl)
+                ? lvl.ToString() // the loader parses it ignoring case
+                : "standard",
+            AuditLog = AuditLogEnabled,
+            MemberFileTools = MemberFileToolsEnabled,
+            HostFileTools = HostFileToolsEnabled,
+        };
+
+        foreach (var cmd in BlockedCommands)
+            config.BlockedCommands.Add(cmd);
+        foreach (var rule in _rules)
+            config.CommandRules.Add(rule);
+        foreach (var id in _disabledRules)
+            config.DisabledCommandRules.Add(id);
+        foreach (var f in ProtectedFiles)
+            config.ProtectedFiles.Add(f);
+        foreach (var p in SecretPatterns)
+            config.SecretPatterns.Add(p);
+        return config;
     }
 
     private async void SaveConfig()
@@ -184,24 +317,7 @@ public partial class GovernanceViewModel : ViewModelBase
 
         try
         {
-            var config = new GovernanceConfig
-            {
-                GovernanceLevelName = Enum.TryParse<Sovrant.Runtime.Governance.GovernanceLevel>(GovernanceLevel, ignoreCase: true, out var lvl)
-                    ? lvl.ToString() // the loader parses it ignoring case
-                    : "standard",
-                AuditLog = AuditLogEnabled,
-                MemberFileTools = MemberFileToolsEnabled,
-                HostFileTools = HostFileToolsEnabled,
-            };
-
-            foreach (var cmd in BlockedCommands)
-                config.BlockedCommands.Add(cmd);
-            foreach (var f in ProtectedFiles)
-                config.ProtectedFiles.Add(f);
-            foreach (var p in SecretPatterns)
-                config.SecretPatterns.Add(p);
-
-            await config.SaveToStoreAsync(_settings).ConfigureAwait(false);
+            await BuildConfig().SaveToStoreAsync(_settings).ConfigureAwait(false);
             _liveSettings?.ReloadAll();
             StatusMessage = "Saved.";
         }

@@ -158,10 +158,7 @@ public partial class App : Application
         }
         else
         {
-            services.AddSovrantRuntime(config, bootstrap);
-            services.AddSovrantTools();
-            services.AddOrchestrationSystem();
-            services.AddSovrantCommands();
+            services.AddEmbeddedRuntime(config, bootstrap, confirmationHandler);
             services.AddHttpClient("ProviderProbe", client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(10);

@@ -4905,7 +4905,7 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 
 ## Phase 161 — Safe commands and files
 
-**Status:** Proposed (2026-12-17). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 161" in `docs/design/README.md`); design approved 2026-12-24. Built so far: the matching in part B (`ShellCommandParser`, used by `DangerousCommandDetector`), and blocking at the default Standard level, including commands that delete system folders (asked for 2026-12-24). Not built: rule actions and messages, admin-managed rules, **Test a command**, and all of parts A and C. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
+**Status:** Proposed (2026-12-17). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 161" in `docs/design/README.md`); design approved 2026-12-24. Built so far: the matching in part B (`ShellCommandParser`, used by `DangerousCommandDetector`), and blocking at the default Standard level, including commands that delete system folders (asked for 2026-12-24); then the rest of part B: command rules in Governance on Web and Desktop, with built-in switches, admin rules, ask each time and **Test a command**. Not built: parts A and C. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
 
 ### Why
 - The file and shell tools run as the server's or desktop user's OS account and can read and write anywhere. Nobody, admin or user, can say where Sovrant may go on disk (the old Phase 124 only gave admins a global list).

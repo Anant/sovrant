@@ -4985,3 +4985,27 @@ h1:focus, h1[tabindex="-1"]:focus { outline: none; }
 .hp-open:hover { background: var(--surface-hover); }
 .hp-soon { font-size: 11px; font-weight: 600; color: var(--text-muted); border: 1px solid var(--surface-border); border-radius: 999px; padding: 1px 7px; margin-left: 6px; }
 @media (max-width: 900px) { .hp-art { grid-template-columns: 1fr; } .hp-full .hp-side { position: static; } }
+
+/* Phase 161 - command rules on Governance. */
+.cmdr-wrap { overflow-x: auto; }
+.cmdr { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cmdr th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 6px 10px 6px 0; border-bottom: 1px solid var(--surface-border); }
+.cmdr td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--surface-border); vertical-align: middle; }
+.cmdr b { color: var(--text-primary); font-weight: 600; }
+.cmdr code, .cmdr-result code { font-size: 12px; overflow-wrap: anywhere; }
+.cmdr-src { display: block; font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.cmdr-end { text-align: right; white-space: nowrap; padding-right: 0; }
+.cmdr-off b, .cmdr-off code { color: var(--text-muted); }
+.cmdr-badge { display: inline-block; font-size: 11px; font-weight: 600; white-space: nowrap; border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px; }
+.cmdr-deny { color: var(--status-fail-text); }
+.cmdr-ask { color: var(--status-warn-text); }
+.cmdr-none { color: var(--text-muted); }
+.cmdr-off .cmdr-badge { color: var(--text-muted); }
+.cmdr-note { color: var(--status-warn-text); margin: 0; }
+.cmdr-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.cmdr-add input, .cmdr-add select { flex: 1 1 120px; min-width: 0; }
+.cmdr-add input, .cmdr-add select, .cmdr-test input { padding: 7px 10px; font-size: 13px; color: var(--text-primary); background: var(--input-bg); border: 1px solid var(--input-border); border-radius: 8px; }
+.cmdr-add .cmdr-msg { flex: 3 1 220px; }
+.cmdr-h { font-size: 13px; font-weight: 600; margin: 6px 0 0; }
+.cmdr-result code { white-space: pre-wrap; }
+.cmdr-result { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--text-secondary); }
