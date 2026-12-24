@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Sovrant.Runtime.Governance;
+using Sovrant.Runtime.Workspaces;
 using Sovrant.Tools.Quality;
 
 namespace Sovrant.Tools.Tests.Quality;
@@ -74,6 +76,29 @@ public sealed class VerifyToolTests : IDisposable
         var result = await tool.ExecuteAsync(MakeInput(new { path = _tempDir }));
 
         Assert.Contains("All gates passed", result);
+    }
+
+    [Fact]
+    public async Task Execute_BlockedBuildCommandFromVerifyJson_IsRefusedNotRun()
+    {
+        // An in-repo verify.json supplies a command an admin has blocked. Verify must screen it against
+        // the command rules and refuse it, rather than hand the string to `sh -c`. Other phases skipped.
+        var configDir = Path.Combine(_tempDir, ".sovrant");
+        Directory.CreateDirectory(configDir);
+        var cfg = JsonSerializer.Serialize(new
+        {
+            build_command = "forbiddenbin --do-it",
+            skip_phases = new[] { "TypeCheck", "Lint", "Test", "SecurityScan", "DiffReview" },
+        });
+        File.WriteAllText(Path.Combine(configDir, "verify.json"), cfg);
+
+        var governance = new GovernanceConfig();
+        governance.BlockedCommands.Add("forbiddenbin");
+
+        var tool = new VerifyTool(LiveSettings.Static(governance));
+        var result = await tool.ExecuteAsync(MakeInput(new { path = _tempDir }));
+
+        Assert.Contains("Refused by the command rules", result);
     }
 
     [Fact]

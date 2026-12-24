@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
+using Sovrant.Runtime.Governance;
+using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Runtime.Hooks;
 
@@ -23,6 +25,10 @@ public sealed partial class HookRunner : IHookRunner
     private readonly IReadOnlySet<string> _disabled;
     private readonly ILogger<HookRunner> _logger;
     private readonly Func<string, int, CancellationToken, Task<int>> _processRunner;
+    private readonly ILiveSettings<GovernanceConfig>? _governance;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Hook command refused by the command rules ({Reason}): {Command}")]
+    private static partial void LogHookRefused(ILogger logger, string reason, string command);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to load hooks from store: {Error}")]
     private static partial void LogLoadError(ILogger logger, string error);
@@ -40,10 +46,11 @@ public sealed partial class HookRunner : IHookRunner
     private static partial void LogHookError(ILogger logger, string command, string error);
 
     /// <summary>Production constructor — loads enabled hooks from <see cref="IHookStore"/>.</summary>
-    public HookRunner(IHookStore store, ILogger<HookRunner> logger)
+    public HookRunner(IHookStore store, ILogger<HookRunner> logger, ILiveSettings<GovernanceConfig>? governance = null)
         : this(LoadHooksFromStore(store, logger), ResolveProfile(), ResolveDisabled(), logger, null)
     {
         _store = store;
+        _governance = governance;
     }
 
     /// <summary>Testable constructor — accepts pre-built config and an optional mock process runner.</summary>
@@ -97,6 +104,21 @@ public sealed partial class HookRunner : IHookRunner
         foreach (var hook in matching)
         {
             var command = SubstituteTemplates(hook.Command, context);
+
+            // Screen the hook command against the command rules. A hook the rules would block or
+            // ask about is not run (fail closed); for a blocking PreToolUse hook that means it does
+            // not get to allow the tool. Only applied when governance settings are wired in.
+            if (_governance?.Current is { } govConfig)
+            {
+                var test = CommandRules.Test(govConfig, command);
+                if (test.Outcome is CommandTestOutcome.Blocked or CommandTestOutcome.Asks)
+                {
+                    LogHookRefused(_logger, test.Reason, command);
+                    if (isBlocking) return false;
+                    continue;
+                }
+            }
+
             LogHookFired(_logger, hookEvent, command);
 
             try

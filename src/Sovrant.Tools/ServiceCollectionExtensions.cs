@@ -211,7 +211,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ITool, CodeValidateTool>();
 
         // Quality / verification tools
-        services.AddSingleton<ITool, VerifyTool>();
+        services.AddSingleton<ITool>(sp => new VerifyTool(
+            sp.GetService<Sovrant.Runtime.Workspaces.ILiveSettings<Sovrant.Runtime.Governance.GovernanceConfig>>()));
 
         // Swarm tools
         services.AddSingleton<ISwarmProgressReporter, NullSwarmProgressReporter>();
