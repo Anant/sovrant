@@ -98,7 +98,9 @@
     </div>
 
 
-    <!-- Integrations / MCP multi-select — always visible, matches workspace/project style -->
+    @if (!ModelOnly)
+    {
+    <!-- Integrations / MCP multi-select — matches workspace/project style -->
     <div class="tcb-mcp-switcher">
         <button class="tcb-field tcb-mcp-trigger"
                 title="Choose which MCP servers are available to agents"
@@ -155,7 +157,9 @@
         }
     </div>
 
-    @if (ActiveContext.ActiveAgentName is not null)
+    }
+
+    @if (!ModelOnly && ActiveContext.ActiveAgentName is not null)
     {
         <div class="tcb-agent-badge" title="This session is scoped to @ActiveContext.ActiveAgentName">
             <span class="tcb-icon"><SovrantIcon Name="@IconNames.Agents" Size="14" /></span>
@@ -175,6 +179,9 @@
     [Inject] private SovrantConfig Config { get; set; } = default!;
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
     [Inject] private MutableAuthProvider AuthProvider { get; set; } = default!;
+    /// <summary>Phase 158 — Settings shows only the model picker, for the default model.</summary>
+    [Parameter] public bool ModelOnly { get; set; }
+
     [Inject] private IHttpClientFactory HttpFactory { get; set; } = default!;
     [Inject] private IUserPreferenceStore Prefs { get; set; } = default!;
     [Inject] private IProviderProfileStore ProfileStore { get; set; } = default!;
@@ -721,8 +728,6 @@
             await Prefs.SetAsync(userId, UserPreferenceKeys.Provider, group.Provider);
             if (!string.IsNullOrWhiteSpace(model))
                 await Prefs.SetAsync(userId, UserPreferenceKeys.Model, model);
-            await Prefs.SetAsync(userId, UserPreferenceKeys.MaxTokens,
-                group.MaxTokens.ToString(System.Globalization.CultureInfo.InvariantCulture));
             if (!string.IsNullOrWhiteSpace(group.BaseUrl))
                 await Prefs.SetAsync(userId, UserPreferenceKeys.BaseUrl, group.BaseUrl);
             // Remote mode only: embedded Web must not overwrite the install's default key with one member's pick.

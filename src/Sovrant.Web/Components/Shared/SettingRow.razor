@@ -1,0 +1,14 @@
+@* Phase 158 - one labelled row of a settings card: what it is, the sentence explaining it, and its control. *@
+<div class="set-row">
+    <div class="set-text">
+        <div class="set-name">@Name</div>
+        @if (!string.IsNullOrEmpty(Help)) { <div class="set-help">@Help</div> }
+    </div>
+    <div class="set-control">@ChildContent</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+    [Parameter] public string? Help { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

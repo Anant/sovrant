@@ -8,6 +8,7 @@ using Sovrant.Api.Config;
 using Sovrant.Api.Routing;
 using Sovrant.Api.Types;
 using Sovrant.Runtime.Config;
+using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Mcp;
 
 namespace Sovrant.Tools.Extended;
@@ -109,7 +110,8 @@ public sealed class WebSearchTool : ITool
     }
 
     private WebSearchBackend ResolveBackend() =>
-        _config?.WebSearchOverride
+        SessionContext.Current?.WebSearch
+        ?? _config?.WebSearchOverride
         ?? _webSearchOptions?.Backend
         ?? WebSearchBackend.Auto;
 

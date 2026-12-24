@@ -108,7 +108,6 @@ public static class HelpContent
     private static IReadOnlyList<HelpTopic> Build(HelpSurface surface)
     {
         var web = surface == HelpSurface.Web;
-        var signOut = web ? "Sign out" : "Log out";
 
         return
         [
@@ -202,13 +201,16 @@ public static class HelpContent
                     How("Add or remove a note", ["Open Knowledge, then Memory.", "Write the note and save. Tick Private to keep it to yourself.", "Delete notes that are out of date."],
                         go: HelpTarget.Memory),
                 ]),
-            new("account", AccountGroup, IconNames.Private, "Your account and shortcuts", web ? "Theme, permissions, signing out and keys." : "Theme, permissions, logging out and keys.",
+            new("account", AccountGroup, IconNames.Private, "Your account and shortcuts", "Your name, password, chat defaults, theme and keys.",
                 "Open Settings from your name at the bottom of the left rail.",
                 [
+                    How("Change your display name", ["Open Settings, then Profile.", "Type the name teammates should see. Leave it empty to use your email's."], go: HelpTarget.Settings),
+                    How("Change your password", ["Open Settings, then Security.", "Choose Change password, and type your current one and the new one.", "Sign in again with the new password: every other sign-in ends too."], go: HelpTarget.Settings),
+                    How("Set the model and limits for new chats", ["Open Settings, then Chat defaults.", "Pick the model, the longest answer (max tokens) and the web search."], "Check what you ask for makes Sovrant ask what you mean when a message is unclear. A workspace admin's max tokens or web search wins in that workspace's chats.", HelpTarget.Settings),
                     How("Change the theme or permission mode", ["Open Settings.", "Choose a theme, or how Sovrant asks before using tools."], go: HelpTarget.Settings),
-                    How(signOut, web
+                    How("Sign out", web
                             ? ["Click your name at the bottom of the left rail.", "Sign out, or sign out of all browsers."]
-                            : ["Click the Log out button next to your name, at the bottom of the left rail."]),
+                            : ["Click the Sign out button next to your name, at the bottom of the left rail."]),
                     How("Keyboard shortcuts", web
                             ? ["Ctrl K opens the command palette.", "Ctrl N starts a conversation; / jumps to search.", "G then H goes Home; G then A switches Chat and Agents.", "Press ? to see them all."]
                             : ["Ctrl K opens the command palette.", "Ctrl N starts a conversation."]),

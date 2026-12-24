@@ -26,4 +26,8 @@ public sealed record MessagesRequest(
     /// <summary>Whether to stream the response using SSE.</summary>
     [JsonPropertyName("stream")]
     public bool Stream { get; init; }
+
+    /// <summary>The web search this request may use, or null for the install default. Read by the providers, never sent.</summary>
+    [JsonIgnore]
+    public Config.WebSearchBackend? WebSearch { get; init; }
 }

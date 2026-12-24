@@ -333,6 +333,22 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         _ = Task.Run(async () => await RunTurnAsync(text, assistantMsg, bgMode: true, bgCts.Token), CancellationToken.None);
     }
 
+    /// <summary>
+    /// Phase 158: the person's own max tokens and "Check what you ask for". Web search is not set here: this app has one person, so it
+    /// lives in the shared configuration, where <c>/websearch</c> can still change it for now.
+    /// </summary>
+    private async Task ApplyChatDefaultsAsync(SessionConfig session, CancellationToken ct)
+    {
+        if (App.IsConnectedToServer || App.Services?.GetService(typeof(Sovrant.Runtime.Preferences.IUserPreferenceStore))
+                is not Sovrant.Runtime.Preferences.IUserPreferenceStore prefs) return;
+        var defaults = await Sovrant.Runtime.Preferences.ChatDefaults.LoadAsync(App.SovrantUserId, prefs,
+            App.Services.GetService(typeof(IWorkspaceSettingsStore)) as IWorkspaceSettingsStore, ct: ct,
+            workspaceId: _activeContext.ActiveWorkspaceId).ConfigureAwait(false);
+        session.MaxTokens = defaults.MaxTokens;
+        session.IntentCheck = defaults.IntentCheck;
+        session.WebSearch = defaults.WebSearchSetByAdmin ? defaults.WebSearch : null;
+    }
+
     private async Task RunTurnAsync(string text, MessageViewModel assistantMsg, bool bgMode, CancellationToken token)
     {
         _sessionPool.BeginTurn(SessionId, App.SovrantUserId);
@@ -355,6 +371,8 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             pooled.Config.AllowedMcpServers = activeMcps.Count > 0 ? activeMcps : null;
             await _sessionStore.SetMcpConnectionsAsync(SessionId, pooled.Config.AllowedMcpServers, ownerUserId: App.SovrantUserId, ct: token)
                 .ConfigureAwait(false);
+
+            await ApplyChatDefaultsAsync(pooled.Config, token).ConfigureAwait(false);
 
             using var _scope = SessionContext.Push(pooled.Config);
             await foreach (var ev in pooled.Runtime.RunTurnAsync(text, token))

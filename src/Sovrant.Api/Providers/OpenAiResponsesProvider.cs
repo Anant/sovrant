@@ -82,7 +82,7 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
         ArgumentNullException.ThrowIfNull(req);
         try
         {
-            var responsesReq = ResponsesFormatConverter.ToResponses(req with { Stream = false }, ResolvePlan(req.Model));
+            var responsesReq = ResponsesFormatConverter.ToResponses(req with { Stream = false }, ResolvePlan(req));
             using var httpReq = await BuildRequestAsync(responsesReq, ct).ConfigureAwait(false);
             using var response = await _http.SendAsync(httpReq, ct).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
@@ -110,7 +110,7 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
     {
         ArgumentNullException.ThrowIfNull(req);
 
-        var responsesReq = ResponsesFormatConverter.ToResponses(req with { Stream = true }, ResolvePlan(req.Model));
+        var responsesReq = ResponsesFormatConverter.ToResponses(req with { Stream = true }, ResolvePlan(req));
         using var httpReq = await BuildRequestAsync(responsesReq, ct).ConfigureAwait(false);
         using var response = await _http.SendAsync(httpReq, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
@@ -239,10 +239,10 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
     /// which lets <see cref="ResponsesFormatConverter"/> fall back to the
     /// legacy "always inject web_search_preview" behaviour.
     /// </summary>
-    private NativeWebSearchPlan? ResolvePlan(string model)
+    private NativeWebSearchPlan? ResolvePlan(MessagesRequest req)
     {
         if (_webSearch is null) return null;
-        return NativeWebSearchInjector.Plan(model, _webSearch, _capabilities, _hasBraveKey, _hasFirecrawlKey);
+        return NativeWebSearchInjector.Plan(req.Model, _webSearch, _capabilities, _hasBraveKey, _hasFirecrawlKey, req.WebSearch);
     }
 
     private async Task<HttpRequestMessage> BuildRequestAsync(OpenAiResponsesRequest req, CancellationToken ct)

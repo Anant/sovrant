@@ -485,6 +485,19 @@ Roadmap Phase 149. Mocked here first per this folder's usual process, identicall
 
 **Verified:** rendered in headless Edge, both mocks, all states in dark; no console errors in either mock across all deep links; `MockVocabularyTests` pass (no icon names added). Parity diff unchanged: the same chrome hunks as before.
 
+## Settings: a page worth opening (2026-12-13, password dialog added 2026-12-24, Phase 158)
+
+Everything a person can set for themselves, on one page of sections: Profile, Appearance, Chat defaults, Permissions, Security, About, plus *Folders Sovrant may use* and *Remembered approvals*. Every control saves as soon as it changes.
+
+- **The password is the one exception.** It has its own dialog, because a half-typed password must never be stored. It says up front that every sign-in ends, and errors stay in the dialog. Afterwards the person signs in again with the new password.
+- **Display name** is shown wherever the person's name appears. Teammates see it with the email beside it, because anyone can pick any name.
+- **Roles:** the account role, then the person's role in each workspace, because it differs from one to the next. Not shown when connected to a server. You keep one set of settings; in a workspace's chats, max tokens and web search saved by its admin win (decided 2026-12-24), and the row says so.
+- **Model** is the same picker as in the chat, so the last pick anywhere is the default for new chats.
+- **Check what you ask for** (decided 2026-12-24): on, an unclear message such as a bare "test" gets a question back and no tools yet; off, it goes straight to the model.
+- **Set by your admin:** max tokens and web search are shown but cannot be changed when an admin set them for the whole install.
+- **Web and Desktop:** same sections. On Web, theme and motion are kept in the browser, and only admins see where the data is. Desktop keeps its Connection tab and shows the folders first.
+- **Review links:** `web.html#settings`, `#settings&password`, `#settings&passwordwrong`; same on `desktop.html`.
+
 ## Open decisions
 
 - **Login theme on a fresh machine — resolved.** `App.razor` hardcodes `data-theme="dark"` on the `<html>` tag before any JS runs; an explicit `data-theme` stamp always wins over `prefers-color-scheme` in CSS, so a first-time visitor never sees their actual OS preference regardless of what it is. The mock already does this correctly — `web.html`/`desktop.html` never stamp `data-theme` until the viewer explicitly picks Light/Dark, so `@media (prefers-color-scheme)` decides on first paint. **Decision: match the mock — stop hardcoding `data-theme="dark"` in `App.razor`; leave it unset until `localStorage` has a stored choice.** Not implemented yet (design-only pass); real fix is a one-line removal in `App.razor` plus the equivalent JS-sets-before-first-paint check already in place for the stored-preference case.

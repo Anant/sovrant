@@ -1,6 +1,8 @@
 @page "/projects/{ProjectId}"
 @using Sovrant.Runtime.Artifacts
+@using Sovrant.Runtime.Preferences
 @using Sovrant.Runtime.Projects
+@inject IUserPreferenceStore Prefs
 @using Sovrant.Runtime.Session
 @using Sovrant.Runtime.Users
 @using Sovrant.Runtime.Workspaces
@@ -317,7 +319,9 @@
 
     private async Task<string> EmailAsync(string userId)
     {
-        try { return (await Users.GetAsync(userId))?.Email ?? userId; } catch { return userId; }
+        string? email = null;
+        try { email = (await Users.GetAsync(userId))?.Email; } catch { /* not ours to look up: the id is the email */ }
+        return await PersonName.LabelAsync(Prefs, userId, email);
     }
 
     private async Task<List<MemberRow>> LoadMembersAsync(Project project)
@@ -347,7 +351,7 @@
             var mine = string.Equals(s.OwnerUserId, Me, StringComparison.Ordinal);
             if (!mine && s.IsPrivate) continue;
             var where = mine && s.FolderId is not null ? SessionFolderTree.PathOf(folders, s.FolderId) : null;
-            rows.Add(new ConvRow(s, mine, mine ? "You" : Short(s.OwnerUserId ?? "teammate"), string.IsNullOrEmpty(where) ? null : where));
+            rows.Add(new ConvRow(s, mine, mine ? "You" : s.OwnerUserId is { } owner ? await PersonName.GetAsync(Prefs, owner) : "teammate", string.IsNullOrEmpty(where) ? null : where));
         }
         _convs = rows.OrderByDescending(r => r.Item.UpdatedAt).ToList();
     }
@@ -776,11 +780,7 @@
 
     // ── helpers ─────────────────────────────────────────────────────────────
 
-    private static string Short(string email)
-    {
-        var at = email.IndexOf('@', StringComparison.Ordinal);
-        return at > 0 ? email[..at] : email;
-    }
+    private static string Short(string label) => PersonName.FromLabel(label);
 
     private static string Ago(DateTimeOffset t)
     {

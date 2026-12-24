@@ -179,7 +179,7 @@
         g.Checklist.Count == 0 ? 0 : (int)Math.Round(100.0 * g.DoneCount / g.Checklist.Count);
 
     private void UpdateGreeting() =>
-        _greeting = OnboardingService.Greeting(OnboardingService.DisplayName(Session.Email ?? Session.UserId), _firstVisit);
+        _greeting = OnboardingService.Greeting(ActiveContext.PersonName ?? OnboardingService.DisplayName(Session.Email ?? Session.UserId), _firstVisit);
 
     private async Task LoadGuideAsync()
     {

@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
-             xmlns:perm="using:Sovrant.Runtime.Permissions"
+             xmlns:views="using:Sovrant.Desktop.Views"
              xmlns:ctrl="using:Sovrant.Desktop.Controls"
              xmlns:ui="using:Sovrant.Api.Ui"
              xmlns:shared="using:Sovrant.Desktop.Views.Shared"
@@ -10,9 +10,9 @@
              Background="{DynamicResource SurfaceBackground}">
 
     <Grid>
-    <ScrollViewer Padding="32,24">
-        <StackPanel MaxWidth="{Binding PageMaxWidth}" Spacing="20">
-            <!-- Header -->
+    <DockPanel>
+        <!-- The header stays put, so what was saved (or not) is in sight wherever the page is scrolled to. -->
+        <StackPanel DockPanel.Dock="Top" MaxWidth="{Binding PageMaxWidth}" Spacing="16" Margin="32,24,32,0">
             <TextBlock Text="Settings" FontSize="24" FontWeight="Bold"
                        Foreground="{DynamicResource TextPrimary}"
                        IsVisible="{Binding !IsProvidersTab}" />
@@ -49,6 +49,18 @@
                         Foreground="{DynamicResource TextSecondary}"
                         IsVisible="{Binding !IsConnectionTab}" />
             </StackPanel>
+
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" IsVisible="{Binding IsGeneralTab}">
+                <TextBlock Text="Your own settings. Every change saves as you make it." FontSize="13" Foreground="{DynamicResource TextSecondary}" />
+                <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" FontSize="12" TextAlignment="Right" Foreground="{DynamicResource StatusPassText}" />
+                <TextBlock Grid.Column="1" Text="{Binding GeneralProblem}" ToolTip.Tip="{Binding GeneralProblem}" FontSize="12" TextAlignment="Right"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource StatusFailText}" />
+            </Grid>
+        </StackPanel>
+
+    <!-- The space around the page is the content's margin: a ScrollViewer's own padding is left out of how far it scrolls. -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="{Binding PageMaxWidth}" Spacing="20" Margin="32,16,32,24">
 
             <!-- ═══════════════════════════════════════════════ -->
             <!-- TAB 1: Providers                                -->
@@ -111,83 +123,123 @@
             <!-- ═══════════════════════════════════════════════ -->
             <!-- TAB 0: General                                  -->
             <!-- ═══════════════════════════════════════════════ -->
-            <StackPanel Spacing="20" IsVisible="{Binding IsGeneralTab}">
-
-                <!-- Phase 161: on their own computer, people choose where Sovrant may work. -->
-                <StackPanel Spacing="10" IsVisible="{Binding HasFolders}">
-                    <TextBlock Text="Folders Sovrant may use" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0" />
-                    <shared:FolderListView DataContext="{Binding Folders}" />
-                </StackPanel>
-
-                <!-- Permissions section -->
-                <TextBlock Text="Permissions" FontSize="16" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimary}"
-                           Margin="0,4,0,0" />
-
-                <StackPanel Spacing="6">
-                    <TextBlock Text="Permission Mode" FontSize="13" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextSecondary}" />
-                    <ComboBox ItemsSource="{Binding PermissionModes}"
-                              SelectedItem="{Binding PermissionMode}"
-                              HorizontalAlignment="Stretch"
-                              CornerRadius="8"
-                              Padding="12,8" />
-                    <TextBlock FontSize="11" TextWrapping="Wrap"
-                               Foreground="{DynamicResource TextMuted}">
-                        <Run Text="Default" FontWeight="SemiBold" /> — ask before destructive ops.
-                        <Run Text="AcceptEdits" FontWeight="SemiBold" /> — auto-approve edits, ask for bash.
-                        <Run Text="BypassPermissions" FontWeight="SemiBold" /> — allow all.
-                    </TextBlock>
-                </StackPanel>
-
-                <!-- Phase 161: what was allowed from the approval cards. -->
-                <StackPanel Spacing="10" IsVisible="{Binding HasApprovals}">
-                    <TextBlock Text="Remembered approvals" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" Margin="0,4,0,0" />
-                    <shared:RememberedApprovalsView DataContext="{Binding Approvals}" />
-                </StackPanel>
-
-                <!-- Appearance section -->
-                <TextBlock Text="Appearance" FontSize="16" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimary}"
-                           Margin="0,4,0,0" />
-
-                <!-- Dark mode toggle -->
-                <Border Padding="12" CornerRadius="8"
-                        Background="{DynamicResource SurfaceCard}"
-                        BorderBrush="{DynamicResource SurfaceBorder}"
-                        BorderThickness="1">
-                    <DockPanel>
-                        <ToggleSwitch DockPanel.Dock="Right"
-                                      IsChecked="{Binding IsDarkMode}"
-                                      OnContent="" OffContent="" />
+            <StackPanel Spacing="16" IsVisible="{Binding IsGeneralTab}">
+                <!-- Phase 158: everything a person can set for themselves. Each control saves its own value as it changes. -->
+                <ctrl:AutoGridPanel MinItemWidth="400" Spacing="16">
+                    <!-- Phase 161: on their own computer, people choose where Sovrant may work. -->
+                    <Border Classes="gsection" IsVisible="{Binding HasFolders}">
                         <StackPanel>
-                            <TextBlock Text="Dark Mode" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                            <TextBlock Text="Switch between dark and light theme"
-                                       FontSize="12"
-                                       Foreground="{DynamicResource TextSecondary}" />
+                            <TextBlock Classes="gsectitle" Text="Folders Sovrant may use" />
+                            <shared:FolderListView DataContext="{Binding Folders}" Margin="14,0,14,14" />
                         </StackPanel>
-                    </DockPanel>
-                </Border>
+                    </Border>
 
-                <!-- Status message -->
-                <TextBlock Text="{Binding StatusMessage}"
-                           FontSize="12"
-                           Foreground="{DynamicResource StatusPassText}" />
+                    <!-- Phase 161: what was allowed from the approval cards. -->
+                    <Border Classes="gsection" IsVisible="{Binding HasApprovals}">
+                        <StackPanel>
+                            <TextBlock Classes="gsectitle" Text="Remembered approvals" />
+                            <shared:RememberedApprovalsView DataContext="{Binding Approvals}" Margin="14,0,14,14" />
+                        </StackPanel>
+                    </Border>
 
-                <TextBlock Text="These settings auto-save when changed."
-                           FontSize="11" TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextMuted}" />
+                    <Border Classes="gsection">
+                        <StackPanel>
+                            <TextBlock Classes="gsectitle" Text="Profile" />
+                            <ctrl:SettingRow Label="Display name" Help="Shown on your sessions and to teammates."
+                                             IsVisible="{x:Static vm:SettingsViewModel.IsOnThisComputer}">
+                                <TextBox Name="DisplayNameBox" Width="190" MaxLength="{x:Static vm:SettingsViewModel.NameMaxLength}"
+                                         Text="{Binding DisplayName, UpdateSourceTrigger=LostFocus}" PlaceholderText="{Binding EmailName}"
+                                         AutomationProperties.Name="Display name" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Label="Display name" Help="Not available while connected to a server."
+                                             IsVisible="{x:Static vm:SettingsViewModel.IsConnected}">
+                                <TextBlock Classes="value" Text="{Binding EmailName}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Label="Email" Help="Your sign-in. Ask an admin to change it.">
+                                <TextBlock Classes="value" Text="{Binding Email}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Label="Role" Help="Across this Sovrant. Set by your admins.">
+                                <TextBlock Classes="value" Text="{Binding Role}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Label="Workspaces" Help="Your role in each one, and what its admins set for chats there."
+                                             IsVisible="{Binding WorkspaceRoles, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <TextBlock Classes="value" Text="{Binding WorkspaceRoles}" TextAlignment="Right" TextWrapping="Wrap" MaxWidth="260" />
+                            </ctrl:SettingRow>
+                        </StackPanel>
+                    </Border>
 
-                <!-- Account -->
-                <TextBlock Text="Account" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,0"/>
-                <Separator/>
-                <StackPanel Spacing="6">
-                    <Button Content="Log out"
-                            Command="{Binding LogoutCommand}"
-                            HorizontalAlignment="Left"
-                            Padding="12,6"/>
-                </StackPanel>
+                    <Border Classes="gsection">
+                        <StackPanel>
+                            <TextBlock Classes="gsectitle" Text="Appearance" />
+                            <ctrl:SettingRow Label="Theme" Help="Follow the system, or pick one.">
+                                <ComboBox Width="190" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" AutomationProperties.Name="Theme" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Label="Reduce motion" Help="Minimise animation.">
+                                <ToggleSwitch IsChecked="{Binding ReduceMotion}" OnContent="" OffContent="" AutomationProperties.Name="Reduce motion" />
+                            </ctrl:SettingRow>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="gsection">
+                        <StackPanel>
+                            <TextBlock Classes="gsectitle" Text="Chat defaults" />
+                            <TextBlock Text="The server picks the model and tools." Margin="14,0,14,14" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondary}" IsVisible="{x:Static vm:SettingsViewModel.IsConnected}" />
+                            <StackPanel IsVisible="{x:Static vm:SettingsViewModel.IsOnThisComputer}">
+                                <ctrl:SettingRow Label="Model" Help="Used by new chats. You can still switch in a chat, and your last pick becomes the default.">
+                                    <views:ContextChipsView ModelOnly="True" />
+                                </ctrl:SettingRow>
+                                <ctrl:SettingRow Label="Max tokens" Help="{Binding MaxTokensHelp}">
+                                    <TextBox Name="MaxTokensBox" Width="120" Text="{Binding MaxTokensText, UpdateSourceTrigger=LostFocus}"
+                                             IsEnabled="{Binding CanSetMaxTokens}" AutomationProperties.Name="Max tokens" />
+                                </ctrl:SettingRow>
+                                <ctrl:SettingRow Label="Check what you ask for"
+                                                 Help="When a message is unclear, Sovrant asks what you mean and uses no tools yet. Safety checks stay on either way.">
+                                    <ToggleSwitch IsChecked="{Binding IntentCheck}" OnContent="" OffContent="" AutomationProperties.Name="Check what you ask for" />
+                                </ctrl:SettingRow>
+                                <ctrl:SettingRow Label="Web search" Help="{Binding WebSearchHelp}">
+                                    <ComboBox Width="190" ItemsSource="{Binding WebSearches}" SelectedItem="{Binding WebSearch}"
+                                              IsEnabled="{Binding CanSetWebSearch}" AutomationProperties.Name="Web search" />
+                                </ctrl:SettingRow>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="gsection">
+                        <StackPanel>
+                            <TextBlock Classes="gsectitle" Text="Permissions" />
+                            <ctrl:SettingRow Label="Permission mode" Help="Whether the tools ask first. Ask each time is the safest.">
+                                <ComboBox Width="210" ItemsSource="{Binding Permissions}" SelectedItem="{Binding Permission}"
+                                          AutomationProperties.Name="Permission mode" />
+                            </ctrl:SettingRow>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="gsection">
+                        <StackPanel>
+                            <TextBlock Classes="gsectitle" Text="Security" />
+                            <ctrl:SettingRow Label="Password" Help="Change the password you sign in with.">
+                                <Button Classes="gsec" Content="Change password" Command="{Binding OpenPasswordCommand}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Label="Sign out" Help="End this session on this device.">
+                                <Button Classes="gsec" Content="Sign out" Command="{Binding LogoutCommand}" />
+                            </ctrl:SettingRow>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="gsection">
+                        <StackPanel>
+                            <TextBlock Classes="gsectitle" Text="About" />
+                            <ctrl:SettingRow Label="Version" Help="The Sovrant you are using.">
+                                <TextBlock Classes="value" Text="{x:Static vm:SettingsViewModel.Version}" />
+                            </ctrl:SettingRow>
+                            <ctrl:SettingRow Label="Your data" Help="Where this install keeps its database and files.">
+                                <SelectableTextBlock Text="{Binding DataFolder}" MaxWidth="210" FontSize="12" TextWrapping="Wrap" TextAlignment="Right"
+                                                     Foreground="{DynamicResource TextPrimary}" />
+                            </ctrl:SettingRow>
+                        </StackPanel>
+                    </Border>
+                </ctrl:AutoGridPanel>
             </StackPanel>
             <!-- ═══════════════════════════════════════════════ -->
             <!-- TAB 2: Connection                               -->
@@ -255,6 +307,7 @@
 
         </StackPanel>
     </ScrollViewer>
+    </DockPanel>
 
     <!-- Phase 153: Add provider opens in the drawer -->
     <ctrl:SideDrawer IsOpen="{Binding IsAddProviderOpen}" Title="Add provider" Subtitle="Keys are encrypted in the Sovrant database"
@@ -429,5 +482,39 @@
             </Grid>
         </ctrl:SideDrawer.Footer>
     </ctrl:SideDrawer>
+
+    <!-- Phase 158: the password dialog. A half-typed password is never stored, so this one setting has its own buttons. -->
+    <Panel IsVisible="{Binding IsPasswordOpen}" Name="PasswordDialog">
+        <Border Background="#80000000" />
+        <Border Classes="gsection" Width="420" Padding="20" VerticalAlignment="Center" HorizontalAlignment="Center" BoxShadow="0 16 40 0 #40000000"
+                AutomationProperties.Name="Change password">
+            <StackPanel Spacing="14">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Change password" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="You'll be signed out everywhere, and sign in again with the new password." FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Current password" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBox Name="CurrentPasswordBox" Text="{Binding CurrentPassword}" PasswordChar="•" AutomationProperties.Name="Current password" />
+                </StackPanel>
+                <StackPanel Spacing="6">
+                    <TextBlock Text="New password" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBox Text="{Binding NewPassword}" PasswordChar="•" AutomationProperties.Name="New password" />
+                </StackPanel>
+                <StackPanel Spacing="6">
+                    <TextBlock Text="New password again" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBox Text="{Binding NewPasswordAgain}" PasswordChar="•" AutomationProperties.Name="New password again" />
+                    <TextBlock Text="At least 8 characters." FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                </StackPanel>
+                <TextBlock Text="{Binding PasswordProblem}" IsVisible="{Binding PasswordProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource StatusFailText}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Classes="gsec" Content="Cancel" Command="{Binding ClosePasswordCommand}" IsCancel="{Binding IsPasswordOpen}" />
+                    <Button Classes="gpri" Content="Change password" Command="{Binding ChangePasswordCommand}" IsDefault="{Binding IsPasswordOpen}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Panel>
     </Grid>
 </UserControl>

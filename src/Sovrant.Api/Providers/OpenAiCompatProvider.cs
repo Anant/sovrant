@@ -72,7 +72,7 @@ public class OpenAiCompatProvider : ILlmProvider
         ArgumentNullException.ThrowIfNull(req);
         try
         {
-            var (plan, dialect) = ResolvePlanAndDialect(req.Model);
+            var (plan, dialect) = ResolvePlanAndDialect(req);
             var openAiReq = FormatConverter.ToOpenAi(req with { Stream = false }, plan, dialect);
             using var httpReq = await BuildRequestAsync(openAiReq, ct).ConfigureAwait(false);
             using var response = await _http.SendAsync(httpReq, ct).ConfigureAwait(false);
@@ -103,7 +103,7 @@ public class OpenAiCompatProvider : ILlmProvider
         [EnumeratorCancellation] CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(req);
-        var (plan, dialect) = ResolvePlanAndDialect(req.Model);
+        var (plan, dialect) = ResolvePlanAndDialect(req);
         var openAiReq = FormatConverter.ToOpenAi(req with { Stream = true }, plan, dialect);
         using var httpReq = await BuildRequestAsync(openAiReq, ct).ConfigureAwait(false);
         using var response = await _http.SendAsync(httpReq, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
@@ -307,13 +307,13 @@ public class OpenAiCompatProvider : ILlmProvider
     /// <c>(null, Other)</c> when the required dependencies are absent so
     /// the legacy code path remains intact.
     /// </summary>
-    private (NativeWebSearchPlan? Plan, OpenAiDialect Dialect) ResolvePlanAndDialect(string model)
+    private (NativeWebSearchPlan? Plan, OpenAiDialect Dialect) ResolvePlanAndDialect(MessagesRequest req)
     {
         if (_webSearch is null) return (null, OpenAiDialect.Other);
 
         var effectiveBase = (_auth is IBaseUrlOverride { BaseUrl: { } ov } ? ov : _http.BaseAddress)?.ToString() ?? string.Empty;
         var dialect = OpenAiDialectResolver.Resolve(effectiveBase);
-        var plan = NativeWebSearchInjector.Plan(model, _webSearch, _capabilities, _hasBraveKey, _hasFirecrawlKey);
+        var plan = NativeWebSearchInjector.Plan(req.Model, _webSearch, _capabilities, _hasBraveKey, _hasFirecrawlKey, req.WebSearch);
         return (plan, dialect);
     }
 

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -108,28 +107,4 @@ public sealed class HomeGuideRenderTests
 
     private static OnboardingService Onboarding(IUserPreferenceStore prefs) =>
         new(new ServiceCollection().AddSingleton(prefs).BuildServiceProvider());
-
-    private sealed class MemoryPrefs : IUserPreferenceStore
-    {
-        private readonly ConcurrentDictionary<(string, string), string> _values = new();
-
-        public Task<string?> GetAsync(string userId, string key, CancellationToken ct = default) =>
-            Task.FromResult(_values.TryGetValue((userId, key), out var v) ? v : null);
-
-        public Task SetAsync(string userId, string key, string value, CancellationToken ct = default)
-        {
-            _values[(userId, key)] = value;
-            return Task.CompletedTask;
-        }
-
-        public Task DeleteAsync(string userId, string key, CancellationToken ct = default)
-        {
-            _values.TryRemove((userId, key), out _);
-            return Task.CompletedTask;
-        }
-
-        public Task<IReadOnlyDictionary<string, string>> GetAllAsync(string userId, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyDictionary<string, string>>(_values.Where(kv => kv.Key.Item1 == userId)
-                .ToDictionary(kv => kv.Key.Item2, kv => kv.Value));
-    }
 }

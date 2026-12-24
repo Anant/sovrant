@@ -17,7 +17,7 @@
         <!-- Left-nav redesign: smooth background fade on nav-row buttons (hover and
              active-state changes alike), matching Web's 0.12s CSS transition. Scoped to
              the sidebar so it doesn't touch button behavior elsewhere in the app. -->
-        <Style Selector="Border.nav-shell Button">
+        <Style Selector="Window.motion Border.nav-shell Button">
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.12" />
@@ -189,7 +189,7 @@
                             BorderBrush="{DynamicResource SurfaceBorder}">
                         <DockPanel LastChildFill="True">
                             <Button DockPanel.Dock="Right"
-                                    Content="↪" ToolTip.Tip="Log out"
+                                    Content="↪" ToolTip.Tip="Sign out"
                                     Command="{Binding LogoutCommand}"
                                     Width="34" Height="34" CornerRadius="9"
                                     FontSize="16" Padding="0" Margin="4,0,0,0"

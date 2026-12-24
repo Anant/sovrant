@@ -92,11 +92,32 @@ public sealed class RemoteIdentityService : IIdentityService
         return Task.CompletedTask;
     }
 
+    /// <summary>Changes the signed-in person's password on the server, which then ends their sign-ins.</summary>
+    /// <exception cref="UnauthorizedAccessException">The current password is wrong.</exception>
+    /// <exception cref="ArgumentException">The server turned the new password down.</exception>
+    public async Task ChangePasswordAsync(string userId, string currentPassword, string newPassword, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(new { currentPassword, newPassword });
+        using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync(new Uri(ChangePasswordPath, UriKind.Relative), content, ct).ConfigureAwait(false);
+        if (resp.IsSuccessStatusCode) return;
+
+        var error = TryExtractError(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+        throw resp.StatusCode switch
+        {
+            System.Net.HttpStatusCode.Unauthorized => new UnauthorizedAccessException(error ?? "Current password is incorrect."),
+            System.Net.HttpStatusCode.BadRequest => new ArgumentException(error ?? "The server didn't accept the new password."),
+            System.Net.HttpStatusCode.TooManyRequests => new UnauthorizedAccessException("Too many tries. Wait a minute and try again."),
+            _ => new HttpRequestException(error ?? $"The server answered {(int)resp.StatusCode}.", null, resp.StatusCode),
+        };
+    }
+
+    internal const string ChangePasswordPath = "/v1/auth/change-password";
+
     // Admin-only methods not needed in remote client context.
     public Task<bool> IsApprovalRequiredAsync(CancellationToken ct = default) => Task.FromResult(false);
     public Task SetApprovalRequiredAsync(bool required, CancellationToken ct = default) => Task.CompletedTask;
     public Task<bool> ApproveUserAsync(string userId, CancellationToken ct = default) => Task.FromResult(false);
-    public Task ChangePasswordAsync(string userId, string currentPassword, string newPassword, CancellationToken ct = default) => Task.CompletedTask;
     public Task<string> GenerateResetTokenAsync(string targetUserId, CancellationToken ct = default) => Task.FromResult(string.Empty);
     public Task<ResetPasswordResult> UseResetTokenAsync(string plaintextToken, string newPassword, CancellationToken ct = default) => Task.FromResult(new ResetPasswordResult(false, "Not available in remote mode."));
     public Task SetRegistrationOpenAsync(bool open, CancellationToken ct = default) => Task.CompletedTask;

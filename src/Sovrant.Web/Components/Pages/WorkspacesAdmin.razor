@@ -9,6 +9,7 @@
 @using Sovrant.Api.Ui
 
 @inject IUserService UserService
+@inject Sovrant.Runtime.Preferences.IUserPreferenceStore Prefs
 @inject IWorkspaceService WorkspaceService
 @inject IWorkspaceSettingsStore WsSettings
 @inject IProviderProfileStore ProfileStore
@@ -487,7 +488,7 @@
             var user = await UserService.GetAsync(m.UserId);
             rows.Add(new MemberRow(
                 UserId: m.UserId,
-                DisplayName: user?.Email ?? m.UserId,
+                DisplayName: await Sovrant.Runtime.Preferences.PersonName.LabelAsync(Prefs, m.UserId, user?.Email),
                 Role: m.Role));
         }
         return rows;

@@ -44,8 +44,8 @@ public partial class SettingsViewModel
         OnPropertyChanged(nameof(PageMaxWidth));
     }
 
-    /// <summary>Providers is a card grid (wider); General and Connection stay a narrow form.</summary>
-    public double PageMaxWidth => IsProvidersTab ? 880 : 640;
+    /// <summary>Providers and General are grids of cards (wider); Connection stays a narrow form.</summary>
+    public double PageMaxWidth => IsConnectionTab ? 640 : 880;
 
     // ── Phase 153 follow-up: Edit provider ──────────────────────────────────────
     // An explicit form (Save / Cancel / Test / Delete): it holds an address and a secret, and a half-typed
@@ -434,22 +434,6 @@ public partial class SettingsViewModel
         {
             return [];
         }
-    }
-
-    partial void OnIsDarkModeChanged(bool value)
-    {
-        if (Application.Current is not null)
-        {
-            Application.Current.RequestedThemeVariant =
-                value ? ThemeVariant.Dark : ThemeVariant.Light;
-        }
-        ScheduleAutoSave();
-    }
-
-    partial void OnPermissionModeChanged(PermissionMode value)
-    {
-        _permissionModeAccessor.Mode = value;
-        ScheduleAutoSave();
     }
 
     // ─── Provider Profiles ─────────────────────────────

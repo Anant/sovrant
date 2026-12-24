@@ -103,6 +103,7 @@
 
 @code {
     [Inject] private NavigationManager Nav { get; set; } = default!;
+    [Inject] private Sovrant.Runtime.Preferences.IUserPreferenceStore Prefs { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
     [Inject] private Sovrant.Web.Services.ActiveContextService ActiveContext { get; set; } = default!;
@@ -114,7 +115,7 @@
     private ShortcutsSheet? _shortcuts;
     private DotNetObjectReference<MainLayout>? _dotNetRef;
 
-    private string _userName => LocalPart(Session.Email) ?? Session.UserId ?? "user";
+    private string _userName => ActiveContext.PersonName ?? LocalPart(Session.Email) ?? Session.UserId ?? "user";
     private string _userInitial => (_userName.Length > 0 ? _userName[..1] : "U").ToUpperInvariant();
 
     private static string? LocalPart(string? email)
@@ -123,6 +124,16 @@
         var idx = email.IndexOf('@', StringComparison.Ordinal);
         return idx > 0 ? email[..idx] : email;
     }
+
+    // Phase 158: the chosen name, in the rail from the first paint and again as soon as it is changed in Settings.
+    protected override async Task OnInitializedAsync()
+    {
+        ActiveContext.OnPersonNameChanged += OnPersonNameChanged;
+        if (!Program.IsRemoteMode && !string.IsNullOrEmpty(Session.UserId))
+            ActiveContext.SetPersonName(await Sovrant.Runtime.Preferences.PersonName.GetChosenAsync(Prefs, Session.UserId));
+    }
+
+    private void OnPersonNameChanged() => _ = InvokeAsync(StateHasChanged);
 
     protected override void OnInitialized()
     {
@@ -283,6 +294,7 @@
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
+        ActiveContext.OnPersonNameChanged -= OnPersonNameChanged;
         if (_approvals is { } approvals)
         {
             approvals.PendingChanged -= OnPendingApprovalsChanged;

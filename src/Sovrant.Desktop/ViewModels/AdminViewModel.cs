@@ -6,6 +6,7 @@ using Sovrant.Runtime.Mcp;
 using Sovrant.Runtime.Providers;
 using Sovrant.Runtime.Users;
 using Sovrant.Runtime.Workspaces;
+using Sovrant.Desktop.Adapters;
 
 namespace Sovrant.Desktop.ViewModels;
 
@@ -637,7 +638,7 @@ public partial class AdminViewModel : ViewModelBase
             var user = await _users.GetAsync(m.UserId);
             ConfigWorkspaceMembers.Add(new ConfigWorkspaceMemberRow(
                 UserId: m.UserId,
-                DisplayName: user?.Email ?? m.UserId,
+                DisplayName: await PersonNames.LabelAsync(m.UserId, user?.Email),
                 Email: user?.Email ?? string.Empty,
                 Role: m.Role));
         }

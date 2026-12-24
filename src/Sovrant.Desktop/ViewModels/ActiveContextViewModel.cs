@@ -73,14 +73,14 @@ public partial class ActiveContextViewModel : ViewModelBase
     [ObservableProperty]
     private string? _activeAgentName;
 
-    /// <summary>Display name for the current user (local part of email). Never a raw ID.</summary>
+    /// <summary>Display name for the current user (their chosen name, else the local part of their email). Never a raw ID.</summary>
     public string UserDisplayName { get; private set; } = string.Empty;
 
-    /// <summary>Sets the user display name from an email or ID. Extracts the local part if it's an email.</summary>
-    public void SetCurrentUser(string emailOrId)
+    /// <summary>Sets the user display name: the chosen one, else the local part of an email.</summary>
+    public void SetCurrentUser(string emailOrId, string? chosenName = null)
     {
         var atIdx = emailOrId.IndexOf('@', StringComparison.Ordinal);
-        UserDisplayName = atIdx > 0 ? emailOrId[..atIdx] : string.Empty;
+        UserDisplayName = chosenName ?? (atIdx > 0 ? emailOrId[..atIdx] : string.Empty);
     }
 
     /// <summary>

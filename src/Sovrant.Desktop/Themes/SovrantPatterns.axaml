@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="using:Sovrant.Desktop.Controls">
     <!-- Phase 153 - shared screen patterns (gallery cards, chips, pager buttons, ghost buttons). Names match the Web CSS classes. -->
 
     <!-- Category chip: "Built-in 32" -->
@@ -137,5 +138,35 @@
         <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}" />
         <Setter Property="Background" Value="{DynamicResource SurfaceCard}" />
         <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+
+    <!-- One setting in such a section (Phase 158): name and help on the left, its control on the right -->
+    <Style Selector="ctrl|SettingRow">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Padding="14,12" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel Spacing="3" VerticalAlignment="Center">
+                            <TextBlock Text="{TemplateBinding Label}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="{TemplateBinding Help}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                        <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="TextBlock.gsectitle">
+        <Setter Property="Margin" Value="14,12,14,8" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    </Style>
+    <Style Selector="ctrl|SettingRow > TextBlock.value">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="MaxWidth" Value="210" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
     </Style>
 </Styles>

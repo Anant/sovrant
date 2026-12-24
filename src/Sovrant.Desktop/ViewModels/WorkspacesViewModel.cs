@@ -8,6 +8,7 @@ using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Providers;
 using Sovrant.Runtime.Users;
 using Sovrant.Runtime.Workspaces;
+using Sovrant.Desktop.Adapters;
 
 namespace Sovrant.Desktop.ViewModels;
 
@@ -341,7 +342,7 @@ public partial class WorkspacesViewModel : ViewModelBase
                 {
                     UserId = m.UserId,
                     Email = user?.Email ?? string.Empty,
-                    DisplayName = user?.Email ?? m.UserId,
+                    DisplayName = await PersonNames.LabelAsync(m.UserId, user?.Email),
                     Role = m.Role,
                     JoinedAt = m.JoinedAt,
                 });
