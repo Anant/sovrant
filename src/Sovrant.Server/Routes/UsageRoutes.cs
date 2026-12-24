@@ -25,39 +25,24 @@ internal static class UsageRoutes
         CancellationToken ct)
     {
         var ownerFilter = ctx.IsAdmin() ? null : ctx.GetUserId();
+        var persisted = await store.SumTokensAsync(ownerFilter, ct).ConfigureAwait(false);
         var sessionIds = await store.ListAsync(ownerFilter, ct).ConfigureAwait(false);
         var sessions = new List<SessionUsageDto>(sessionIds.Count);
 
         foreach (var id in sessionIds)
         {
+            // An active session has live counters; otherwise use what was recorded.
             var config = pool.TryGetConfig(id, ctx.GetUserId());
-            if (config is not null)
+            var totals = config is not null
+                ? new SessionTokenTotals(config.TotalInputTokens, config.TotalOutputTokens)
+                : persisted.GetValueOrDefault(id);
+            sessions.Add(new SessionUsageDto
             {
-                // Active session — use live counters.
-                sessions.Add(new SessionUsageDto
-                {
-                    SessionId = id,
-                    InputTokens = config.TotalInputTokens,
-                    OutputTokens = config.TotalOutputTokens,
-                    TotalTokens = config.TotalInputTokens + config.TotalOutputTokens,
-                });
-            }
-            else
-            {
-                // Inactive session — sum from persisted entries. The list is
-                // already owner-filtered so LoadAsync can run unfiltered here
-                // and avoid an extra ownership check on every row.
-                var entries = await store.LoadAsync(id, ownerUserId: null, ct).ConfigureAwait(false);
-                var inp = entries.Sum(e => (long)e.InputTokens);
-                var outp = entries.Sum(e => (long)e.OutputTokens);
-                sessions.Add(new SessionUsageDto
-                {
-                    SessionId = id,
-                    InputTokens = inp,
-                    OutputTokens = outp,
-                    TotalTokens = inp + outp,
-                });
-            }
+                SessionId = id,
+                InputTokens = totals.Input,
+                OutputTokens = totals.Output,
+                TotalTokens = totals.Input + totals.Output,
+            });
         }
 
         var totalInput = sessions.Sum(s => s.InputTokens);

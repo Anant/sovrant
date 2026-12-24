@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Sovrant.Runtime.Knowledge;
 
@@ -93,7 +92,7 @@ public sealed partial class UserDocumentTemplateRegistry
         {
             pages = _store.GetAllEffectiveAsync("documents", _projectId).GetAwaiter().GetResult();
         }
-        catch (SqliteException ex)
+        catch (System.Data.Common.DbException ex)
         {
             // knowledge_pages table not yet created — DB hasn't been migrated yet.
             LogLoadError(_logger, ex.Message);

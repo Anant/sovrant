@@ -109,7 +109,7 @@ public sealed class RemoteIdentityService : IIdentityService
             if (doc.RootElement.TryGetProperty("error", out var e)) return e.GetString();
             if (doc.RootElement.TryGetProperty("message", out var m)) return m.GetString();
         }
-        catch { }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { /* not an error object */ }
         return null;
     }
 }

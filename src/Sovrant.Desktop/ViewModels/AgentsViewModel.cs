@@ -382,7 +382,9 @@ public partial class AgentsViewModel : ViewModelBase
                 }
             });
         }
-        catch { }
+#pragma warning disable CA1031 // The list stays as it was; a failed refresh must not take the app down.
+        catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Couldn't load agent runs: {0}", ex); }
+#pragma warning restore CA1031
     }
 
     private void LoadTemplates()

@@ -8,9 +8,10 @@ namespace Sovrant.Cli;
 /// </summary>
 internal static class ApiKeyValidator
 {
-    internal static string? Validate(SovrantConfig config)
+    internal static string? Validate(SovrantConfig config, string? storedKey = null)
     {
-        if (!string.IsNullOrWhiteSpace(config.ApiKey))
+        // "auth set llm" puts the key in the credential store, which the config files don't include.
+        if (!string.IsNullOrWhiteSpace(config.ApiKey) || !string.IsNullOrWhiteSpace(storedKey))
             return null;
 
         return """

@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Sovrant.Runtime.Knowledge;
 
@@ -54,7 +53,7 @@ public sealed partial class TemplateRegistry : ITemplateRegistry
                 byId[dbt.Id] = dbt;
             }
         }
-        catch (SqliteException ex)
+        catch (System.Data.Common.DbException ex)
         {
             // DB not yet migrated — fall back to C# templates only
             LogLoadError(_logger, ex.Message);

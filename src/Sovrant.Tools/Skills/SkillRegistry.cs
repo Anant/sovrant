@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Sovrant.Runtime.Knowledge;
 
@@ -122,7 +121,7 @@ public sealed partial class SkillRegistry
         {
             pages = _store.GetAllEffectiveAsync("skills", _projectId).GetAwaiter().GetResult();
         }
-        catch (SqliteException ex)
+        catch (System.Data.Common.DbException ex)
         {
             // knowledge_pages table not yet created — DB hasn't been migrated yet.
             LogLoadError(_logger, ex.Message);

@@ -56,23 +56,9 @@ internal static class SwarmRoutes
             if (string.IsNullOrWhiteSpace(request.Prompt))
                 return Results.BadRequest(new { error = "prompt is required." });
 
-            // Set SSE headers
-            ctx.Response.ContentType = "text/event-stream; charset=utf-8";
-            ctx.Response.Headers.CacheControl = "no-cache";
-            ctx.Response.Headers["X-Accel-Buffering"] = "no";
-
-            // Decompose
-            SwarmPlan plan;
-            try
-            {
-                plan = await decomposer.DecomposeAsync(request.Prompt, config, ct);
-            }
-            catch (InvalidOperationException ex)
-            {
-                await WriteSseEventAsync(ctx.Response, "error", new { error = ex.Message }, ct);
-                await WriteSseDoneAsync(ctx.Response, ct);
+            StartSse(ctx.Response);
+            if (await DecomposeAsync(decomposer, request.Prompt, config, ctx.Response, ct) is not { } plan)
                 return Results.Empty;
-            }
 
             if (!string.IsNullOrWhiteSpace(request.Team))
                 plan.TeamId = request.Team;
@@ -101,19 +87,7 @@ internal static class SwarmRoutes
             var linkedRun = await StartLinkedRunAsync(runStore, new RunConversationService(sessionStore, folderStore), runOwner,
                 swarmContext.WorkspaceId ?? WorkspaceIdentity.DefaultPersonalFor(runOwner), swarmContext.ProjectId, folderId, request.Prompt, ct);
 
-            // Execute with SSE streaming
-            var logger = ctx.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Sovrant.Server.SwarmRoutes");
-            var result = await orchestrator.ExecuteAsync(plan, config, onEvent: evt =>
-            {
-                // Phase I (9.4): SSE write is fire-and-forget because onEvent is sync.
-                // Log failures (typically client disconnect) instead of silently swallowing.
-                _ = WriteSseEventAsync(ctx.Response, evt.GetType().Name, evt, ct)
-                    .ContinueWith(t =>
-                    {
-                        if (t.IsFaulted)
-                            logger?.LogDebug(t.Exception?.InnerException, "SSE write failed (client likely disconnected)");
-                    }, TaskScheduler.Default);
-            }, executionContext: swarmContext, ct: ct);
+            var result = await orchestrator.ExecuteAsync(plan, config, onEvent: StreamEvents(ctx, ct), executionContext: swarmContext, ct: ct);
 
             // Quality gate
             if (config.QualityGateEnabled && result.Status == SwarmStatus.Completed)
@@ -147,14 +121,9 @@ internal static class SwarmRoutes
             if (result is null)
                 return Results.NotFound(new { error = $"No swarm found with ID '{id}'." });
 
-            if (!HttpContextAuthExtensions.IsAdmin(ctx))
-            {
-                var callerId = HttpContextAuthExtensions.GetUserId(ctx);
-                // result.UserId is null for swarms started before V025 — fall back to DB lookup
-                var ownerId = result.UserId ?? await store.GetOwnerAsync(id, ct).ConfigureAwait(false);
-                if (!string.Equals(ownerId, callerId, StringComparison.Ordinal))
-                    return Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
-            }
+            // result.UserId is null for swarms started before V025 — the store knows the owner then.
+            if (await RequireSwarmOwnerAsync(ctx, id, result.UserId, store, ct) is { } deny)
+                return deny;
 
             return Results.Ok(result);
         });
@@ -170,13 +139,8 @@ internal static class SwarmRoutes
             if (!await session.ExistsAsync(id, ct).ConfigureAwait(false))
                 return Results.NotFound(new { error = $"No session found for swarm '{id}'." });
 
-            if (!HttpContextAuthExtensions.IsAdmin(ctx))
-            {
-                var callerId = HttpContextAuthExtensions.GetUserId(ctx);
-                var ownerId = await store.GetOwnerAsync(id, ct).ConfigureAwait(false);
-                if (!string.Equals(ownerId, callerId, StringComparison.Ordinal))
-                    return Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
-            }
+            if (await RequireSwarmOwnerAsync(ctx, id, knownOwner: null, store, ct) is { } deny)
+                return deny;
 
             var events = new List<object>();
             await foreach (var evt in session.ReplayAsync(id, ct))
@@ -225,15 +189,13 @@ internal static class SwarmRoutes
             if (string.IsNullOrWhiteSpace(request.Prompt))
                 return Results.BadRequest(new { error = "prompt is required." });
 
-            ctx.Response.ContentType = "text/event-stream; charset=utf-8";
-            ctx.Response.Headers.CacheControl = "no-cache";
-            ctx.Response.Headers["X-Accel-Buffering"] = "no";
+            StartSse(ctx.Response);
+            if (await DecomposeAsync(decomposer, request.Prompt, config, ctx.Response, ct) is not { } plan)
+                return Results.Empty;
 
-            SwarmPlan plan;
-            try { plan = await decomposer.DecomposeAsync(request.Prompt, config, ct); }
-            catch (InvalidOperationException ex)
+            if (request.DryRun)
             {
-                await WriteSseEventAsync(ctx.Response, "error", new { error = ex.Message }, ct);
+                await WriteSseEventAsync(ctx.Response, "plan", plan, ct);
                 await WriteSseDoneAsync(ctx.Response, ct);
                 return Results.Empty;
             }
@@ -266,16 +228,7 @@ internal static class SwarmRoutes
                 WorkspaceId: ctx.GetWorkspaceId(),
                 ProjectId: ctx.Request.Headers["X-Project-Id"].FirstOrDefault());
 
-            var logger = ctx.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Sovrant.Server.SwarmRoutes");
-            var result = await orchestrator.ExecuteAsync(plan, federatedConfig, onEvent: evt =>
-            {
-                _ = WriteSseEventAsync(ctx.Response, evt.GetType().Name, evt, ct)
-                    .ContinueWith(t =>
-                    {
-                        if (t.IsFaulted)
-                            logger?.LogDebug(t.Exception?.InnerException, "SSE write failed (client likely disconnected)");
-                    }, TaskScheduler.Default);
-            }, executionContext: swarmContext, ct: ct);
+            var result = await orchestrator.ExecuteAsync(plan, federatedConfig, onEvent: StreamEvents(ctx, ct), executionContext: swarmContext, ct: ct);
 
             await WriteSseEventAsync(ctx.Response, "result", result, ct);
             await WriteSseDoneAsync(ctx.Response, ct);
@@ -303,18 +256,61 @@ internal static class SwarmRoutes
             ISwarmEventStore store,
             CancellationToken ct) =>
         {
-            if (!HttpContextAuthExtensions.IsAdmin(ctx))
-            {
-                var callerId = HttpContextAuthExtensions.GetUserId(ctx);
-                var ownerId = await store.GetOwnerAsync(id, ct).ConfigureAwait(false);
-                if (!string.Equals(ownerId, callerId, StringComparison.Ordinal))
-                    return Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
-            }
+            if (await RequireSwarmOwnerAsync(ctx, id, knownOwner: null, store, ct) is { } deny)
+                return deny;
 
             int? limit = int.TryParse(ctx.Request.Query["limit"].FirstOrDefault(), out var n) ? n : null;
             var children = await store.ListChildrenAsync(id, limit, ct).ConfigureAwait(false);
             return Results.Ok(new { parent_swarm_id = id, children });
         });
+    }
+
+    /// <summary><c>null</c> when the caller may see this swarm: its owner, or an admin.</summary>
+    private static async Task<IResult?> RequireSwarmOwnerAsync(
+        HttpContext ctx, string swarmId, string? knownOwner, ISwarmEventStore store, CancellationToken ct)
+    {
+        if (HttpContextAuthExtensions.IsAdmin(ctx))
+            return null;
+        var owner = knownOwner ?? await store.GetOwnerAsync(swarmId, ct).ConfigureAwait(false);
+        return string.Equals(owner, HttpContextAuthExtensions.GetUserId(ctx), StringComparison.Ordinal)
+            ? null
+            : Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
+    }
+
+    private static void StartSse(HttpResponse response)
+    {
+        response.ContentType = "text/event-stream; charset=utf-8";
+        response.Headers.CacheControl = "no-cache";
+        response.Headers["X-Accel-Buffering"] = "no";
+    }
+
+    /// <summary>The plan for <paramref name="prompt"/>, or <c>null</c> after telling the client why there is none.</summary>
+    private static async Task<SwarmPlan?> DecomposeAsync(
+        ISwarmDecomposer decomposer, string prompt, SwarmConfig config, HttpResponse response, CancellationToken ct)
+    {
+        try
+        {
+            return await decomposer.DecomposeAsync(prompt, config, ct).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await WriteSseEventAsync(response, "error", new { error = ex.Message }, ct).ConfigureAwait(false);
+            await WriteSseDoneAsync(response, ct).ConfigureAwait(false);
+            return null;
+        }
+    }
+
+    /// <summary>Writes each swarm event to the stream. The callback is synchronous, so writes aren't awaited.</summary>
+    private static Action<SwarmEvent> StreamEvents(HttpContext ctx, CancellationToken ct)
+    {
+        var logger = ctx.RequestServices.GetService<ILoggerFactory>()?.CreateLogger("Sovrant.Server.SwarmRoutes");
+        return evt => _ = WriteSseEventAsync(ctx.Response, evt.GetType().Name, evt, ct)
+            .ContinueWith(t =>
+            {
+                // Usually the client disconnected.
+                if (t.IsFaulted)
+                    logger?.LogDebug(t.Exception?.InnerException, "SSE write failed (client likely disconnected)");
+            }, TaskScheduler.Default);
     }
 
     private static async Task WriteSseEventAsync(HttpResponse response, string eventType, object data, CancellationToken ct)

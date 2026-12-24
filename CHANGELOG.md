@@ -42,6 +42,9 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **The CLI starts again.** It crashed on launch while closing its first database connection, and then refused to chat even with a key saved by `sovrant auth set llm`.
+- **Knowledge templates on Postgres.** Loading skills and templates before the tables exist no longer throws.
+
 - **Saving no longer fails after a health check on an idle app.** With SQLite, a health check that opened the database first could make every later write fail with "attempt to write a readonly database". Read-only connections now have their own cache.
 - **"Generate plan first" uses the model you picked (Phase 162).** It used the install's default model, so on Web it often could not reach one. When the model gives no usable plan, the one-step plan that repeats your goal now says so, and why, on Web and Desktop.
 - **A workflow created with "Generate plan first" never runs before someone has reviewed its plan (Phase 162).** If planning failed, was cancelled or took longer than the Server's scheduler tick, the scheduler could make its own plan and run it at once. Such a workflow now waits for a person from the moment it is created. A failed plan is marked **Failed** with the reason, on the Web and Desktop Workflows pages and in the API's events, and running a workflow that has no plan yet is refused (`409`).

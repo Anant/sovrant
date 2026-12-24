@@ -105,6 +105,24 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
         return ids;
     }
 
+    public async Task<IReadOnlyDictionary<string, SessionTokenTotals>> SumTokensAsync(string? ownerUserId = null, CancellationToken ct = default)
+    {
+        using var conn = factory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT s.session_id, COALESCE(SUM(e.input_tokens), 0)::bigint, COALESCE(SUM(e.output_tokens), 0)::bigint
+            FROM sessions s LEFT JOIN session_entries e ON e.session_id = s.session_id
+            """ + (ownerUserId is null ? "" : " WHERE s.user_id = $1") + " GROUP BY s.session_id";
+        if (ownerUserId is not null)
+            cmd.Parameters.AddWithValue(ownerUserId);
+
+        using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        var totals = new Dictionary<string, SessionTokenTotals>(StringComparer.Ordinal);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            totals[reader.GetString(0)] = new SessionTokenTotals(reader.GetInt64(1), reader.GetInt64(2));
+        return totals;
+    }
+
     public async Task<bool> DeleteAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
     {
         using var conn = factory.CreateConnection();
