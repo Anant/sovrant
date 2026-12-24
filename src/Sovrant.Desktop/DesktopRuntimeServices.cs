@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Sovrant.Agents;
+using Sovrant.Client.Remote;
 using Sovrant.Commands;
 using Sovrant.Desktop.Adapters;
 using Sovrant.Runtime;
@@ -27,6 +28,18 @@ public static class DesktopRuntimeServices
 
         services.AddSingleton<IToolConfirmationHandler>(confirmationHandler);
         services.AddSingleton<IUserInputProvider, DesktopUserInputProvider>();
+        return services;
+    }
+
+    /// <summary>
+    /// Makes the app use a server. The pages also need this app's own services (preferences, commands, onboarding), so
+    /// this comes after <see cref="AddEmbeddedRuntime"/> and replaces everything the server knows better. Pages that
+    /// would still read this app's data are not shown (<see cref="ViewModels.MainViewModel.WorksWhileConnected"/>).
+    /// </summary>
+    public static IServiceCollection ConnectToServer(this IServiceCollection services, SovrantRemoteOptions options)
+    {
+        services.AddSovrantClient(options);
+        services.AddSingleton<ISlashCommandPolicy, ConnectedAppCommandPolicy>();
         return services;
     }
 }

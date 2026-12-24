@@ -11,7 +11,10 @@ using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Permissions;
+using Sovrant.Runtime.Projects;
+using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Users;
+using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Server.Tests.Hubs;
 
@@ -152,10 +155,10 @@ public sealed class ConnectedAppTests : IClassFixture<SovrantWebAppFactory>, IDi
         await using var lead = await ConnectAsync();
         await using var member = await ConnectAsync();
         await using var stranger = await ConnectAsync();
-        var workspaces = _server.Services.GetRequiredService<Sovrant.Runtime.Workspaces.IWorkspaceService>();
-        var projects = _server.Services.GetRequiredService<Sovrant.Runtime.Projects.IProjectService>();
+        var workspaces = _server.Services.GetRequiredService<IWorkspaceService>();
+        var projects = _server.Services.GetRequiredService<IProjectService>();
         var workspace = await workspaces.CreateTeamWorkspaceAsync("Team", $"team-{Guid.NewGuid():N}", lead.UserId);
-        await workspaces.AddMemberAsync(workspace.WorkspaceId, member.UserId, Sovrant.Runtime.Workspaces.WorkspaceRole.Member);
+        await workspaces.AddMemberAsync(workspace.WorkspaceId, member.UserId, WorkspaceRole.Member);
         var project = await projects.CreateAsync(workspace.WorkspaceId, "Site", $"site-{Guid.NewGuid():N}", null, lead.UserId);
         var id = project.ProjectId;
 
@@ -171,17 +174,81 @@ public sealed class ConnectedAppTests : IClassFixture<SovrantWebAppFactory>, IDi
         Assert.Equal(["/work/site"], (await lead.Folders.GetAsync(FolderOwner.Project, id)).Listed);
     }
 
-    // ── helpers ───────────────────────────────────────────────────────────────
-
-    private void InsertSession(string id, string owner)
+    [Fact]
+    public async Task ProjectsAndPeople_AreTheServers()
     {
-        // The test host keeps conversations in memory.
-        ((FakeSessionStore)_server.Services.GetRequiredService<Sovrant.Runtime.Session.ISessionStore>()).Seed(id, owner);
+        await using var app = await ConnectAsync();
+        await using var stranger = await ConnectAsync();
+        var personal = await app.Workspaces.GetPersonalAsync(app.UserId) ?? await CreatePersonalAsync(app.UserId);
+
+        var project = await app.Projects.CreateAsync(personal.WorkspaceId, "Site & docs", $"site-{Guid.NewGuid():N}", null, app.UserId);
+        Assert.Equal("Site & docs", (await app.Projects.GetAsync(project.ProjectId))!.Name);
+        Assert.Contains(await app.Projects.ListVisibleAsync(personal.WorkspaceId, app.UserId), p => p.ProjectId == project.ProjectId);
+        Assert.Equal((app.UserId, ProjectRole.Lead), Assert.Single((await app.Projects.ListMembersAsync(project.ProjectId)).Select(m => (m.UserId, m.Role))));
+        Assert.Equal("Docs", (await app.Projects.UpdateAsync(project.ProjectId, name: "Docs"))!.Name);
+        Assert.Equal(WorkspaceRole.Owner, await app.Workspaces.GetMemberRoleAsync(personal.WorkspaceId, app.UserId));
+
+        Assert.Null(await stranger.Projects.GetAsync(project.ProjectId));
+        Assert.False(await stranger.Projects.DeleteAsync(project.ProjectId));
+        Assert.True(await app.Projects.DeleteAsync(project.ProjectId));
+        Assert.Null(await app.Projects.GetAsync(project.ProjectId));
     }
 
-    private async Task<App> ConnectAsync()
+    [Fact]
+    public async Task Chats_AreListedRenamedAndReadThroughTheServer()
     {
-        var user = await _server.Services.GetRequiredService<IUserService>().CreateAsync(role: "user");
+        await using var admin = await ConnectAsync("admin");
+        await using var app = await ConnectAsync();
+        var (mine, theirs) = ($"chat-{Guid.NewGuid():N}", $"chat-{Guid.NewGuid():N}");
+        InsertSession(mine, admin.UserId, new SessionEntry("1", DateTimeOffset.UtcNow, "user", "find the kestrel"));
+        InsertSession(theirs, app.UserId, new SessionEntry("1", DateTimeOffset.UtcNow, "user", "find the kestrel"));
+
+        await admin.Sessions.SetTitleAsync(mine, "Birds");
+        await app.Sessions.SetTitleAsync(mine, "Not yours");
+
+        // An admin may see everyone's, but the app's own list shows only their own.
+        Assert.Equal((mine, "Birds", admin.UserId), Assert.Single((await admin.Sessions.ListWithTitlesAsync(admin.UserId)).Select(s => (s.SessionId, s.Title, s.OwnerUserId))));
+        Assert.Contains(await admin.Sessions.ListWithTitlesAsync(), s => s.SessionId == theirs);
+        Assert.Equal([mine], (await admin.Sessions.SearchAsync("kestrel", admin.UserId)).Select(s => s.SessionId));
+        Assert.Equal("find the kestrel", Assert.Single(await admin.Sessions.LoadAsync(mine)).Content);
+        Assert.Empty(await app.Sessions.LoadAsync(mine));
+    }
+
+    [Fact]
+    public async Task ThePermissionMode_IsSentWhenItChanges()
+    {
+        await using var app = await ConnectAsync();
+        _pool.Ask = (_, _) => Task.FromResult(string.Empty);
+        var pooled = await app.Pool.GetOrCreateAsync($"chat-{Guid.NewGuid():N}", ownerUserId: app.UserId);
+
+        async Task<PermissionMode?> SendWithAsync(PermissionMode? mode)
+        {
+            _pool.LastConfig = null;
+            pooled.Config.PermissionMode = mode;
+            await foreach (var _ in pooled.Runtime.RunTurnAsync("hello")) { }
+            return _pool.LastConfig!.PermissionMode;
+        }
+
+        Assert.Null(await SendWithAsync(null));
+        Assert.Equal(PermissionMode.AcceptEdits, await SendWithAsync(PermissionMode.AcceptEdits));
+        Assert.Null(await SendWithAsync(PermissionMode.AcceptEdits)); // Unchanged, so the server keeps what it has.
+        Assert.Equal(PermissionMode.Default, await SendWithAsync(PermissionMode.Default));
+    }
+
+    // ── helpers ───────────────────────────────────────────────────────────────
+
+    private Task<Workspace> CreatePersonalAsync(string userId) =>
+        _server.Services.GetRequiredService<IWorkspaceService>().CreatePersonalWorkspaceAsync(userId);
+
+    private void InsertSession(string id, string owner, params SessionEntry[] entries)
+    {
+        // The test host keeps conversations in memory.
+        ((FakeSessionStore)_server.Services.GetRequiredService<ISessionStore>()).Seed(id, owner, entries);
+    }
+
+    private async Task<App> ConnectAsync(string role = "user")
+    {
+        var user = await _server.Services.GetRequiredService<IUserService>().CreateAsync(role: role);
         var token = await _server.Services.GetRequiredService<ITokenService>().IssueAsync(user.UserId, "test");
         var port = new Uri(_server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First()).Port;
 
@@ -199,10 +266,15 @@ public sealed class ConnectedAppTests : IClassFixture<SovrantWebAppFactory>, IDi
         public IFolderService Folders { get; } = services.GetRequiredService<IFolderService>();
         public IRememberedApprovalService Approvals { get; } = services.GetRequiredService<IRememberedApprovalService>();
 
+        public IProjectService Projects { get; } = services.GetRequiredService<IProjectService>();
+        public IWorkspaceService Workspaces { get; } = services.GetRequiredService<IWorkspaceService>();
+        public ISessionStore Sessions { get; } = services.GetRequiredService<ISessionStore>();
+        public IRuntimeSessionPool Pool { get; } = services.GetRequiredService<IRuntimeSessionPool>();
+
         /// <summary>Sends a message and returns the reply or the error.</summary>
         public async Task<string> SendAsync(CancellationToken ct = default, string? sessionId = null)
         {
-            var pooled = await services.GetRequiredService<IRuntimeSessionPool>().GetOrCreateAsync(sessionId ?? $"chat-{Guid.NewGuid():N}", ownerUserId: userId, ct: ct);
+            var pooled = await Pool.GetOrCreateAsync(sessionId ?? $"chat-{Guid.NewGuid():N}", ownerUserId: userId, ct: ct);
             var reply = string.Empty;
             await foreach (var ev in pooled.Runtime.RunTurnAsync("hello", ct))
                 reply += ev switch { RuntimeEvent.TextChunk t => t.Text, RuntimeEvent.RuntimeError e => e.Message, _ => string.Empty };
@@ -240,14 +312,18 @@ public sealed class ConnectedAppTests : IClassFixture<SovrantWebAppFactory>, IDi
     private sealed class AskingPool : IRuntimeSessionPool, IConversationRuntime
     {
         public IToolConfirmationHandler? Person { get; set; }
+        public SessionConfig? LastConfig { get; set; }
         public Func<IToolConfirmationHandler, CancellationToken, Task<string>> Ask { get; set; } = (_, _) => Task.FromResult(string.Empty);
 
         public int ActiveCount => 0;
         public string SessionId => string.Empty;
 
         public Task<PooledSession> GetOrCreateAsync(string sessionId, ISmartRouter? scopedRouterOverride = null, string? ownerUserId = null,
-            string? agentSystemPrompt = null, string? agentName = null, CancellationToken ct = default) =>
-            Task.FromResult(new PooledSession(this, new SemaphoreSlim(1, 1), new SessionConfig { SessionId = sessionId, OwnerUserId = ownerUserId }));
+            string? agentSystemPrompt = null, string? agentName = null, CancellationToken ct = default)
+        {
+            LastConfig = new SessionConfig { SessionId = sessionId, OwnerUserId = ownerUserId };
+            return Task.FromResult(new PooledSession(this, new SemaphoreSlim(1, 1), LastConfig));
+        }
 
         public async IAsyncEnumerable<RuntimeEvent> RunTurnAsync(string userMessage, [EnumeratorCancellation] CancellationToken ct = default)
         {

@@ -161,11 +161,7 @@ public partial class App : Application
 
         if (isRemote)
         {
-            // The pages also need this app's own services (preferences, commands, onboarding). Everything the
-            // server knows better is replaced here, so this comes last. Pages that would still read this
-            // app's data are not shown (MainViewModel.WorksWhileConnected).
-            services.AddSovrantClient(new SovrantRemoteOptions { Url = remoteServerUrl, ApiToken = remoteApiToken });
-            services.AddSingleton<Sovrant.Commands.ISlashCommandPolicy, Sovrant.Commands.ConnectedAppCommandPolicy>();
+            services.ConnectToServer(new SovrantRemoteOptions { Url = remoteServerUrl, ApiToken = remoteApiToken });
         }
         else
         {
