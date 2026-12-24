@@ -270,6 +270,24 @@ public sealed class LlmWorkflowExecutorTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task RunAsync_CreatedForReviewWithoutAPlan_RefusesInsteadOfPlanningForItself()
+    {
+        // Phase 162: planning is still going, or the process stopped halfway through it.
+        var workflow = await _store.CreateForReviewAsync("fix the bug");
+        var planner = new CountingPlanner();
+        var engine = new FakeEngineExecutor { NextResult = OneSuccessfulStep() };
+        var executor = new LlmWorkflowExecutor(
+            _store, planner, engine, new AllStepsSucceededGate(), _notifier,
+            NullLogger<LlmWorkflowExecutor>.Instance);
+
+        await Assert.ThrowsAsync<WorkflowPlanNotReadyException>(() => executor.RunAsync(workflow.Id));
+
+        Assert.Equal(0, planner.Calls);
+        Assert.Equal(0, engine.Calls);
+        Assert.Equal(WorkflowStatus.AwaitingHuman, (await _store.GetAsync(workflow.Id))!.Status);
+    }
+
+    [Fact]
     public async Task RunAsync_ReviewedPlanAwaitingHuman_ReusesStoredPlanInsteadOfRePlanning()
     {
         var workflow = await _store.CreateAsync("reviewed goal");

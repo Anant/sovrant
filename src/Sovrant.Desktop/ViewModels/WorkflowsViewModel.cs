@@ -28,6 +28,8 @@ public partial class WorkflowsViewModel : ViewModelBase
 
     [ObservableProperty] private int _workflowCount;
     [ObservableProperty] private string _statusMessage = string.Empty;
+    /// <summary>Why the last action failed, shown at the top of the drawer.</summary>
+    [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private WorkflowItemViewModel? _selectedWorkflow;
     [ObservableProperty] private string _activeTab = "plan";
 
@@ -120,6 +122,7 @@ public partial class WorkflowsViewModel : ViewModelBase
         IsDrawerOpen = false;
         IsCreating = false;
         ShowExport = false;
+        ErrorMessage = null;
         SelectedWorkflow = null;
     }
 
@@ -167,6 +170,7 @@ public partial class WorkflowsViewModel : ViewModelBase
     {
         IsCreating = false;
         ShowExport = false;
+        ErrorMessage = null;
         SelectedWorkflow = workflow;
         ActiveTab = "plan";
         IsDrawerOpen = workflow is not null;
@@ -183,6 +187,7 @@ public partial class WorkflowsViewModel : ViewModelBase
         ShowExport = false;
         CreateGoal = string.Empty;
         StatusMessage = string.Empty;
+        ErrorMessage = null;
     }
 
     [RelayCommand]
@@ -217,6 +222,7 @@ public partial class WorkflowsViewModel : ViewModelBase
         if (string.IsNullOrEmpty(goal) || IsGeneratingPlan) return;
 
         IsGeneratingPlan = true;
+        ErrorMessage = null;
         try
         {
             var workflow = await _planner.GenerateAsync(
@@ -236,7 +242,12 @@ public partial class WorkflowsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            await Dispatcher.UIThread.InvokeAsync(() => StatusMessage = $"Plan generation failed: {ex.Message}");
+            // The goal stays in the form so it can be tried again; the failed workflow is in the list.
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                ErrorMessage = $"Plan generation failed: {ex.Message}";
+                LoadAll();
+            });
         }
         finally
         {
@@ -310,6 +321,7 @@ public partial class WorkflowsViewModel : ViewModelBase
         if (SelectedWorkflow is null || IsRunning || SelectedWorkflow.Status == WorkflowStatus.Running) return;
 
         IsRunning = true;
+        ErrorMessage = null;
         try
         {
             await _executor.RunAsync(SelectedWorkflow.Id).ConfigureAwait(true);
@@ -317,7 +329,7 @@ public partial class WorkflowsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            await Dispatcher.UIThread.InvokeAsync(() => StatusMessage = $"Run failed: {ex.Message}");
+            await Dispatcher.UIThread.InvokeAsync(() => ErrorMessage = $"Run failed: {ex.Message}");
         }
         finally
         {
@@ -454,13 +466,20 @@ public partial class WorkflowsViewModel : ViewModelBase
                 item.Steps.Add(new PlanStepViewModel { Index = s.Index, Intent = s.Intent, Expected = s.ExpectedOutcome, Tier = s.ModelTier.ToString() });
 
         var events = await _store.GetEventsAsync(item.Id).ConfigureAwait(true);
+        item.NoPlanText = item.Status == WorkflowStatus.Failed
+            && events.LastOrDefault(e => e.EventType == WorkflowEventTypes.Failed) is { } failed
+            && WorkflowPlanReview.ReasonFor(failed) is { } failure
+                ? failure
+                : "No plan yet.";
         item.HasRunStarted = events.Any(e => e.EventType == WorkflowEventTypes.RunStarted);
         foreach (var e in events)
         {
             item.Events.Add(new WorkflowEventItemViewModel
             {
                 Timestamp = e.Timestamp.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture),
-                EventType = HumanizeEventType(e.EventType),
+                EventType = WorkflowPlanReview.ReasonFor(e) is { } reason
+                    ? $"{HumanizeEventType(e.EventType)} — {reason}"
+                    : HumanizeEventType(e.EventType),
             });
         }
 
@@ -513,6 +532,8 @@ public partial class WorkflowItemViewModel : ViewModelBase
     [ObservableProperty] private string? _projectId;
     [ObservableProperty] private string? _sessionId;
     [ObservableProperty] private int _artifactCount;
+    /// <summary>What the Plan tab says when there are no steps: why the workflow failed, or that there is no plan yet.</summary>
+    [ObservableProperty] private string _noPlanText = "No plan yet.";
 
     /// <summary>Whether a RunStarted event has ever been journaled for this workflow — distinguishes a pre-run plan review from a post-run acceptance pause, both of which report AwaitingHuman.</summary>
     [ObservableProperty] private bool _hasRunStarted;

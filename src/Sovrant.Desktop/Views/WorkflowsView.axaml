@@ -51,6 +51,13 @@
         </ctrl:GalleryView.CardTemplate>
 
         <ctrl:GalleryView.DrawerBody>
+            <StackPanel Spacing="12">
+                <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        Padding="12,8" CornerRadius="6" Background="{DynamicResource SurfaceBackground}"
+                        BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1">
+                    <TextBlock Text="{Binding ErrorMessage}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextPrimary}" />
+                </Border>
             <Panel>
                 <!-- ── New workflow ───────────────────────────────────────── -->
                 <StackPanel Spacing="12" IsVisible="{Binding IsCreating}">
@@ -97,7 +104,7 @@
 
                             <!-- Read-only view: no plan review pending -->
                             <StackPanel IsVisible="{Binding !$parent[views:WorkflowsView].((vm:WorkflowsViewModel)DataContext).IsPlanReview}">
-                                <TextBlock Text="No plan yet." FontSize="12"
+                                <TextBlock Text="{Binding NoPlanText}" FontSize="12" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextMuted}"
                                            IsVisible="{Binding !Steps.Count}" />
 
@@ -222,7 +229,7 @@
                                                                FontFamily="Consolas,Menlo,monospace" FontSize="11"
                                                                Foreground="{DynamicResource TextMuted}"
                                                                Margin="0,0,12,0" />
-                                                    <TextBlock Text="{Binding EventType}" FontSize="12"
+                                                    <TextBlock Text="{Binding EventType}" FontSize="12" TextWrapping="Wrap"
                                                                Foreground="{DynamicResource TextSecondary}" />
                                                 </DockPanel>
                                             </DataTemplate>
@@ -246,6 +253,7 @@
                     </StackPanel>
                 </StackPanel>
             </Panel>
+            </StackPanel>
         </ctrl:GalleryView.DrawerBody>
 
         <ctrl:GalleryView.DrawerFooter>

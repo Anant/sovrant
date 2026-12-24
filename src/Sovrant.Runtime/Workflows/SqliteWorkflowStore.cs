@@ -11,13 +11,32 @@ namespace Sovrant.Runtime.Workflows;
 /// </summary>
 internal sealed class SqliteWorkflowStore(ISqliteConnectionFactory connectionFactory) : IWorkflowStore
 {
-    public async Task<Workflow> CreateAsync(
+    public Task<Workflow> CreateAsync(
         string goal,
         string? sessionId = null,
         string? workspaceId = null,
         string? projectId = null,
         string? ownerUserId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        InsertAsync(goal, WorkflowStatus.Planning, sessionId, workspaceId, projectId, ownerUserId, ct);
+
+    public Task<Workflow> CreateForReviewAsync(
+        string goal,
+        string? sessionId = null,
+        string? workspaceId = null,
+        string? projectId = null,
+        string? ownerUserId = null,
+        CancellationToken ct = default) =>
+        InsertAsync(goal, WorkflowStatus.AwaitingHuman, sessionId, workspaceId, projectId, ownerUserId, ct);
+
+    private async Task<Workflow> InsertAsync(
+        string goal,
+        WorkflowStatus status,
+        string? sessionId,
+        string? workspaceId,
+        string? projectId,
+        string? ownerUserId,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(goal);
 
@@ -43,11 +62,12 @@ internal sealed class SqliteWorkflowStore(ISqliteConnectionFactory connectionFac
                     (id, goal, status, plan_json, created_at, updated_at,
                      session_id, workspace_id, project_id, owner_user_id, is_private)
                 VALUES
-                    ($id, $goal, 'planning', '{}', $now, $now,
+                    ($id, $goal, $status, '{}', $now, $now,
                      $sessionId, $workspaceId, $projectId, $ownerUserId, 1)
                 """;
             cmd.Parameters.AddWithValue("$id", id);
             cmd.Parameters.AddWithValue("$goal", goal);
+            cmd.Parameters.AddWithValue("$status", StatusToString(status));
             cmd.Parameters.AddWithValue("$now", nowText);
             cmd.Parameters.AddWithValue("$sessionId", sessionId);
             cmd.Parameters.AddWithValue("$workspaceId", (object?)workspaceId ?? DBNull.Value);
@@ -77,7 +97,7 @@ internal sealed class SqliteWorkflowStore(ISqliteConnectionFactory connectionFac
         return new Workflow(
             Id: id,
             Goal: goal,
-            Status: WorkflowStatus.Planning,
+            Status: status,
             PlanJson: "{}",
             CreatedAt: now,
             UpdatedAt: now,

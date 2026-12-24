@@ -42,6 +42,10 @@
         }
     </BelowGrid>
     <NewDrawerBody>
+        @if (_error is not null)
+        {
+            <div class="status-message" role="alert">@_error</div>
+        }
         <div class="gmeta">
             @foreach (var t in StarterGoals)
             {
@@ -68,6 +72,10 @@
     <DrawerBody>
         @if (_selected is not null)
         {
+            @if (_error is not null)
+            {
+                <div class="status-message" role="alert">@_error</div>
+            }
             <div class="gmeta">
                 <span class="cc-status cc-status-@_selected.Status.ToString().ToLowerInvariant()">@StatusLabel(_selected.Status)</span>
                 @if (_artifactCount > 0)
@@ -117,7 +125,7 @@
             }
             else if (_selectedPlan is null || _selectedPlan.Steps.Count == 0)
             {
-                <p class="text-muted text-sm">No plan yet.</p>
+                <p class="text-muted text-sm">@(FailureReason ?? "No plan yet.")</p>
             }
             else
             {
@@ -161,7 +169,7 @@
                     {
                         <div style="display:flex;gap:12px;padding:6px 0;font-size:12px;border-bottom:1px solid var(--surface-border);">
                             <span class="text-muted" style="font-family:monospace;flex-shrink:0;white-space:nowrap;">@e.Timestamp.ToLocalTime().ToString("HH:mm:ss")</span>
-                            <span class="text-secondary">@HumanizeEventType(e.EventType)</span>
+                            <span class="text-secondary">@DescribeEvent(e)</span>
                         </div>
                     }
                 </div>
@@ -219,6 +227,8 @@
     private static string StatusLabel(WorkflowStatus s) => s switch { WorkflowStatus.AwaitingHuman => "Needs review", _ => s.ToString() };
     private static string StatusTone(WorkflowStatus s) => s switch { WorkflowStatus.Completed => "c-ok", WorkflowStatus.Failed => "c-fail", WorkflowStatus.Cancelled => "c-mut", WorkflowStatus.AwaitingHuman => "c-warn", _ => "c-info" };
     private string _status = string.Empty;
+    /// <summary>Why the last action failed, shown inside the open drawer (it covers the message below the grid).</summary>
+    private string? _error;
     private string _activeTab = "plan";
 
     private List<Workflow> _all = [];
@@ -245,6 +255,13 @@
     private bool IsPlanReview =>
         _selected?.Status == WorkflowStatus.AwaitingHuman
         && !_selectedEvents.Any(e => e.EventType == WorkflowEventTypes.RunStarted);
+
+    /// <summary>Why the selected workflow failed, when it did.</summary>
+    private string? FailureReason =>
+        _selected?.Status == WorkflowStatus.Failed
+        && _selectedEvents.LastOrDefault(e => e.EventType == WorkflowEventTypes.Failed) is { } failed
+            ? WorkflowPlanReview.ReasonFor(failed)
+            : null;
 
     private bool IsPlanReviewFor(Workflow w) => w.Status == WorkflowStatus.AwaitingHuman;
 
@@ -290,6 +307,7 @@
     private async Task OnCardSelected(Workflow item)
     {
         _isCreating = false;
+        _error = null;
         _activeTab = IsPlanReviewFor(item) ? "plan" : _activeTab;
         _showExport = false;
         _selected = item;
@@ -340,6 +358,7 @@
         _showExport = false;
         _createGoal = string.Empty;
         _status = string.Empty;
+        _error = null;
         UpdatePolling();
     }
 
@@ -371,6 +390,7 @@
         if (string.IsNullOrEmpty(goal) || _isGeneratingPlan) return;
 
         _isGeneratingPlan = true;
+        _error = null;
         StateHasChanged();
         try
         {
@@ -390,7 +410,9 @@
         }
         catch (Exception ex)
         {
-            _status = $"Plan generation failed: {ex.Message}";
+            // The goal stays in the form so it can be tried again; the failed workflow is in the list.
+            _error = $"Plan generation failed: {ex.Message}";
+            await LoadAllAsync();
         }
         finally
         {
@@ -453,6 +475,7 @@
         if (_selected is null || _isRunning || _selected.Status == WorkflowStatus.Running) return;
 
         _isRunning = true;
+        _error = null;
         StateHasChanged();
         try
         {
@@ -461,7 +484,7 @@
         }
         catch (Exception ex)
         {
-            _status = $"Run failed: {ex.Message}";
+            _error = $"Run failed: {ex.Message}";
         }
         finally
         {
@@ -505,6 +528,12 @@
         WorkflowEventTypes.Cancelled => "Cancelled",
         _ => eventType.Replace('_', ' '),
     };
+
+    /// <summary>The event in plain words, with the reason it was recorded with, such as "Failed — model offline".</summary>
+    private static string DescribeEvent(WorkflowEvent e) =>
+        WorkflowPlanReview.ReasonFor(e) is { } reason
+            ? $"{HumanizeEventType(e.EventType)} — {reason}"
+            : HumanizeEventType(e.EventType);
 
     private static bool IsTerminal(WorkflowStatus status) =>
         status is WorkflowStatus.Completed or WorkflowStatus.Failed or WorkflowStatus.Cancelled;

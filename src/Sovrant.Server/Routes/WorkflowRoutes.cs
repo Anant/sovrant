@@ -115,6 +115,10 @@ internal static class WorkflowRoutes
             {
                 return Results.NotFound(new { error = ex.Message });
             }
+            catch (WorkflowPlanNotReadyException ex)
+            {
+                return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status409Conflict);
+            }
         });
 
         app.MapGet("/v1/workflows/{id}/events", async (

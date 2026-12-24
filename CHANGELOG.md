@@ -34,6 +34,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **A workflow created with "Generate plan first" never runs before someone has reviewed its plan (Phase 162).** If planning failed, was cancelled or took longer than the Server's scheduler tick, the scheduler could make its own plan and run it at once. Such a workflow now waits for a person from the moment it is created. A failed plan is marked **Failed** with the reason, on the Web and Desktop Workflows pages and in the API's events, and running a workflow that has no plan yet is refused (`409`).
 - **Swarms that skip approvals, and tools called over MCP, now follow the command rules.** Both ran tools directly, so a blocked command could still run there.
 - **Desktop asks for approval again.** The runtime's default, which refuses every approval, replaced Desktop's own prompt, so any command that needed approval was refused as "denied by the user" without anyone being asked. The approval card now appears. Questions an agent asks also reach the chat instead of being dropped.
 - **Every way to run a command asks for approval.** Only `Bash` did. An agent could skip the approval card by using a background task (`TaskCreate`), `PowerShell` or `REPL`. Plan mode now blocks these too, as it does `Bash`.

@@ -64,6 +64,45 @@ public sealed class WorkflowPlanRoutesTests : IClassFixture<SovrantWebAppFactory
         Assert.Contains("write the release notes", wf.GetProperty("plan_json").GetString(), StringComparison.Ordinal);
     }
 
+    private sealed class OfflinePlanner : IWorkflowPlanner
+    {
+        public Task<Sovrant.Runtime.Engine.RuntimePlan> PlanAsync(Workflow mission, CancellationToken ct = default) =>
+            throw new InvalidOperationException("model offline");
+    }
+
+    [Fact]
+    public async Task A_Failed_Plan_Is_422_And_Leaves_A_Failed_Workflow()
+    {
+        using var app = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.AddSingleton<IWorkflowPlanner, OfflinePlanner>()));
+        using var client = app.CreateClient();
+        var user = await app.Services.GetRequiredService<IUserService>()
+            .CreateAsync(userId: $"wfp-offline-{Guid.NewGuid():N}", role: "user");
+        var token = (await app.Services.GetRequiredService<ITokenService>().IssueAsync(user.UserId, name: "test")).Plaintext;
+
+        var req = new HttpRequestMessage(HttpMethod.Post, "/v1/workflows/plan")
+        {
+            Content = JsonContent.Create(new { goal = "write the release notes" }),
+        };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var resp = await client.SendAsync(req);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, resp.StatusCode);
+        Assert.Contains("model offline", await resp.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var workflow = Assert.Single(await app.Services.GetRequiredService<IWorkflowStore>().ListAsync(user.UserId));
+        Assert.Equal(WorkflowStatus.Failed, workflow.Status);
+    }
+
+    [Fact]
+    public async Task Run_Refuses_A_Workflow_Still_Waiting_For_Its_Plan()
+    {
+        var workflow = await _factory.Services.GetRequiredService<IWorkflowStore>().CreateForReviewAsync("no plan yet");
+
+        var resp = await Send(HttpMethod.Post, $"/v1/workflows/{workflow.Id}/run", _factory.TestAdminToken);
+
+        Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
+    }
+
     [Fact]
     public async Task Plan_Files_The_Run_Conversation_In_The_Callers_Folder()
     {

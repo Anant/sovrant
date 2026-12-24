@@ -114,6 +114,10 @@ public sealed class WorkflowTool : ITool
         {
             return $"Error: {ex.Message}";
         }
+        catch (WorkflowPlanNotReadyException ex)
+        {
+            return $"Error: {ex.Message}";
+        }
     }
 
     private async Task<string> GetAsync(JsonElement input, CancellationToken ct)
