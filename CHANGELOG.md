@@ -17,6 +17,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Changed
 
+- **Dangerous commands are blocked by default (Phase 161, part B).** At the **Standard** governance level, which is the default, a dangerous command used to run and only add a warning to its result. It no longer runs, and the agent is told why. This covers deleting everything (`rm -rf` on `/`, `~` or the current folder), force pushes to main or master, `git reset --hard`, dropping or truncating data through a SQL client, `chmod 777`, disk formatting and shutdown commands, plus anything listed in `governance.blocked_commands`. Text that only mentions one of these (`grep shutdown`) or removes one folder (`rm -rf ./build`) still runs with a warning. Strict and Minimal are unchanged. **On upgrade:** set the level to Minimal to go back to never blocking; that also turns off the other governance warnings.
 - **The six starter cards on the new-chat welcome are hidden (Web and Desktop, Phase 159).** "Create a custom agent", "Build a team", "Design a swarm", "Set up a workflow", "Orchestrate a pipeline" and "Connect an MCP server" are plain prompts that have not been proven end to end, so they are off until each is tested (one switch, `StarterPrompts.Enabled`). The "What Sovrant can do" cards stay.
 
 - **Deleting a folder asks first (Web and Desktop).** The confirmation says where its conversations and subfolders go (up one level) and that no conversation is deleted. Mocks updated (`#delfolder`).
@@ -24,7 +25,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
-- **Disguised dangerous commands are caught (Phase 161, part B, first slice).** The check compared text only, so an extra space (`rm  -rf /`), reordered flags (`rm -fr /`, `git push origin main --force`) or a wrapper (`FOO=1 git push --force main`) could get past it. It now also reads the command the way a shell would: inside quotes, chains, substitutions, `VAR=x` prefixes and wrappers. Everything caught before is still caught, and `governance.blocked_commands` works the same way. Background commands (`TaskCreate`) are now checked too. What a match does is unchanged: Strict blocks, Standard warns, Minimal allows. A guardrail, not an OS sandbox.
+- **Disguised dangerous commands are caught (Phase 161, part B, first slice).** The check compared text only, so an extra space (`rm  -rf /`), reordered flags (`rm -fr /`, `git push origin main --force`) or a wrapper (`FOO=1 git push --force main`) could get past it. It now also reads the command the way a shell would: inside quotes, chains, substitutions, `VAR=x` prefixes and wrappers. Everything caught before is still caught, and `governance.blocked_commands` works the same way. Background commands (`TaskCreate`) are now checked too. A guardrail, not an OS sandbox.
 - **A project or folder can be closed again.** Desktop: clicking the selected project closed it and reopened it at once, so it only flickered. Web and Desktop: a folder holding the open conversation no longer reopens when the list reloads.
 
 - **Activity gaps closed (Phase 154).** "Everyone's public" has a **Person** filter (Web and Desktop). Web rows gained **Move…**, which Desktop already had, and in Agents mode Web's "All activity →" now opens narrowed to agent runs, as Desktop does.

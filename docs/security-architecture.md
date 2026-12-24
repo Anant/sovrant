@@ -191,7 +191,15 @@ Token-level scopes are stored in the database but are not yet enforced at the to
 
 `DangerousCommandDetector` checks shell commands against 20+ built-in patterns (e.g., `rm -rf /`, `DROP TABLE`, `git push --force`, fork bombs). Matching is case-insensitive and happens twice: against the text as written, and against each command the text would run. The second pass (`ShellCommandParser`) looks inside quotes, chains (`&&`, `||`, `;`, `|`), `$(...)` and backticks, skips `VAR=x` prefixes and wrappers (`sh -c`, `env`, `timeout`, `nice`, `sudo` and similar), and reads `rm` and `git` flags in any order. User-configured additional patterns go through both passes.
 
-It covers Bash, PowerShell, REPL and TaskCreate. What happens on a match depends on the governance level: **Strict** blocks the command, **Standard** (the default) runs it and puts a warning on the result, and **Minimal** ignores it.
+It covers Bash, PowerShell, REPL and TaskCreate. What happens on a match depends on the governance level:
+
+| Level | A dangerous command that would run | Text that only mentions one, or `rm -rf` on one folder |
+|---|---|---|
+| Strict | Blocked | Blocked |
+| Standard (default) | Blocked | Runs, with a warning on the result |
+| Minimal | Runs | Runs |
+
+"Would run" means the program, subcommand and flags match, for example `rm -rf /` but not `grep shutdown log.txt` or `rm -rf ./build`. Commands added in `governance.blocked_commands` always count. Code in other languages (REPL Python, for example) is only searched as text, so at Standard it gets a warning.
 
 These checks are guardrails, not an OS sandbox. They do not expand variables, run scripts or follow aliases, and they do not replace the tier-based permission system.
 
