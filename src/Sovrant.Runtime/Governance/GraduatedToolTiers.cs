@@ -56,7 +56,6 @@ public static class GraduatedToolTiers
         ["Edit"]                = ToolTier.Moderate,
         ["NotebookEdit"]        = ToolTier.Moderate,
         ["TodoWrite"]           = ToolTier.Moderate,
-        ["TaskCreate"]          = ToolTier.Moderate,
         ["TaskUpdate"]          = ToolTier.Moderate,
         ["TaskStop"]            = ToolTier.Moderate,
         ["Skill"]               = ToolTier.Moderate,
@@ -79,6 +78,7 @@ public static class GraduatedToolTiers
         ["Bash"]                = ToolTier.Dangerous,
         ["PowerShell"]          = ToolTier.Dangerous,
         ["REPL"]                = ToolTier.Dangerous,
+        ["TaskCreate"]          = ToolTier.Dangerous, // runs a shell command in the background
 
         // ── Escalation (delegation to other agents/systems) ─────────
         ["Agent"]               = ToolTier.Escalation,

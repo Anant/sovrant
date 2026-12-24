@@ -28,6 +28,7 @@ Versions correspond to tags on the `main` branch.
 ### Fixed
 
 - **Desktop asks for approval again.** The runtime's default, which refuses every approval, replaced Desktop's own prompt, so any command that needed approval was refused as "denied by the user" without anyone being asked. The approval card now appears. Questions an agent asks also reach the chat instead of being dropped.
+- **Every way to run a command asks for approval.** Only `Bash` did. An agent could skip the approval card by using a background task (`TaskCreate`), `PowerShell` or `REPL`. Plan mode now blocks these too, as it does `Bash`.
 - **A blocked command no longer asks for approval first (Web and Desktop).** People were asked to allow a command that was then blocked anyway.
 - **Web: the Minimal governance level can be chosen.** Web offered "Permissive", which is not a level, so picking it failed to save. A level saved on Desktop is now also shown correctly on Web.
 - **Disguised dangerous commands are caught (Phase 161, part B, first slice).** The check compared text only, so an extra space (`rm  -rf /`), reordered flags (`rm -fr /`, `git push origin main --force`) or a wrapper (`FOO=1 git push --force main`) could get past it. It now also reads the command the way a shell would: inside quotes, chains, substitutions, `VAR=x` prefixes and wrappers. Everything caught before is still caught, and `governance.blocked_commands` works the same way. Background commands (`TaskCreate`) are now checked too. A guardrail, not an OS sandbox.
