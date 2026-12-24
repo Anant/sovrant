@@ -198,7 +198,7 @@ internal sealed partial class SqliteIdentityService : IIdentityService
     }
 
     private async Task<string> IssueLoginTokenAsync(string userId, CancellationToken ct) =>
-        (await _tokens.IssueAsync(userId, name: "login", expiresAt: DateTimeOffset.UtcNow.AddDays(30), ct: ct).ConfigureAwait(false)).Plaintext;
+        (await _tokens.IssueAsync(userId, name: ITokenService.LoginTokenName, expiresAt: DateTimeOffset.UtcNow.AddDays(30), ct: ct).ConfigureAwait(false)).Plaintext;
 
     public Task LogoutAsync(string tokenId, CancellationToken ct = default)
         => _tokens.RevokeAsync(tokenId, ct);
@@ -214,6 +214,10 @@ internal sealed partial class SqliteIdentityService : IIdentityService
             throw new UnauthorizedAccessException("Current password is incorrect.");
 
         await SetPasswordHashAsync(userId, _hasher.Hash(newPassword), ct).ConfigureAwait(false);
+
+        // Revoke tokens minted before the change: a password change must not leave a
+        // previously issued (possibly compromised) API token working.
+        await _tokens.RevokeAllForUserAsync(userId, ct).ConfigureAwait(false);
     }
 
     public async Task<string> GenerateResetTokenAsync(string targetUserId, CancellationToken ct = default)
@@ -296,6 +300,9 @@ internal sealed partial class SqliteIdentityService : IIdentityService
         await markCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
         await SetPasswordHashAsync(userId, _hasher.Hash(newPassword), ct).ConfigureAwait(false);
+
+        // A reset is a recovery action — revoke any tokens issued before it.
+        await _tokens.RevokeAllForUserAsync(userId, ct).ConfigureAwait(false);
         return new ResetPasswordResult(true, null);
     }
 

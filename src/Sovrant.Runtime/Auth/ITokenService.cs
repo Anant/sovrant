@@ -26,6 +26,13 @@ public interface ITokenService
     /// </summary>
     public const string TokenPrefix = "svt_";
 
+    /// <summary>
+    /// Name given to the auto-issued session token behind a password login. Only tokens with
+    /// this name get the sliding-window TTL; user-created API tokens keep the exact expiry
+    /// they were issued with, so a deliberately short-lived token is never silently extended.
+    /// </summary>
+    public const string LoginTokenName = "login";
+
 
     /// <summary>
     /// Mints a fresh token for the given user. Returns the metadata row plus
@@ -60,6 +67,12 @@ public interface ITokenService
     /// already revoked.
     /// </summary>
     Task<bool> RevokeAsync(string tokenId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Revokes every non-revoked token for a user and returns how many were revoked. Used when
+    /// a password changes or is reset, so tokens minted before the change stop working.
+    /// </summary>
+    Task<int> RevokeAllForUserAsync(string userId, CancellationToken ct = default);
 
     /// <summary>
     /// Resolves an incoming plaintext bearer token to its

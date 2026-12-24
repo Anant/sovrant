@@ -105,6 +105,9 @@ public sealed class BearerTokenQueryStringTests
         public Task<IReadOnlyList<ApiToken>> ListAsync(string userId, CancellationToken ct = default) =>
             throw new NotSupportedException();
 
+        public Task<int> RevokeAllForUserAsync(string userId, CancellationToken ct = default) =>
+            Task.FromResult(0);
+
         public Task<bool> RevokeAsync(string tokenId, CancellationToken ct = default) =>
             throw new NotSupportedException();
 

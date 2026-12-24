@@ -60,6 +60,10 @@ internal sealed partial class SqliteTokenService : ITokenService
         Message = "API token revoked: token_id={TokenId}")]
     private static partial void LogTokenRevoked(ILogger logger, string tokenId);
 
+    [LoggerMessage(EventId = 3802, Level = LogLevel.Information,
+        Message = "Revoked {Count} token(s) for user {UserId}")]
+    private static partial void LogTokensRevokedForUser(ILogger logger, string userId, int count);
+
     // ── ITokenService ──────────────────────────────────────────────────────
 
     public async Task<TokenIssueResult> IssueAsync(
@@ -157,6 +161,26 @@ internal sealed partial class SqliteTokenService : ITokenService
         return rows > 0;
     }
 
+    public async Task<int> RevokeAllForUserAsync(string userId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrEmpty(userId)) return 0;
+
+        using var connection = _connectionFactory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            UPDATE api_tokens
+            SET revoked_at = $now
+            WHERE user_id = $uid AND revoked_at IS NULL
+            """;
+        cmd.Parameters.AddWithValue("$uid", userId);
+        cmd.Parameters.AddWithValue("$now", Ts(DateTimeOffset.UtcNow));
+        var rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+        if (rows > 0)
+            LogTokensRevokedForUser(_logger, userId, rows);
+        return rows;
+    }
+
     public async Task<ResolvedToken?> ResolveAsync(string plaintextToken, CancellationToken ct = default)
     {
         // Defensive: reject anything that doesn't even look like one of our tokens.
@@ -200,7 +224,10 @@ internal sealed partial class SqliteTokenService : ITokenService
 
         // Sliding-window TTL: refresh expires_at if it would expire within 29 days.
         // Writes at most once per day per token — avoids a write on every request.
-        if (token.ExpiresAt.HasValue && token.ExpiresAt.Value < DateTimeOffset.UtcNow.AddDays(29))
+        // Only the auto-issued login/session token slides; a user-created API token keeps the
+        // exact expiry it was given, so a deliberately short-lived token is never extended.
+        if (string.Equals(token.Name, ITokenService.LoginTokenName, StringComparison.Ordinal)
+            && token.ExpiresAt.HasValue && token.ExpiresAt.Value < DateTimeOffset.UtcNow.AddDays(29))
         {
             var newExpiry = DateTimeOffset.UtcNow.AddDays(30);
             using var refreshCmd = connection.CreateCommand();
