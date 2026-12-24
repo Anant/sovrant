@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Sovrant.Runtime.Workspaces;
 
@@ -30,8 +31,11 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
     // Tool names that execute shell commands
     private static readonly HashSet<string> ShellTools = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Bash", "PowerShell", "REPL",
+        "Bash", "PowerShell", "REPL", "TaskCreate",
     };
+
+    // Arguments that hold what a shell tool runs: "code" for REPL, "command" for the rest
+    private static readonly string[] CommandProperties = ["command", "code"];
 
     // Tool names that modify files
     private static readonly HashSet<string> FileModifyTools = new(StringComparer.OrdinalIgnoreCase)
@@ -145,7 +149,7 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         // Check for dangerous commands in shell tools
         if (ShellTools.Contains(context.ToolName) && !string.IsNullOrEmpty(context.ToolInput))
         {
-            var dangerousPattern = rules.CommandDetector.Check(context.ToolInput);
+            var dangerousPattern = FindDangerousPattern(rules.CommandDetector, context.ToolInput);
             if (dangerousPattern is not null)
                 return new GovernanceVerdict(GovernanceAction.Block,
                     $"Dangerous command detected: '{dangerousPattern}'",
@@ -169,6 +173,39 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
 
         return GovernanceVerdict.Allowed;
     }
+
+    /// <summary>
+    /// Shell tools pass their arguments as JSON, where quotes and other characters are escaped.
+    /// Returns what the tool would run, or null when the input is not such an object.
+    /// </summary>
+    private static string? GetCommandText(string toolInput)
+    {
+        if (!toolInput.AsSpan().TrimStart().StartsWith("{"))
+            return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(toolInput);
+            // All of them are checked: a tool ignores arguments it does not know, so a harmless
+            // "command" beside REPL's "code" must not hide the code.
+            var texts = CommandProperties
+                .Select(name => document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                    ? value.GetString()
+                    : null)
+                .Where(text => text is not null)
+                .ToList();
+            return texts.Count == 0 ? null : string.Join('\n', texts);
+        }
+        catch (JsonException)
+        {
+            return null; // A plain command can start with a brace too: { cmd; }
+        }
+    }
+
+    private static string? FindDangerousPattern(DangerousCommandDetector detector, string toolInput) =>
+        GetCommandText(toolInput) is { } command
+            ? detector.Check(command) ?? detector.Match(toolInput)
+            : detector.Check(toolInput);
 
     private static GovernanceVerdict EvaluatePost(GovernanceContext context, RuleSet rules)
     {

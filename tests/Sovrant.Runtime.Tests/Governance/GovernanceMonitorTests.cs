@@ -50,6 +50,38 @@ public sealed class GovernanceMonitorTests
         Assert.Equal(GovernanceAction.Allow, verdict.Action);
     }
 
+    // Tools hand over their arguments as JSON, so quotes arrive escaped.
+    [Theory]
+    [InlineData("Bash", """{"command":"rm  -rf /"}""")]
+    [InlineData("Bash", """{"command":"sh -c \"rm -fr /\""}""")]
+    [InlineData("Bash", """{"command":"ls\nrm -fr /"}""")]
+    [InlineData("Bash", """{"command":"\u0072m -fr /"}""")]
+    [InlineData("PowerShell", """{"command":"git push origin main --force"}""")]
+    [InlineData("REPL", """{"language":"bash","code":"rm -fr /"}""")]
+    [InlineData("REPL", """{"language":"bash","command":"ls","code":"rm -fr /"}""")]
+    [InlineData("TaskCreate", """{"command":"rm -rf /","description":"tidy"}""")]
+    [InlineData("Bash", "{ rm -fr /; }")]
+    public async Task Pre_DangerousCommand_InToolArguments_Blocks(string tool, string input)
+    {
+        var monitor = CreateMonitor(GovernanceLevel.Strict);
+        var verdict = await monitor.EvaluateAsync(new GovernanceContext(GovernancePhase.Pre, tool, ToolInput: input));
+
+        Assert.Equal(GovernanceAction.Block, verdict.Action);
+        Assert.Equal("DangerousCommand", verdict.Rule);
+    }
+
+    [Theory]
+    [InlineData("Bash", """{"command":"git commit -m \"tidy (main)\" && dotnet test"}""")]
+    [InlineData("TaskCreate", """{"command":"dotnet build","description":"Build"}""")]
+    [InlineData("Bash", """{"command":42}""")]
+    public async Task Pre_SafeToolArguments_AreNotDangerous(string tool, string input)
+    {
+        var monitor = CreateMonitor(GovernanceLevel.Strict);
+        var verdict = await monitor.EvaluateAsync(new GovernanceContext(GovernancePhase.Pre, tool, ToolInput: input));
+
+        Assert.NotEqual("DangerousCommand", verdict.Rule);
+    }
+
     [Fact]
     public async Task Pre_SafeCommand_Allows()
     {

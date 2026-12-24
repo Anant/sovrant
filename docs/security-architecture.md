@@ -189,7 +189,11 @@ Token-level scopes are stored in the database but are not yet enforced at the to
 
 ### Dangerous Command Detection
 
-`DangerousCommandDetector` checks shell commands against 20+ built-in patterns (e.g., `rm -rf /`, `DROP TABLE`, `git push --force`, fork bombs). Matching is case-insensitive substring. User-configured additional patterns are supported. This is an advisory layer — it does not replace the tier-based permission system.
+`DangerousCommandDetector` checks shell commands against 20+ built-in patterns (e.g., `rm -rf /`, `DROP TABLE`, `git push --force`, fork bombs). Matching is case-insensitive and happens twice: against the text as written, and against each command the text would run. The second pass (`ShellCommandParser`) looks inside quotes, chains (`&&`, `||`, `;`, `|`), `$(...)` and backticks, skips `VAR=x` prefixes and wrappers (`sh -c`, `env`, `timeout`, `nice`, `sudo` and similar), and reads `rm` and `git` flags in any order. User-configured additional patterns go through both passes.
+
+It covers Bash, PowerShell, REPL and TaskCreate. What happens on a match depends on the governance level: **Strict** blocks the command, **Standard** (the default) runs it and puts a warning on the result, and **Minimal** ignores it.
+
+These checks are guardrails, not an OS sandbox. They do not expand variables, run scripts or follow aliases, and they do not replace the tier-based permission system.
 
 ---
 

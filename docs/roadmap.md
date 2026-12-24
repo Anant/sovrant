@@ -63,7 +63,7 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
 | **Built — pending UAT** | Phase 160 | Help - a nav item below Knowledge with search, common tasks and short step-by-step topics for everything a person can do; admin topics shown to admins only; Web and Desktop |
-| **Proposed** | Phase 161 | Safe commands and files - people choose where Sovrant may go on disk (admin limit, project folders, personal folders, allow-at-the-moment-of-need; absorbs Phase 124), the chat header tells Sovrant folders from disk locations, structured command rules (replaces the substring check) and remembered approvals; Web and Desktop |
+| **In progress** | Phase 161 | Safe commands and files - people choose where Sovrant may go on disk (admin limit, project folders, personal folders, allow-at-the-moment-of-need; absorbs Phase 124), the chat header tells Sovrant folders from disk locations, structured command rules (replaces the substring check) and remembered approvals; Web and Desktop |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
@@ -4905,7 +4905,7 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 
 ## Phase 161 — Safe commands and files
 
-**Status:** Proposed (2026-12-17). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 161" in `docs/design/README.md`); awaiting design approval, nothing built. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
+**Status:** Proposed (2026-12-17). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 161" in `docs/design/README.md`); design approved 2026-12-24. Built so far: the matching in part B (`ShellCommandParser`, used by `DangerousCommandDetector`). Not built: rule actions and messages, admin-managed rules, **Test a command**, and all of parts A and C. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
 
 ### Why
 - The file and shell tools run as the server's or desktop user's OS account and can read and write anywhere. Nobody, admin or user, can say where Sovrant may go on disk (the old Phase 124 only gave admins a global list).
@@ -4956,7 +4956,7 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 - [ ] The approval card's "Allow for this chat / this project" adds the folder and the retry succeeds; outside the admin limit only Decline is offered
 - [ ] `../`, symlink and drive-letter-case escapes are evaluated correctly
 - [ ] Nothing set changes nothing; all existing tests pass
-- [ ] `rm  -rf /`, `sh -c "rm -rf /"`, `FOO=1 git push --force main` and `timeout 5 git reset --hard` are caught; every old pattern is still caught
+- [x] `rm  -rf /`, `sh -c "rm -rf /"`, `FOO=1 git push --force main` and `timeout 5 git reset --hard` are caught; every old pattern is still caught
 - [ ] "Allow for this chat" and "for 1 hour" skip the next matching command confirmation, expire correctly and can be revoked; a deny rule beats any remembered allow; the never-rememberable commands always ask
 - [ ] New files go to the **Save here** folder; with none set, Sovrant asks where to save and can keep the answer; it can never be outside the allowed folders
 - [ ] The chat header shows one breadcrumb for Sovrant folders and a separate "Files:" chip for disk, with Move and the agent in a ⋯ menu

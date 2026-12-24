@@ -24,6 +24,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Disguised dangerous commands are caught (Phase 161, part B, first slice).** The check compared text only, so an extra space (`rm  -rf /`), reordered flags (`rm -fr /`, `git push origin main --force`) or a wrapper (`FOO=1 git push --force main`) could get past it. It now also reads the command the way a shell would: inside quotes, chains, substitutions, `VAR=x` prefixes and wrappers. Everything caught before is still caught, and `governance.blocked_commands` works the same way. Background commands (`TaskCreate`) are now checked too. What a match does is unchanged: Strict blocks, Standard warns, Minimal allows. A guardrail, not an OS sandbox.
 - **A project or folder can be closed again.** Desktop: clicking the selected project closed it and reopened it at once, so it only flickered. Web and Desktop: a folder holding the open conversation no longer reopens when the list reloads.
 
 - **Activity gaps closed (Phase 154).** "Everyone's public" has a **Person** filter (Web and Desktop). Web rows gained **Move…**, which Desktop already had, and in Agents mode Web's "All activity →" now opens narrowed to agent runs, as Desktop does.
