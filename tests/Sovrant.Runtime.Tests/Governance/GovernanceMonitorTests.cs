@@ -73,6 +73,7 @@ public sealed class GovernanceMonitorTests
     [InlineData("REPL", """{"language":"bash","command":"ls","code":"rm -fr /"}""")]
     [InlineData("TaskCreate", """{"command":"rm -rf /","description":"tidy"}""")]
     [InlineData("Bash", "{ rm -fr /; }")]
+    [InlineData("PowerShell", """{"command":"Remove-Item -Recurse \"C:\\Windows\""}""")]
     public async Task Pre_DangerousCommand_InToolArguments_Blocks(string tool, string input)
     {
         var monitor = CreateMonitor(GovernanceLevel.Strict);

@@ -44,6 +44,11 @@ internal sealed class DangerousCommandDetector
         "psql", "mysql", "mariadb", "sqlite3", "sqlcmd",
     };
 
+    private static readonly HashSet<string> DeletePrograms = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "rm", "rmdir", "rd", "del", "erase", "ri", "Remove-Item",
+    };
+
     private const string ForkBomb = ":(){:|:&};:";
 
     private readonly List<string> _patterns;
@@ -92,6 +97,7 @@ internal sealed class DangerousCommandDetector
 
         var commands = ShellCommandParser.Parse(command);
         return commands.Select(FindDangerousRun).FirstOrDefault(m => m is not null)
+            ?? FindWindowsDelete(command)
             ?? commands.SelectMany(NormalForms).Prepend(command)
                 .Select(text => _extraPatterns.Find(p => text.Contains(p, StringComparison.OrdinalIgnoreCase)))
                 .FirstOrDefault(m => m is not null);
@@ -103,8 +109,10 @@ internal sealed class DangerousCommandDetector
         var (_, operands) = SplitArguments(words.Skip(1));
         switch (program)
         {
-            case "RM":
-                return NormalizeRemove(words).FirstOrDefault(IsRemoveEverything);
+            case "RM" when NormalizeRemove(words).FirstOrDefault(IsRemoveEverything) is { } everything:
+                return everything;
+            case var _ when DeletePrograms.Contains(program):
+                return FindSystemFolderDelete(words);
             case "GIT":
                 return NormalizeGit(words).FirstOrDefault();
             case "CHMOD" when operands is ["777" or "0777", ..]:
@@ -124,6 +132,43 @@ internal sealed class DangerousCommandDetector
                 return null;
         }
     }
+
+    /// <summary>
+    /// A backslash escapes in Unix shells but separates folders in PowerShell and cmd, so a command
+    /// with backslashes is read a second time with them as separators, for deletes only.
+    /// </summary>
+    private static string? FindWindowsDelete(string command) =>
+        command.Contains('\\', StringComparison.Ordinal)
+            ? ShellCommandParser.Parse(command.Replace('\\', '/'))
+                .Where(words => DeletePrograms.Contains(words[0]))
+                .Select(FindSystemFolderDelete)
+                .FirstOrDefault(m => m is not null)
+            : null;
+
+    private static string? FindSystemFolderDelete(IReadOnlyList<string> words)
+    {
+        var arguments = words.Skip(1).ToList();
+        if (!arguments.Exists(IsRecursiveFlag))
+            return null;
+
+        // To cmd, /q is a switch; to a Unix shell on Windows, /q would be the Q drive.
+        var isCmd = arguments.Exists(a => a.Equals("/s", StringComparison.OrdinalIgnoreCase));
+
+        // PowerShell takes several folders separated by commas.
+        var target = arguments
+            .Where(a => !isCmd || a.Length != 2 || a[0] != '/')
+            .SelectMany(a => a.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            .FirstOrDefault(SystemFolders.Contains);
+        return target is null ? null : $"{words[0]} {target}";
+    }
+
+    // rm -r and --recursive, PowerShell's -Recurse and its short forms, and cmd's /s.
+    private static bool IsRecursiveFlag(string argument) =>
+        argument.Equals("/s", StringComparison.OrdinalIgnoreCase)
+        || argument.Equals("--recursive", StringComparison.Ordinal)
+        || (argument.Length > 1 && argument[0] == '-' && argument[1] != '-' &&
+            (argument.StartsWith("-rec", StringComparison.OrdinalIgnoreCase) ||
+             argument.Skip(1).All("rRfivdI".Contains) && argument.Contains('r', StringComparison.OrdinalIgnoreCase)));
 
     // The root, home or current folder itself, or everything directly inside it.
     private static bool IsRemoveEverything(string normalizedRemove) =>
