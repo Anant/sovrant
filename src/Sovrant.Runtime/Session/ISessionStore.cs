@@ -38,6 +38,21 @@ public interface ISessionStore
     Task<IReadOnlyList<string>> ListAsync(string? ownerUserId = null, CancellationToken ct = default);
 
     /// <summary>
+    /// Persisted token totals per session, for the sessions <see cref="ListAsync"/> would return.
+    /// The default loads every session; database providers answer with one query.
+    /// </summary>
+    async Task<IReadOnlyDictionary<string, SessionTokenTotals>> SumTokensAsync(string? ownerUserId = null, CancellationToken ct = default)
+    {
+        var totals = new Dictionary<string, SessionTokenTotals>(StringComparer.Ordinal);
+        foreach (var id in await ListAsync(ownerUserId, ct).ConfigureAwait(false))
+        {
+            var entries = await LoadAsync(id, ownerUserId: null, ct).ConfigureAwait(false);
+            totals[id] = new SessionTokenTotals(entries.Sum(e => (long)e.InputTokens), entries.Sum(e => (long)e.OutputTokens));
+        }
+        return totals;
+    }
+
+    /// <summary>
     /// Deletes a single session and all its entries. If
     /// <paramref name="ownerUserId"/> is non-null and does not match the
     /// recorded owner, returns <c>false</c> and nothing is deleted.

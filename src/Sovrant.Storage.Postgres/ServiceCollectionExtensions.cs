@@ -18,8 +18,8 @@ public static class ServiceCollectionExtensions
     /// <param name="connectionString">Npgsql connection string to the Supabase/PostgreSQL database.</param>
     /// <param name="keystorePath">
     /// Legacy path to an on-disk AES-256-GCM master key file used for one-time migration.
-    /// Defaults to <c>~/.sovrant/credentials/.keystore</c>. The key is stored in the DB
-    /// keystore table after first use and the file is no longer required.
+    /// Defaults to <c>~/.sovrant/credentials/.keystore</c>. The key stays in this file, outside
+    /// the database, so every server sharing the database needs a copy.
     /// </param>
     public static IServiceCollection AddSovrantPostgresStorage(
         this IServiceCollection services,

@@ -170,6 +170,27 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
         return ids;
     }
 
+    public async Task<IReadOnlyDictionary<string, SessionTokenTotals>> SumTokensAsync(
+        string? ownerUserId = null,
+        CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT s.session_id, COALESCE(SUM(e.input_tokens), 0), COALESCE(SUM(e.output_tokens), 0)
+            FROM sessions s LEFT JOIN session_entries e ON e.session_id = s.session_id
+            WHERE $uid IS NULL OR s.user_id = $uid
+            GROUP BY s.session_id
+            """;
+        cmd.Parameters.AddWithValue("$uid", (object?)ownerUserId ?? DBNull.Value);
+
+        using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        var totals = new Dictionary<string, SessionTokenTotals>(StringComparer.Ordinal);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            totals[reader.GetString(0)] = new SessionTokenTotals(reader.GetInt64(1), reader.GetInt64(2));
+        return totals;
+    }
+
     public async Task<bool> DeleteAsync(
         string sessionId,
         string? ownerUserId = null,
