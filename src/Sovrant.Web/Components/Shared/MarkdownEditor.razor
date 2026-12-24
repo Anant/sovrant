@@ -70,7 +70,7 @@
     private bool IsMarkdown => string.Equals(Language, "markdown", StringComparison.OrdinalIgnoreCase);
 
     private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions().DisableHtml().Build();
+        .UseAdvancedExtensions().MakeSafe().Build();
 
     private readonly string _editorId = $"md-editor-{Guid.NewGuid():N}";
     private StandaloneCodeEditor? _editor;

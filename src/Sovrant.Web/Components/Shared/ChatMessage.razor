@@ -209,7 +209,7 @@
 
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .UseAdvancedExtensions()
-        .DisableHtml()
+        .MakeSafe()
         .Build();
 
     private static string RenderMarkdown(string markdown)

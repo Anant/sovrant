@@ -51,7 +51,7 @@
     private List<TemplateItem> _all = [];
 
     private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions().DisableHtml().Build();
+        .UseAdvancedExtensions().MakeSafe().Build();
 
     protected override void OnInitialized() => Reload();
 
