@@ -60,7 +60,8 @@ public static class SovrantClientServiceExtensions
         services.AddSingleton<ISessionFolderStore, RemoteSessionFolderStore>();
         services.AddSingleton<IProjectConversationMover, RemoteProjectConversationMover>();
         services.AddSingleton<ISessionLinkResolver, RemoteSessionLinkResolver>();
-        services.AddSingleton<IToolRegistry, RemoteToolRegistry>();
+        services.AddSingleton<RemoteToolRegistry>();
+        services.AddSingleton<IToolRegistry>(sp => sp.GetRequiredService<RemoteToolRegistry>());
         services.AddSingleton<IArtifactStore, RemoteArtifactStore>();
 
         // Projects, workspaces and people, as the server knows them.

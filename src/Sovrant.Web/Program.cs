@@ -274,6 +274,8 @@ public static class Program
             app.UseAuthorization();
         }
 
+        if (isRemote)
+            app.Use(ServerUnreachable.HandleAsync);
         app.MapStaticAssets();
         app.UseAntiforgery();
         if (!isRemote)
@@ -292,6 +294,9 @@ public static class Program
             {
                 try
                 {
+                    // Without a token the server refuses; the first message connects, after someone signed in.
+                    if (string.IsNullOrEmpty(app.Services.GetRequiredService<SovrantRemoteOptions>().ApiToken))
+                        return;
                     var signalR = app.Services.GetRequiredService<SignalRStreamingClient>();
                     await signalR.EnsureConnectedAsync();
 

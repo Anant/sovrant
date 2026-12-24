@@ -33,7 +33,6 @@ public sealed partial class CommandQuestionViewModel(CommandApprovalOptions opti
 /// <summary>The commands and folders this person allowed for a chat or for an hour, in Settings.</summary>
 public sealed partial class RememberedApprovalsViewModel(IRememberedApprovalService service) : ViewModelBase
 {
-    /// <summary>Null when connected to a server, which keeps its own.</summary>
     public static RememberedApprovalsViewModel? Create() =>
         App.Services?.GetService(typeof(IRememberedApprovalService)) is IRememberedApprovalService service ? new(service) : null;
 

@@ -50,18 +50,18 @@ internal static class SessionRoutes
         CancellationToken ct)
     {
         var query = ctx.Request.Query["q"].FirstOrDefault();
+        // An admin sees everyone's, unless only their own are asked for.
+        var owner = string.Equals(ctx.Request.Query["mine"].FirstOrDefault(), "true", StringComparison.OrdinalIgnoreCase) ? ctx.GetUserId() : OwnerFilter(ctx);
 
         // If a search query is provided, use FTS5 full-text search.
         if (!string.IsNullOrWhiteSpace(query))
         {
-            var searchResults = await store.SearchAsync(query, OwnerFilter(ctx), ct: ct).ConfigureAwait(false);
+            var searchResults = await store.SearchAsync(query, owner, ct: ct).ConfigureAwait(false);
             return Results.Ok(new { sessions = searchResults });
         }
 
         // Phase 133 — each row carries its folder and its derived link labels, so
         // remote-mode sidebars render the same folder tree as embedded mode.
-        // An admin sees everyone's, unless only their own are asked for.
-        var owner = string.Equals(ctx.Request.Query["mine"].FirstOrDefault(), "true", StringComparison.OrdinalIgnoreCase) ? ctx.GetUserId() : OwnerFilter(ctx);
         var listed = await store.ListWithTitlesAsync(owner, ct).ConfigureAwait(false);
         var visible = listed.Where(s => !SessionLabels.IsSystemSession(s.SessionId)).ToList();
         var labelled = await linkResolver.WithLabelsAsync(visible, ct).ConfigureAwait(false);
@@ -412,6 +412,9 @@ internal sealed class SessionSummaryDto
     [JsonPropertyName("is_private")]
     public bool IsPrivate { get; init; }
 
+    [JsonPropertyName("owner_user_id")]
+    public string? OwnerUserId { get; init; }
+
     [JsonPropertyName("labels")]
     public IReadOnlyList<SessionLabelDto> Labels { get; init; } = [];
 
@@ -427,6 +430,7 @@ internal sealed class SessionSummaryDto
         Kind = s.Kind,
         RunStatus = s.RunStatus,
         IsPrivate = s.IsPrivate,
+        OwnerUserId = s.OwnerUserId,
         Labels = (s.Labels ?? []).Select(l => new SessionLabelDto { Text = l.Text, IsActive = l.IsActive }).ToList(),
     };
 }

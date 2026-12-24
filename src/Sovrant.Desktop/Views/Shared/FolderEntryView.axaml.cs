@@ -13,7 +13,8 @@ public partial class FolderEntryView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        Browse.IsVisible = TopLevel.GetTopLevel(this)?.StorageProvider.CanPickFolder == true;
+        // This computer's folder dialog can't show the server's folders.
+        Browse.IsVisible = !App.IsConnectedToServer && TopLevel.GetTopLevel(this)?.StorageProvider.CanPickFolder == true;
     }
 
     private async void OnBrowse(object? sender, RoutedEventArgs e)

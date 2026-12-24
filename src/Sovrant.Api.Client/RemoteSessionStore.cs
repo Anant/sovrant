@@ -138,6 +138,7 @@ public sealed class RemoteSessionStore : ISessionStore
                 var updated = item.TryGetProperty("updated_at", out var u) && u.ValueKind == JsonValueKind.String ? u.GetDateTimeOffset() : DateTimeOffset.UtcNow;
                 var folderId = item.TryGetProperty("folder_id", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null;
                 var agent = item.TryGetProperty("agent_name", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null;
+                var owner = item.TryGetProperty("owner_user_id", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString() : null;
                 var isPrivate = item.TryGetProperty("is_private", out var priv) && priv.ValueKind == JsonValueKind.True;
                 var labels = item.TryGetProperty("labels", out var l) && l.ValueKind == JsonValueKind.Array
                     ? l.EnumerateArray()
@@ -150,7 +151,7 @@ public sealed class RemoteSessionStore : ISessionStore
                 // Phase 154 — older servers send neither; they read as a plain chat with no status.
                 var kind = item.TryGetProperty("kind", out var k) && k.ValueKind == JsonValueKind.String ? SessionKind.Normalize(k.GetString()) : SessionKind.Chat;
                 var runStatus = item.TryGetProperty("run_status", out var rs) && rs.ValueKind == JsonValueKind.String ? rs.GetString() : null;
-                summaries.Add(new SessionListItem(id, title, updated, IsPrivate: isPrivate, FolderId: folderId, AgentName: agent, Labels: labels, ProjectId: projectId, Kind: kind, RunStatus: runStatus));
+                summaries.Add(new SessionListItem(id, title, updated, OwnerUserId: owner, IsPrivate: isPrivate, FolderId: folderId, AgentName: agent, Labels: labels, ProjectId: projectId, Kind: kind, RunStatus: runStatus));
             }
         }
         return summaries;
@@ -190,7 +191,7 @@ public sealed class RemoteSessionStore : ISessionStore
 
     public async Task<IReadOnlyList<SessionListItem>> SearchAsync(string query, string? ownerUserId = null, int limit = 50, CancellationToken ct = default)
     {
-        var url = $"/v1/sessions?q={Uri.EscapeDataString(query)}";
+        var url = $"/v1/sessions?q={Uri.EscapeDataString(query)}" + (ownerUserId is null ? string.Empty : "&mine=true");
         var response = await _http.GetAsync(new Uri(url, UriKind.Relative), ct);
         if (!response.IsSuccessStatusCode)
             return [];
@@ -214,7 +215,7 @@ public sealed class RemoteSessionStore : ISessionStore
                 results.Add(new SessionListItem(id, title, updated));
             }
         }
-        return results;
+        return results.Take(limit).ToList();
     }
 
     public Task SetAgentNameAsync(string sessionId, string agentName, string? ownerUserId = null, CancellationToken ct = default)

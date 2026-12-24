@@ -113,12 +113,12 @@ public partial class SettingsViewModel : ViewModelBase
     public ObservableCollection<WorkspaceSelectItem> WorkspaceItems { get; } = [];
     private const string PersonalDefaultSetId = "__personal_default_set__";
 
-    /// <summary>The person's own folders on disk; null when connected to a server.</summary>
+    /// <summary>The person's own folders on disk.</summary>
     public FolderListViewModel? Folders { get; } = FolderListViewModel.ForPerson();
 
     public bool HasFolders => Folders is not null;
 
-    /// <summary>What the person allowed for a chat or an hour; null when connected to a server.</summary>
+    /// <summary>What the person allowed for a chat or an hour.</summary>
     public RememberedApprovalsViewModel? Approvals { get; } = RememberedApprovalsViewModel.Create();
 
     public bool HasApprovals => Approvals is not null;

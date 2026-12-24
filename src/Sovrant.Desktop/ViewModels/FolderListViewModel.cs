@@ -73,13 +73,13 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
         _ownerId = ownerId;
         _canEdit = canEdit;
         _sessionId = sessionId;
-        Entry = new(sessionId is null ? @"Add a folder, for example C:\Projects\site or /home/me/site" : "Add a folder for this chat",
+        Entry = new(sessionId is null ? (App.IsConnectedToServer ? "Add a folder on the server, for example /srv/projects/site" : @"Add a folder, for example C:\Projects\site or /home/me/site") : "Add a folder for this chat",
             "Add", AddAsync, () => service.SuggestAsync(projectName));
         if (sessionId is not null)
             service.Changed += OnFoldersChanged;
     }
 
-    /// <summary>A project's <b>Folders on disk</b>. Null when connected to a server, which keeps its own.</summary>
+    /// <summary>A project's <b>Folders on disk</b>.</summary>
     public static FolderListViewModel? ForProject(string projectId, string projectName, bool canEdit) =>
         Service is { } service ? new(service, FolderOwner.Project, projectId, canEdit, projectName, null) : null;
 
@@ -100,7 +100,7 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
     public FolderEntryViewModel Entry { get; }
     public bool IsChat => _sessionId is not null;
     public bool CanAdd => _canEdit;
-    public static string Note => FolderWording.NotSovrantFolders(onServer: false);
+    public static string Note => FolderWording.NotSovrantFolders(onServer: App.IsConnectedToServer);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNotice))]
@@ -156,8 +156,8 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
     }
 
     private string IntroText => _owner == FolderOwner.Project
-        ? "Chats in this project can only use these folders on the computer." + (_canEdit ? string.Empty : " Only the project's Lead can change them.")
-        : "You choose where Sovrant may work on this computer. This list is for chats that are not in a project; a project has its own under its Settings.";
+        ? $"Chats in this project can only use these folders on the {(App.IsConnectedToServer ? "server" : "computer")}." + (_canEdit ? string.Empty : " Only the project's Lead can change them.")
+        : $"You choose where Sovrant may work on {(App.IsConnectedToServer ? "the server" : "this computer")}. This list is for chats that are not in a project; a project has its own under its Settings.";
 
     private async Task<string?> AddAsync(string folder)
     {
@@ -213,6 +213,7 @@ public sealed partial class FolderQuestionViewModel : ViewModelBase
             Entry.Folder = folder;
     }
 
+    public static string Note => $"This folder is on the {(App.IsConnectedToServer ? "Sovrant server" : "computer")}. It is not a Sovrant folder.";
     public FolderEntryViewModel Entry { get; }
     public bool IsWhereToSave => _request.Question == FolderQuestion.WhereToSave;
     public bool IsUseFolder => !IsWhereToSave;
