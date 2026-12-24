@@ -30,6 +30,9 @@ public partial class App : Application
 {
     private ServiceProvider? _serviceProvider;
 
+    /// <summary>Whether this app uses a Sovrant server instead of its own runtime and database.</summary>
+    internal static bool IsConnectedToServer { get; private set; }
+
     /// <summary>
     /// The authenticated user's ID after login.
     /// Falls back to the OS identity for embedded/dev runs without a login flow.
@@ -125,6 +128,7 @@ public partial class App : Application
         }
 
         isRemote = !string.IsNullOrEmpty(remoteServerUrl);
+        IsConnectedToServer = isRemote;
 
         // ── Phase 2: build full DI container ─────────────────────────────────
         var services = new ServiceCollection();
@@ -149,21 +153,18 @@ public partial class App : Application
         services.AddSingleton(confirmationHandler);
         services.AddSingleton<IUserInputProvider, DesktopUserInputProvider>();
 
+        services.AddEmbeddedRuntime(config, bootstrap, confirmationHandler);
+        services.AddHttpClient("ProviderProbe", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
+
         if (isRemote)
         {
-            var remoteOptions = new SovrantRemoteOptions { Url = remoteServerUrl, ApiToken = remoteApiToken };
-            services.AddSovrantClient(remoteOptions);
-            // Also register the credential store (via storage) for token persistence across restarts.
-            services.AddSovrantStorage(bootstrap);
+            services.ConnectToServer(new SovrantRemoteOptions { Url = remoteServerUrl, ApiToken = remoteApiToken });
         }
         else
         {
-            services.AddEmbeddedRuntime(config, bootstrap, confirmationHandler);
-            services.AddHttpClient("ProviderProbe", client =>
-            {
-                client.Timeout = TimeSpan.FromSeconds(10);
-            });
-
             // Switch to Postgres if configured (Phase 40C).
             // Registered AFTER AddSovrantRuntime so it overrides ISessionStore and ICredentialStore.
             if (string.Equals(dbBackend, "supabase", StringComparison.OrdinalIgnoreCase)
@@ -229,25 +230,9 @@ public partial class App : Application
         }
         else
         {
-            // Remote mode: initialize local credential store (for token storage),
-            // then connect SignalR and refresh the remote tool registry.
+            // Remote mode: initialize the local store, which keeps the token.
             var remoteStorage = _serviceProvider.GetRequiredService<IStorageProvider>();
             await remoteStorage.InitializeAsync().ConfigureAwait(true);
-
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    var signalR = _serviceProvider.GetRequiredService<SignalRStreamingClient>();
-                    await signalR.EnsureConnectedAsync().ConfigureAwait(false);
-                    var toolRegistry = _serviceProvider.GetRequiredService<RemoteToolRegistry>();
-                    await toolRegistry.RefreshAsync().ConfigureAwait(false);
-                }
-                finally
-                {
-                    RuntimeReady.TrySetResult();
-                }
-            });
         }
 
         // ── Login / token validation ─────────────────────────────────────
@@ -311,10 +296,20 @@ public partial class App : Application
         // ── 401 monitoring in remote mode ─────────────────────────────────────
         if (isRemote)
         {
+            // Pages ask the server from events nobody waits for, so without this one missed answer would close the app.
+            Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                if (e.Exception is not (System.Net.Http.HttpRequestException or TaskCanceledException)) return;
+                e.Handled = true;
+                _serviceProvider.GetRequiredService<ILogger<App>>().LogWarning(e.Exception, "The server did not answer");
+                _serviceProvider.GetRequiredService<MainViewModel>().ShowServerUnreachable();
+            };
+
             var connectionState = _serviceProvider.GetRequiredService<RemoteConnectionState>();
             connectionState.StatusChanged += async (_, status) =>
             {
-                if (status != ConnectionStatus.Disconnected) return;
+                // A server that is only out of reach comes back by itself; signing in is for a token it refuses.
+                if (status != ConnectionStatus.Disconnected || !await IsTokenRefusedAsync(_serviceProvider).ConfigureAwait(true)) return;
                 await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     var principal = _serviceProvider.GetRequiredService<DesktopPrincipalAccessor>();
@@ -349,9 +344,29 @@ public partial class App : Application
         mainVm.GoHome();
         _ = _serviceProvider.GetRequiredService<UserDashboardViewModel>().RefreshCommand.ExecuteAsync(null);
 
-        // Background user/workspace seeding (local mode only — server handles this in remote mode).
-        if (!isRemote)
+        if (isRemote)
         {
+            // Connect now that someone is signed in; before that the server refuses the token.
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await _serviceProvider.GetRequiredService<SignalRStreamingClient>().EnsureConnectedAsync().ConfigureAwait(false);
+                    await _serviceProvider.GetRequiredService<RemoteToolRegistry>().RefreshAsync().ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _serviceProvider.GetRequiredService<ILogger<App>>().LogError(ex, "Could not connect to the server");
+                }
+                finally
+                {
+                    RuntimeReady.TrySetResult();
+                }
+            });
+        }
+        else
+        {
+            // Background user/workspace seeding (local mode only — server handles this in remote mode).
             _ = Task.Run(async () =>
             {
                 try
@@ -434,8 +449,9 @@ public partial class App : Application
         // user's role and nav state are applied before the window becomes visible.
         Services.GetRequiredService<MainViewModel>().ResetForUser();
 
-        // Re-apply preferences so the new user's model/provider is loaded.
-        await Services.ApplyUserPreferencesForUserAsync(authenticatedUserId).ConfigureAwait(true);
+        // Re-apply preferences so the new user's model/provider is loaded. A server uses its own.
+        if (!IsConnectedToServer)
+            await Services.ApplyUserPreferencesForUserAsync(authenticatedUserId).ConfigureAwait(true);
 
         // Reload provider profiles in every singleton that caches them so the
         // new user never sees the previous user's providers.
@@ -492,6 +508,21 @@ public partial class App : Application
         catch
         {
             return null;
+        }
+    }
+
+    /// <summary>Whether the server answers and says the stored sign-in no longer works.</summary>
+    private static async Task<bool> IsTokenRefusedAsync(IServiceProvider services)
+    {
+        try
+        {
+            using var http = services.GetRequiredService<System.Net.Http.IHttpClientFactory>().CreateClient("SovrantApi");
+            using var response = await http.GetAsync(new Uri("/v1/auth/me", UriKind.Relative)).ConfigureAwait(true);
+            return response.StatusCode == System.Net.HttpStatusCode.Unauthorized;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            return false;
         }
     }
 

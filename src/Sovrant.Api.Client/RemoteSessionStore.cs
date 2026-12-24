@@ -32,7 +32,7 @@ public sealed class RemoteSessionStore : ISessionStore
         var doc = JsonDocument.Parse(json);
 
         var entries = new List<SessionEntry>();
-        if (doc.RootElement.TryGetProperty("entries", out var arr))
+        if (doc.RootElement.TryGetProperty("messages", out var arr))
         {
             foreach (var item in arr.EnumerateArray())
             {
@@ -47,9 +47,12 @@ public sealed class RemoteSessionStore : ISessionStore
         return entries;
     }
 
+    /// <summary>A server admin sees everyone's conversations, unless only their own are asked for.</summary>
+    private static Uri SessionsUri(string? ownerUserId) => new(ownerUserId is null ? "/v1/sessions" : "/v1/sessions?mine=true", UriKind.Relative);
+
     public async Task<IReadOnlyList<string>> ListAsync(string? ownerUserId = null, CancellationToken ct = default)
     {
-        var response = await _http.GetAsync(new Uri("/v1/sessions", UriKind.Relative), ct);
+        var response = await _http.GetAsync(SessionsUri(ownerUserId), ct);
         if (!response.IsSuccessStatusCode)
             return [];
 
@@ -116,7 +119,7 @@ public sealed class RemoteSessionStore : ISessionStore
 
     public async Task<IReadOnlyList<SessionListItem>> ListWithTitlesAsync(string? ownerUserId = null, CancellationToken ct = default)
     {
-        var response = await _http.GetAsync(new Uri("/v1/sessions", UriKind.Relative), ct);
+        var response = await _http.GetAsync(SessionsUri(ownerUserId), ct);
         if (!response.IsSuccessStatusCode)
             return [];
 
@@ -135,6 +138,7 @@ public sealed class RemoteSessionStore : ISessionStore
                 var updated = item.TryGetProperty("updated_at", out var u) && u.ValueKind == JsonValueKind.String ? u.GetDateTimeOffset() : DateTimeOffset.UtcNow;
                 var folderId = item.TryGetProperty("folder_id", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null;
                 var agent = item.TryGetProperty("agent_name", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null;
+                var owner = item.TryGetProperty("owner_user_id", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString() : null;
                 var isPrivate = item.TryGetProperty("is_private", out var priv) && priv.ValueKind == JsonValueKind.True;
                 var labels = item.TryGetProperty("labels", out var l) && l.ValueKind == JsonValueKind.Array
                     ? l.EnumerateArray()
@@ -147,7 +151,7 @@ public sealed class RemoteSessionStore : ISessionStore
                 // Phase 154 — older servers send neither; they read as a plain chat with no status.
                 var kind = item.TryGetProperty("kind", out var k) && k.ValueKind == JsonValueKind.String ? SessionKind.Normalize(k.GetString()) : SessionKind.Chat;
                 var runStatus = item.TryGetProperty("run_status", out var rs) && rs.ValueKind == JsonValueKind.String ? rs.GetString() : null;
-                summaries.Add(new SessionListItem(id, title, updated, IsPrivate: isPrivate, FolderId: folderId, AgentName: agent, Labels: labels, ProjectId: projectId, Kind: kind, RunStatus: runStatus));
+                summaries.Add(new SessionListItem(id, title, updated, OwnerUserId: owner, IsPrivate: isPrivate, FolderId: folderId, AgentName: agent, Labels: labels, ProjectId: projectId, Kind: kind, RunStatus: runStatus));
             }
         }
         return summaries;
@@ -175,17 +179,19 @@ public sealed class RemoteSessionStore : ISessionStore
         await _http.PatchAsync(new Uri($"/v1/sessions/{Uri.EscapeDataString(sessionId)}/privacy", UriKind.Relative), content, ct);
     }
 
-    public Task<bool?> GetIsPrivateAsync(string sessionId, CancellationToken ct = default)
-    {
-        // The remote sessions endpoint does not currently surface privacy on
-        // its detail payload. Treat unknown as "use the default" (the UI
-        // assumes private when null is returned).
-        return Task.FromResult<bool?>(null);
-    }
+    public async Task<bool?> GetIsPrivateAsync(string sessionId, CancellationToken ct = default) =>
+        (await FindAsync(sessionId, ct))?.IsPrivate;
+
+    public async Task<string?> GetProjectIdAsync(string sessionId, CancellationToken ct = default) =>
+        (await FindAsync(sessionId, ct))?.ProjectId;
+
+    /// <summary>The conversation as the list shows it, or null when it has no message yet.</summary>
+    private async Task<SessionListItem?> FindAsync(string sessionId, CancellationToken ct) =>
+        (await ListWithTitlesAsync(ct: ct)).FirstOrDefault(s => s.SessionId == sessionId);
 
     public async Task<IReadOnlyList<SessionListItem>> SearchAsync(string query, string? ownerUserId = null, int limit = 50, CancellationToken ct = default)
     {
-        var url = $"/v1/sessions?q={Uri.EscapeDataString(query)}";
+        var url = $"/v1/sessions?q={Uri.EscapeDataString(query)}" + (ownerUserId is null ? string.Empty : "&mine=true");
         var response = await _http.GetAsync(new Uri(url, UriKind.Relative), ct);
         if (!response.IsSuccessStatusCode)
             return [];
@@ -209,7 +215,7 @@ public sealed class RemoteSessionStore : ISessionStore
                 results.Add(new SessionListItem(id, title, updated));
             }
         }
-        return results;
+        return results.Take(limit).ToList();
     }
 
     public Task SetAgentNameAsync(string sessionId, string agentName, string? ownerUserId = null, CancellationToken ct = default)

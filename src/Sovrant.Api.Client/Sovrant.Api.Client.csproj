@@ -2,8 +2,9 @@
 
   <PropertyGroup>
     <!-- CA2007: ConfigureAwait(false) is wrong inside SignalR callbacks that must resume on the calling context.
-         CA1848: LoggerMessage delegates are overkill for a thin client library. -->
-    <NoWarn>$(NoWarn);CA2007;CA1848;CA1003;CA1062;CA1716;CA1002;CA1031</NoWarn>
+         CA1848: LoggerMessage delegates are overkill for a thin client library.
+         CA1812: Instantiated via DI. -->
+    <NoWarn>$(NoWarn);CA2007;CA1848;CA1003;CA1062;CA1716;CA1002;CA1031;CA1812</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

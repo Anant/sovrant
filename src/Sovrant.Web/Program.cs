@@ -122,10 +122,24 @@ public static class Program
                 ApiToken = Environment.GetEnvironmentVariable("SOVRANT_API_TOKEN") ?? string.Empty,
             };
 
-            // Register local credential store so Login.razor can persist the token
-            // and we can restore the session on restart.
-            builder.Services.AddSovrantStorage(bootstrapConfig);
+            // The pages also need this app's own services (preferences, commands, onboarding). Everything
+            // the server knows better is replaced by AddSovrantClient, which therefore comes last. Pages that
+            // would still read this app's data are not shown (ConnectedPages).
+            var config = ConfigLoader.Load();
+            builder.Services.AddSovrantRuntime(config, bootstrapConfig);
+            builder.Services.AddSovrantTools();
+            builder.Services.AddOrchestrationSystem();
+            builder.Services.AddSovrantCommands();
+            builder.Services.AddHttpClient("ProviderProbe", client => client.Timeout = TimeSpan.FromSeconds(10));
+            var mutableAuth = new MutableAuthProvider(config.ApiKey ?? string.Empty, config.BaseUrl);
+            builder.Services.AddSingleton<IAuthProvider>(mutableAuth);
+            builder.Services.AddSingleton(mutableAuth);
+            builder.Services.AddSingleton(config);
+            builder.Services.AddSingleton<Sovrant.Commands.ISlashCommandPolicy, Sovrant.Commands.ConnectedAppCommandPolicy>();
             builder.Services.AddSovrantClient(remoteOptions);
+            var confirmationHandler = new BlazorConfirmationHandler();
+            builder.Services.AddSingleton<IToolConfirmationHandler>(confirmationHandler);
+            builder.Services.AddSingleton(confirmationHandler);
             builder.Services.AddSingleton<ActiveContextService>();
             builder.Services.AddScoped<ActiveSessionsService>();
             builder.Services.AddScoped<ChatSeedService>();
@@ -260,6 +274,8 @@ public static class Program
             app.UseAuthorization();
         }
 
+        if (isRemote)
+            app.Use(ServerUnreachable.HandleAsync);
         app.MapStaticAssets();
         app.UseAntiforgery();
         if (!isRemote)
@@ -278,6 +294,9 @@ public static class Program
             {
                 try
                 {
+                    // Without a token the server refuses; the first message connects, after someone signed in.
+                    if (string.IsNullOrEmpty(app.Services.GetRequiredService<SovrantRemoteOptions>().ApiToken))
+                        return;
                     var signalR = app.Services.GetRequiredService<SignalRStreamingClient>();
                     await signalR.EnsureConnectedAsync();
 

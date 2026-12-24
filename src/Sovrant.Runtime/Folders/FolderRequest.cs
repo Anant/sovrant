@@ -1,6 +1,9 @@
+using System.Text.Json.Serialization;
+
 namespace Sovrant.Runtime.Folders;
 
 /// <summary>What Sovrant asks the person about a folder on disk.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<FolderQuestion>))]
 public enum FolderQuestion
 {
     /// <summary>A tool wants to use a folder that is not allowed yet.</summary>
@@ -23,6 +26,7 @@ public sealed record FolderRequest(
     FolderQuestion Question, string Path, string Folder, bool Writes, string? Command, string? ProjectName, bool CanKeep, string? SuggestedFolder);
 
 /// <summary>What the person chose.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<FolderChoice>))]
 public enum FolderChoice
 {
     /// <summary>Not allowed; the tool does not run.</summary>

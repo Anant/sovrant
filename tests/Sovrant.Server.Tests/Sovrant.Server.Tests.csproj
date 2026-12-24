@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Sovrant.Server\Sovrant.Server.csproj" />
+    <ProjectReference Include="..\..\src\Sovrant.Api.Client\Sovrant.Api.Client.csproj" />
   </ItemGroup>
 
 </Project>

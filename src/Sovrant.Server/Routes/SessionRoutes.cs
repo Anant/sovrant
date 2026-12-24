@@ -23,6 +23,7 @@ internal static class SessionRoutes
         app.MapGet("/v1/sessions", ListSessions);
         app.MapGet("/v1/sessions/active", GetActiveSessions);
         app.MapGet("/v1/sessions/{id}", GetSession);
+        app.MapPatch("/v1/sessions/{id}", RenameSession);
         app.MapDelete("/v1/sessions/{id}", DeleteSession);
         app.MapPut("/v1/sessions/{id}/config", PutSessionConfig);
         app.MapGet("/v1/sessions/{id}/config", GetSessionConfig);
@@ -49,17 +50,19 @@ internal static class SessionRoutes
         CancellationToken ct)
     {
         var query = ctx.Request.Query["q"].FirstOrDefault();
+        // An admin sees everyone's, unless only their own are asked for.
+        var owner = string.Equals(ctx.Request.Query["mine"].FirstOrDefault(), "true", StringComparison.OrdinalIgnoreCase) ? ctx.GetUserId() : OwnerFilter(ctx);
 
         // If a search query is provided, use FTS5 full-text search.
         if (!string.IsNullOrWhiteSpace(query))
         {
-            var searchResults = await store.SearchAsync(query, OwnerFilter(ctx), ct: ct).ConfigureAwait(false);
+            var searchResults = await store.SearchAsync(query, owner, ct: ct).ConfigureAwait(false);
             return Results.Ok(new { sessions = searchResults });
         }
 
         // Phase 133 — each row carries its folder and its derived link labels, so
         // remote-mode sidebars render the same folder tree as embedded mode.
-        var listed = await store.ListWithTitlesAsync(OwnerFilter(ctx), ct).ConfigureAwait(false);
+        var listed = await store.ListWithTitlesAsync(owner, ct).ConfigureAwait(false);
         var visible = listed.Where(s => !SessionLabels.IsSystemSession(s.SessionId)).ToList();
         var labelled = await linkResolver.WithLabelsAsync(visible, ct).ConfigureAwait(false);
         var items = labelled.Select(SessionSummaryDto.From).ToList();
@@ -114,6 +117,27 @@ internal static class SessionRoutes
             TotalInputTokens = totalInput,
             TotalOutputTokens = totalOutput,
         });
+    }
+
+    /// <summary>Renames the caller's own conversation.</summary>
+    private static async Task<IResult> RenameSession(
+        string id,
+        SessionTitleRequest req,
+        HttpContext ctx,
+        ISessionStore store,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(req);
+        if (!InputValidation.IsValidSessionId(id))
+            return Results.BadRequest(new { error = "Invalid session ID format." });
+        if (string.IsNullOrWhiteSpace(req.Title) || req.Title.Length > 200)
+            return Results.BadRequest(new { error = "title must be 1 to 200 characters." });
+        // A conversation can get its title before its first message, so it may not exist yet.
+        if (ctx.GetUserId() is not { } me || (await store.GetOwnerAsync(id, ct).ConfigureAwait(false) ?? me) != me)
+            return Results.NotFound(new { error = $"Session '{id}' not found." });
+
+        await store.SetTitleAsync(id, req.Title.Trim(), me, ct).ConfigureAwait(false);
+        return Results.Ok(new { updated = true });
     }
 
     private static async Task<IResult> DeleteSession(
@@ -334,6 +358,8 @@ internal sealed class SessionConfigUpdateRequest
     public string? PermissionMode { get; init; }
 }
 
+internal sealed record SessionTitleRequest([property: JsonPropertyName("title")] string? Title);
+
 internal sealed class SessionDetailDto
 {
     [JsonPropertyName("session_id")]
@@ -386,6 +412,9 @@ internal sealed class SessionSummaryDto
     [JsonPropertyName("is_private")]
     public bool IsPrivate { get; init; }
 
+    [JsonPropertyName("owner_user_id")]
+    public string? OwnerUserId { get; init; }
+
     [JsonPropertyName("labels")]
     public IReadOnlyList<SessionLabelDto> Labels { get; init; } = [];
 
@@ -401,6 +430,7 @@ internal sealed class SessionSummaryDto
         Kind = s.Kind,
         RunStatus = s.RunStatus,
         IsPrivate = s.IsPrivate,
+        OwnerUserId = s.OwnerUserId,
         Labels = (s.Labels ?? []).Select(l => new SessionLabelDto { Text = l.Text, IsActive = l.IsActive }).ToList(),
     };
 }

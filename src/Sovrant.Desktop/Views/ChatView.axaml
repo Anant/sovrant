@@ -216,7 +216,9 @@
                     <!-- "+" adds things to this chat (docs/design: Chat → Add menu). Only Tools & integrations is wired today;
                          the rest need runtime support. Managed knowledge is admin-only, so the manage link is too. -->
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                        <Button x:Name="ComposerPlus" Classes="composer-plus" ToolTip.Tip="Add to this chat" AutomationProperties.Name="Add to this chat">
+                        <TextBlock Text="The server picks the model and tools" FontSize="12" Margin="6,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextMuted}" IsVisible="{x:Static vm:ChatViewModel.IsServerInCharge}" />
+                        <Button x:Name="ComposerPlus" Classes="composer-plus" IsVisible="{x:Static vm:ChatViewModel.IsThisAppInCharge}" ToolTip.Tip="Add to this chat" AutomationProperties.Name="Add to this chat">
                             <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Add}" Size="17" StrokeWidth="2.2" />
                             <Button.Flyout>
                                 <Flyout Placement="TopEdgeAlignedLeft" ShowMode="Standard">
@@ -255,7 +257,7 @@
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
-                        <views:ContextChipsView Borderless="True" HorizontalAlignment="Left" />
+                        <views:ContextChipsView Borderless="True" IsVisible="{x:Static vm:ChatViewModel.IsThisAppInCharge}" HorizontalAlignment="Left" />
                     </StackPanel>
                     </DockPanel>
                     <Grid>
@@ -392,6 +394,7 @@
                 <!-- Remember button -->
                 <Button DockPanel.Dock="Left"
                         Margin="8,0,0,0"
+                        IsVisible="{x:Static vm:ChatViewModel.IsThisAppInCharge}"
                         Command="{Binding ToggleRememberCommand}"
                         Padding="8,3"
                         CornerRadius="10"

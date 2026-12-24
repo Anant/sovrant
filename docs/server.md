@@ -242,7 +242,7 @@ OpenAI-compatible model list built from known providers.
 
 ### Sessions — `GET /v1/sessions`
 
-Lists saved sessions, newest first. Non-admin callers see only sessions they own; admin callers see all sessions. Internal system sessions (workflow planner, context compactor) are never listed.
+Lists saved sessions, newest first. Non-admin callers see only sessions they own; admin callers see all sessions, or only their own with `?mine=true`. `?q=` searches what was said. Internal system sessions (workflow planner, context compactor) are never listed.
 
 ```json
 {
@@ -255,6 +255,7 @@ Lists saved sessions, newest first. Non-admin callers see only sessions they own
       "folder_id": "fld-…",
       "agent_name": "proposal-writer",
       "is_private": false,
+      "owner_user_id": "user@example.com",
       "labels": [{ "text": "Agent · proposal-writer", "is_active": false }]
     }
   ]
@@ -262,6 +263,41 @@ Lists saved sessions, newest first. Non-admin callers see only sessions they own
 ```
 
 `id` is kept for older clients; Phase 133 added the other fields. `folder_id` is the conversation folder it's filed in (`null` = unfiled). `labels` are derived from the conversation's live links — attached agent, linked workflow and its status, swarm/team runs it launched, webhook source — never stored; `is_active` marks something running right now.
+
+---
+
+## Folders on Disk and Remembered Approvals
+
+Phase 161. Which folders on the server's disk Sovrant may use. These are not the conversation folders below. Connected Web and Desktop apps use these endpoints for their folder lists, the **Folders** chip and **Remembered approvals**. Every call acts for the caller, admins included: another person's conversation, or a project the caller can't open, is `404`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /v1/disk-folders/check?folder=…&project_name=…` | Says whether a folder may be chosen: `{ "problem": null, "suggestion": "…" }`. `problem` is a sentence for the person; `suggestion` is a safe folder in Documents |
+| `GET /v1/users/me/disk-folders` | The caller's own list, for chats outside a project |
+| `GET /v1/projects/{id}/disk-folders` | A project's list, for anyone who can open it |
+| `POST`, `DELETE` on either list | Adds `{ "folder": "/srv/site" }`, or removes `?folder=…` |
+| `PUT` on either list | Replaces it with `{ "folders": [ … ] }` |
+| `PUT …/save-here` on either list | Marks `{ "folder": … }` as the place for new files |
+| `GET`, `POST`, `DELETE /v1/sessions/{id}/disk-folders` | What applies in one conversation, and folders allowed for that conversation only |
+| `GET /v1/users/me/approvals` | What the caller allowed for a chat or an hour |
+| `DELETE /v1/users/me/approvals/{approvalId}` | Revokes one |
+
+A list looks like this, and every change returns the new one:
+
+```json
+{
+  "owner": "Project",
+  "project_id": "proj-…",
+  "folders": ["/srv/site"],
+  "added_for_chat": [],
+  "save_here": "/srv/site",
+  "asks_first": true,
+  "can_edit": true,
+  "admin_limit": null
+}
+```
+
+A system folder, or one outside the admin limit, is refused with `400` and the reason. Only a project's Lead can change its list; others get `403`.
 
 ---
 
@@ -358,6 +394,12 @@ Returns the user/assistant message history for a session. Non-admin callers atte
 ```
 
 Returns `404` if the session does not exist.
+
+---
+
+### Rename — `PATCH /v1/sessions/{id}`
+
+Body `{ "title": "Proposal draft v3" }`. The title can have up to 200 characters. Returns `{ "updated": true }`, or `404` when the conversation is someone else's.
 
 ---
 
@@ -1271,8 +1313,9 @@ Standard WebSocket upgrades cannot send `Authorization` headers. The `BearerToke
 | Method | Direction | Description |
 |---|---|---|
 | `StreamTurn(sessionId, userMessage)` | Client → Server | Streams an agentic turn as `IAsyncEnumerable<RuntimeEventDto>` |
-| `ConfirmTool(toolUseId)` | Client → Server | Approves a pending tool confirmation |
-| `DenyTool(toolUseId)` | Client → Server | Denies a pending tool confirmation |
+| `StreamTurnWithApprovals(sessionId, userMessage, permissionMode?)` | Client → Server | The same, for a client that can ask a person. Questions arrive in the stream as `approval_requested`. `permissionMode` changes the conversation's mode; leave it null to keep it |
+| `AnswerApproval(questionId, answer)` | Client → Server | Answers a question from this connection |
+| `ConfirmTool(questionId)` / `DenyTool(questionId)` | Client → Server | Short forms: allow once, or decline |
 | `CancelTurn` | Client → Server | Cancels the current turn |
 
 ### RuntimeEventDto
@@ -1281,11 +1324,13 @@ All 13 `RuntimeEvent` subtypes are mapped to a flat JSON-friendly `RuntimeEventD
 
 ### Tool Confirmation Flow
 
-When a tool requires user confirmation, the hub emits a `ToolConfirmationRequested` event. The client calls `ConfirmTool(toolUseId)` or `DenyTool(toolUseId)` to resolve the pending `TaskCompletionSource<bool>`. Pending confirmations are keyed by `{connectionId}:{toolUseId}` and cleaned up on disconnect.
+When a tool needs a person's approval, or a folder on disk that isn't allowed yet, a turn started with `StreamTurnWithApprovals` sends an event with `type` `approval_requested` and an `approval`: `question_id`, the tool and its input, and either the choices for a command or the folder question. The turn waits until the same connection calls `AnswerApproval`. A command is answered with a decision (`AllowOnce`, `AllowForChat`, `AllowForHour`, `AlwaysAllow`, `Deny`), a folder with a choice (`AllowForChat`, `AllowAndKeep`, `Decline`) and, for *where to save*, the folder. The server remembers what was allowed and for how long.
+
+The question goes only to the turn that raised it. It counts as declined when the turn is stopped, when the client disconnects, and for turns nobody can answer: `StreamTurn`, the REST API, schedules and webhooks. A conversation that belongs to someone else is reported as not found.
 
 ### Dual-Mode Web Frontend
 
 `Sovrant.Web` supports two runtime modes controlled by `SOVRANT_RUNTIME_MODE`:
 
 - **`embedded`** (default) — The agentic loop runs in-process via `AddSovrantRuntime()`. The web app is self-contained with its own SQLite database.
-- **`remote`** — The web app connects to an external `Sovrant.Server` via SignalR + REST using `AddSovrantClient()`. All Blazor components depend on interfaces (`IRuntimeSessionPool`, `ISessionStore`, `IToolRegistry`, `IArtifactStore`, `IToolConfirmationHandler`), so swapping modes is purely a DI registration concern.
+- **`remote`** — The web app connects to an external `Sovrant.Server` via SignalR + REST using `AddSovrantClient()`. All Blazor components depend on interfaces (`IRuntimeSessionPool`, `ISessionStore`, `IToolRegistry`, `IArtifactStore`, `IToolConfirmationHandler`), so the same pages work in both. Pages that still read the app's own database (Home, Knowledge, Agents, Admin) say **Not available while connected**; Chat, Projects, Settings and Help work. `Sovrant.Desktop` connects the same way (Settings > Connection, or `SOVRANT_SERVER_URL`). Bringing the rest over is Phase 146.

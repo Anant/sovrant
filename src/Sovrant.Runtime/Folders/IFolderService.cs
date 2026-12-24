@@ -38,8 +38,11 @@ public interface IFolderService
     Task<bool> CanEditAsync(FolderOwner owner, string ownerId, string userId, CancellationToken ct = default);
 
     /// <summary>Why a folder cannot be chosen, or null. System folders and folders outside the admin limit are refused.</summary>
-    string? GetProblem(string folder);
+    Task<string?> GetProblemAsync(string folder, CancellationToken ct = default);
 
     /// <summary>A folder in Documents to offer instead, or null when the admin limit rules it out.</summary>
-    string? Suggest(string? projectName = null);
+    Task<string?> SuggestAsync(string? projectName = null, CancellationToken ct = default);
+
+    /// <summary>What the admin limit means for the person, as a sentence, or null when there is none.</summary>
+    Task<string?> DescribeAdminLimitAsync(CancellationToken ct = default);
 }

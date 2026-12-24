@@ -66,7 +66,7 @@ What we are actively working on and shipping next, in priority order.
 | **Approved — after 162** | Phase 158 | Settings: a page worth opening - profile, appearance, chat defaults, permissions, security and About on one page; mocked on Web and Desktop (2026-12-13), not built |
 | **Partly done** | Phase 159 | Starter prompts - the six starter cards are hidden until each is proven; gap check written up, scripted and real-model runs still open |
 | **Built — pending UAT** | Phase 160 | Help - a nav item below Knowledge with search, common tasks and short step-by-step topics for everything a person can do; admin topics shown to admins only; Web and Desktop |
-| **In progress** | Phase 161 | Safe commands and files - people choose where Sovrant may go on disk (admin limit, project folders, personal folders, allow-at-the-moment-of-need; absorbs Phase 124), the chat header tells Sovrant folders from disk locations, structured command rules (replaces the substring check) and remembered approvals; Web and Desktop |
+| **Done — not yet released** | Phase 161 | Safe commands and files - people choose where Sovrant may go on disk (admin limit, project folders, personal folders, allow-at-the-moment-of-need; absorbs Phase 124), the chat header tells Sovrant folders from disk locations, structured command rules (replaces the substring check) and remembered approvals; Web and Desktop |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
@@ -87,7 +87,7 @@ The engine is fully functional across five delivery modes with enterprise multi-
 
 - **60 tools** across 18 categories (core file, extended, todo, tasks, plan mode, worktree, skills, MCP, agent, team, workflows, artifacts, documents, quality, swarm, coordination, LSP, code scaffolding)
 - **3,303 tests** across 12 projects, 4 of them skipped unless a live model or Postgres is configured (counted 2026-12-24)
-- **144 server endpoints** + 1 SignalR hub (chat, sessions, session-folders, config, status, models, usage, cost, command-center, webhooks, workspaces, projects, users, teams, runs, workflows, engine, artifacts, evals, swarm, tools, skills, agents, MCP auth, knowledge, trust-rules, attributions)
+- **161 server endpoints** + 1 SignalR hub (chat, sessions, session-folders, config, status, models, usage, cost, command-center, webhooks, workspaces, projects, users, teams, runs, workflows, engine, artifacts, evals, swarm, tools, skills, agents, MCP auth, knowledge, trust-rules, attributions)
 - **5 delivery modes:** CLI REPL, HTTP server (:5200), desktop app (Avalonia), web app (Blazor :5100), MCP server (stdio)
 - Agentic loop with up to 20 tool rounds per turn
 - SQLite persistence layer with 52 versioned migrations (V001–V052) — V052 remembered approvals (Phase 161, SQLite-only), V051 `sessions.kind` and `run_status` (Phase 154), V050 project visibility and folders in projects (Phase 149), V049 `web_sign_ins` (Phase 145, SQLite-only), V048 added conversation folders (Phase 133: `session_folders`, `sessions.folder_id`, `agent_runs.session_id`), V047 renamed the mission layer to "workflows" (Phase 129, `missions`/`mission_events`/`mission_scratchpad` → `workflows`/`workflow_events`/`workflow_scratchpad`, additive `ALTER TABLE ... RENAME`), V045 seed built-in tool guides for CodeCreate/CodeCreateMulti (Phase 128D), V046 seed CodeValidateTool guide (Phase 128E), V044 enrich built-in skill descriptions + agent/tool list fixes (Phase 114), V040 `mcp_servers.id` stable surrogate for workspace-scoped gating (Phase 105), V041 `workspace_memory` owner/privacy columns (Phase 123), V042 `session_summaries`/`learned_patterns`/`instincts` owner scoping (Phase 123), V043 email-as-user-id rewrite (replaces `usr_{hex}` PKs), V038 `knowledge_attributions` table (Phase 116F), V039 `keystore` table — master AES key in DB (Phase 96), V030 `is_private` (Phase 98), V031 `agent_name` (Phase 106), V032–V033 `knowledge_pages` + `knowledge_attributions` schema (Phase 108/116F), V034–V037 `role`/`recommended_level` + `fields_json`/`filename_template` + skill/agent/doc-template seeds (Phase 112A–D) on top of the Phase 32/42.5/51/52/57/78 foundation
@@ -4264,12 +4264,14 @@ The open question on long-running work vs. sign-in expiry is decided:
 
 **Status:** Planned (2026-10-07). Split out of Phase 145 (its Part C). Long term, enterprises should run **Sovrant.Web as the front end to Sovrant.Server**; embedded Web (Phase 145) is what we use internally and is made solid first.
 
+**Found and partly done with Phase 161 (2026-12-24):** neither app opened while connected: Desktop closed at startup and Web showed an empty page after sign-in, because services the pages need were not registered. Both open now. Chat, Projects, Settings, Help, folders on disk and approvals use the server, a server that goes away is reported instead of closing the app, and `ConnectedAppTests` runs the real client against a real Server. Still open: everything under *Why* below (one sign-in, token and connection per Web process) and the pages that say **Not available while connected** (Home, Knowledge, Agents, Admin), choosing a model or tools for a chat, *+ Remember*, and teammates' shared conversations on a project page, which Server lists for admins only.
+
 ### Why
 
 Remote mode (`SOVRANT_RUNTIME_MODE=remote`) works for one person but is still single-user and has had little end-to-end testing:
 
 - **One Server token for the whole Web process:** `SovrantRemoteOptions.ApiToken` is read by the shared `SovrantApiDelegatingHandler`, so every Web user acts as the same Server user.
-- **One SignalR connection:** `SignalRStreamingClient` (streaming chat, tool approvals) is a singleton, as are `RemoteRuntimeSessionPool` and `RemoteToolConfirmationHandler`.
+- **One SignalR connection:** `SignalRStreamingClient` (streaming chat, tool approvals) is a singleton, as is `RemoteRuntimeSessionPool`.
 - Remote mode still uses the process-wide `WebSessionService`, the old in-page Login flow and the old global model pick (Phase 145 kept them unchanged so they wouldn't break).
 - Six remote services (`RemoteSessionStore`, `RemoteSessionFolderStore`, `RemoteToolRegistry`, `RemoteArtifactStore`, `RemoteIdentityService`, link resolver) are singletons.
 - Server itself: model/provider were process-wide until Phase 145 Part B fixed the runtime to use each conversation's model; Server's own per-user selection and default-set handling still need checking.
@@ -4278,7 +4280,7 @@ Remote mode (`SOVRANT_RUNTIME_MODE=remote`) works for one person but is still si
 
 1. **Per-browser sign-in through Server:** remote mode uses the same cookie sign-in as embedded Web; the password is checked by Server (`/v1/auth/login`) and that person's Server token is kept encrypted in Web's local store, tied to the browser's sign-in. Signing out or an admin revoke on Web also revokes the Server token.
 2. **Per-tab remote client:** the remote services and the SignalR connection are per circuit, each carrying its own person's token. No shared token in the Web process; `SOVRANT_API_TOKEN` becomes service-use only.
-3. **Server parity with embedded Web:** member model picks from workspace-allowed models (Phase 145 Part B) through Server's API; the personal default set; per-person approvals and permission mode over SignalR.
+3. **Server parity with embedded Web:** member model picks from workspace-allowed models (Phase 145 Part B) through Server's API; the personal default set; per-person approvals and permission mode over SignalR (approvals and mode done with Phase 161; they are per person once sign-in is).
 4. **End-to-end test target:** an automated test that runs Server and Web together (two browsers as two users, chat, approvals, sign-out/revoke), and a manual UAT checklist.
 5. **Audit and fix:** walk every Web page in remote mode, list what's broken or missing compared with embedded Web, and fix or roadmap each item.
 
@@ -4921,7 +4923,7 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 
 ## Phase 161 — Safe commands and files
 
-**Status:** Proposed (2026-12-17). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 161" in `docs/design/README.md`); design approved 2026-12-24. Built so far: the matching in part B (`ShellCommandParser`, used by `DangerousCommandDetector`), and blocking at the default Standard level, including commands that delete system folders (asked for 2026-12-24); then the rest of part B: command rules in Governance on Web and Desktop, with built-in switches, admin rules, ask each time and **Test a command**. Then the admin limit from part A, with system folders refused for saving. Then the rest of part A: project and personal folders, asking at the moment of need, Save here, and the chat header with the Folders chip. Then part C: remembered approvals. All parts are built. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
+**Status:** Done, not yet released. Proposed 2026-12-17. Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 161" in `docs/design/README.md`); design approved 2026-12-24. Built so far: the matching in part B (`ShellCommandParser`, used by `DangerousCommandDetector`), and blocking at the default Standard level, including commands that delete system folders (asked for 2026-12-24); then the rest of part B: command rules in Governance on Web and Desktop, with built-in switches, admin rules, ask each time and **Test a command**. Then the admin limit from part A, with system folders refused for saving. Then the rest of part A: project and personal folders, asking at the moment of need, Save here, and the chat header with the Folders chip. Then part C: remembered approvals. Last, the same lists, chip and cards in Web and Desktop while they are connected to a Sovrant Server. **Done 2026-12-24**, checked in running Web and Desktop on Linux; Windows and macOS still need a try before release. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
 
 ### Why
 - The file and shell tools run as the server's or desktop user's OS account and can read and write anywhere. Nobody, admin or user, can say where Sovrant may go on disk (the old Phase 124 only gave admins a global list).
@@ -4979,6 +4981,7 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 - [x] A system folder is refused in project settings, personal settings, the Folders popover, *Where to save* and the approval card, with a safe folder offered; an admin exception in Governance allows it
 - [x] The chat header shows one breadcrumb for Sovrant folders and a separate "Folders:" chip for disk, with Move and the agent in a ⋯ menu
 - [x] Every screen above exists on Web and Desktop and is checked in running apps
+- [x] The folder lists, the chip and the approval cards also work while Web or Desktop is connected to a Sovrant Server
 - [x] Wording says "guardrails, not an OS sandbox"; tests, docs and CHANGELOG updated
 
 ---

@@ -262,7 +262,7 @@
         if (Services.GetService<Sovrant.Client.Remote.SovrantRemoteOptions>() is { } remote)
             remote.ApiToken = token;
         Session.SignIn(userId, role ?? "user", _email.Trim());
-        // Phase 141: every sign-in lands on Home.
-        Nav.NavigateTo("/dashboard", forceLoad: true);
+        // Home isn't available while connected to a server (ConnectedPages), so this lands on Chat.
+        Nav.NavigateTo("/", forceLoad: true);
     }
 }
