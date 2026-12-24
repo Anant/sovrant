@@ -1087,7 +1087,7 @@ Query params: `ownerUserId`, `status`, `limit`.
 
 ### Run Workflow — `POST /v1/workflows/{id}/run`
 
-Drives the workflow forward one engine cycle.
+Drives the workflow forward one engine cycle. `409` if the workflow was created for review and has no plan yet.
 
 ### Get Events — `GET /v1/workflows/{id}/events`
 
@@ -1099,7 +1099,7 @@ Query param: `format` (`markdown` default, or `json`).
 
 ### Plan a Workflow — `POST /v1/workflows/plan` (2.0)
 
-Creates a workflow and has the model plan it **without running it**. Body: `goal` (required), and optional `session_id`, `workspace_id`, `project_id`. Returns `201` with the workflow in `awaitingHuman` and its plan in `plan_json`. Review or edit it with `PUT …/plan`, then `POST …/run` runs that exact plan. If planning fails, the response is `422` (not 5xx, so clients don't retry and create duplicates).
+Creates a workflow and has the model plan it **without running it**. Body: `goal` (required), and optional `session_id`, `workspace_id`, `project_id`. Returns `201` with the workflow in `awaitingHuman` and its plan in `plan_json`. Review or edit it with `PUT …/plan`, then `POST …/run` runs that exact plan. The scheduler never runs a workflow created here; only `POST …/run` does. If planning fails, the response is `422` (not 5xx, so clients don't retry and create duplicates) and the workflow is kept as `failed`, with the reason in its `failed` event. If the caller disconnects, it is `cancelled`.
 
 ### Edit a Plan — `PUT /v1/workflows/{id}/plan` (2.0)
 

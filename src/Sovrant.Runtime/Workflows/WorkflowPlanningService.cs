@@ -7,11 +7,11 @@ namespace Sovrant.Runtime.Workflows;
 /// Orchestrates the "review before run" flow: generate a plan up front so a
 /// human can inspect and edit it before anything executes, instead of only
 /// ever planning and executing in the same breath the way a bare
-/// <see cref="IWorkflowExecutor.RunAsync"/> call does. Lands the workflow in
-/// <see cref="WorkflowStatus.AwaitingHuman"/> rather than
-/// <see cref="WorkflowStatus.Planning"/> so the background scheduler --
-/// which polls exactly <c>Planning</c>/<c>Running</c> -- never picks the
-/// workflow up and starts executing it out from under a user mid-review.
+/// <see cref="IWorkflowExecutor.RunAsync"/> call does. The workflow is in
+/// <see cref="WorkflowStatus.AwaitingHuman"/> from the moment it is created, never
+/// <see cref="WorkflowStatus.Planning"/>, so the background scheduler --
+/// which polls exactly <c>Planning</c>/<c>Running</c> -- can't start
+/// executing it before a person has reviewed the plan (Phase 162).
 /// </summary>
 public sealed class WorkflowPlanningService
 {
@@ -32,6 +32,10 @@ public sealed class WorkflowPlanningService
     /// for review. Calling <c>IWorkflowExecutor.RunAsync</c> afterward reuses
     /// this exact plan instead of generating a new one, so edits made via
     /// <see cref="SavePlanAsync"/> before running are preserved.
+    ///
+    /// If planning fails, the workflow is marked <see cref="WorkflowStatus.Failed"/> with the reason in
+    /// its journal, and the error is rethrown. If the caller cancels, it is marked
+    /// <see cref="WorkflowStatus.Cancelled"/>.
     /// </summary>
     public async Task<Workflow> GenerateAsync(
         string goal,
@@ -42,11 +46,43 @@ public sealed class WorkflowPlanningService
         string? folderId = null,
         CancellationToken ct = default)
     {
-        var workflow = await _store.CreateAsync(goal, sessionId, workspaceId, projectId, ownerUserId, ct)
+        var workflow = await _store.CreateForReviewAsync(goal, sessionId, workspaceId, projectId, ownerUserId, ct)
             .ConfigureAwait(false);
+        try
+        {
+            return await PlanForReviewAsync(workflow, folderId, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            await _store.CancelAsync(workflow, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+        catch (OperationCanceledException ex)
+        {
+            // Nobody asked to stop: the model call was cut off, typically by its own timeout.
+            var timeout = new TimeoutException("the model did not finish the plan in time", ex);
+            await FailAsync(workflow, timeout).ConfigureAwait(false);
+            throw timeout;
+        }
+        catch (Exception ex)
+        {
+            await FailAsync(workflow, ex).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private async Task<Workflow> PlanForReviewAsync(Workflow workflow, string? folderId, CancellationToken ct)
+    {
         // Phase 154: the run's conversation is filed in the folder the caller is working in (null = the project's top level).
         await _sessionNotifier.NotifyCreatedAsync(workflow, folderId, ct).ConfigureAwait(false);
         var plan = await _planner.PlanAsync(workflow, ct).ConfigureAwait(false);
+
+        // While the model was planning, someone may have cancelled the workflow, or written its steps
+        // by hand and even run them. Theirs wins.
+        var current = (await _store.GetAsync(workflow.Id, ct).ConfigureAwait(false))!;
+        if (current.Status != WorkflowStatus.AwaitingHuman
+            || WorkflowPlanJson.TryDeserialize(current.PlanJson, current.Goal) is not null)
+            return current;
 
         await _store.UpdateStateAsync(
             workflow.Id, WorkflowStatus.AwaitingHuman,
@@ -55,9 +91,25 @@ public sealed class WorkflowPlanningService
             workflow.Id,
             WorkflowEventTypes.PlanRevised,
             JsonSerializer.Serialize(new { plan_id = plan.Id, plan_version = plan.PlanVersion }),
-            workspaceId, projectId, ct).ConfigureAwait(false);
+            workflow.WorkspaceId, workflow.ProjectId, ct).ConfigureAwait(false);
 
         return (await _store.GetAsync(workflow.Id, ct).ConfigureAwait(false))!;
+    }
+
+    /// <summary>Records why planning failed. Not cancellable: the outcome must be saved even if the caller has gone.</summary>
+    private async Task FailAsync(Workflow workflow, Exception error)
+    {
+        var none = CancellationToken.None;
+        await _store.AppendEventAsync(
+            workflow.Id,
+            WorkflowEventTypes.Failed,
+            JsonSerializer.Serialize(new { error = $"Planning failed: {error.Message}" }),
+            workflow.WorkspaceId, workflow.ProjectId, none).ConfigureAwait(false);
+        await _store.UpdateStateAsync(
+            workflow.Id, WorkflowStatus.Failed,
+            completedAt: DateTimeOffset.UtcNow, ct: none).ConfigureAwait(false);
+        if (await _store.GetAsync(workflow.Id, none).ConfigureAwait(false) is { } failed)
+            await _sessionNotifier.NotifyAsync(failed, none).ConfigureAwait(false);
     }
 
     /// <summary>

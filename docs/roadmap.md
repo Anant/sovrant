@@ -62,7 +62,7 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 155 | Command Center on the shared Activity grid - the admin operations screen reuses the Activity grid (icons, chips, one-line rows, paging) for its session table, keeps Needs attention and masked private rows, and adds person / workspace filters |
 | **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
-| **Next — not yet confirmed** | Phase 162 | Workflows never run an unreviewed plan - a workflow whose plan failed, or is still being written, may be picked up and run by the Server's scheduler; confirm, then fix, before Settings (158) |
+| **Built — pending UAT** | Phase 162 | Workflows never run an unreviewed plan - confirmed: the Server's scheduler ran workflows whose plan had failed, was cancelled or was still being written. A workflow created for review now waits for a person; Web, Desktop and API |
 | **Approved — after 162** | Phase 158 | Settings: a page worth opening - profile, appearance, chat defaults, permissions, security and About on one page; mocked on Web and Desktop (2026-12-13), not built |
 | **Partly done** | Phase 159 | Starter prompts - the six starter cards are hidden until each is proven; gap check written up, scripted and real-model runs still open |
 | **Built — pending UAT** | Phase 160 | Help - a nav item below Knowledge with search, common tasks and short step-by-step topics for everything a person can do; admin topics shown to admins only; Web and Desktop |
@@ -4988,7 +4988,10 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 
 ## Phase 162 — Workflows never run an unreviewed plan
 
-**Status:** Next, ahead of Phase 158. **Not yet confirmed** (2026-12-24): found by reading the code during the roadmap review, not reproduced. Eric asked for it to be its own phase. Moved here from Phase 143 Part B, item 3.
+**Status:** Built 2026-12-24, pending UAT. **Confirmed** by tests against the real scheduler and executor (`UnreviewedPlanTests`): all three cases ran without review. Eric asked for it to be its own phase. Moved here from Phase 143 Part B, item 3.
+- **Built:** `IWorkflowStore.CreateForReviewAsync` creates the workflow in AwaitingHuman, so it is never in the Planning state the scheduler polls, also if the process stops halfway. A failed plan becomes Failed with the reason in the journal; a cancelled request becomes Cancelled. Both executors refuse to run a workflow created for review that has no plan yet (`409` on the API).
+- **Good to know:** when the model can't be reached or answers with nonsense, `LlmWorkflowPlanner` does not fail. It falls back to a one-step plan that repeats the goal, and that plan waits for review like any other. The apps don't say that it is a fallback.
+- **Found, not fixed here:** on Web, "Generate plan first" does not use the person's chosen model. It uses the install's default address, so with a provider set up only in the app it always gives the one-step fallback.
 
 ### Why
 "Generate plan first" promises that a person reviews the plan before anything runs. From the code, that may not hold on Sovrant.Server:
@@ -5005,11 +5008,11 @@ The scheduler runs only in Sovrant.Server. Web and Desktop create workflows the 
 3. A failed plan is shown as failed, with the reason, on Web, Desktop and the API.
 
 ### Acceptance criteria
-- [ ] Confirmed or ruled out by a test: planning fails, planning is cancelled, planning takes longer than a scheduler tick
-- [ ] A workflow waiting for its plan or review is never run by the scheduler
-- [ ] Workflows created to run straight away still run, also after a Server restart
-- [ ] A failed plan is shown with its reason on Web and Desktop, checked in both running apps
-- [ ] Tests, docs and CHANGELOG updated
+- [x] Confirmed or ruled out by a test: planning fails, planning is cancelled, planning takes longer than a scheduler tick
+- [x] A workflow waiting for its plan or review is never run by the scheduler
+- [x] Workflows created to run straight away still run, also after a Server restart
+- [x] A failed plan is shown with its reason on Web and Desktop, checked in both running apps
+- [x] Tests, docs and CHANGELOG updated
 
 ### Relationship to other phases
 - **Phase 129** (plan review and the scheduler), **Phase 143** (where this was first noted).

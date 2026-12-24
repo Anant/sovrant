@@ -37,6 +37,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **A workflow created with "Generate plan first" never runs before someone has reviewed its plan (Phase 162).** If planning failed, was cancelled or took longer than the Server's scheduler tick, the scheduler could make its own plan and run it at once. Such a workflow now waits for a person from the moment it is created. A failed plan is marked **Failed** with the reason, on the Web and Desktop Workflows pages and in the API's events, and running a workflow that has no plan yet is refused (`409`).
 - **Web and Desktop open again when connected to a server.** Desktop closed at startup and Web showed an empty page after sign-in. Old conversations also open with their messages, and only your own are listed for a server admin.
 - **A server that stops answering no longer closes Desktop.** Both apps say that the server can't be reached and carry on when it is back. Desktop asks to sign in again only when the server refuses the sign-in.
 - **Server uses the configured provider address.** `LLM_BASE_URL` was read but requests still went to `api.openai.com`.

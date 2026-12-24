@@ -105,8 +105,7 @@ public sealed partial class LlmWorkflowExecutor : IWorkflowExecutor
         // plan, not a pending review, so a later resume (e.g. after an
         // acceptance-gate pause) still re-plans exactly as before.
         var priorEvents = await _store.GetEventsAsync(mission.Id, ct).ConfigureAwait(false);
-        var hasRunBefore = priorEvents.Any(e => e.EventType == WorkflowEventTypes.RunStarted);
-        var reviewedPlan = hasRunBefore ? null : WorkflowPlanJson.TryDeserialize(mission.PlanJson, mission.Goal);
+        var reviewedPlan = WorkflowPlanReview.PlanToRun(mission, priorEvents);
 
         RuntimePlan plan;
         if (reviewedPlan is not null)
