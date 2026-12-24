@@ -168,7 +168,7 @@ Tools are classified into four tiers:
 |---|---|---|
 | Safe | Read, Glob, Grep, WebFetch, WebSearch | Always allowed |
 | Moderate | WriteFile, EditFile, MCP* | Allowed in AcceptEdits+ |
-| Dangerous | Bash, PowerShell, REPL, TaskCreate | Requires confirmation |
+| Dangerous | Bash, PowerShell, REPL, TaskCreate, Verify | Requires confirmation |
 | Escalation | Agent, Swarm, TeamCreate, Workflow | Requires confirmation |
 
 Unknown tools default to Moderate.

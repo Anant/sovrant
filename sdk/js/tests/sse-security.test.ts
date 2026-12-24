@@ -64,8 +64,8 @@ describe("SSE — prototype pollution prevention", () => {
     const malicious =
       '{"id":"1","constructor":{"prototype":{"pwned":true}},"object":"chunk","model":"m","choices":[]}';
     const result = safeJsonParse(malicious);
-    // constructor should be stripped (returns undefined for the key)
-    expect((result as Record<string, unknown>)["constructor"]).toBeUndefined();
+    // The sent key is dropped; what's left is the inherited Object constructor.
+    expect(Object.hasOwn(result, "constructor")).toBe(false);
     // Global Object not polluted
     const clean: Record<string, unknown> = {};
     expect(clean["pwned"]).toBeUndefined();
