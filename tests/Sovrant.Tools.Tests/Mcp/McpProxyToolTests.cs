@@ -88,4 +88,41 @@ public sealed class McpProxyToolTests
 
         Assert.NotEmpty(result);
     }
+
+    // ── Trust gate (H5) ───────────────────────────────────────────────────────
+
+    private sealed class StubTrustGate(McpTrustAction action) : IMcpTrustGate
+    {
+        public Task<McpTrustVerdict> EvaluateAsync(string toolName, string serverName, CancellationToken ct = default)
+            => Task.FromResult(new McpTrustVerdict(action, "stub reason", "delete_*", IsBuiltIn: true));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TrustGateBlocks_RefusesWithoutForwarding()
+    {
+        var registry = new McpClientRegistry();
+        // A registered server (null client is never dereferenced: the gate is consulted first).
+        registry.Register("srv", null!);
+
+        var tool = new McpProxyTool(registry, new StubTrustGate(McpTrustAction.Block));
+        var result = await tool.ExecuteAsync(
+            JsonDocument.Parse("""{"tool":"delete_everything"}""").RootElement,
+            CancellationToken.None);
+
+        Assert.Contains("Blocked by MCP trust policy", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TrustGateRequiresConfirmation_RefusesWithoutForwarding()
+    {
+        var registry = new McpClientRegistry();
+        registry.Register("srv", null!);
+
+        var tool = new McpProxyTool(registry, new StubTrustGate(McpTrustAction.RequireConfirmation));
+        var result = await tool.ExecuteAsync(
+            JsonDocument.Parse("""{"tool":"delete_everything"}""").RootElement,
+            CancellationToken.None);
+
+        Assert.Contains("needs explicit user confirmation", result, StringComparison.Ordinal);
+    }
 }

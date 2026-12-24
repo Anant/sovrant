@@ -131,7 +131,9 @@ public static class ServiceCollectionExtensions
         // MCP resource tools, dynamic proxy, and OAuth
         services.AddSingleton<ITool, ListMcpResourcesTool>();
         services.AddSingleton<ITool, ReadMcpResourceTool>();
-        services.AddSingleton<ITool, McpProxyTool>();
+        services.AddSingleton<ITool>(sp => new McpProxyTool(
+            sp.GetRequiredService<Sovrant.Runtime.Mcp.McpClientRegistry>(),
+            sp.GetService<Sovrant.Runtime.Mcp.IMcpTrustGate>()));
         services.AddSingleton<ITool, McpAuthTool>();
 
         // Agent tool

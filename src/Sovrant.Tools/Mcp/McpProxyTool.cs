@@ -25,10 +25,39 @@ public sealed class McpProxyTool : ITool
     };
 
     private readonly McpClientRegistry _registry;
+    private readonly IMcpTrustGate? _trustGate;
 
-    public McpProxyTool(McpClientRegistry registry) => _registry = registry;
+    public McpProxyTool(McpClientRegistry registry, IMcpTrustGate? trustGate = null)
+    {
+        _registry = registry;
+        _trustGate = trustGate;
+    }
 
     public ToolDefinition Definition => s_definition;
+
+    /// <summary>
+    /// Runs the forwarded tool call through the MCP trust gate. Because the proxy executes
+    /// inside the tool handler with no way to raise a user-confirmation prompt, both Block and
+    /// RequireConfirmation verdicts fail closed here: the proxy refuses to forward the call.
+    /// Returns a refusal message, or null when the call is allowed.
+    /// </summary>
+    private async Task<string?> TrustRefusalAsync(string serverName, string toolName, CancellationToken ct)
+    {
+        if (_trustGate is null)
+            return null;
+
+        var verdict = await _trustGate.EvaluateAsync(toolName, serverName, ct).ConfigureAwait(false);
+        return verdict.Action switch
+        {
+            McpTrustAction.Block =>
+                $"Blocked by MCP trust policy (pattern '{verdict.MatchedPattern}'): {verdict.Reason}",
+            McpTrustAction.RequireConfirmation =>
+                $"Tool '{toolName}' on server '{serverName}' needs explicit user confirmation, which the MCP " +
+                $"proxy cannot request. Ask the user to add a trust rule that allows '{toolName}' before calling it " +
+                $"(matched pattern '{verdict.MatchedPattern}': {verdict.Reason}).",
+            _ => null,
+        };
+    }
 
     public async Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
     {
@@ -58,6 +87,10 @@ public sealed class McpProxyTool : ITool
             if (match.Value is null)
                 return $"No MCP server named '{serverName}' is connected.";
 
+            var refusal = await TrustRefusalAsync(match.Key, toolName, ct).ConfigureAwait(false);
+            if (refusal is not null)
+                return refusal;
+
             return await CallToolAsync(match.Value, toolName, arguments, ct).ConfigureAwait(false);
         }
 
@@ -65,6 +98,13 @@ public sealed class McpProxyTool : ITool
         var errors = new List<string>();
         foreach (var (name, client) in _registry.Clients)
         {
+            var refusal = await TrustRefusalAsync(name, toolName, ct).ConfigureAwait(false);
+            if (refusal is not null)
+            {
+                errors.Add($"{name}: {refusal}");
+                continue;
+            }
+
             try
             {
                 return await CallToolAsync(client, toolName, arguments, ct).ConfigureAwait(false);
