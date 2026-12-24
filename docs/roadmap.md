@@ -1,7 +1,7 @@
 # Sovrant — Roadmap
 
 **Branch:** `development`
-**Last updated:** 2026-12-11. What shipped and when is in the [CHANGELOG](../CHANGELOG.md). Completed phases are written up in [roadmap-archive.md](roadmap-archive.md); [roadmap-deprecated.md](roadmap-deprecated.md) is the unsplit copy from before they were moved.
+**Last updated:** 2026-12-24. What shipped and when is in the [CHANGELOG](../CHANGELOG.md). Completed phases are written up in [roadmap-archive.md](roadmap-archive.md); [roadmap-deprecated.md](roadmap-deprecated.md) is the unsplit copy from before they were moved.
 
 This document tracks planned features, architectural decisions, and the reasoning behind them.
 
@@ -45,32 +45,39 @@ What we are actively working on and shipping next, in priority order.
 | **v1.5 — done** | Phase 139 | Friendly MCP connection errors — plain-language failure reasons, "Unavailable" badge + Retry, background retry for network failures (10 s / 1 min / 5 min, never for bad keys), one console line instead of stack traces ✅ |
 | **v1.5 — done** | Phase 141 | Home — the Welcome page merged into the Dashboard: greeting + Get started pill, your activity, then the Get started checklist ("All set" + Dismiss when done) and "What Sovrant can do"; Dashboard renamed Home; the full-window Welcome retired ✅ |
 | **v1.5 — done** | Phase 142 | Home tabs — **Overview** (default: greeting, at a glance, Get started beside What Sovrant can do, laid out like the chat welcome; fits a laptop screen) and **Activity** (the stats and activity table); admin checklist reads "Set up Sovrant for your team"; time-neutral greeting; header wrapping fixed ✅ |
-| **2.0 — in progress** | Phase 143 | SDK & API parity — Part A done for 2.0 (workflow plan / edit / cancel routes, MCP status + retry over HTTP, SDK privacy setters, snake_case create fix); Part B planned (the SDK's older gaps, safe retries, SDK checks in CI) |
+| **Part A done (2.0) — Part B open** | Phase 143 | SDK & API parity — Part A done for 2.0 (workflow plan / edit / cancel routes, MCP status + retry over HTTP, SDK privacy setters, snake_case create fix); Part B planned (the SDK's older gaps, safe retries, SDK checks in CI) |
 | **2.0 — done** | Phase 144 | Environment configuration that works everywhere — every `.env.example` variable honoured from shell, container env or `.env`; provider keys from env (seed on first boot, `SOVRANT_ENV_KEYS_OVERRIDE`); Web port, forwarded headers, `/health` + `/ready` (GitHub #33, #34, #35) ✅ |
-| **2.1.0 — in progress** | Phase 134 | Postgres / Supabase — every known Postgres and Supabase issue in one phase: privacy flag missing from Postgres conversation lists (admins see private titles in Command Center), migrator copies only conversations + credentials, no Postgres test run, split SQLite/Postgres backend, Supabase RLS (was Phase 127) |
-| **2.1.0 — built** | Stopgaps | Web: no automatic sign-in after a restart; Web and Server: file and shell tools off for members by default (admins can turn them on); README warns that Web is single-user until Phase 145 |
-| **2.1.0 — next** | Phase 145 | Multi-user Web — teams of 10–1000 on one Web server: per-browser sign-in (cookie), per-tab state, each member picks from the workspace's admin-configured models, headless mode signs each user in to Server, safe tools on a shared server (GitHub #32) |
-| **2.1.0 — next** | Phase 148 | Technical debt and improvements — flaky tests, stuck workflow status, settings precedence, compaction, port mismatch, dead code, stale debt table, README numbers, no personal data in tests/mocks/docs |
-| **Next — after 145** | Phase 146 | Web in front of Server for enterprise — each Web user signs in to Server as themselves (per-browser cookie on Web, their own Server token, one SignalR connection per tab); end-to-end tests of the headless setup; audit and fix what it finds (was Phase 145 Part C) |
+| **Partly done** | Phase 134 | Postgres / Supabase — every known Postgres and Supabase issue in one phase: privacy flag missing from Postgres conversation lists (admins see private titles in Command Center), migrator copies only conversations + credentials, no Postgres test run, split SQLite/Postgres backend, Supabase RLS (was Phase 127) |
+| **2.1.0 — done** | Stopgaps | Web: no automatic sign-in after a restart; Web and Server: file and shell tools off for members by default (admins can turn them on); README warns that Web is single-user until Phase 145 |
+| **2.1.0 — done** | Phase 145 | Multi-user Web — teams of 10–1000 on one Web server: per-browser sign-in (cookie), per-tab state, each member picks from the workspace's admin-configured models, headless mode signs each user in to Server, safe tools on a shared server (GitHub #32) |
+| **2.1.0 — done** | Phase 148 | Technical debt and improvements — flaky tests, stuck workflow status, settings precedence, compaction, port mismatch, dead code, stale debt table, README numbers, no personal data in tests/mocks/docs |
+| **Next** | Phase 146 | Web in front of Server for enterprise — each Web user signs in to Server as themselves (per-browser cookie on Web, their own Server token, one SignalR connection per tab); end-to-end tests of the headless setup; audit and fix what it finds (was Phase 145 Part C) |
 | **Later** | Phase 147 | Sandboxed code execution for hosted Web — when hosted users need Bash or file tools, they run in an isolated container per workspace or conversation (never on the server), like Claude Code's cloud sandboxes and claude.ai's code execution |
-| **Proposed** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), a workspace picker instead of dropdowns, a real project page, fewer nav groups; OvertChat-inspired ideas, reviewed 2026-12-11 |
+| **Done** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), a workspace picker instead of dropdowns, a real project page, fewer nav groups; OvertChat-inspired ideas, reviewed 2026-12-11 |
 | **Proposed** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; React island in Web first, C# port of the language later |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
 | **Proposed** | Phase 152 | Chat and workflow polish - diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
-| **Approved** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
-| **Approved** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list, with the full searchable list on Home > Activity (it replaced the History page), the same kinds and icons in every rail mode and on the project page; runs get a project and folder |
+| **Built — pending UAT** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
+| **Built — pending UAT** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list, with the full searchable list on Home > Activity (it replaced the History page), the same kinds and icons in every rail mode and on the project page; runs get a project and folder |
 | **Proposed** | Phase 155 | Command Center on the shared Activity grid - the admin operations screen reuses the Activity grid (icons, chips, one-line rows, paging) for its session table, keeps Needs attention and masked private rows, and adds person / workspace filters |
 | **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
+| **Next — not yet confirmed** | Phase 162 | Workflows never run an unreviewed plan - a workflow whose plan failed, or is still being written, may be picked up and run by the Server's scheduler; confirm, then fix, before Settings (158) |
+| **Approved — after 162** | Phase 158 | Settings: a page worth opening - profile, appearance, chat defaults, permissions, security and About on one page; mocked on Web and Desktop (2026-12-13), not built |
+| **Partly done** | Phase 159 | Starter prompts - the six starter cards are hidden until each is proven; gap check written up, scripted and real-model runs still open |
 | **Built — pending UAT** | Phase 160 | Help - a nav item below Knowledge with search, common tasks and short step-by-step topics for everything a person can do; admin topics shown to admins only; Web and Desktop |
 | **In progress** | Phase 161 | Safe commands and files - people choose where Sovrant may go on disk (admin limit, project folders, personal folders, allow-at-the-moment-of-need; absorbs Phase 124), the chat header tells Sovrant folders from disk locations, structured command rules (replaces the substring check) and remembered approvals; Web and Desktop |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
-| **v1.5 — pending UAT** | Phase 126 | Chat conversation UX — collapsed work strips replace per-tool boxes; two-level expand (strip → tool list → full detail); live "doing X" in-progress indicator; agent answer prominent, tool work subordinate; Web + Desktop parity — implemented, awaiting live UAT pass ✅(code) |
-| **v1.5 — in progress** | Phase 129 | Missions → Workflows — full-stack rename (DB/API/CLI/tool/UI/SDK, clean cutover, no alias) ✅; `WorkflowSchedulerService` autonomous background execution ✅; dedicated Workflows page (Web + Desktop) ✅; chat-session status message on terminal/AwaitingHuman transitions ✅; plan generation (LLM decomposition) + human review/edit before running, with a fix so `RunAsync` reuses a reviewed plan instead of silently re-planning over edits ✅ (2026-09-05); real per-step output text + artifact count surfaced in the journal (previously only lifecycle labels, so a Completed workflow gave no signal whether real work happened), plus a concurrency fix for a live-reproduced bug where a stale UI click could race two full runs on the same workflow ✅ (2026-09-09); live auto-refresh on the detail view (4s polling while Planning/Running) ✅; Plan/Journal split into tabs, every workflow now gets a real chat session by default, Journal tab links straight to it instead of reproducing a chat UI ✅ (2026-09-09); still unplanned: positioning callout (AI workflows vs n8n/Zapier automation), team-picker/run-mode launch form, dual-path execution (Claude Agent SDK dynamic orchestration when a qualifying Claude tier is active, else Sovrant's own workflow engine — model/tier gate TBD), and originating a workflow directly from an in-progress chat (design not finalized — open question is how user input is handled while a linked workflow runs) |
+| **Built — pending UAT** | Phase 126 | Chat conversation UX — collapsed work strips replace per-tool boxes; two-level expand (strip → tool list → full detail); live "doing X" in-progress indicator; agent answer prominent, tool work subordinate; Web + Desktop parity — implemented, awaiting live UAT pass ✅(code) |
+| **Partly done** | Phase 129 | Missions → Workflows — full-stack rename (DB/API/CLI/tool/UI/SDK, clean cutover, no alias) ✅; `WorkflowSchedulerService` autonomous background execution ✅; dedicated Workflows page (Web + Desktop) ✅; chat-session status message on terminal/AwaitingHuman transitions ✅; plan generation (LLM decomposition) + human review/edit before running, with a fix so `RunAsync` reuses a reviewed plan instead of silently re-planning over edits ✅ (2026-09-05); real per-step output text + artifact count surfaced in the journal (previously only lifecycle labels, so a Completed workflow gave no signal whether real work happened), plus a concurrency fix for a live-reproduced bug where a stale UI click could race two full runs on the same workflow ✅ (2026-09-09); live auto-refresh on the detail view (4s polling while Planning/Running) ✅; Plan/Journal split into tabs, every workflow now gets a real chat session by default, Journal tab links straight to it instead of reproducing a chat UI ✅ (2026-09-09); still unplanned: positioning callout (AI workflows vs n8n/Zapier automation), team-picker/run-mode launch form, dual-path execution (Claude Agent SDK dynamic orchestration when a qualifying Claude tier is active, else Sovrant's own workflow engine — model/tier gate TBD), and originating a workflow directly from an in-progress chat (design not finalized — open question is how user input is handled while a linked workflow runs) |
 
 > Items below v1.0 are planned but not yet scheduled. See [Still pending](#still-pending) for the full gap list.
+>
+> **Reused numbers:** 94, 95, 98, 99, 100, 101 and 103 each name two phases. In the tables they mean the feature listed there; the sections further down with the same number are separate, older plans and are still open unless their status says otherwise.
+>
+> **Last reviewed against the code:** 2026-12-24 (commit `a6d7265`).
 
 ---
 
@@ -79,11 +86,11 @@ What we are actively working on and shipping next, in priority order.
 The engine is fully functional across five delivery modes with enterprise multi-tenant infrastructure:
 
 - **60 tools** across 18 categories (core file, extended, todo, tasks, plan mode, worktree, skills, MCP, agent, team, workflows, artifacts, documents, quality, swarm, coordination, LSP, code scaffolding)
-- **2,627 tests** across 12 projects, 4 skipped integration tests (counts verified 2026-12-11, per project)
-- **138 server endpoints** + 1 SignalR hub (chat, sessions, session-folders, config, status, models, usage, cost, command-center, webhooks, workspaces, projects, users, teams, runs, workflows, engine, artifacts, evals, swarm, tools, skills, agents, MCP auth, knowledge, trust-rules, attributions)
+- **3,303 tests** across 12 projects, 4 of them skipped unless a live model or Postgres is configured (counted 2026-12-24)
+- **144 server endpoints** + 1 SignalR hub (chat, sessions, session-folders, config, status, models, usage, cost, command-center, webhooks, workspaces, projects, users, teams, runs, workflows, engine, artifacts, evals, swarm, tools, skills, agents, MCP auth, knowledge, trust-rules, attributions)
 - **5 delivery modes:** CLI REPL, HTTP server (:5200), desktop app (Avalonia), web app (Blazor :5100), MCP server (stdio)
 - Agentic loop with up to 20 tool rounds per turn
-- SQLite persistence layer with 49 versioned migrations (V001–V049) — V049 `web_sign_ins` (Phase 145, SQLite-only), V048 added conversation folders (Phase 133: `session_folders`, `sessions.folder_id`, `agent_runs.session_id`), V047 renamed the mission layer to "workflows" (Phase 129, `missions`/`mission_events`/`mission_scratchpad` → `workflows`/`workflow_events`/`workflow_scratchpad`, additive `ALTER TABLE ... RENAME`), V045 seed built-in tool guides for CodeCreate/CodeCreateMulti (Phase 128D), V046 seed CodeValidateTool guide (Phase 128E), V044 enrich built-in skill descriptions + agent/tool list fixes (Phase 114), V040 `mcp_servers.id` stable surrogate for workspace-scoped gating (Phase 105), V041 `workspace_memory` owner/privacy columns (Phase 123), V042 `session_summaries`/`learned_patterns`/`instincts` owner scoping (Phase 123), V043 email-as-user-id rewrite (replaces `usr_{hex}` PKs), V038 `knowledge_attributions` table (Phase 116F), V039 `keystore` table — master AES key in DB (Phase 96), V030 `is_private` (Phase 98), V031 `agent_name` (Phase 106), V032–V033 `knowledge_pages` + `knowledge_attributions` schema (Phase 108/116F), V034–V037 `role`/`recommended_level` + `fields_json`/`filename_template` + skill/agent/doc-template seeds (Phase 112A–D) on top of the Phase 32/42.5/51/52/57/78 foundation
+- SQLite persistence layer with 52 versioned migrations (V001–V052) — V052 remembered approvals (Phase 161, SQLite-only), V051 `sessions.kind` and `run_status` (Phase 154), V050 project visibility and folders in projects (Phase 149), V049 `web_sign_ins` (Phase 145, SQLite-only), V048 added conversation folders (Phase 133: `session_folders`, `sessions.folder_id`, `agent_runs.session_id`), V047 renamed the mission layer to "workflows" (Phase 129, `missions`/`mission_events`/`mission_scratchpad` → `workflows`/`workflow_events`/`workflow_scratchpad`, additive `ALTER TABLE ... RENAME`), V045 seed built-in tool guides for CodeCreate/CodeCreateMulti (Phase 128D), V046 seed CodeValidateTool guide (Phase 128E), V044 enrich built-in skill descriptions + agent/tool list fixes (Phase 114), V040 `mcp_servers.id` stable surrogate for workspace-scoped gating (Phase 105), V041 `workspace_memory` owner/privacy columns (Phase 123), V042 `session_summaries`/`learned_patterns`/`instincts` owner scoping (Phase 123), V043 email-as-user-id rewrite (replaces `usr_{hex}` PKs), V038 `knowledge_attributions` table (Phase 116F), V039 `keystore` table — master AES key in DB (Phase 96), V030 `is_private` (Phase 98), V031 `agent_name` (Phase 106), V032–V033 `knowledge_pages` + `knowledge_attributions` schema (Phase 108/116F), V034–V037 `role`/`recommended_level` + `fields_json`/`filename_template` + skill/agent/doc-template seeds (Phase 112A–D) on top of the Phase 32/42.5/51/52/57/78 foundation
 - Single `.env` file configuration — `sovrant.config` removed; all bootstrap knobs are env vars; routing and swarm config fully DB-backed
 - **Integrations Gallery** on Web and Desktop — catalog-first MCP onramp with Automation (Composio, n8n, Zapier, Make), Platform (GitHub, Slack, Notion, Linear, Stripe, PostgreSQL, Supabase, Filesystem), and Search (Brave, Exa, Tavily) tiers; credentials stored in encrypted keystore (Phase 95 ✅)
 - **Model switcher with provider discovery** — configured providers selectable inline; unconfigured known providers shown with click-to-configure deep-link to Settings → Providers on both Web and Desktop
@@ -227,7 +234,7 @@ The engine is fully functional across five delivery modes with enterprise multi-
 | Local / remote mode selection — CLI + Desktop can run embedded (local DB) or connect to a shared `Sovrant.Server`; setup wizard mode picker; `sovrant connect <url>` | Phase 85.5 | ✅ Done |
 | Background session continuation across navigation & session switches | Phase 86 | ✅ Done |
 | Artifacts-by-default for code & documents (with workspace identity unification) | Phase 87 | ✅ Done |
-| Knowledge Authoring Revisit — Guidelines and Documents pages complete (single Edit, silent copy-on-write, no "Duplicate" intermediate); Skills page Duplicate button removal + AvaloniaEdit Desktop fixes remain | Phase 91 | Partial ✅ — Skills + Desktop deferred |
+| Knowledge Authoring Revisit — Guidelines and Documents pages complete (single Edit, silent copy-on-write, no "Duplicate" intermediate); Skills page Duplicate button removal + AvaloniaEdit Desktop fixes remain | Phase 91 | Built — pending a Desktop check |
 | Active Sessions: up to 5 concurrent live tasks with return-anytime results; Settings UI on Web + Desktop, DB-backed; future admin console fallback | Phase 92 | ✅ Done |
 | Agents page — in-app create/edit, Launch chat, Run one-shot, prompt titles in ledger | Phase 79 | ✅ Done |
 | Orchestration Studio — compose and run teams from the UI; Run button with task prompt | Phase 94 | ✅ Done |
@@ -243,7 +250,7 @@ The engine is fully functional across five delivery modes with enterprise multi-
 | Code template language management — surface the supported language and framework templates from Phase 73 scaffolding as editable knowledge pages; each language (TypeScript, Python, C#, Go, etc.) gets a template guideline page in the Knowledge section that defines coding conventions, preferred patterns, dependency standards, and generation hints used by the scaffolding engine; workspace admins can update guidelines to match company standards (e.g. internal package registries, required linting rules, banned dependencies); built-in guidelines are read-only with silent copy-on-write to user tier following the standard knowledge editing model; the scaffolding engine reads active guidelines at generation time so updates take effect immediately without rebuilding; Web + Desktop parity | Phase 108 | ✅ Done |
 | Multi-agent session scoping — allow a user to scope more than one agent onto a single chat session; each scoped agent contributes its system prompt and tool set for the duration of the session; the chat header and top context bar show all active agents (expanding the single-agent badge from Phase 106); agents can be added or removed mid-session without clearing history; `sessions.agent_name` (V031 scalar) replaced or extended to support a list of agent IDs stored as a relation or JSON column (new migration required); `ActiveContextService` and `ActiveContextViewModel` updated to carry a collection; Web + Desktop parity | Phase 109 | Medium |
 | CLI first-run experience — improve the experience for users launching `sovrant` for the first time; guided setup that detects missing configuration (no provider, no API key) and walks the user through provider selection and key entry interactively; `sovrant init` command as a standalone setup entrypoint; `sovrant doctor` command that checks health of all configuration and connectivity (provider reachable, model list accessible, DB migrations current, tool count); friendly error messages when the runtime fails to start rather than raw stack traces; color-coded status output; `--help` improvements with grouped command categories and examples; Web + Desktop parity not required — CLI-only surface | Phase 110 | High |
-| Navigation overhaul — replace the current top-bar and rail navigation with a collapsible left-side panel following the modern sidebar pattern (VS Code, Linear, Notion, Slack); primary sections (Chat, Sessions, Agents, Teams, Workflows, Knowledge, Artifacts, Settings, Command Center, Dashboard) listed in the sidebar with icons and labels; sidebar collapses to icon-only mode with tooltip labels; user-resizable panel width; active section highlighted; nested expansion for sections with sub-pages (e.g. Settings → Providers / Users / Workspace / System; Knowledge → Skills / Documents / Tools); keyboard shortcut to toggle sidebar; Web and Desktop parity; Desktop uses a single `SidebarView` Avalonia control replacing the current `RailNav`; Web replaces the current `<NavMenu>` component with a new `<Sidebar>` component; breadcrumb header remains on all pages; mobile breakpoint collapses sidebar to overlay drawer | Phase 111 | Medium |
+| Navigation overhaul — replace the current top-bar and rail navigation with a collapsible left-side panel following the modern sidebar pattern (VS Code, Linear, Notion, Slack); primary sections (Chat, Sessions, Agents, Teams, Workflows, Knowledge, Artifacts, Settings, Command Center, Dashboard) listed in the sidebar with icons and labels; sidebar collapses to icon-only mode with tooltip labels; user-resizable panel width; active section highlighted; nested expansion for sections with sub-pages (e.g. Settings → Providers / Users / Workspace / System; Knowledge → Skills / Documents / Tools); keyboard shortcut to toggle sidebar; Web and Desktop parity; Desktop uses a single `SidebarView` Avalonia control replacing the current `RailNav`; Web replaces the current `<NavMenu>` component with a new `<Sidebar>` component; breadcrumb header remains on all pages; mobile breakpoint collapses sidebar to overlay drawer | Phase 111 | ✅ Done in substance (Phases 135 and 149) |
 | Migrate built-in markdown knowledge into the DB — move all on-disk built-in markdown (32 skills, 25 agents) plus the 44 code-defined document templates out of the filesystem/C# and into the `knowledge_pages` table so users manage every template (base + their own) in the DB without code changes; copy-on-write overlay model (immutable base rows, user edits become `global`/project overlays that win, revert = delete overlay); built-ins seeded via SQL migration; registries flipped to read DB; document rendering becomes data-driven via a sandboxed templating engine; `.md` files and disk scans deleted once verified; SQLite-only (knowledge store is local even on Postgres backend) | Phase 112 | Done ✅ |
 | Caching: DB read cache + Phase 31 invalidation fix — `CachedKnowledgeStore` decorator wraps `IKnowledgeStore` with TTL-based in-process caching for rarely-changing content (skills, agents, document templates, tool/doc guides) and fires a `KnowledgePageChanged` event on every write; repairs Phase 31's `CacheInvalidator` whose file-watcher triggers were deleted by Phase 112, restoring HTTP-cache invalidation for `skills:list`, `templates:list`, and `knowledge:*` keys; opt-out via `SOVRANT_KNOWLEDGE_CACHE_TTL=0` | Phase 113 | ✅ Done |
 | Intelligent Knowledge Harness — on-demand per-turn knowledge loading via `IKnowledgeRouter` (keyword/trigger/intent scoring, no LLM call); dynamic per-turn addendum preserves stable system-prompt cache; full-round-trip PII sanitization for knowledge bodies and tool results; `knowledge_attributions` table; MCP tool relevance filtering per turn; provenance Sources section in Web + Desktop chat | Phase 116 | ✅ Done |
@@ -251,21 +258,21 @@ The engine is fully functional across five delivery modes with enterprise multi-
 | API endpoint integration — connect REST and GraphQL APIs as first-class platform integrations alongside MCP servers; harness auto-discovers endpoints via OpenAPI/Swagger spec import or GraphQL introspection, or admin can manually describe specific endpoints; discovered endpoints exposed as typed tools through the same `MCPTool` proxy layer (trust rules, session picker, `FilteredToolRegistry`); admin configures per workspace; credentials stored in encrypted keystore; Web + Desktop parity | Phase 117 | Planned |
 | Bootstrap configuration — declarative YAML file (`sovrant.bootstrap.yaml`) that pre-configures a Sovrant installation before or at first run; covers providers, MCP servers, knowledge/skills, agent templates, workspace setup, admin users, permission defaults, and branding; Sovrant installs and starts normally then applies the bootstrap idempotently; enables sales-assisted and partner-delivered custom installs without code changes | Phase 118 | Planned |
 | Orchestration improvements — enhanced workflow run-mode for teams and swarms; workflows get a named run-mode (autonomous, supervised, step-through) set at launch rather than inherited from global permission; Claws sourced from configured platform integrations can be added as team members if the integration is connected, giving orchestrations access to external agents alongside local ones | Phase 119 | Planned |
-| Multi-user web support — `Sovrant.Web` is currently single-user: `WebSessionService`, `ActiveContextService`, `SovrantConfig`, `MutableAuthProvider`, `IPermissionPolicy`, and `IToolConfirmationHandler` are all `AddSingleton`, meaning all browser circuits share one authenticated identity and one active workspace/model/MCP state; to support concurrent users each of these must become `AddScoped` (one instance per Blazor Server circuit); `WebSessionService` is the root dependency — real per-circuit identity (cookie/JWT per connection) must land first before workspace context and config can be safely isolated; `ActiveSessionsService` and `ChatSeedService` are already scoped, showing the intent; the remote mode (`Sovrant.Server` backend) is the closer path since the server already has multi-user auth — the web frontend just needs per-circuit context; workspace MCP/provider guards added in the meantime are already circuit-local and will remain correct after the scoped refactor | Phase 120 | Deferred |
-| Recent chats time grouping — organize the session list in the sidebar into labeled time buckets rather than a flat chronological list; groups: **Today**, **Previous 7 days**, **Previous 30 days**, then one collapsible group per calendar month (e.g. "May 2026", "April 2026"); group headers are sticky/pinned as the user scrolls; empty groups are hidden; the active session is highlighted within its group; Web (`Sidebar.razor`) and Desktop (`SidebarViewModel` + `SidebarView.axaml`) parity; no new API endpoint needed — `created_at` is already returned in session list queries | Phase 121 | Medium |
+| Multi-user web support — `Sovrant.Web` is currently single-user: `WebSessionService`, `ActiveContextService`, `SovrantConfig`, `MutableAuthProvider`, `IPermissionPolicy`, and `IToolConfirmationHandler` are all `AddSingleton`, meaning all browser circuits share one authenticated identity and one active workspace/model/MCP state; to support concurrent users each of these must become `AddScoped` (one instance per Blazor Server circuit); `WebSessionService` is the root dependency — real per-circuit identity (cookie/JWT per connection) must land first before workspace context and config can be safely isolated; `ActiveSessionsService` and `ChatSeedService` are already scoped, showing the intent; the remote mode (`Sovrant.Server` backend) is the closer path since the server already has multi-user auth — the web frontend just needs per-circuit context; workspace MCP/provider guards added in the meantime are already circuit-local and will remain correct after the scoped refactor | Phase 120 | Superseded by Phase 145 |
+| Recent chats time grouping — organize the session list in the sidebar into labeled time buckets rather than a flat chronological list; groups: **Today**, **Previous 7 days**, **Previous 30 days**, then one collapsible group per calendar month (e.g. "May 2026", "April 2026"); group headers are sticky/pinned as the user scrolls; empty groups are hidden; the active session is highlighted within its group; Web (`Sidebar.razor`) and Desktop (`SidebarViewModel` + `SidebarView.axaml`) parity; no new API endpoint needed — `created_at` is already returned in session list queries | Phase 121 | ✅ Done (Phase 149; an "Older" group instead of one per month) |
 | Image generation and inline display — allow models that support image output (e.g. `dall-e-3`, `gpt-image-1`, `flux`, `stable-diffusion` via OpenRouter, or any provider that returns `image_url` / base64 in the response) to generate images mid-conversation; generated images are stored as chat artifacts (`Artifact` with `Kind = "image"`) and rendered inline in the chat transcript for both Web and Desktop; the message bubble shows the image directly below the assistant text that prompted it, with a "Save" button to download the full-resolution file; clicking the image opens a lightbox (Web) or a full-size viewer window (Desktop); admin configures which providers and models are image-capable; no new conversation format needed — the existing artifact pipeline handles the binary payload | Phase 122 | Medium |
 | Memory system — workspace memory as a first-class user feature with public/private scoping: users can add memory notes directly from the chat "＋ Remember" button (web and desktop) or from a dedicated Workspace tab on the Memory page; notes are injected into every future chat session; private notes are only injected for their owner, public notes are injected for all workspace members; V041 migration adds `owner_user_id` and `is_private` to `workspace_memory`; `ConversationRuntime` auto-resolves the session owner's personal workspace so injection is per-user in multi-user deployments rather than relying on a global env var | Phase 123 | Done |
 | File system access controls — admin-configurable directory allowlist and blocklist so Sovrant agents can only operate within declared paths; enforced at the tool level before Read/Write/Edit/Glob/Grep/Bash execute; denied accesses logged as `directory_access_denied` governance audit events; Governance page gains a "File System Access" section (Web + Desktop); V044 migration stores rules in `server_settings`; path traversal and symlink escapes are normalised before evaluation | Phase 124 | Absorbed into Phase 161 |
-| Chat conversation UX — collapsed work strips replace per-tool boxes; two-level expand (strip → tool list → full detail); live "doing X" in-progress indicator while agent works; clean visual hierarchy where the agent's answer is prominent and tool work is subordinate; consistent Web + Desktop parity | Phase 126 | Implemented — pending UAT |
+| Chat conversation UX — collapsed work strips replace per-tool boxes; two-level expand (strip → tool list → full detail); live "doing X" in-progress indicator while agent works; clean visual hierarchy where the agent's answer is prominent and tool work is subordinate; consistent Web + Desktop parity | Phase 126 | Built — pending UAT |
 | Web search via integrations — move web search out of the hard-coded `WebSearchBackend` enum and into the Integration Gallery; add `IntegrationKind.HttpApi` for direct REST adapters (no MCP process); define `IWebSearchProvider` interface; ship DuckDuckGo (built-in free default), Brave, FireCrawl, Exa, Tavily as `HttpApi` catalog entries; add Crawl4AI as a scraper/fetcher integration; admin picks active search provider from Integrations page; remove `WebSearchBackend` enum; existing MCP search entries remain as alternatives; unit test coverage for WebFetchTool, search providers, and dispatch | Phase 125 | Planned |
 | Supabase Row Level Security — enable RLS on all privacy-sensitive tables in the Supabase migration and write policies for the `owner_user_id` model; service-role key retains full unrestricted access (Supabase bypasses RLS for service role by design); anon/authenticated JWT callers are scoped to their own data at the database layer; complements the existing application-layer query filters | Phase 127 → 134 | Merged into Phase 134 |
 | Code generation quality gates — artifact security hardening; `.sln` + `Directory.Build.props` + CI for all 21 templates (every scaffold immediately runnable); `CodeValidateTool` (structural checks, no compiler in PATH); `CodeCreate` `next_steps` + `build_command` + LLM instruction update; `ArtifactManifest` code metadata | Phase 128 | ✅ Done |
-| Missions → Workflows rename and UX review — full-stack rename (DB/API/CLI/tool/UI/SDK, clean cutover) ✅; dedicated Workflows page with plan review, Plan/Journal tabs, step output + artifact count, and linked chat session ✅; `WorkflowSchedulerService` background execution ✅; goal-first launch form (team picker, run-mode) still open; positioning callout distinguishing AI-driven workflows from trigger-automation (n8n/Zapier/Make); Phase 119 run-modes surfaced in the launch form; plus dual-path execution — Claude Agent SDK dynamic workflow orchestration when a qualifying Claude tier is active, otherwise Sovrant's own workflow engine as the base version (model/tier gate TBD) | Phase 129 | In progress (v1.5) — see Current Focus table above for shipped items |
+| Missions → Workflows rename and UX review — full-stack rename (DB/API/CLI/tool/UI/SDK, clean cutover) ✅; dedicated Workflows page with plan review, Plan/Journal tabs, step output + artifact count, and linked chat session ✅; `WorkflowSchedulerService` background execution ✅; goal-first launch form (team picker, run-mode) still open; positioning callout distinguishing AI-driven workflows from trigger-automation (n8n/Zapier/Make); Phase 119 run-modes surfaced in the launch form; plus dual-path execution — Claude Agent SDK dynamic workflow orchestration when a qualifying Claude tier is active, otherwise Sovrant's own workflow engine as the base version (model/tier gate TBD) | Phase 129 | Partly done — see the Phase 129 section |
 | OpenRouter account registration & key issuance in-app — "Get an OpenRouter key" button on the Providers setup flow (Web + Desktop) drives OpenRouter's OAuth PKCE flow (`openrouter.ai/auth`) so a user can register a new OpenRouter account or sign into an existing one and receive a working API key without ever leaving Sovrant or hand-copying a key; reuses the PKCE code-challenge/verifier plumbing and loopback callback listener built for Phase 101's MCP OAuth; issued key is written straight into the encrypted keystore and activated as a provider profile like a manually-entered key | Phase 130 | Planned |
 | Skill import from git repo / URL — Skills page gains an import action that fetches `.md` skill files from a git repo URL (optional subpath/ref) or a single raw file URL, validates each against the skill frontmatter schema, previews the batch with per-file pass/fail reasons and slug-collision handling, and writes accepted items as `User`-tier `knowledge_pages` overlay rows (never mutating `BuiltIn` rows); records source URL for a later "check for updates" re-import; private repos take an optional token in the encrypted keystore; one-directional ingestion only, no marketplace browsing, no scheduled auto-sync | Phase 131 | Planned |
 | Durable streams for agent-to-agent communication — evolve Phase 57's `coordination_events` mailbox from a single-row-per-message, single-target queue into an append-only, sequence-numbered stream per channel with per-consumer offset tracking so a crashed or restarted agent resumes exactly where it left off instead of losing or re-processing messages; adds multi-subscriber fan-out (more than one agent can tail the same channel independently), optional live push over the existing SignalR hub for in-process consumers alongside the current poll-on-turn-start path, bounded retry with dead-lettering after N failed acknowledgements, and configurable retention; extends to claw-to-claw coordination over the Phase 50 federation bus, where network drops make resumable offsets especially valuable | Phase 132 | Planned |
 | Conversation folders — per-user folder tree (up to 5 levels, across all workspaces) for every conversation type; adjacency-list `session_folders` table + `sessions.folder_id` (V048, additive); no stored conversation type — sidebar labels derived from live links (agent, workflow, swarm/team runs via new `agent_runs.session_id`, webhook); work not started in chat gets a linked conversation (option A); deleting a folder never deletes conversations; Web + Desktop rail tree, ⋯ menus, Move dialog, chat-header breadcrumb | Phase 133 | ✅ Built — Postgres check moved to Phase 134 |
-| Postgres / Supabase — the single home for every Postgres and Supabase issue: privacy and missing columns in Postgres conversation lists, migrator completeness, real Postgres test target, store-by-store parity, schema diff V001–V048, split-backend audit, Supabase RLS (was Phase 127); closes Phase 133's open Postgres criterion | Phase 134 | Planned — next (2.1.0) |
+| Postgres / Supabase — the single home for every Postgres and Supabase issue: privacy and missing columns in Postgres conversation lists, migrator completeness, real Postgres test target, store-by-store parity, schema diff V001–V048, split-backend audit, Supabase RLS (was Phase 127); closes Phase 133's open Postgres criterion | Phase 134 | Partly done |
 | App sidebar — collapsible nav groups (one open at a time, sub-pages inline) + always-visible Conversations section pinned below the nav on every page; collapsed rail uses keyboard-accessible flyouts for sub-pages | Phase 135 | Built |
 | Lucide icons everywhere — one shared icon vocabulary (`SovrantIcon` name → Lucide icon) on Web (`Blazicons.Lucide`) and Desktop (`Lucide.Avalonia`); replace the remaining emoji and move every hand-copied SVG/geometry icon onto the same map; render test guards the Avalonia 11-built Desktop package | Phase 136 | Built |
 | Chat bubbles + icon Send/Stop — user messages as right-aligned brand bubbles with initials avatar, assistant messages flat beside a neutral avatar tile, thread + composer centred at 760px; one composer box with a 32px brand Send that becomes Stop (same spot) while streaming, Esc stops (Web + Desktop) | Phase 137 | Built |
@@ -276,7 +283,7 @@ The engine is fully functional across five delivery modes with enterprise multi-
 | Home tabs — Overview (guide first, centred like the chat welcome, fits a laptop screen) and Activity (today's stats + activity table); always opens on Overview; header text wraps at any width (Web + Desktop) | Phase 142 | Built |
 | SDK & API parity — every app feature reachable over HTTP and the JS SDK. Part A (2.0, built): workflow plan / edit / cancel, MCP status + retry, privacy setters. Part B (planned): ~14 older server routes the SDK never wrapped, idempotent-only SDK retries, workflow left behind when planning fails, SDK type check + tests in CI | Phase 143 | Part A Built · Part B Planned |
 | Environment configuration that works everywhere — every documented env variable works from the shell, container env or `.env` on every app it applies to; provider API keys from env (seed on first boot, `SOVRANT_ENV_KEYS_OVERRIDE=true` to re-apply every start); Web hosting parity (`SOVRANT_WEB_PORT`, forwarded headers, `/health` + `/ready`); docs match the code | Phase 144 | Built |
-| Multi-user Web — per-browser sign-in (HttpOnly cookie, 1 h idle + 12 h absolute + 30-day "Remember me", all env-settable), per-tab services instead of process-wide singletons, per-member choice of the workspace's admin-configured models (no personal providers or keys), headless mode with per-user Server sign-in, per-conversation Bash and a path to safe file/shell tools for members (with Phase 124), multi-user tests + load test (GitHub #32) | Phase 145 | Planned — next (2.1.0) |
+| Multi-user Web — per-browser sign-in (HttpOnly cookie, 1 h idle + 12 h absolute + 30-day "Remember me", all env-settable), per-tab services instead of process-wide singletons, per-member choice of the workspace's admin-configured models (no personal providers or keys), headless mode with per-user Server sign-in, per-conversation Bash and a path to safe file/shell tools for members (with Phase 124), multi-user tests + load test (GitHub #32) | Phase 145 | ✅ Done (2.1.0); Web in front of Server is Phase 146 |
 
 ### v1.0 release polish ✅
 
@@ -1286,6 +1293,8 @@ Settings page (Desktop + Web) gets a "Video Providers" section similar to the ex
 
 ## Phase 67 — Autonomous Agent Modes (Swarm Autonomy & Alternate Claws)
 
+**Status:** Partly done (reviewed 2026-12-24): both drivers exist; choosing one when creating a workflow is open.
+
 ### Why
 
 Today Sovrant's autonomous capability lives primarily in the Claw integration
@@ -1366,6 +1375,8 @@ Commits: `64223b6` (67.1), `8341b79` (67.2).
 ---
 
 ## Phase 68 — Foundations Hardening
+
+**Status:** Partly done (reviewed 2026-12-24): three of six criteria met.
 
 ### Why
 
@@ -1653,6 +1664,8 @@ while, then take an honest look.
       friction observed during the review window
 
 ## Phase 76 — In-App Document Viewing
+
+**Status:** Partly done (reviewed 2026-12-24): PDFs preview on Web; Desktop, Word and PowerPoint do not. See also "Viewing generated documents".
 
 ### Why
 
@@ -2365,7 +2378,7 @@ for security issues", "summarise this conversation as memory".
 
 ## Phase 91 — Knowledge Authoring Revisit (Web + Desktop)
 
-**Status:** Deferred. Edit / New / Delete / Duplicate / View-source buttons hidden on **both** Web (`/skills`, `/documents/templates`, `/tools/templates`) and Desktop (`SkillsView`) until the issues below are resolved. Master-detail viewers stay live so users can still browse the Knowledge section.
+**Status:** Built, pending a hands-on check (reviewed 2026-12-24). Admins can add, edit, copy and delete again on Web (`Skills.razor`, `UserDocumentTemplates.razor`) and Desktop (`SkillsView`, `DocumentsView`), and Desktop edits in a plain text box instead of AvaloniaEdit. Left: check editing, saving and deleting in a running Desktop window. The text below is the original plan.
 
 ### Why now (later)
 
@@ -2662,7 +2675,7 @@ Phase 85 shipped the baseline: per-user `svt_*` tokens, Argon2id passwords, admi
 
 ## Phase 100 — Knowledge Pages: User-Authored Markdown in System Context
 
-**Status:** Planned. A CRUD shell exists in the working tree from an earlier exploratory session (V028 migration, `IKnowledgePageStore` + `SqliteKnowledgePageStore`, basic Web page) — the *useful* half (prompt injection, Desktop parity, server API, tests) is not done.
+**Status:** Largely overtaken by Phases 112 and 116 (reviewed 2026-12-24), which store knowledge pages and pick them per message. Open question: are personal "always include" pages still wanted? If not, close this phase. Original status: Planned. A CRUD shell exists in the working tree from an earlier exploratory session (V028 migration, `IKnowledgePageStore` + `SqliteKnowledgePageStore`, basic Web page) — the *useful* half (prompt injection, Desktop parity, server API, tests) is not done.
 
 ### Goal
 
@@ -2723,7 +2736,7 @@ These uncommitted edits are a useful starting point; the phase keeps or discards
 
 ## Phase 101 — AI Cost Reduction
 
-**Status:** Planned.
+**Status:** Planned; only the "Free" label in the model picker (Web and Desktop) exists (reviewed 2026-12-24).
 
 ### Goal
 
@@ -2964,7 +2977,7 @@ DuckDB is ideal when an operator wants to self-host Sovrant and query session hi
 
 ## Phase 105 — MCP Server Permissions (Workspace & Project Scoping)
 
-**Status:** Planned / Deferred.
+**Status:** Partly done (reviewed 2026-12-24). Workspace-level gating shipped (V040, admin toggles on Web and Desktop, default set for personal workspaces); project-level limits are not built.
 
 **Depends on:** Phase 16 (dynamic MCP tool proxy), Phase 40A (workspace roles), Phase 40D (granular feature permissions)
 
@@ -3017,6 +3030,8 @@ A server must be allowed at both the workspace level and the project level to ap
 ---
 
 ## Phase 115 — Conversation Compaction and Clear (Surface Parity)
+
+**Status:** Partly done (reviewed 2026-12-24). Automatic compaction summarises, keeps the originals and shows a note in the chat (Phase 148). Still open: `/compact` clears the history without a summary, and there are no compact or clear buttons. The table below predates Phase 148.
 
 ### Goal
 
@@ -4027,7 +4042,7 @@ Workflows (Phase 51, formerly missions) and federated claw-to-claw coordination 
 
 ## Phase 134 — Postgres / Supabase
 
-**Status:** Planned — next (2.1.0). Re-scoped 2026-10-06 as **the single roadmap item for every Postgres and Supabase issue**; Phase 127 (Supabase RLS) is folded in as Part C. SQLite remains the primary, fully verified backend; this phase brings the optional Postgres/Supabase backend (Phase 40C) up to the same standard. **Rule:** any new Postgres or Supabase problem is added to the issue list below, not to a new phase.
+**Status:** Partly done (reviewed 2026-12-24): the privacy fixes are in; the Postgres tests have never run against a real database, the migrator is incomplete, conversation folders inside projects (V050) are missing on Postgres, and `PostgresSchema.sql` still records version 48 while SQLite is at 52. Re-scoped 2026-10-06 as **the single roadmap item for every Postgres and Supabase issue**; Phase 127 (Supabase RLS) is folded in as Part C. SQLite remains the primary, fully verified backend; this phase brings the optional Postgres/Supabase backend (Phase 40C) up to the same standard. **Rule:** any new Postgres or Supabase problem is added to the issue list below, not to a new phase.
 
 ### Why
 
@@ -4114,14 +4129,14 @@ The 2.0.0 release review compared every server route with every JS SDK call. Fea
 
 ### Part B — planned (not scheduled)
 1. **Wrap the SDK's older gaps:**
-   - **Dashboard state:** `GET /v1/user-dashboard/state`, `GET /v1/command-center/state`.
+   - **Dashboard state:** `GET /v1/user-dashboard/state` (`command-center/state` is already wrapped).
    - **Users:** `GET /v1/users/{id}/audit|usage|sessions`.
    - **Sessions:** `GET /v1/sessions/active`.
    - **Swarm:** `POST /v1/swarm/manager`, `GET /v1/swarm/{id}/children`, `GET /v1/swarm/openclaw/routes`.
    - **MCP trust rules:** the 4 routes under `/v1/workspaces/{workspaceId}/mcp-trust-rules`.
    - **Artifacts:** delete, zip and single-file download.
 2. **Safe SDK retries:** `fetchWithRetry` retries every method on 429/5xx, including non-idempotent POSTs such as `createWorkflow` and `runWorkflow`. Retry only idempotent methods (GET/PUT/DELETE/PATCH), or use an idempotency key on POSTs.
-3. **Workflow left behind when planning fails:** `WorkflowPlanningService.GenerateAsync` creates the workflow before planning. If planning throws, the workflow stays in Planning and the background scheduler may pick it up and run it. That has been true in the apps since Phase 129. Mark it Failed, or delete it, when planning fails.
+3. **Workflow left behind when planning fails:** moved to Phase 162.
 4. **SDK checks in CI:** add a CI workflow (none exists) that runs `tsc --noEmit` and `vitest` for `sdk/js`, alongside `dotnet test`, so SDK changes are compiled and tested automatically.
 5. **Request-field consistency:** audit request records for missing `JsonPropertyName` attributes, the bug class behind the create-binding fix above. Decide whether privacy's `isPrivate` stays camelCase or moves to `is_private`, accepting both for a transition.
 
@@ -4133,7 +4148,7 @@ The 2.0.0 release review compared every server route with every JS SDK call. Fea
 
 ## Phase 145 — Multi-user Web (teams of 10–1000)
 
-**Status:** In progress (2026-10-06). GitHub #32 stays open until this ships.
+**Status:** Done for a single Web server, shipped in 2.1.0 (2026-10-21); GitHub #32 is closed. Web in front of Server moved to Phase 146 (reviewed 2026-12-24).
 - **Built — Part A, identity per browser (embedded mode):** V049 `web_sign_ins` + `IWebSignInService` (1 h idle, 12 h absolute, 30-day remember, env-settable); cookie scheme + `/auth/login`, `/auth/register`, `/auth/logout` (this browser / all), `/auth/ping`; Login is a real form post with "Keep me signed in" and Timed out / Revoked notices; `WebSessionService`, `IPrincipalAccessor` and `ActiveContextService` are per circuit; the static `Program.SovrantUserId` is gone (22 call sites now use the tab's user); chat turns run as their owner (pool keyed by owner, `AmbientPrincipal` per turn and per request). Verified live: two browsers signed in as different users at once, remember-me cookie, wrong password, CSRF rejected, sign out one / all, admin revoke → "An administrator signed you out".
 - **Built — A4, approvals and permission mode per person:** `SessionConfig` carries `SessionId`/`OwnerUserId` (set by the pool); `BlazorConfirmationHandler` routes each request to the owner's tab showing that conversation, else another of their tabs, else denies — never another user (`WebApprovalRoutingTests`); `SessionAwarePermissionPolicy` judges each call by its conversation's mode, set per chat turn from the owner's saved mode (re-applied only when the preference changes, so EnterPlanMode/ExitPlanMode stick); Settings saves the mode as the user's preference instead of the global config.
 - **Built — A5:** `sovrantSignIn` script pings `/auth/ping` on real activity (≤ once a minute) and polls `/auth/status` (passive: doesn't renew) every minute → Sign in with the reason; `MainLayout` also re-checks the sign-in server-side every minute (`CheckByIdAsync`) and `MarkSignedOut` stops the circuit acting as the user (Chat refuses to send); account menu from the rail footer (lifetime, browsers, Settings, Sign out, Sign out of all browsers — Settings added because the footer was its entry point); Admin → Users "signed in on N browsers" + per-browser table with Revoke + Sign out everywhere (Web: in the user card, since that page is a card list rather than the mock's split view; Desktop: a "Signed in on Web" list under the users). One `ListAllActiveAsync` query for the admin page.
@@ -4222,7 +4237,7 @@ The open question on long-running work vs. sign-in expiry is decided:
 - [x] Sign-in cookie: HttpOnly, Secure on HTTPS; 1 h idle (renewed by activity, also across the SignalR circuit), 12 h absolute, 30-day "Keep me signed in"; all three env-settable and documented; sign-out and admin revoke work
 - [x] A member's model pick (from the workspace's admin-configured models) applies only to their own chats; picking never changes anyone else's model; no personal providers or keys (`PerSessionModelTests`, `ModelSelectionTests`, `SharedModelAccessTests`) — background work outside a chat runs on the install default until it carries its owner's pick
 - [x] Admin default model set applies to every personal workspace (including new users'); changing it takes effect for everyone without a restart (removed models fall back to the workspace default); env `LLM_API_KEY` seeds one shared profile in it
-- [ ] Headless mode: each Web user is their own Server user; no shared token needed
+- Moved to Phase 146: headless mode, where each Web user is their own Server user and no shared token is needed
 - [x] File and shell tools off on hosted Web and Server for everyone by default (master switch + member switch); blocked tools hidden from the model (per-conversation Bash folder dropped — Phase 147) — built 2026-10-07; audit also blocked `TaskCreate` (runs shell commands) and dropped the server's memory files and git status from hosted prompts. Follow-ups done 2026-10-07: eval runs admin-only (route and `/eval`), plus other shared-impact slash commands admin-only on Web; `WebFetch` checks every connection's address (hostnames, redirects, rebinding)
 - [x] Multi-user tests and a load test of several hundred circuits; sizing guidance published — built 2026-10-07: `tools/Sovrant.LoadTest` (real sign-ins and Blazor circuits), 1,000 people on 4 cores within a 2 GB limit with no errors; `ConcurrentUsersTests`; [docs/web-sizing.md](web-sizing.md). Found and fixed: concurrent Argon2id checks used 64 MB each with no limit (sign-in rush peaked at 3 GB) — now one per core, up to 8. Not covered: chat replies under load (provider-bound) and multi-instance (item 16)
 - [x] Design mock for the small UI changes on both mocks (2026-10-06): "Keep me signed in for 30 days" + Timed out / Revoked notices on Login; account menu from the rail footer (lifetime, Sign out, Sign out of all browsers); Admin → Users "Signed in on" with Revoke and Sign out everywhere. Logged in `docs/design/README.md`
@@ -4234,8 +4249,8 @@ The open question on long-running work vs. sign-in expiry is decided:
   - Tests: run limit stops a long run and records why; approval waits while no tab is open and is answered after one opens; revoke-all cancels running work; ordinary sign-out doesn't.
   - Later (not A8): idle sign-out default 1 h → 30 min.
 - [x] Background work outside a chat (scheduled workflows, webhooks, swarms started without a conversation) uses its owner's model pick — built 2026-10-07 (`BackgroundModel`; workflows from a chat keep that conversation's model)
-- [ ] UAT on `development` before 2.1.0: sign-in (timeouts, Keep me signed in, account menu, sign out everywhere), Admin "Signed in on Web" and revoke, per-person model and the personal default model set, Governance file/shell tool switches, admin-only slash commands — on Web and Desktop
-- [ ] GitHub #32 closed with a reply
+- [ ] UAT on `development` before 2.1.0: sign-in (timeouts, Keep me signed in, account menu, sign out everywhere), Admin "Signed in on Web" and revoke, per-person model and the personal default model set, Governance file/shell tool switches, admin-only slash commands — on Web and Desktop — 2.1.0 shipped without a recorded pass
+- [x] GitHub #32 closed with a reply
 
 ### Relationship to other phases
 - **Phase 124** (file system access controls) — still useful for Desktop/CLI and trusted single-team servers; hosted code execution moves to **Phase 147** (sandboxes).
@@ -4361,7 +4376,7 @@ Detail drawers and windows should use the width available instead of squeezing f
 
 ## Phase 148 — 2.1.0 technical debt and improvements
 
-**Status:** Planned (2026-10-07), approved. 2.1.0 is a technical-debt and improvements release on top of Phase 145; a final UAT runs after these fixes.
+**Status:** Done; 2.1.0 was tagged and released to `main` on 2026-10-21 (reviewed 2026-12-24). Approved 2026-10-07. 2.1.0 is a technical-debt and improvements release on top of Phase 145; no record of the planned final UAT was found.
 
 ### What ships
 1. **Flaky tests** — make reliable: Agents `OrchestrationCoordinatorTests` cancellation, MCP `McpToolRegistrarRetryTests`, `GroupMailboxTests`. Release test runs must be clean.
@@ -4405,13 +4420,14 @@ Detail drawers and windows should use the width available instead of squeezing f
 - [x] No personal name or email in tests, mocks or docs (repository URL and company contact excepted) — done 2026-10-07
 - [x] Workspaces and Add provider list team workspaces plus one "Personal workspaces" entry (grid by person; default-set option unticked) — done 2026-10-07 on Web and Desktop (Integrations followed in item 11)
 - [x] MCP servers have a default set for personal workspaces (additive), set from Workspaces and Integrations on Web and Desktop — done 2026-10-08
-- [ ] Final UAT on `development`, then the 2.1.0 release
+- [x] 2.1.0 release (2026-10-21)
+- [ ] Final UAT on `development` — no record of it was found in the repository
 
 ---
 
 ## Phase 149 — Projects, folders and navigation consolidation
 
-**Status:** Proposed (2026-12-11). **Mock done 2026-12-11** in `docs/design/web.html` and `desktop.html` (see the design README, "Projects, folders and one switcher"); awaiting mock review before code. Prompted by a review of the Web UI. **OvertChat** (https://github.com/yoloyash/overtchat, MIT; a self-hosted chat app) was named as the inspiration; its README screenshots were reviewed on 2026-12-11 (see "Reference review" below).
+**Status:** Done on Web and Desktop, slices 1 to 6 (2026-12-11; reviewed 2026-12-24). Left out: project instructions and a default model per project, and artifacts and memory in global search; Postgres support is Phase 134. Proposed and mocked 2026-12-11. Prompted by a review of the Web UI. **OvertChat** (https://github.com/yoloyash/overtchat, MIT; a self-hosted chat app) was named as the inspiration; its README screenshots were reviewed on 2026-12-11 (see "Reference review" below).
 
 ### Why
 
@@ -4512,12 +4528,12 @@ Built bottom-up in six slices; each ends with its tests green and the CHANGELOG/
 
 ### Acceptance criteria
 - [x] Reference (OvertChat) reviewed and decisions recorded — 2026-12-11; folders stay inside projects
-- [ ] One container model documented; existing folders migrate with no data loss
-- [ ] Project page, workspace picker and reduced nav shipped on Web and Desktop
-- [ ] Moving a conversation never changes its privacy without confirmation
-- [ ] Empty-state onboarding for a first project, and keyboard shortcuts for switching and moving, on Web and Desktop
-- [ ] Chat | Agents toggle on Web and Desktop with the agent library intact; only a Lead can switch Team/Private; conversations stay private per person under the existing Private flag
-- [ ] Tests for migration, move rules and permissions; docs, CHANGELOG, mocks updated
+- [x] One container model documented; existing folders migrate with no data loss
+- [x] Project page, workspace picker and reduced nav shipped on Web and Desktop
+- [x] Moving a conversation never changes its privacy without confirmation
+- [x] Empty-state onboarding for a first project, and keyboard shortcuts for switching and moving, on Web and Desktop
+- [x] Chat | Agents toggle on Web and Desktop with the agent library intact; only a Lead can switch Team/Private; conversations stay private per person under the existing Private flag
+- [x] Tests for migration, move rules and permissions; docs, CHANGELOG, mocks updated
 
 ### Relationship to other phases
 - **Phase 133** (conversation folders), **Phase 145** (multi-user Web), **Phase 89** (Command Center), **Phase 134** (Postgres parity), **Phase 124** (file access controls).
@@ -4658,7 +4674,7 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 
 ## Phase 153 — Screen-by-screen UI modernization
 
-**Status:** Approved (2026-12-12). Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 153" in `docs/design/README.md`); design approved 2026-12-12; built on Web and Desktop (2026-12-12 and 2026-12-13); Platform Integrations converted 2026-12-13.
+**Status:** Built, pending UAT (reviewed 2026-12-24). Approved 2026-12-12. Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 153" in `docs/design/README.md`); design approved 2026-12-12; built on Web and Desktop (2026-12-12 and 2026-12-13); Platform Integrations converted 2026-12-13.
 
 ### Why
 The user pages (Knowledge especially) use a list-and-detail split that suits developers more than everyday users, and most Admin pages centre narrow controls in a wide window. Agents looked plain next to what people expect from a modern app.
@@ -4694,14 +4710,14 @@ The user pages (Knowledge especially) use a list-and-detail split that suits dev
 - A cross-app "needs attention" surface is out of scope; it stays on Command Center until designed.
 
 ### Acceptance criteria
-- [x] Each screen in the mock is built on Web and Desktop with the same structure
+- [x] Each screen in the mock is built on Web and Desktop with the same structure — except the tabs in the Knowledge drawers (History, Versions), which are single pages; accept or build is still to be decided
 - [x] Paging works for lists over one page; filters and search keep working (checked 2026-12-13 in the Desktop window: Skills, Tools, Documents, Memory, Agents and Activity; Web covered by tests)
 - [x] No screen needs horizontal scrolling at a 1280px window; no control stretches across a wide window (Web: 26 routes; Desktop, 2026-12-13, light theme: Home, Activity, Knowledge x6, Agents x3, Admin x9)
 - [x] Tests, docs and CHANGELOG updated
 
 ## Phase 154 — One session list (chats, agent runs, team runs, workflow runs)
 
-**Status:** Approved (2026-12-12). Decisions agreed: keep the Chat | Agents switch as a navigation filter only; a run started with no folder is filed in "No project"; existing runs appear in History straight away. Design approved 2026-12-12.
+**Status:** Built, pending UAT with a real model (reviewed 2026-12-24). Approved 2026-12-12. Decisions agreed: keep the Chat | Agents switch as a navigation filter only; a run started with no folder is filed in "No project"; existing runs appear in History straight away. Design approved 2026-12-12.
 
 ### Why
 Chats live in Recent and project folders, agent runs in a separate "Agent sessions" list, and workflow and team runs elsewhere again. A chat "as an agent" and an agent run are the same kind of thing.
@@ -4813,7 +4829,7 @@ About 20 places build `~/.sovrant/...` on their own from `Environment.GetFolderP
 
 ## Phase 158 — Settings: a page worth opening
 
-**Status:** Approved (2026-12-13), mock first. Settings is three bare sections (permission mode, a dark-mode switch, log out), while several things a person owns already exist in the code and have no screen.
+**Status:** Approved and mocked on Web and Desktop (2026-12-13), not built (reviewed 2026-12-24). Settings is three bare sections (permission mode, a dark-mode switch, log out), while several things a person owns already exist in the code and have no screen.
 
 ### Why
 A person cannot change their password, see or edit their display name, set their own chat defaults or see which version they run. The identity service and the server route for changing a password exist (`ChangePassword`); the preference keys for model, provider, max tokens, intent routing and web search exist; nothing shows them.
@@ -4840,7 +4856,7 @@ Two-factor sign-in, personal access tokens, data export, usage or cost view and 
 
 ## Phase 159 — Starter prompts: do they actually work?
 
-**Status:** Approved (2026-12-13). The six starter cards on the new-chat welcome (Create a custom agent, Build a team of agents, Design an agent swarm, Set up a workflow, Orchestrate a pipeline, Connect an MCP server) are plain prompts sent to whatever model is selected. None has been run end to end. **Decision:** hide them, on Web and Desktop, until each is proven; do not delete them. Done 2026-12-13: `StarterPrompts.Enabled = false` in `Sovrant.Api.Ui` hides the cards and adjusts the welcome sentence. The "What Sovrant can do" cards are links, not prompts, and stay.
+**Status:** Partly done (reviewed 2026-12-24): cards hidden and gaps written up; no starter has been tested. Approved 2026-12-13. The six starter cards on the new-chat welcome (Create a custom agent, Build a team of agents, Design an agent swarm, Set up a workflow, Orchestrate a pipeline, Connect an MCP server) are plain prompts sent to whatever model is selected. None has been run end to end. **Decision:** hide them, on Web and Desktop, until each is proven; do not delete them. Done 2026-12-13: `StarterPrompts.Enabled = false` in `Sovrant.Api.Ui` hides the cards and adjusts the welcome sentence. The "What Sovrant can do" cards are links, not prompts, and stay.
 
 ### Why
 A card we offer to a new user must work the first time. A prompt only helps if the model picks the right tool and the result shows up where the user looks (Agents library, Orchestration, Workflows). Models vary, so one lucky run proves nothing.
@@ -4964,3 +4980,33 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 - [x] The chat header shows one breadcrumb for Sovrant folders and a separate "Folders:" chip for disk, with Move and the agent in a ⋯ menu
 - [x] Every screen above exists on Web and Desktop and is checked in running apps
 - [x] Wording says "guardrails, not an OS sandbox"; tests, docs and CHANGELOG updated
+
+---
+
+## Phase 162 — Workflows never run an unreviewed plan
+
+**Status:** Next, ahead of Phase 158. **Not yet confirmed** (2026-12-24): found by reading the code during the roadmap review, not reproduced. Eric asked for it to be its own phase. Moved here from Phase 143 Part B, item 3.
+
+### Why
+"Generate plan first" promises that a person reviews the plan before anything runs. From the code, that may not hold on Sovrant.Server:
+
+- `WorkflowPlanningService.GenerateAsync` saves the workflow as Planning, then asks the model for a plan. Only a successful plan moves it to AwaitingHuman, so a failed or cancelled request leaves it in Planning.
+- `WorkflowSchedulerService` lists every Planning and Running workflow each tick (20 seconds by default) and runs it. With no saved plan, the executor makes a new one and starts at once.
+- The same gap may exist while a slow plan is still being written, even when planning succeeds.
+
+The scheduler runs only in Sovrant.Server. Web and Desktop create workflows the same way, so they are affected only if a Server uses the same database.
+
+### What ships
+1. A test that reproduces each case, or a note here that it cannot happen.
+2. If confirmed, a workflow created for review is never run by the scheduler until a person runs it. Workflows created to run straight away still use Planning and must keep working, so leaving Planning out of the scheduler is not enough.
+3. A failed plan is shown as failed, with the reason, on Web, Desktop and the API.
+
+### Acceptance criteria
+- [ ] Confirmed or ruled out by a test: planning fails, planning is cancelled, planning takes longer than a scheduler tick
+- [ ] A workflow waiting for its plan or review is never run by the scheduler
+- [ ] Workflows created to run straight away still run, also after a Server restart
+- [ ] A failed plan is shown with its reason on Web and Desktop, checked in both running apps
+- [ ] Tests, docs and CHANGELOG updated
+
+### Relationship to other phases
+- **Phase 129** (plan review and the scheduler), **Phase 143** (where this was first noted).
