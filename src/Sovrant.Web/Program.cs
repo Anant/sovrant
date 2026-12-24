@@ -170,7 +170,7 @@ public static class Program
                 && !string.IsNullOrEmpty(supabaseUrl) && !string.IsNullOrEmpty(supabaseKey))
             {
                 var connStr = Sovrant.Storage.Postgres.ServiceCollectionExtensions.BuildSupabaseConnectionString(supabaseUrl, supabaseKey);
-                builder.Services.AddSovrantPostgresStorage(connStr, bootstrapConfig.LegacyKeystorePath);
+                builder.Services.AddSovrantPostgresStorage(connStr, bootstrapConfig.KeystorePath);
             }
 
             // Phase 145 Part B: each conversation can use its own shared provider profile (the member's

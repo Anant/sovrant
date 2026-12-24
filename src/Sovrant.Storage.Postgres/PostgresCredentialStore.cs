@@ -7,8 +7,11 @@ namespace Sovrant.Storage.Postgres;
 
 /// <summary>
 /// Postgres-backed credential store using the same AES-256-GCM encryption
-/// as the SQLite implementation. The master key is stored in the DB keystore
-/// table (V039); the legacy file path is used only for one-time migration.
+/// as the SQLite implementation. The master key is kept in a locked-down file
+/// outside the database (<c>~/.sovrant/credentials/.keystore</c> by default) so a
+/// leaked database does not also leak the key. A key still in the DB keystore
+/// table from a V039-era install is migrated to the file on first access and
+/// then removed from the DB.
 /// </summary>
 internal sealed class PostgresCredentialStore : ICredentialStore, IDisposable
 {
@@ -124,26 +127,66 @@ internal sealed class PostgresCredentialStore : ICredentialStore, IDisposable
 
     private async Task<byte[]> LoadOrCreateKeyAsync(CancellationToken ct)
     {
-        // Try the DB keystore first (V039+).
-        var dbKey = await TryLoadKeyFromDbAsync(ct).ConfigureAwait(false);
-        if (dbKey is not null) return dbKey;
-
-        // One-time migration from legacy file if it exists.
+        // 1 — Authoritative source: the locked-down key file outside the DB.
         if (_keystorePath is not null && File.Exists(_keystorePath))
         {
             var hex = (await File.ReadAllTextAsync(_keystorePath, ct).ConfigureAwait(false)).Trim();
             if (hex.Length == KeySize * 2)
-            {
-                var fileKey = Convert.FromHexString(hex);
-                await SaveKeyToDbAsync(fileKey, ct).ConfigureAwait(false);
-                return fileKey;
-            }
+                return Convert.FromHexString(hex);
         }
 
+        // 2 — Migrate a V039-era key out of the DB keystore table into the file.
+        //     Only drop the DB copy once the file write succeeds.
+        var dbKey = await TryLoadKeyFromDbAsync(ct).ConfigureAwait(false);
+        if (dbKey is not null)
+        {
+            if (TryWriteKeyFile(dbKey))
+                await DeleteKeyFromDbAsync(ct).ConfigureAwait(false);
+            return dbKey;
+        }
+
+        // 3 — First run: generate a new key and persist it to the file.
         var newKey = new byte[KeySize];
         RandomNumberGenerator.Fill(newKey);
-        await SaveKeyToDbAsync(newKey, ct).ConfigureAwait(false);
+        if (!TryWriteKeyFile(newKey))
+            throw new IOException($"Unable to write the credential key file at '{_keystorePath}'.");
         return newKey;
+    }
+
+    private bool TryWriteKeyFile(byte[] key)
+    {
+        if (_keystorePath is null)
+            return false;
+        try
+        {
+            var dir = Path.GetDirectoryName(_keystorePath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+
+            File.WriteAllText(_keystorePath, Convert.ToHexString(key));
+
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(_keystorePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private async Task DeleteKeyFromDbAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var conn = _factory.CreateConnection();
+            using var cmd  = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM keystore WHERE scope = $1";
+            cmd.Parameters.AddWithValue(MasterKeyScope);
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        catch (NpgsqlException) { /* best-effort — the file is already the source of truth */ }
     }
 
     private async Task<byte[]?> TryLoadKeyFromDbAsync(CancellationToken ct)
@@ -160,20 +203,6 @@ internal sealed class PostgresCredentialStore : ICredentialStore, IDisposable
             return null;
         }
         catch (NpgsqlException) { return null; }
-    }
-
-    private async Task SaveKeyToDbAsync(byte[] key, CancellationToken ct)
-    {
-        using var conn = _factory.CreateConnection();
-        using var cmd  = conn.CreateCommand();
-        cmd.CommandText = $"""
-            INSERT INTO keystore (scope, key_hex, created_at)
-            VALUES ($1, $2, {UtcNow})
-            ON CONFLICT (scope) DO UPDATE SET key_hex = EXCLUDED.key_hex
-            """;
-        cmd.Parameters.AddWithValue(MasterKeyScope);
-        cmd.Parameters.AddWithValue(Convert.ToHexString(key));
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     private static string ComputeKeyHash(string key)

@@ -27,13 +27,14 @@ public sealed record BootstrapConfig
     public string? ArtifactsRoot { get; init; }
 
     /// <summary>
-    /// Legacy path to the on-disk <c>.keystore</c> file. When set and the file
-    /// exists, <see cref="Storage.SqliteCredentialStore"/> performs a one-time
-    /// migration of the master key into the <c>keystore</c> DB table (V039) and
-    /// deletes the file. Sourced from <c>SOVRANT_KEYSTORE_PATH</c> env var;
-    /// omit on new installs — the DB table is used directly.
+    /// Path to the on-disk <c>.keystore</c> file that holds the AES master key,
+    /// kept outside the database so a leaked DB does not also leak the key.
+    /// Sourced from <c>SOVRANT_KEYSTORE_PATH</c>; when null the credential store
+    /// uses <c>~/.sovrant/credentials/.keystore</c>. A key still living in the
+    /// <c>keystore</c> DB table from a V039-era install is migrated to this file
+    /// automatically on first access.
     /// </summary>
-    public string? LegacyKeystorePath { get; init; }
+    public string? KeystorePath { get; init; }
 
     // ── TLS ──────────────────────────────────────────────────────────────────
 
