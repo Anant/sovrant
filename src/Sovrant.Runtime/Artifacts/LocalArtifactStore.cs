@@ -269,6 +269,14 @@ public sealed partial class LocalArtifactStore : IArtifactStore
     /// </summary>
     private string BuildScopePath(ArtifactScope scope)
     {
+        // Validate every segment here — the single chokepoint shared by CreateRunScope,
+        // ListAsync and DeleteAsync — so no caller can traverse out of the artifact root
+        // via '..' or an absolute path in a workspace/project/run id (R-SEC: artifact traversal).
+        ValidateSegment(scope.WorkspaceId, "WorkspaceId");
+        ValidateSegment(scope.ProjectId, "ProjectId");
+        if (scope.RunId is not null)
+            ValidateSegment(scope.RunId, "RunId");
+
         var wsDir = Path.Combine(_root, MakeDirSegment(scope.WorkspaceId, scope.WorkspaceName));
         var projDir = Path.Combine(wsDir, "projects", MakeDirSegment(scope.ProjectId, scope.ProjectName));
         var artifactsDir = Path.Combine(projDir, "artifacts");
@@ -329,23 +337,32 @@ public sealed partial class LocalArtifactStore : IArtifactStore
     private static readonly SearchValues<char> InvalidSegmentChars =
         SearchValues.Create(['<', '>', ':', '"', '/', '\\', '|', '?', '*', '@']);
 
+    /// <summary>
+    /// Returns true when <paramref name="value"/> is a safe scope segment: non-empty, no
+    /// path traversal ('..'), no directory separators or other filesystem-illegal characters,
+    /// and not ending in a space or period. Exposed so API routes can reject bad input with a
+    /// 400 before it reaches the store.
+    /// </summary>
+    public static bool IsValidScopeSegment(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+        if (value.EndsWith(' ') || value.EndsWith('.'))
+            return false;
+        return !value.Contains("..", StringComparison.Ordinal)
+            && value.IndexOfAny(InvalidSegmentChars) < 0
+            && !value.Any(char.IsControl);
+    }
+
     /// <summary>Validates a scope segment against path traversal and Windows-illegal filename characters.</summary>
     private static void ValidateSegment(string? value, string paramName)
     {
         if (string.IsNullOrWhiteSpace(value))
             throw new ArgumentException($"{paramName} must not be empty.", paramName);
 
-        if (value.EndsWith(' ') || value.EndsWith('.'))
+        if (!IsValidScopeSegment(value))
             throw new ArgumentException(
-                $"{paramName} must not end with a space or period: '{value}'", paramName);
-
-        if (value.Contains("..", StringComparison.Ordinal) ||
-            value.IndexOfAny(InvalidSegmentChars) >= 0 ||
-            value.Any(char.IsControl))
-        {
-            throw new ArgumentException(
-                $"{paramName} contains invalid characters: '{value}'", paramName);
-        }
+                $"{paramName} contains invalid characters or path traversal: '{value}'", paramName);
     }
 
     // ── Manifest helpers ────────────────────────────────────────────────

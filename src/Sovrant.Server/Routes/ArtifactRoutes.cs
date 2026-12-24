@@ -37,6 +37,7 @@ internal static class ArtifactRoutes
             CancellationToken ct) =>
         {
             var scope = await ScopeFromQueryAsync(ctx, wsSvc, projSvc, ct);
+            if (!IsValidScope(scope)) return Results.BadRequest(new { error = "Invalid artifact scope." });
             var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, scope.WorkspaceId, wsSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
             deny = await RequireProjectAccessAsync(ctx, scope.ProjectId, projSvc, ct).ConfigureAwait(false);
@@ -73,6 +74,7 @@ internal static class ArtifactRoutes
                 return Results.BadRequest(new { error = "Invalid artifact path." });
 
             var scope = await ScopeFromQueryAsync(ctx, wsSvc, projSvc, ct, runId);
+            if (!IsValidScope(scope)) return Results.BadRequest(new { error = "Invalid artifact scope." });
             var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, scope.WorkspaceId, wsSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
             deny = await RequireProjectAccessAsync(ctx, scope.ProjectId, projSvc, ct).ConfigureAwait(false);
@@ -116,6 +118,7 @@ internal static class ArtifactRoutes
             CancellationToken ct) =>
         {
             var scope = await ScopeFromQueryAsync(ctx, wsSvc, projSvc, ct, runId);
+            if (!IsValidScope(scope)) return Results.BadRequest(new { error = "Invalid artifact scope." });
             var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, scope.WorkspaceId, wsSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
             deny = await RequireProjectAccessAsync(ctx, scope.ProjectId, projSvc, ct).ConfigureAwait(false);
@@ -174,6 +177,7 @@ internal static class ArtifactRoutes
             CancellationToken ct) =>
         {
             var scope = await ScopeFromQueryAsync(ctx, wsSvc, projSvc, ct, runId);
+            if (!IsValidScope(scope)) return Results.BadRequest(new { error = "Invalid artifact scope." });
             var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, scope.WorkspaceId, wsSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
             deny = await RequireProjectAccessAsync(ctx, scope.ProjectId, projSvc, ct).ConfigureAwait(false);
@@ -219,6 +223,16 @@ internal static class ArtifactRoutes
         !string.IsNullOrWhiteSpace(path)
         && !path.Contains("..", StringComparison.Ordinal)
         && path.IndexOf('\0', StringComparison.Ordinal) < 0;
+
+    /// <summary>
+    /// Rejects a scope whose workspace, project or run id contains path traversal or
+    /// filesystem-illegal characters, before any disk I/O. The store validates again as
+    /// defense in depth, but this returns a clean 400 instead of surfacing as a 500.
+    /// </summary>
+    private static bool IsValidScope(ArtifactScope scope) =>
+        LocalArtifactStore.IsValidScopeSegment(scope.WorkspaceId)
+        && LocalArtifactStore.IsValidScopeSegment(scope.ProjectId)
+        && (scope.RunId is null || LocalArtifactStore.IsValidScopeSegment(scope.RunId));
 
     /// <summary>
     /// Builds an <see cref="ArtifactScope"/> from query-string parameters, resolving

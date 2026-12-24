@@ -412,6 +412,15 @@ public static class Program
             var ws = Uri.UnescapeDataString(workspaceId);
             var proj = Uri.UnescapeDataString(projectId);
             var run = Uri.UnescapeDataString(runId);
+            // Re-check the fully decoded segments: the raw '..' guard above runs before this
+            // UnescapeDataString, so a double-encoded value (e.g. %252e%252e) would otherwise
+            // slip through and traverse out of the artifact root (R-SEC: artifact traversal).
+            if (!Sovrant.Runtime.Artifacts.LocalArtifactStore.IsValidScopeSegment(ws) ||
+                !Sovrant.Runtime.Artifacts.LocalArtifactStore.IsValidScopeSegment(proj) ||
+                !Sovrant.Runtime.Artifacts.LocalArtifactStore.IsValidScopeSegment(run))
+            {
+                return Results.BadRequest();
+            }
             var rel = string.Join(Path.DirectorySeparatorChar,
                 relPath.Split('/').Select(Uri.UnescapeDataString));
 
@@ -466,10 +475,21 @@ public static class Program
             var ws = Uri.UnescapeDataString(workspaceId);
             var proj = Uri.UnescapeDataString(projectId);
             var run = Uri.UnescapeDataString(runId);
+            // Re-check the fully decoded segments: the raw '..' guard above runs before this
+            // UnescapeDataString, so a double-encoded value (e.g. %252e%252e) would otherwise
+            // slip through and traverse out of the artifact root (R-SEC: artifact traversal).
+            if (!Sovrant.Runtime.Artifacts.LocalArtifactStore.IsValidScopeSegment(ws) ||
+                !Sovrant.Runtime.Artifacts.LocalArtifactStore.IsValidScopeSegment(proj) ||
+                !Sovrant.Runtime.Artifacts.LocalArtifactStore.IsValidScopeSegment(run))
+            {
+                return Results.BadRequest();
+            }
 
             var rootFull = Path.GetFullPath(local.Root);
             var runDir = FindRunDir(rootFull, ws, proj, run);
             if (runDir is null) return Results.NotFound();
+            if (!Sovrant.Runtime.Config.PathGuard.IsUnder(rootFull, runDir))
+                return Results.BadRequest();
 
             var safeRun = SanitizeForFilename(run);
             var ms = new MemoryStream();
