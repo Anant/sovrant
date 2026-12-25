@@ -385,7 +385,7 @@ internal static class ProjectRoutes
         if (hasFolders || hasSaveHere)
         {
             if (!await folders.CanEditAsync(FolderOwner.Project, id, HttpContextAuthExtensions.GetUserId(ctx) ?? string.Empty, ct).ConfigureAwait(false))
-                return Results.Json(new { error = "Only the project's Lead can change its folders on disk." }, statusCode: StatusCodes.Status403Forbidden);
+                return DiskFolderRoutes.Forbidden(folders);
 
             var current = await folders.GetAsync(FolderOwner.Project, id, ct).ConfigureAwait(false);
             IReadOnlyList<string> wanted;

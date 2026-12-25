@@ -399,11 +399,12 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         // Read for every message: the person can change the folders between two of them.
         var folderNote = _folders is not null && HostToolsAvailable()
             ? Folders.FolderNote.For(await _folders.GetForChatAsync(SessionContext.Current?.OwnerUserId ?? _ownerUserId,
-                SessionContext.Current?.SessionId ?? _sessionId, ct).ConfigureAwait(false))
+                SessionContext.Current?.SessionId ?? _sessionId, ct).ConfigureAwait(false), _folders.ServerManaged)
             : string.Empty;
 
         var turn = new TurnState(userMessage, requestMessage, folderNote, usage, turnSw, turnFlow, originalCt);
         using var planMode = PlanModeForReply.Begin(SessionContext.Current);
+        using var folderHold = _folders?.BeginReply(SessionContext.Current?.SessionId ?? _sessionId);
         var loop = _engine is null ? RunOwnLoopAsync(turn, ct) : RunOnEngineAsync(_engine, turn, ct);
         await foreach (var ev in loop.ConfigureAwait(false))
             yield return ev;

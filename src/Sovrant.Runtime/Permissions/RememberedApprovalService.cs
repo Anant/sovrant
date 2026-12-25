@@ -33,6 +33,9 @@ internal sealed class RememberedApprovalService(
         var items = new List<RememberedApprovalItem>();
         foreach (var approval in await approvals.ListAsync(userId, ct: ct).ConfigureAwait(false))
         {
+            // Where only an admin controls folders, a folder someone allowed earlier no longer counts (Phase 167).
+            if (folders is { ServerManaged: true } && approval.Kind == RememberedApprovalKind.Folder)
+                continue;
             var title = approval.SessionId is { } id ? await sessions.GetTitleAsync(id, ct).ConfigureAwait(false) : null;
             items.Add(new(approval.Id, approval.Kind, approval.Value, Describe(approval, title)));
         }

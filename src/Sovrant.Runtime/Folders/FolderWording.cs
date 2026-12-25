@@ -23,9 +23,11 @@ public static class FolderWording
     }
 
     /// <summary>The text on the chat header's chip.</summary>
-    public static string Chip(ChatFolders folders)
+    public static string Chip(ChatFolders folders, bool serverManaged = false)
     {
         ArgumentNullException.ThrowIfNull(folders);
+        if (serverManaged)
+            return folders.All.Count == 0 ? "Task files" : $"Folders: {folders.All.Count}";
         return !folders.AsksFirst ? "Folders: any"
             : folders.All.Count == 0 ? "Folders: ask"
             : $"Folders: {folders.All.Count}";
@@ -38,6 +40,34 @@ public static class FolderWording
         return folders.AsksFirst
             ? "No save folder yet. Sovrant will ask where to save the first new file."
             : "No folders are chosen, so Sovrant may use any folder except the ones the system needs. Add one to limit this chat to it.";
+    }
+
+    private const string Busy = "Folder in use: another chat is changing files in '";
+
+    /// <summary>What a tool is told when another conversation is changing the folder (Phase 167).</summary>
+    public static string FolderBusy(string folder) =>
+        $"{Busy}{folder}'. You can read it but not change it. Tell the person, show the change you would make, "
+        + "and ask them to try again when the folder is free.";
+
+    /// <summary>The folder named by <see cref="FolderBusy"/> in a tool's result, or null.</summary>
+    public static string? BusyFolder(string result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var start = result.IndexOf(Busy, StringComparison.Ordinal);
+        if (start < 0)
+            return null;
+        start += Busy.Length;
+        var end = result.IndexOf("'. You can read it", start, StringComparison.Ordinal);
+        return end < 0 ? null : result[start..end];
+    }
+
+    /// <summary>A folder's own name, which is all that is shown to people on a shared server.</summary>
+    public static string ShortName(string folder)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        var name = folder.TrimEnd('/', '\\');
+        var cut = name.LastIndexOfAny(['/', '\\']);
+        return cut < 0 || cut == name.Length - 1 ? folder : name[(cut + 1)..];
     }
 
     /// <summary>What the approval card asks for.</summary>

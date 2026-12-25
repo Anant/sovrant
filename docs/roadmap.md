@@ -58,7 +58,7 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
 | **Built — real model check open** | Phase 164 | Choice of agent engine - an admin can run new chats on Microsoft Agent Framework instead of Sovrant's own engine, which stays the default |
 | **Proposed** | Phase 165 | Work from the folder and check code changes - commands, searches and git use the chat's folder, AGENTS.md or CLAUDE.md is followed, code changes are built and tested before a reply says done, and longer work can finish |
-| **Proposed** | Phase 167 | Admin code folders on Web - only admins control folders; they add code folders and say which projects and people work in them |
+| **Built — pending UAT** | Phase 167 | Admin code folders on Web - only admins control folders; they add code folders and say which projects and people work in them |
 | **Proposed — not designed** | Phase 166 | Link source control and commit - each person connects their own account, and agents commit and open pull requests by good practice, never doing more than that sign-in or token allows |
 | **In progress (slices 1 to 4 built)** | Phase 152 | Chat and workflow polish - replies that appear and format live, coloured code, plan cards, diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
 | **Built — pending UAT** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
@@ -5130,7 +5130,7 @@ Sovrant's agent loop is its own code. Microsoft Agent Framework (MIT, .NET 10) i
 
 ## Phase 167 — Admin code folders on Web
 
-**Status:** Proposed and mocked 2026-12-25. First step toward Phases 165 and 166.
+**Status:** Approved and built 2026-12-25; pending UAT. First step toward Phases 165 and 166.
 
 - Only admins control server folders on Web. Project Leads and other people have no control over them; virtual folders work as before.
 - Documents and code Sovrant creates go to its artifact folders, or to a folder the admin marked for new files.

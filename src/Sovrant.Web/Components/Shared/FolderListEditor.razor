@@ -1,84 +1,27 @@
 @using Sovrant.Runtime.Folders
 @inject IFolderService Folders
 
-@* Phase 161 - a project's "Folders on disk", or a person's "Folders Sovrant may use". *@
+@* Phase 167 - the code folders of a project's chats, or of a person's chats outside one. An admin sets them. *@
 
 @if (_folders is not null)
 {
-    <div class="fold-list">
-        <p class="text-muted text-sm">@Intro @_adminLimit</p>
-        @if (_folders.Listed.Count == 0)
-        {
-            <div class="fold-state fold-warn" role="status">
-                <SovrantIcon Name="@IconNames.Warning" />
-                <div><b>No folders set.</b> @(_folders.AsksFirst
-                    ? "Sovrant asks before using any folder, and where to save the first new file."
-                    : "Sovrant may use any folder except the ones the system needs. Add one, and it asks before using any other.")</div>
-            </div>
-        }
-        @foreach (var folder in _folders.Listed)
-        {
-            <FolderRow @key="folder" Folder="@folder" IsSaveHere="folder == _folders.SaveHere"
-                       OnSaveHere="@(CanEdit ? EventCallback.Factory.Create(this, () => SaveHereAsync(folder)) : default)"
-                       OnRemove="@(CanEdit ? EventCallback.Factory.Create(this, () => RemoveAsync(folder)) : default)" />
-        }
-        @if (CanEdit)
-        {
-            <FolderPicker ProjectName="@ProjectName" OnPick="AddAsync" />
-        }
-        @if (_folders.Listed.Count > 0)
-        {
-            <div class="fold-hint"><SovrantIcon Name="@IconNames.Disk" /><span><b>Save here</b> is where Sovrant puts new files @(IsProject ? "for this project" : "from chats outside a project"), unless you name another place.</span></div>
-        }
-        <div class="fold-hint"><SovrantIcon Name="@IconNames.Disk" /><span>@FolderWording.NotSovrantFolders(onServer: true)</span></div>
-    </div>
+    <p class="text-muted text-sm">@(Owner == FolderOwner.Project
+        ? "Where chats in this project work on the server."
+        : "Where your chats outside a project work on the server.")</p>
+    <CodeFolderList Folders="_folders" />
 }
 
 @code {
     [Parameter, EditorRequired] public FolderOwner Owner { get; set; }
     [Parameter, EditorRequired] public string OwnerId { get; set; } = string.Empty;
-    [Parameter] public string? ProjectName { get; set; }
-    [Parameter] public bool CanEdit { get; set; }
 
     private ChatFolders? _folders;
     private string? _loadedFor;
-    private string? _adminLimit;
-
-    private bool IsProject => Owner == FolderOwner.Project;
-    private string Intro => IsProject
-        ? "Chats in this project can only use these folders on the server." + (CanEdit ? "" : " Only the project's Lead can change them.")
-        : "For chats that are not in a project. A project has its own list under its Settings.";
 
     protected override async Task OnParametersSetAsync()
     {
         if (_loadedFor == OwnerId) return;
         _loadedFor = OwnerId;
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync()
-    {
         _folders = await Folders.GetAsync(Owner, OwnerId);
-        _adminLimit = await Folders.DescribeAdminLimitAsync();
-    }
-
-    private async Task<string?> AddAsync(string folder)
-    {
-        var problem = await Folders.AddAsync(Owner, OwnerId, folder);
-        await LoadAsync();
-        StateHasChanged();
-        return problem;
-    }
-
-    private async Task RemoveAsync(string folder)
-    {
-        await Folders.RemoveAsync(Owner, OwnerId, folder);
-        await LoadAsync();
-    }
-
-    private async Task SaveHereAsync(string folder)
-    {
-        await Folders.SetSaveHereAsync(Owner, OwnerId, folder);
-        await LoadAsync();
     }
 }

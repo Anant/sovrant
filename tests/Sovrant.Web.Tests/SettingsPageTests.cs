@@ -15,7 +15,7 @@ public sealed class SettingsPageTests(WebFixture web)
     {
         var html = await SettingsAsync(await web.SignedInAsync("sam.settings@example.com"));
 
-        foreach (var section in new[] { "Profile", "Appearance", "Chat defaults", "Permissions", "Security", "About", "Folders Sovrant may use", "Remembered approvals" })
+        foreach (var section in new[] { "Profile", "Appearance", "Chat defaults", "Permissions", "Security", "About", "Code folders", "Remembered approvals" })
             Assert.Contains($">{section}</h2>", html, StringComparison.Ordinal);
         Assert.Contains("Change password", html, StringComparison.Ordinal);
         Assert.Contains(Sovrant.Runtime.Config.InstallInfo.Version, html, StringComparison.Ordinal);

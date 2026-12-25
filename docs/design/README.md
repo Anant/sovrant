@@ -624,7 +624,7 @@ So that code follows the project's own rules and "done" means it was built and t
 - **No list yet:** where nobody set folders (installs and projects from before Phase 161) the chip says *Folders: any*. Outside a project the card's second button is *Add to my folders*.
 - **Review links:** `web.html#governance`, `#governance&fsopen`, `#projsettings`, `#projsettings&projnone`, `#settings`, `#settings&mynone`, `#chat&diskpop`, `#folderask`, `#savewhere`, `#folderlimit`, `#sysfolder`, `#projsettings&syspick`, `#settings&syspick`, `#diskpop&syspick`, `#savewhere&syspick`, `#approve`, `#approveno`; same on `desktop.html`.
 
-### Admin code folders on Web – Phase 167 (mock, proposed 2026-12-25)
+### Admin code folders on Web – Phase 167 (mock, approved and built 2026-12-25)
 
 Changes Phase 161 on Web only. Desktop is unchanged (`desktop.html`).
 
@@ -632,12 +632,12 @@ Changes Phase 161 on Web only. Desktop is unchanged (`desktop.html`).
 
 **Where Web work goes.** Sovrant makes the folders itself, in its artifact folder system, for documents, code and anything else it creates. The only other server folders are the ones an admin adds, for working on source already on the server. Building and testing still need the file and shell tools turned on.
 
-- **Governance > Code folders** is the one place. The list is per workspace and is the same stored list as the Web admin limit, so an existing limit becomes the code folders. Each row shows whether the folder is a Git checkout; one without Git works, but its changes can't be shared with Desktop.
+- **Governance > Code folders** is the one place. There is one list for the whole server, the same stored list as the Web admin limit, so an existing limit becomes the code folders. Each row shows whether the folder is a Git checkout; one without Git works, but its changes can't be shared with Desktop.
 - **Who works in them:** the admin assigns folders, or folders inside them, to a project, to everyone's chats outside a project, or to one person, and marks which gets new files. Nothing assigned means only Sovrant's artifact folders are used there.
 - **Everyone else sees names only.** Project Settings, Settings and the chat's Folders list show folder names with nothing to click. Admins get *Change in Governance*.
 - **No folder questions in chat.** The *Allow for this chat / project* and *Where to save* cards are gone on Web. A write outside the folders is refused and says only an admin can change them. Unless the admin marked a folder for new files, new documents and code stay with the task's files.
 - **Command approvals are unchanged.** They do not change which folders are used.
-- **Server API:** the routes that change folders accept admins only, and no other route or setting can set them.
+- **Server API:** the folder and project-setting routes refuse folder changes for everyone, admins included. Admins use Governance. People who aren't admins are told folder names, not paths.
 - **Upgrade:** folder lists and folder approvals that non-admins set stop applying. The admin sees the lists under *Set by others before this change* and adds or dismisses each.
 - **One writer at a time.** While a reply is changing files in a folder, a reply in another chat can read it but not change it, and says so. It names no person or chat.
 - Blocked locations, system folders and command rules work as before. The *Turn the limit off* choice is gone on Web.

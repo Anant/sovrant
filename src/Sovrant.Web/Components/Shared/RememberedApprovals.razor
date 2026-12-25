@@ -1,11 +1,11 @@
 @using Sovrant.Runtime.Permissions
 @inject IRememberedApprovalService Approvals
 
-@* Phase 161 - the commands and folders this person allowed for a chat or for an hour. *@
+@* Phase 161 - the commands this person allowed for a chat or for an hour. *@
 
 @if (_items is not null)
 {
-    <p class="text-muted text-sm">Commands and folders you allowed for a chat or for an hour. Remove one and Sovrant asks again.</p>
+    <p class="text-muted text-sm">Commands you allowed for a chat or for an hour. Remove one and Sovrant asks again.</p>
     @if (_items.Count == 0)
     {
         <p class="text-muted text-sm">Nothing is remembered right now.</p>

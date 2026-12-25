@@ -71,7 +71,8 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
         _service = service;
         _owner = owner;
         _ownerId = ownerId;
-        _canEdit = canEdit;
+        // On a server only an admin changes folders, in Governance (Phase 167).
+        _canEdit = canEdit && !service.ServerManaged;
         _sessionId = sessionId;
         Entry = new(sessionId is null ? (App.IsConnectedToServer ? "Add a folder on the server, for example /srv/projects/site" : @"Add a folder, for example C:\Projects\site or /home/me/site") : "Add a folder for this chat",
             "Add", AddAsync, () => service.SuggestAsync(projectName));
@@ -99,6 +100,9 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
     public ObservableCollection<FolderRowViewModel> Rows { get; } = [];
     public FolderEntryViewModel Entry { get; }
     public bool IsChat => _sessionId is not null;
+    public string PersonTitle => _service.ServerManaged ? "Code folders" : "Folders Sovrant may use";
+    public string ProjectTitle => _service.ServerManaged ? "Code folders" : "Folders on disk";
+    public string ChatTitle => _service.ServerManaged ? "Code folders for this chat" : "Folders on disk Sovrant may use in this chat";
     public bool CanAdd => _canEdit;
     public static string Note => FolderWording.NotSovrantFolders(onServer: App.IsConnectedToServer);
 
@@ -129,7 +133,7 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
         _folders = _sessionId is null
             ? await _service.GetAsync(_owner, _ownerId)
             : await _service.GetForChatAsync(App.SovrantUserId, _sessionId());
-        var canChoose = _sessionId is null
+        var canChoose = _service.ServerManaged ? false : _sessionId is null
             ? _canEdit
             : await _service.CanEditAsync(_folders.Owner, _folders.ProjectId ?? App.SovrantUserId, App.SovrantUserId);
         Show(_folders, canChoose, await _service.DescribeAdminLimitAsync());
@@ -137,7 +141,8 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
 
     private void Show(ChatFolders folders, bool canChooseSaveHere, string? limit)
     {
-        var source = !IsChat ? null : folders.Owner == FolderOwner.Project ? "From the project" : "From your Settings";
+        var managed = _service.ServerManaged;
+        var source = !IsChat ? null : managed ? "Set by your admin" : folders.Owner == FolderOwner.Project ? "From the project" : "From your Settings";
         Rows.Clear();
         foreach (var folder in folders.Listed)
             Rows.Add(new(folder, source, folder == folders.SaveHere, canChooseSaveHere && folder != folders.SaveHere, !IsChat && _canEdit));
@@ -145,13 +150,20 @@ public sealed partial class FolderListViewModel : ViewModelBase, IDisposable
             Rows.Add(new(folder, "Added for this chat", folder == folders.SaveHere, false, true));
 
         SaveHere = folders.SaveHere;
-        ChipText = FolderWording.Chip(folders);
-        AsksForAll = folders.AsksFirst && folders.All.Count == 0;
+        ChipText = FolderWording.Chip(folders, managed);
+        AsksForAll = !managed && folders.AsksFirst && folders.All.Count == 0;
         Intro = string.Join(' ', new[] { IsChat ? null : IntroText, limit }.Where(t => t is not null));
         Notice = IsChat ? (folders.SaveHere is null ? FolderWording.NoSaveFolder(folders) : string.Empty)
             : folders.Listed.Count > 0 ? string.Empty
             : folders.AsksFirst ? "No folders set. Sovrant asks before using any folder, and where to save the first new file."
             : "No folders set. Sovrant may use any folder except the ones the system needs. Add one, and it asks before using any other.";
+        if (managed)
+        {
+            Intro = IsChat ? string.Empty : "Folders on the server are set by your admin.";
+            Notice = folders.All.Count == 0 ? "Documents and code are kept with your task files."
+                : folders.SaveHere is null ? "New files are kept with your task files." : string.Empty;
+        }
+
         OnPropertyChanged(nameof(ShowSaveHint));
     }
 

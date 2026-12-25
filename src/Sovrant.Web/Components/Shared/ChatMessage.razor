@@ -1,3 +1,4 @@
+@using Sovrant.Runtime.Folders
 @inject IJSRuntime JS
 
 @* Phase 137 — user messages are right-aligned brand bubbles with the initials avatar;
@@ -78,6 +79,16 @@
 
             @* Answer-first (Phase 126 #4): once the turn is complete, the answer renders
                above the work strip so it's readable without scrolling past tool blocks. *@
+            @if (FolderInUse() is { } busyFolder)
+            {
+                <div class="msg-indent">
+                    <div class="fold-state fold-warn" role="status">
+                        <SovrantIcon Name="@IconNames.Warning" />
+                        <div><b>Folder in use.</b> Another chat is changing files in <code>@busyFolder</code>. This reply can read it but not change it.</div>
+                    </div>
+                </div>
+            }
+
             @if (Message.IsComplete && !string.IsNullOrEmpty(Message.Text))
             {
                 <div class="msg-indent">
@@ -377,6 +388,13 @@
     private readonly ReplyHtml _replyHtml = new();
     private (string Text, bool Arriving)? _drawn;
     private IReadOnlyList<string> _blocks = [];
+
+    /// <summary>The folder a change was refused in because another chat is changing it (Phase 167), or null.</summary>
+    private string? FolderInUse()
+    {
+        var refused = Message.ToolUses.LastOrDefault(t => t.IsError && t.Result is not null && FolderWording.BusyFolder(t.Result) is not null);
+        return refused is null ? null : FolderWording.ShortName(FolderWording.BusyFolder(refused.Result!)!);
+    }
 
     // The page redraws every message when anything changes; a reply is only read again when its text did.
     private RenderFragment ReplyBlocks()

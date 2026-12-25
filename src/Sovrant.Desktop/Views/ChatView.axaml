@@ -139,7 +139,7 @@
                         <Button.Flyout>
                             <Flyout Placement="BottomEdgeAlignedRight" ShowMode="Standard">
                                 <StackPanel Width="420" Spacing="10">
-                                    <TextBlock Text="Folders on disk Sovrant may use in this chat" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                                    <TextBlock Text="{Binding Folders.ChatTitle}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
                                     <ScrollViewer MaxHeight="460">
                                         <shared:FolderListView DataContext="{Binding Folders}" />
                                     </ScrollViewer>

@@ -14,6 +14,9 @@ public sealed class RemoteFolderService(IHttpClientFactory httpClientFactory) : 
 
     public event EventHandler? Changed;
 
+    // A server is shared: only an admin changes its folders, in Governance (Phase 167).
+    public bool ServerManaged => true;
+
     /// <summary>Tells open screens to read again, after the server changed a list itself.</summary>
     internal void NotifyChanged() => Changed?.Invoke(this, EventArgs.Empty);
 
@@ -41,8 +44,8 @@ public sealed class RemoteFolderService(IHttpClientFactory httpClientFactory) : 
     public Task RemoveForChatAsync(string userId, string sessionId, string folder, CancellationToken ct = default) =>
         ChangeAsync(HttpMethod.Delete, Chat(sessionId) + Query(folder), null, ct);
 
-    public async Task<bool> CanEditAsync(FolderOwner owner, string ownerId, string userId, CancellationToken ct = default) =>
-        owner == FolderOwner.Person || (await GetListAsync(List(owner, ownerId), ct)).CanEdit;
+    public Task<bool> CanEditAsync(FolderOwner owner, string ownerId, string userId, CancellationToken ct = default) =>
+        Task.FromResult(false);
 
     public async Task<string?> GetProblemAsync(string folder, CancellationToken ct = default) =>
         (await CheckAsync(Query(folder), ct)).Problem;

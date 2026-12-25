@@ -11,7 +11,10 @@ namespace Sovrant.Server.Routes;
 /// The folders on this server that Sovrant may use, and what a person asked it to remember (Phase 161).
 /// Not to be confused with <see cref="SessionFolderRoutes"/>, which file conversations.
 /// </summary>
-/// <remarks>Every list is the caller's own, or that of a project they can open. Only its Lead changes a project's.</remarks>
+/// <remarks>
+/// Every list is the caller's own, or that of a project they can open. On a shared server these routes only
+/// read: folders are set in Governance by an admin (Phase 167).
+/// </remarks>
 internal static class DiskFolderRoutes
 {
     public static void Map(WebApplication app)
@@ -30,10 +33,16 @@ internal static class DiskFolderRoutes
     }
 
     /// <summary>Why a folder cannot be chosen, and one to offer instead.</summary>
-    private static async Task<IResult> CheckFolder(string? folder, string? project_name, IFolderService folders, CancellationToken ct) =>
-        Results.Ok(new FolderCheckDto(
+    private static async Task<IResult> CheckFolder(
+        string? folder, string? project_name, HttpContext ctx, IFolderService folders, CancellationToken ct)
+    {
+        // Only someone who can choose a folder may ask what is on the server.
+        if (folders.ServerManaged && !ctx.IsAdmin())
+            return Forbidden(folders);
+        return Results.Ok(new FolderCheckDto(
             string.IsNullOrWhiteSpace(folder) ? null : await folders.GetProblemAsync(folder, ct).ConfigureAwait(false),
             await folders.SuggestAsync(project_name, ct).ConfigureAwait(false)));
+    }
 
     // ── A person's or a project's list ─────────────────────────────────────
 
@@ -79,7 +88,7 @@ internal static class DiskFolderRoutes
         if (await OpenAsync(ctx, owner, projectId, projects, ct).ConfigureAwait(false) is not { } ownerId)
             return NotFound();
         if (!await folders.CanEditAsync(owner, ownerId, ctx.GetUserId()!, ct).ConfigureAwait(false))
-            return Results.Json(new { error = "Only the project's Lead can change its folders on disk." }, statusCode: StatusCodes.Status403Forbidden);
+            return Forbidden(folders);
         if (await change(ownerId).ConfigureAwait(false) is { } problem)
             return Results.BadRequest(new { error = problem });
         return await ListAsync(ctx, folders, await folders.GetAsync(owner, ownerId, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
@@ -98,6 +107,8 @@ internal static class DiskFolderRoutes
     {
         if (await GetChatAsync(ctx, id, folders, sessions, projects, ct).ConfigureAwait(false) is null)
             return NotFound();
+        if (folders.ServerManaged)
+            return Forbidden(folders);
         return await folders.AddForChatAsync(ctx.GetUserId()!, id, req.Folder ?? string.Empty, ct).ConfigureAwait(false) is { } problem
             ? Results.BadRequest(new { error = problem })
             : await GetForChat(id, ctx, folders, sessions, projects, ct).ConfigureAwait(false);
@@ -108,9 +119,20 @@ internal static class DiskFolderRoutes
     {
         if (await GetChatAsync(ctx, id, folders, sessions, projects, ct).ConfigureAwait(false) is null)
             return NotFound();
+        if (folders.ServerManaged)
+            return Forbidden(folders);
         await folders.RemoveForChatAsync(ctx.GetUserId()!, id, folder, ct).ConfigureAwait(false);
         return await GetForChat(id, ctx, folders, sessions, projects, ct).ConfigureAwait(false);
     }
+
+    internal static IResult Forbidden(IFolderService folders) => Results.Json(
+        new
+        {
+            error = folders.ServerManaged
+                ? "Only an admin can change folders on this server, in Governance."
+                : "Only the project's Lead can change its folders on disk.",
+        },
+        statusCode: StatusCodes.Status403Forbidden);
 
     /// <summary>What applies in the caller's conversation, or null when it is not theirs. A conversation that has no message yet has no owner.</summary>
     private static async Task<ChatFolders?> GetChatAsync(
@@ -143,9 +165,13 @@ internal static class DiskFolderRoutes
     {
         var me = ctx.GetUserId()!;
         var canEdit = await folders.CanEditAsync(list.Owner, list.ProjectId ?? me, me, ct).ConfigureAwait(false);
+        // On a shared server only an admin sees where folders are; everyone else sees their names (Phase 167).
+        var namesOnly = folders.ServerManaged && !ctx.IsAdmin();
+        string Shown(string folder) => namesOnly ? FolderWording.ShortName(folder) : folder;
         return Results.Ok(new DiskFoldersDto(
-            list.Owner, list.ProjectId, list.Listed, list.AddedForChat, list.SaveHere, list.AsksFirst, canEdit,
-            await folders.DescribeAdminLimitAsync(ct).ConfigureAwait(false)));
+            list.Owner, list.ProjectId, [.. list.Listed.Select(Shown)], [.. list.AddedForChat.Select(Shown)],
+            list.SaveHere is { } saveHere ? Shown(saveHere) : null, list.AsksFirst, canEdit,
+            namesOnly ? null : await folders.DescribeAdminLimitAsync(ct).ConfigureAwait(false)));
     }
 
     private static IResult NotFound() => Results.NotFound(new { error = "Not found." });

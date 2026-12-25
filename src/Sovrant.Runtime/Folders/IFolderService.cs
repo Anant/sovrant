@@ -10,6 +10,26 @@ public interface IFolderService
     /// <summary>Raised after any list changed, so open screens can read theirs again.</summary>
     event EventHandler? Changed;
 
+    /// <summary>
+    /// Whether only an admin controls folders, because tools run on a shared server (Phase 167). Every
+    /// method that changes a folder then refuses, and no one is asked to allow one.
+    /// </summary>
+    bool ServerManaged => false;
+
+    /// <summary>Marks a reply as running, so the folders it changes are held until it ends (Phase 167).</summary>
+    IDisposable? BeginReply(string? sessionId) => null;
+
+    /// <summary>False when another conversation's reply is changing this folder.</summary>
+    bool TryHold(string sessionId, string folder) => true;
+
+    /// <summary>A list a project or person set themselves, also when a shared server no longer applies it.</summary>
+    Task<IReadOnlyList<string>> GetOwnListAsync(FolderOwner owner, string ownerId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<string>>([]);
+
+    /// <summary>Keeps only what an admin has not dealt with yet of such a list.</summary>
+    Task DismissOwnListAsync(FolderOwner owner, string ownerId, IReadOnlyList<string> keep, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
     /// <summary>What applies in a conversation. Without <paramref name="userId"/>, the conversation's owner counts.</summary>
     Task<ChatFolders> GetForChatAsync(string? userId, string? sessionId, CancellationToken ct = default);
 
@@ -34,7 +54,10 @@ public interface IFolderService
     /// <summary>Stops allowing a folder for one conversation.</summary>
     Task RemoveForChatAsync(string userId, string sessionId, string folder, CancellationToken ct = default);
 
-    /// <summary>Whether this person may change the list that applies: the project's Lead, or anyone for their own.</summary>
+    /// <summary>
+    /// Whether this person may change the list that applies: the project's Lead, or anyone for their own.
+    /// Nobody, on a shared server, where folders are set in Governance.
+    /// </summary>
     Task<bool> CanEditAsync(FolderOwner owner, string ownerId, string userId, CancellationToken ct = default);
 
     /// <summary>Why a folder cannot be chosen, or null. System folders and folders outside the admin limit are refused.</summary>

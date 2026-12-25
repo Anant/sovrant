@@ -60,6 +60,13 @@ public sealed class GovernanceConfig
     [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
     public Collection<string> AllowedSystemFolders { get; } = [];
 
+    /// <summary>
+    /// Who works in which code folder on a shared server (Phase 167). The code folders themselves are
+    /// <see cref="AllowedLocations"/>. Null when whoever saves does not edit it, so it is left as stored.
+    /// </summary>
+    [JsonPropertyName("code_folder_use")]
+    public Folders.CodeFolderUse? CodeFolderUse { get; set; }
+
     [JsonPropertyName("protected_files")]
     [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
     public Collection<string> ProtectedFiles { get; } = [];
@@ -138,6 +145,9 @@ public sealed class GovernanceConfig
         ReplaceList(config.AllowedSystemFolders, WorkspaceSettingsResolver.ReadStoredList<string>(
             settings, WorkspaceSettingsKeys.GovernanceAllowedSystemFolders));
 
+        config.CodeFolderUse = WorkspaceSettingsResolver.ReadStoredObject<Folders.CodeFolderUse>(
+            settings, WorkspaceSettingsKeys.GovernanceCodeFolderUse);
+
         ReplaceList(config.ProtectedFiles, WorkspaceSettingsResolver.ResolveStringList(
             settings, WorkspaceSettingsKeys.GovernanceProtectedFiles,
             "SOVRANT_GOVERNANCE_PROTECTED_FILES", fallback: config.ProtectedFiles));
@@ -182,6 +192,12 @@ public sealed class GovernanceConfig
             FolderLimitOff ? "true" : "false", ct).ConfigureAwait(false);
         await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceAllowedSystemFolders,
             JsonSerializer.Serialize(AllowedSystemFolders), ct).ConfigureAwait(false);
+        if (CodeFolderUse is not null)
+        {
+            await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceCodeFolderUse,
+                JsonSerializer.Serialize(CodeFolderUse), ct).ConfigureAwait(false);
+        }
+
         await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceProtectedFiles,
             JsonSerializer.Serialize(ProtectedFiles), ct).ConfigureAwait(false);
         await store.SetAsync(ws, WorkspaceSettingsKeys.GovernanceSecretPatterns,
