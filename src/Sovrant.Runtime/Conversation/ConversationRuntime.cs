@@ -753,7 +753,8 @@ public sealed partial class ConversationRuntime : IConversationRuntime
                 // Another round: the model reads what failed and fixes it.
                 _history.Add(InputMessage.UserText(failed));
                 turn.Round++;
-                turn.SeparateText = turn.TextShown;
+                yield return new RuntimeEvent.TextChunk(turn.TextShown ? "\n\n" + turn.CheckNote : turn.CheckNote!);
+                turn.TextShown = turn.SeparateText = true;
                 yield break;
             }
         }

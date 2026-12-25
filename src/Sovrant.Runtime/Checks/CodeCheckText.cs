@@ -42,6 +42,18 @@ public static class CodeCheckText
                 [.. checks.Checks.Select(c => c.State is CodeCheckState.Running or CodeCheckState.Waiting ? c with { State = CodeCheckState.NotRun } : c)],
                 "The reply ended before the checks finished.");
 
+    /// <summary>The line between two answers, so a second one doesn't read as a repeat.</summary>
+    public static string FailedNote(string label, bool fixing)
+    {
+        var (failed, fail) = label switch
+        {
+            "Build" => ("The build failed", "The build still fails"),
+            "Tests" => ("The tests failed", "The tests still fail"),
+            _ => ("A check failed", "A check still fails"),
+        };
+        return fixing ? $"*{failed}, so I'm fixing it.*" : $"*{fail}.*";
+    }
+
     public static string LimitDetail(string limit) => $"{limit}. Nothing is lost.";
 
     public static string Follows(string fileName, bool cut) => cut ? $"follows {fileName} (first 32 KB)" : $"follows {fileName}";

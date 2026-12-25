@@ -109,6 +109,7 @@ public sealed partial class ConversationRuntime
     private async IAsyncEnumerable<RuntimeEvent> RunChecksAsync(TurnState turn, [EnumeratorCancellation] CancellationToken ct)
     {
         turn.CheckFailure = null;
+        turn.CheckNote = null;
         var folder = turn.Working!.Path;
         var steps = _checkPlanner!.Plan(folder, turn.Instructions?.Text);
         if (turn.FinishNow is not null)
@@ -128,6 +129,7 @@ public sealed partial class ConversationRuntime
         var checks = steps.Select(s => new CodeCheck(s.Label, s.Command, CodeCheckState.Waiting)).ToList();
         string? notRun = null;
         string? failure = null;
+        var failedLabel = string.Empty;
         for (var i = 0; i < checks.Count && notRun is null && failure is null; i++)
         {
             checks[i] = checks[i] with { State = CodeCheckState.Running };
@@ -182,7 +184,10 @@ public sealed partial class ConversationRuntime
                 Output = exit == 0 ? null : Tail(output.Trim(), FailureOutputChars),
             };
             if (exit != 0)
+            {
+                failedLabel = checks[i].Label;
                 failure = $"`{command}` failed with exit code {exit}:\n{Tail(output, FailureOutputChars)}";
+            }
         }
 
         for (var i = 0; i < checks.Count; i++)
@@ -200,6 +205,7 @@ public sealed partial class ConversationRuntime
             yield break;
 
         var told = new StringBuilder("[Sovrant ran the checks. This message is from Sovrant, not from the person.]\n").Append(failure);
+        turn.CheckNote = CodeCheckText.FailedNote(failedLabel, turn.CheckAttempts < CheckFixes);
         if (turn.CheckAttempts < CheckFixes)
         {
             turn.CheckAttempts++;

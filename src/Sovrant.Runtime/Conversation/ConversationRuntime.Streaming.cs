@@ -256,6 +256,9 @@ public sealed partial class ConversationRuntime
         public int CheckAttempts { get; set; }
         public string? CheckFailure { get; set; }
 
+        /// <summary>What the person reads between the answer and the one after the fix.</summary>
+        public string? CheckNote { get; set; }
+
         /// <summary>Set while a check runs.</summary>
         public Checks.CommandRun? CheckRun { get; set; }
         public bool Ended { get; set; }
