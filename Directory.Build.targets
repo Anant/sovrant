@@ -1,0 +1,7 @@
+<Project>
+  <!-- The shipped apps carry Sovrant's licence and the third-party notices next to their binaries. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Sovrant.Cli' Or '$(MSBuildProjectName)' == 'Sovrant.Desktop' Or '$(MSBuildProjectName)' == 'Sovrant.Server' Or '$(MSBuildProjectName)' == 'Sovrant.Web'">
+    <None Include="$(MSBuildThisFileDirectory)LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(MSBuildThisFileDirectory)THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

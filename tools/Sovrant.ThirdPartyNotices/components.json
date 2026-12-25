@@ -1,0 +1,21 @@
+{
+  "allowedLicenses": ["MIT", "Apache-2.0", "BSD-2-Clause", "PostgreSQL"],
+  "overrides": {
+    "Avalonia.Angle.Windows.Natives": { "license": "BSD-3-Clause", "copyright": "Copyright 2018 The ANGLE Project Authors; packaged by The AvaloniaUI Project" },
+    "BlazorComponentUtilities": { "license": "MIT", "copyright": "Copyright (c) 2011-2019 Ed Charbeneau" },
+    "Blazicons": { "license": "MIT", "copyright": "Copyright (c) 2022 Kyle Herzog" },
+    "Blazicons.Lucide": { "license": "MIT", "copyright": "Copyright (c) 2024 Kyle Herzog" },
+    "BlazorMonaco": { "copyright": "Copyright (c) 2020 serdarciplak" },
+    "Lucide.Avalonia": { "copyright": "Copyright (c) 2024 Compunet" }
+  },
+  "bundled": [
+    { "name": ".NET runtime and ASP.NET Core", "license": "MIT", "copyright": "Copyright (c) .NET Foundation and Contributors", "usedIn": "CLI, Desktop, Server, Web", "source": "https://github.com/dotnet" },
+    { "name": "Codicons (in Monaco Editor)", "license": "CC-BY-4.0", "copyright": "Copyright (c) Microsoft Corporation", "usedIn": "Web", "source": "https://github.com/microsoft/vscode-codicons", "inside": "BlazorMonaco/3.4.0", "files": ["codicons.txt"] },
+    { "name": "DOMPurify 3.1.7 (in Monaco Editor)", "license": "Apache-2.0", "copyright": "Copyright Dr.-Ing. Mario Heiderich, Cure53", "usedIn": "Web", "source": "https://github.com/cure53/DOMPurify", "inside": "BlazorMonaco/3.4.0" },
+    { "name": "Inter typeface", "license": "OFL-1.1", "copyright": "Copyright (c) 2016 The Inter Project Authors", "usedIn": "Desktop", "source": "https://github.com/rsms/inter", "inside": "Avalonia.Fonts.Inter/12.0.4", "files": ["inter.txt"] },
+    { "name": "Lucide icons", "license": "ISC and MIT (Feather)", "copyright": "Copyright (c) Lucide Icons and Contributors; Copyright (c) 2013-present Cole Bemis", "usedIn": "Desktop, Web", "source": "https://github.com/lucide-icons/lucide", "inside": "Blazicons.Lucide/3.0.8, Lucide.Avalonia/0.2.25", "files": ["lucide.txt"] },
+    { "name": "marked 14.0.0 (in Monaco Editor)", "license": "MIT", "copyright": "Copyright (c) 2018+ MarkedJS; Copyright (c) 2011-2018 Christopher Jeffrey", "usedIn": "Web", "source": "https://github.com/markedjs/marked", "inside": "BlazorMonaco/3.4.0", "files": ["marked.txt"] },
+    { "name": "Monaco Editor 0.54.0", "license": "MIT", "copyright": "Copyright (c) 2016 - present Microsoft Corporation", "usedIn": "Web", "source": "https://github.com/microsoft/monaco-editor", "inside": "BlazorMonaco/3.4.0", "files": ["monaco-editor.txt", "monaco-editor-notices.txt"] },
+    { "name": "SQLite", "license": "Public domain", "copyright": "None claimed by its authors", "usedIn": "CLI, Desktop, Server, Web", "source": "https://sqlite.org/copyright.html" }
+  ]
+}
