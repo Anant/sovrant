@@ -588,14 +588,21 @@ Six improvements from the open source UI research, for Web and Desktop. Nothing 
 | Formatting while a reply arrives | Markdig (already used), with `SafeMarkdown` | LiveMarkdown.Avalonia 3.2 (Apache-2.0), or our own `SafeMarkdownPresenter` extended | One set of sample replies checked in both |
 | Coloured code | The bundled Monaco editor's colouring, to be tried first | TextMate colouring (comes with LiveMarkdown; AvaloniaEdit.TextMate 12 otherwise) | Colour tokens `--k-*` |
 | Diagrams | Mermaider's SVG, shown as an image | The same SVG, through Svg.Controls.Skia.Avalonia 12 or LiveMarkdown's Mermaid add-on | Mermaider 0.20 (MIT, .NET, no browser) |
-| Charts | Our own SVG in a Blazor component | ScottPlot.Avalonia 5.1 (MIT, Avalonia 12) | One chart model, colours `--v1` to `--v3` |
-| Tables and forms | Our existing Web controls | Avalonia's own controls | One field and validation model |
+| Charts | OxyPlot.Blazor 2.8 (MIT), drawn as SVG by the server | OxyPlot.Avalonia 2.2 (MIT, Avalonia 12) | One OxyPlot.Core model, built once, colours `--v1` to `--v3` |
+| Tables and forms | Our existing table and form controls | Our existing table and form controls | One field and validation model |
 | Reading OpenUI | OpenUI.Lang.Core, if it passes review | The same | Phase 150 step 0 |
 | Integration views (MCP Apps) | Sandboxed iframe | Avalonia.Controls.WebView 12 (MIT) | One host for messages and approvals |
 | Regenerate, edit, versions, export | Our own | Our own | All logic in `Sovrant.Runtime` |
 | AG-UI | Sovrant Server only | Sovrant Server only | `AGUI.Abstractions` + `AGUI.Formatting` 1.0 (MIT) |
 
-Versions and licences were read from the NuGet packages on 2026-12-25; none has been run inside Sovrant yet. LiveCharts2 was passed over for Desktop because its latest Avalonia package still targets Avalonia 11. Everywhere (AGPL-3.0) is an Avalonia assistant worth looking at for ideas; its code must not be copied.
+Versions and licences were read from the NuGet packages on 2026-12-25; only OxyPlot has been run inside Sovrant so far. Everywhere (AGPL-3.0) is an Avalonia assistant worth looking at for ideas; its code must not be copied.
+
+**Charts work like the icons.** Icons have one list of names and one open source set, Lucide, with a package per app. Charts follow the same pattern: one chart definition and one open source family, OxyPlot, with a package per app.
+- **Tried 2026-12-25** in throwaway copies of both apps: one definition drew the same column and line charts in Web and Desktop, in both themes, with our colours and values on hover.
+- **Ours, not the library's:** the legend, figures and card around the chart are our own controls. On Web, OxyPlot guesses text widths too small, which cuts off its own legend and makes its hover box too narrow, so the legend, axis margins and hover box need our own sizes.
+- **Difference from the mock:** OxyPlot's columns have square tops, not rounded ones.
+- **Passed over:** LiveCharts2 (Avalonia 11 only, and its Blazor package needs WebAssembly), ScottPlot (its Blazor package needs WebAssembly too), ApexCharts (paid licence above a revenue limit), MatPlotLibNet (MIT and covers both, but dates from April 2026 with one author; the fallback).
+- **Tables and forms:** no well-licensed library covers both apps with a matching look. Adaptive Cards comes closest, but its .NET package has a Windows licence and its Avalonia renderer targets Avalonia 11. Both apps already draw tables and have styled form controls, so those are reused.
 
 **Live reply and finished reply (Phase 152)**
 - Words are formatted as they arrive: headings, lists, tables and code never show raw `**` or `#` marks. An unfinished code block is drawn as a code block with *Writing…*; *Copy* appears when it is complete.
