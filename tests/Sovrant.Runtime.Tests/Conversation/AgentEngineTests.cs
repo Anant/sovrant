@@ -103,14 +103,18 @@ public sealed class AgentEngineTests
     [Fact]
     public async Task Nothing_Goes_On_After_The_Caller_Stops_Reading()
     {
-        var runtime = Runtime(new FixedEngine(new MicrosoftAgentEngine()), new Reply().Says("one").Calls("Read", "{}"), new Reply().Says("two"));
+        var left = new CancellationTokenSource();
+        var runtime = Runtime(new FixedEngine(new MicrosoftAgentEngine()),
+            new Reply().Says("one").Waits(Task.Delay(Timeout.Infinite, left.Token)).Calls("Read", "{}"), new Reply().Says("two"));
 
         await foreach (var ev in runtime.RunTurnAsync("please read the files"))
-            if (ev is RuntimeEvent.TextChunk) break;
-        var ran = _tools.Ran.Count;
-        await Task.Delay(100);
+        {
+            if (ev is not RuntimeEvent.TextChunk) continue;
+            left.CancelAfter(50); // the model goes on a little after the caller has left
+            break;
+        }
 
-        Assert.Equal(ran, _tools.Ran.Count);
+        Assert.Empty(_tools.Ran);
         Assert.Contains(await Send(runtime), e => e is RuntimeEvent.TextChunk { Text: "two" });
     }
 

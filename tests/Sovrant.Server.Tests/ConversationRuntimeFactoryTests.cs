@@ -31,7 +31,7 @@ public sealed class ConversationRuntimeFactoryTests : IClassFixture<SovrantWebAp
         var agent = ConversationRuntimeFactory.CreateAgent(scope.ServiceProvider, "You are a reviewer.");
 
         Assert.Subset(
-            new HashSet<string>(["_memoryInjector", "_intentGate", "_artifactStore", "_knowledgeRouter", "_attributionStore"]),
+            new HashSet<string>(["_memoryInjector", "_intentGate", "_artifactStore", "_knowledgeRouter", "_attributionStore", "_engines"]),
             Services(ordinary).Except(Services(agent)).ToHashSet());
     }
 
