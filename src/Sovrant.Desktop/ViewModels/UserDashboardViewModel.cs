@@ -36,8 +36,10 @@ public sealed partial class UserDashboardViewModel : ViewModelBase, IDisposable
         IPrincipalAccessor principal,
         HomeGuideViewModel guide,
         HistoryViewModel activity,
-        IUserPreferenceStore? prefs = null)
+        IUserPreferenceStore? prefs = null,
+        Sovrant.Runtime.Metrics.IUsageReports? usage = null)
     {
+        Usage = new UsageViewModel(usage, App.SovrantUserId);
         _prefs = prefs;
         Guide = guide;
         Activity = activity;
@@ -48,7 +50,7 @@ public sealed partial class UserDashboardViewModel : ViewModelBase, IDisposable
         _timer.Elapsed += async (_, _) =>
         {
             await LoadAsync();
-            if (!IsOverview) Activity.Reload(); // live run statuses on the Activity tab
+            if (IsActivity) Activity.Reload(); // live run statuses on the Activity tab
         };
         _timer.AutoReset = true;
         _timer.Start();
@@ -61,13 +63,25 @@ public sealed partial class UserDashboardViewModel : ViewModelBase, IDisposable
     public HomeGuideViewModel Guide { get; }
 
     /// <summary>Phase 142 — Overview (the guide) or Activity (the report). Home always opens on Overview.</summary>
-    [ObservableProperty] private bool _isOverview = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsActivity))]
+    private bool _isOverview = true;
+
+    /// <summary>Phase 150 — the third tab: the person's own usage.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsActivity))]
+    private bool _isUsage;
+
+    public bool IsActivity => !IsOverview && !IsUsage;
+
+    public UsageViewModel Usage { get; }
 
     /// <summary>Phase 142 — Overview's at-a-glance pills.</summary>
     public ObservableCollection<GlanceItem> Glance { get; } = [];
 
-    [RelayCommand] private void ShowOverview() => IsOverview = true;
-    [RelayCommand] private void ShowActivity() { IsOverview = false; Activity.Reload(); }
+    [RelayCommand] private void ShowOverview() { IsUsage = false; IsOverview = true; }
+    [RelayCommand] private void ShowActivity() { IsUsage = false; IsOverview = false; Activity.Reload(); }
+    [RelayCommand] private Task ShowUsageAsync() { IsOverview = false; IsUsage = true; return Usage.LoadAsync(); }
 
     private void RefreshGlance()
     {

@@ -62,11 +62,10 @@ public partial class ChartCardView : UserControl
 
     private void DrawPlot(ReplyChart chart, bool dark)
     {
-        var colors = ChartModel.Colors(dark);
         for (var i = 0; i < chart.Series.Count; i++)
         {
             var key = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 16, 0) };
-            key.Children.Add(new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(2), Background = Brush.Parse(colors[i]), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+            key.Children.Add(new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(2), Background = Brush.Parse(ChartModel.ColorOf(chart, i, dark)), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             key.Children.Add(Words(chart.Series[i].Name, "TextSecondary"));
             Legend.Children.Add(key);
         }
@@ -85,8 +84,8 @@ public partial class ChartCardView : UserControl
         Plot.Children.Add(plot);
 
         var width = ChartModel.Width;
-        var left = ChartModel.PlotStart * width;
-        var right = width - ChartModel.PlotEnd * width;
+        var left = ChartModel.PlotStart() * width;
+        var right = width - ChartModel.PlotEnd() * width;
         var strips = new Grid();
         strips.ColumnDefinitions.Add(new ColumnDefinition(left, GridUnitType.Pixel));
         for (var label = 0; label < chart.Labels.Count; label++)

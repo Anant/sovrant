@@ -5221,6 +5221,8 @@ button.sf-crumb-link { padding: 0; font: inherit; background: transparent; curso
 .ch-body { padding: 12px 14px; border-top: 1px solid var(--surface-border); }
 .ch-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; }
 .ch-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.ch-good { background: #3E9B54; } .ch-bad { background: #D2453C; }
+:root:not([data-theme="light"]) .ch-good { background: #4CAF50; } :root:not([data-theme="light"]) .ch-bad { background: #F44336; }
 .ch-s1 { background: var(--chart-1); } .ch-s2 { background: var(--chart-2); } .ch-s3 { background: var(--chart-3); }
 .ch-plot { position: relative; }
 .ch-plot img { display: block; width: 100%; height: auto; }
@@ -5270,3 +5272,12 @@ button.sf-crumb-link { padding: 0; font: inherit; background: transparent; curso
 .view-ask { margin: 0; padding: 10px 14px; border-top: 1px solid var(--surface-border); border-left: 3px solid var(--status-warn-text); font-size: 13px; }
 .view-ask .tool-input-preview { max-height: 120px; overflow: auto; }
 .view-foot { margin: 0; padding: 8px 14px; border-top: 1px solid var(--surface-border); font-size: 11.5px; color: var(--text-muted); }
+
+/* ── Usage tab (Phase 150) ─────────────────────────────────────────────────── */
+.us-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; font-size: 12.5px; color: var(--text-secondary); }
+.us-periods { display: flex; gap: 6px; margin-left: auto; }
+.us-period { padding: 4px 12px; font: inherit; font-size: 12px; color: var(--text-secondary); background: none; border: 1px solid var(--surface-border); border-radius: 999px; cursor: pointer; }
+.us-period.on { color: var(--text-primary); border-color: var(--brand-primary, #6D52C6); }
+.us-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 12px; align-items: start; }
+.us-wide { grid-column: 1 / -1; }
+.us-note { font-size: 11.5px; color: var(--text-muted); }

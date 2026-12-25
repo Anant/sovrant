@@ -10,6 +10,7 @@ using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Hooks;
 using Sovrant.Runtime.Memory;
 using Sovrant.Runtime.Session;
+using Sovrant.Runtime.Storage;
 using Sovrant.Api.Capabilities;
 using Sovrant.Runtime.Mcp;
 using Sovrant.Runtime.Tools;
@@ -58,6 +59,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     private readonly IModelCapabilityRegistry? _capabilityRegistry;
     private readonly Governance.IIntentGate? _intentGate;
     private readonly Metrics.CostModelLoggerFacade? _costFacade;
+    private readonly ITokenUsageStore? _usageStore;
     private readonly ILiveSettings<CompactionSettings> _compaction;
     private readonly Permissions.IPerTurnApprovalCache? _approvalCache;
     private readonly McpClientRegistry? _mcpClients;
@@ -87,6 +89,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Maximum tool rounds ({Max}) reached for session '{SessionId}'")]
     private static partial void LogMaxRoundsReached(ILogger logger, int max, string sessionId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save what a turn used")]
+    private static partial void LogUsageNotSaved(ILogger logger, Exception ex);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to build MCP hint; continuing without it")]
     private static partial void LogMcpHintFailed(ILogger logger, Exception ex);
@@ -161,8 +166,10 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         Workspaces.IWorkspaceService? workspaceService = null,
         Folders.IFolderService? folders = null,
         Engines.IAgentEngineSelector? engines = null,
-        Checks.ICheckPlanner? checkPlanner = null)
+        Checks.ICheckPlanner? checkPlanner = null,
+        ITokenUsageStore? usageStore = null)
     {
+        _usageStore = usageStore;
         _engines = engines;
         _checkPlanner = checkPlanner;
         _folders = folders;
@@ -320,7 +327,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             await foreach (var ev in RunTurnCoreAsync(userMessage, usage, ct).ConfigureAwait(false))
                 yield return ev;
 
-            if (RecordCost(usage) is { } cost)
+            if (await RecordUsageAsync(usage).ConfigureAwait(false) is { } cost)
                 yield return cost;
         }
         finally
@@ -328,7 +335,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             // However the turn ended (error, timeout, Stop), what it used is recorded and finished work is kept.
             try
             {
-                _ = RecordCost(usage);
+                _ = await RecordUsageAsync(usage).ConfigureAwait(false);
                 if (!usage.Answered)
                     await KeepFinishedWorkAsync().ConfigureAwait(false);
             }
@@ -1213,13 +1220,33 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         await _sessionStore.AppendAsync(SessionId, entry, _ownerUserId, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Records what the turn used, once. Null when it is recorded already or nothing was used.</summary>
-    private RuntimeEvent.TurnCost? RecordCost(TurnUsage usage)
+    /// <summary>Records what the turn used, once. Null when there is no cost to show.</summary>
+    private async Task<RuntimeEvent.TurnCost?> RecordUsageAsync(TurnUsage usage)
     {
-        if (_costFacade is null || usage.Recorded || usage.InputTokens + usage.OutputTokens == 0) return null;
+        if (usage.Recorded || usage.InputTokens + usage.OutputTokens == 0) return null;
         usage.Recorded = true;
-        var record = _costFacade.RecordTurn(_sessionId, Model, usage.InputTokens, usage.OutputTokens);
-        return new RuntimeEvent.TurnCost(record.EstimatedUsd, record.Source);
+        var record = _costFacade?.RecordTurn(_sessionId, Model, usage.InputTokens, usage.OutputTokens);
+
+        // Phase 150: the same turn under its person, which the usage charts add up. A stopped turn counts too.
+        if (_usageStore is not null)
+        {
+            try
+            {
+                await _usageStore.RecordAsync(
+                    new TokenUsageRecord(
+                        SessionId, Model, usage.InputTokens, usage.OutputTokens, record?.EstimatedUsd,
+                        UserId: OwnerUserId ?? Auth.AmbientPrincipal.Current?.UserId),
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+#pragma warning disable CA1031 // A chart missing one turn is better than a reply that fails because of it.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                LogUsageNotSaved(_logger, ex);
+            }
+        }
+
+        return record is null ? null : new RuntimeEvent.TurnCost(record.EstimatedUsd, record.Source);
     }
 
     private static string? TryExtractFilePath(JsonElement input)

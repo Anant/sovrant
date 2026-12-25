@@ -722,6 +722,13 @@ Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (
 - **Web:** the view is served from a separate origin with its own rules, in an iframe with scripts allowed and same-origin off. It can't be written straight into the page, because the app's Content-Security-Policy would block its scripts and must not be loosened. **Desktop:** the WebView gets no file access, its own empty profile, and no navigation away. On Linux it needs WPE or WebKitGTK; without either, *Text only* is used and says why.
 - **As built (first part, 2026-12-25):** Sovrant asks before showing, unless Governance says *Always show* or the person said *Always* for that integration. The page is served at a one-off `/view/` address with its own `sandbox` rules, which gives it an origin of its own without a second server address. A view's request to run a tool goes through the same hooks, governance, permission mode and integration trust rules as the model's calls, and is always put to the person (*Allow once* or *Deny*, nothing remembered) on a card outside the frame. Only the view's own integration's tools can be asked for, one request at a time. The model is not told, the call is not saved in the chat, and views are not saved with the chat. On Desktop, *Open large* makes the frame taller, the mouse wheel scrolls the chat unless the view is large, and the view's page is Sovrant's own wrapper around the same sandboxed frame.
 
+**Usage charts (Phase 150, approved and built 2026-12-25)**
+- A **Usage** tab on **Home** (your own chats and runs) and on **Command Center** (everyone, totals only, never anyone's chats or files).
+- Figures first: estimated cost, tokens, runs, runs that succeeded, typical run time. Then one chart for each: cost, tokens (sent and received), runs (succeeded and failed), run time. Every chart has *Show table*. A *By model* table sits underneath.
+- 7, 30 or 90 days. Runs are agent, team, swarm and workflow runs; stopped runs are left out of the success rate.
+- **As built:** each chat turn is saved with its person in `token_usage`, so tokens and cost count from the day this shipped; earlier turns are not there. Desktop has one person, so its Command Center adds up everything on that machine. Apps connected to a Sovrant Server do not have the tab yet (Phase 146). Checked with a stand-in model only.
+- Review links: `web.html#usage`, `#command&usage`, add `&nousage` for the empty state; same on `desktop.html`.
+
 **Other apps, AG-UI (Phase 163)**
 - One switch in Governance, off by default, plus the address. Web only: the setting is about Sovrant Server, and the Desktop app never accepts connections.
 - No other screen changes.

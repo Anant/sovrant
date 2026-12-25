@@ -221,6 +221,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ITokenUsageStore>(sp =>
             new SqliteTokenUsageStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
 
+        // Phase 150 — usage charts.
+        services.AddSingleton<Metrics.IUsageReports>(sp =>
+            new Metrics.SqliteUsageReports(sp.GetRequiredService<ISqliteConnectionFactory>()));
+
         // Memory system (Phase 25 + Phase 81) — SQLite-backed multi-layered memory plus
         // user-saved workspace_memory rows merged at injection time.
         services.AddSingleton<IMemoryStore>(sp =>
