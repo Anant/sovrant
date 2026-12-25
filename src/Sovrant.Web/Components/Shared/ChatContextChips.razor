@@ -26,7 +26,7 @@
                 <span class="status-dot @(_isConnected ? "connected" : "warning")"></span>
                 <div class="model-tree-trigger-text">
                     <span class="model-tree-model">@_currentModel</span>
-                    <span class="model-tree-provider">@_currentProvider</span>
+                    <span class="model-tree-provider">@ProviderLabel</span>
                 </div>
             </div>
             <span class="model-tree-chevron @(_treeOpen ? "open" : "")"><SovrantIcon Name="@IconNames.Dropdown" Size="12" /></span>
@@ -44,7 +44,7 @@
                             var isCurrent = group.Provider.Equals(_currentProvider, StringComparison.OrdinalIgnoreCase);
                             <button class="model-tree-provider-item @(isCurrent ? "active" : "")"
                                     @onclick="() => DrillIntoProvider(group)">
-                                <span class="model-tree-provider-name">@group.Provider</span>
+                                <span class="model-tree-provider-name">@group.Label</span>
                                 <div class="model-tree-provider-badges">
                                     @if (group.IsWorkspaceProfile)
                                     {
@@ -77,7 +77,7 @@
                     <button class="model-tree-back" @onclick="() => _selectedTreeGroup = null">
                         <SovrantIcon Name="@IconNames.Back" Size="12" Class="icon-inline icon-lead" />Back to providers
                     </button>
-                    <div class="model-tree-step-label">@_selectedTreeGroup.Provider models</div>
+                    <div class="model-tree-step-label">@_selectedTreeGroup.Label models</div>
                     <div class="model-tree-models">
                         @foreach (var model in _selectedTreeGroup.Models)
                         {
@@ -245,6 +245,8 @@
         public string ProfileId { get; set; } = string.Empty;
         public string CredentialId { get; set; } = string.Empty;
         public string Provider { get; set; } = string.Empty;
+        /// <summary>What to call it on screen.</summary>
+        public string Label { get; set; } = string.Empty;
         public string BaseUrl { get; set; } = string.Empty;
         public int MaxTokens { get; set; } = 32000;
         public List<ModelItem> Models { get; set; } = [];
@@ -253,6 +255,8 @@
     }
 
     private List<TreeGroup> _treeGroups = [];
+
+    private string ProviderLabel => _treeGroups.FirstOrDefault(g => g.Provider == _currentProvider)?.Label ?? _currentProvider;
 
     // True once the active workspace's provider profiles loaded successfully (Phase 138 guard).
     private bool _profilesLoaded;
@@ -501,6 +505,8 @@
                     ProfileId = profile.ProfileId,
                     CredentialId = profile.CredentialId,
                     Provider = profile.Provider,
+                    // "Custom" says nothing; use the name it was given.
+                    Label = profile.Provider == "Custom" && !string.IsNullOrWhiteSpace(profile.Name) ? profile.Name : profile.Provider,
                     BaseUrl = profile.BaseUrl,
                     MaxTokens = profile.MaxTokens,
                     IsWorkspaceProfile = profile.IsWorkspaceProfile,

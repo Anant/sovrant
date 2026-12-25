@@ -127,7 +127,7 @@
                         CornerRadius="8" Padding="14,12" Margin="0,0,8,0"
                         ToolTip.Tip="Long-running goals decomposed into team and agent runs.">
                     <StackPanel>
-                        <TextBlock Text="MISSIONS" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
+                        <TextBlock Text="WORKFLOWS" FontSize="11" Foreground="{DynamicResource TextSecondary}" />
                         <TextBlock Text="{Binding ActiveWorkflows}" FontSize="24" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimary}" />
                     </StackPanel>

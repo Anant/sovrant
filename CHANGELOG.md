@@ -15,6 +15,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Small screen faults.** A refused action no longer shows stray asterisks, an approved action counts once, the model menu shows a custom provider by its name, Desktop says Workflows, and Escape closes the Export window.
 - **Web: New agent opens.** Agents > New agent ended the page's connection.
 - **`sovrant mcp-server` starts.** It was missing the agent services and read the database before creating it.
 
