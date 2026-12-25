@@ -145,6 +145,13 @@
                 </div>
             }
 
+            @foreach (var offer in Message.Views)
+            {
+                <div class="msg-indent" @key="offer">
+                    <ViewCard Offer="offer" OnShow="OnShowView" />
+                </div>
+            }
+
             @if (Message.StandaloneArtifacts.Count > 0)
             {
                 <div class="msg-indent doc-artifact-list">
@@ -226,6 +233,16 @@
                 </div>
             }
 
+            @if (IsLatest && CanAct && Message.IsComplete && !Message.HasError && !Message.EngineFailed && FollowUps() is { Count: > 0 } suggestions)
+            {
+                <div class="follow-ups msg-indent" aria-label="Suggested next messages">
+                    @foreach (var suggestion in suggestions)
+                    {
+                        <button type="button" @onclick="() => OnFollowUp.InvokeAsync(suggestion)">@suggestion</button>
+                    }
+                </div>
+            }
+
             @if (Message.IsComplete && !Message.EngineFailed)
             {
                 <div class="msg-meta">
@@ -299,6 +316,18 @@
     /// <summary>The message this reply answers.</summary>
     [Parameter] public ChatMessageModel? Question { get; set; }
 
+    /// <summary>The next message the person sent after this reply: a form in it may have been answered there.</summary>
+    [Parameter] public ChatMessageModel? Answer { get; set; }
+
+    /// <summary>True for the last message of the chat: only it offers what to ask next.</summary>
+    [Parameter] public bool IsLatest { get; set; }
+
+    [Parameter] public EventCallback<string> OnFollowUp { get; set; }
+
+    [Parameter] public string Conversation { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> OnSendForm { get; set; }
+    [Parameter] public EventCallback OnAnswerInWords { get; set; }
+
     /// <summary>False while a reply is being written.</summary>
     [Parameter] public bool CanAct { get; set; } = true;
 
@@ -308,6 +337,7 @@
     [Parameter] public EventCallback<(ChatMessageModel Question, string Text)> OnEdit { get; set; }
     [Parameter] public EventCallback<string> OnShowVersion { get; set; }
     [Parameter] public EventCallback OnExport { get; set; }
+    [Parameter] public EventCallback<(ViewOfferModel Offer, bool Always)> OnShowView { get; set; }
 
     private bool _editing;
     private bool _focusEdit;
@@ -366,7 +396,7 @@
     {
         try
         {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Message.Text);
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Sovrant.Rendering.FollowUps.FollowUpReader.Strip(Message.Text));
             _copyLabel = "Copied!";
             StateHasChanged();
             await Task.Delay(1500);
@@ -384,6 +414,15 @@
         "tools" => "Guide:",
         _ => kind + ":",
     };
+
+    private (string Text, IReadOnlyList<string> Suggestions)? _followUps;
+
+    private IReadOnlyList<string> FollowUps()
+    {
+        if (_followUps?.Text != Message.ShownText)
+            _followUps = (Message.ShownText, Sovrant.Rendering.FollowUps.FollowUpReader.In(Message.ShownText));
+        return _followUps.Value.Suggestions;
+    }
 
     private readonly ReplyHtml _replyHtml = new();
     private (string Text, bool Arriving)? _drawn;
@@ -405,6 +444,17 @@
             _blocks = _replyHtml.Render(now.Text, now.Arriving);
             _drawn = now;
         }
-        return @<text>@foreach (var block in _blocks) { @((MarkupString)block) }</text>;
+        return @<text>@foreach (var block in _blocks)
+        {
+            if (block.Length > 0 && block[0] == ReplyHtml.FormMarker)
+            {
+                <ReplyFormCard Source="@block[1..].TrimEnd()" Conversation="@Conversation" Arriving="!Message.IsComplete"
+                               Answer="Answer" CanAct="CanAct" OnSend="OnSendForm" OnChange="OnEdit" OnAnswerInWords="OnAnswerInWords" OnShowVersion="OnShowVersion" />
+            }
+            else
+            {
+                @((MarkupString)block)
+            }
+        }</text>;
     }
 }

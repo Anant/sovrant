@@ -3,6 +3,8 @@
 @using Sovrant.Runtime.Conversation
 @using Sovrant.Runtime.Conversation.Engines
 @using Sovrant.Runtime.Mcp
+@using Sovrant.Runtime.Mcp.Views
+@using Sovrant.Runtime.Workspaces
 @using Sovrant.Runtime.Session
 @using Sovrant.Commands
 @using Sovrant.Web.Adapters
@@ -91,15 +93,25 @@
         else
         {
             ChatMessageModel? question = null;
+            var answers = NextFromPerson();
             @foreach (var msg in _messages)
             {
                 if (msg.IsUser)
                 {
                     question = msg;
+                    // A form's card already shows these answers.
+                    if (IsShownInForm(msg)) continue;
                 }
                 <ChatMessage @key="msg" Message="msg"
                              Question="@(msg.IsUser ? null : question)"
                              CanAct="!_isSending"
+                             Answer="@(msg.IsUser ? null : answers.GetValueOrDefault(msg))"
+                             Conversation="@_sessionId"
+                             OnSendForm="SendFormAsync"
+                             OnShowView="ShowViewAsync"
+                             IsLatest="@(msg == _messages[^1])"
+                             OnFollowUp="UseFollowUpAsync"
+                             OnAnswerInWords="FocusMessageBoxAsync"
                              CurrentModel="@(msg.ModelName ?? Config.Model)"
                              ModelChoices="ModelChoicesAsync"
                              OnRegenerate="RegenerateAsync"
@@ -228,6 +240,7 @@
     [Inject] private SlashCommandDispatcher CommandDispatcher { get; set; } = default!;
     [Inject] private BlazorConfirmationHandler ConfirmationHandler { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private ViewPages ViewPages { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
     [Inject] private ActiveSessionsService ActiveSessions { get; set; } = default!;
@@ -690,6 +703,42 @@
         await SendToRuntimeAsync(text);
     }
 
+    /// <summary>For each reply, the next message the person sent: a form in the reply may have been answered there.</summary>
+    private Dictionary<ChatMessageModel, ChatMessageModel> NextFromPerson()
+    {
+        var answers = new Dictionary<ChatMessageModel, ChatMessageModel>();
+        ChatMessageModel? next = null;
+        for (var i = _messages.Count - 1; i >= 0; i--)
+        {
+            if (_messages[i].IsUser) next = _messages[i];
+            else if (next is not null) answers[_messages[i]] = next;
+        }
+        return answers;
+    }
+
+    private bool IsShownInForm(ChatMessageModel message)
+    {
+        var at = _messages.IndexOf(message);
+        return at > 0 && !_messages[at - 1].IsUser
+            && Sovrant.Rendering.Forms.FormReader.IsAnswerTo(_messages[at - 1].ShownText, message.Text);
+    }
+
+    // Only fills the box: the person reads it and sends it, or not.
+    private async Task UseFollowUpAsync(string suggestion)
+    {
+        _inputText = string.IsNullOrWhiteSpace(_inputText) ? suggestion : $"{_inputText.TrimEnd()} {suggestion}";
+        await FocusMessageBoxAsync();
+    }
+
+    /// <summary>A form's answers are sent as the person's message. What is typed in the message box stays there.</summary>
+    private async Task SendFormAsync(string answers)
+    {
+        if (_isSending || string.IsNullOrWhiteSpace(answers) || !Session.IsAuthenticated) return;
+        await SendToRuntimeAsync(answers);
+    }
+
+    private async Task FocusMessageBoxAsync() => await _inputRef.FocusAsync();
+
     /// <summary><em>Ask for a fix</em> on a diagram that couldn't be drawn. What is typed in the message box stays there.</summary>
     [JSInvokable]
     public Task OnAskForDiagramFix(string request) => InvokeAsync(async () =>
@@ -895,6 +944,8 @@
                 pooled.Config.Model = pick?.Model;
                 // Phase 158: this person's own reply limit, web search and intent check, for this conversation only.
                 (await Sovrant.Runtime.Preferences.ChatDefaults.LoadAsync(Me, Prefs, WsSettings, WebSearch, ActiveContext.WorkspaceId, ct)).ApplyTo(pooled.Config);
+                _viewMode = IntegrationViews.ModeFrom(await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.IntegrationViews, ct));
+                pooled.Config.ReplyViews = _viewMode != IntegrationViewMode.Off;
             }
 
             // Phase 145: this user's permission mode applies to this conversation only. Applied when the
@@ -1094,7 +1145,62 @@
             case RuntimeEvent.PlanUpdated { Steps: var steps }:
                 msg.Plan = steps;
                 break;
+
+            case RuntimeEvent.ViewOffered { View: var view }:
+                var offer = new ViewOfferModel(view);
+                msg.Views.Add(offer);
+                _ = InvokeAsync(() => ShowIfAllowedAsync(offer));
+                break;
         }
+    }
+
+    private IntegrationViewMode _viewMode;
+
+    // Governance may show views without asking, and a person may have said "always" for this integration.
+    private async Task ShowIfAllowedAsync(ViewOfferModel offer)
+    {
+        if (_viewMode == IntegrationViewMode.Always || (await AlwaysShownAsync()).Contains(offer.View.Server, StringComparer.Ordinal))
+            await LoadViewAsync(offer);
+    }
+
+    private async Task<string[]> AlwaysShownAsync() =>
+        (await Prefs.GetAsync(Me, Sovrant.Runtime.Preferences.UserPreferenceKeys.ViewsAlways))?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? [];
+
+    private async Task ShowViewAsync((ViewOfferModel Offer, bool Always) choice)
+    {
+        if (!Session.IsAuthenticated) return;
+        if (choice.Always)
+        {
+            var servers = (await AlwaysShownAsync()).Append(choice.Offer.View.Server).Distinct(StringComparer.Ordinal);
+            await Prefs.SetAsync(Me, Sovrant.Runtime.Preferences.UserPreferenceKeys.ViewsAlways, string.Join('\n', servers));
+        }
+        await LoadViewAsync(choice.Offer);
+    }
+
+    private async Task LoadViewAsync(ViewOfferModel offer)
+    {
+        offer.State = ViewState.Loading;
+        StateHasChanged();
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            if (await Services.GetRequiredService<IntegrationViews>().LoadAsync(offer.View, timeout.Token) is { } document)
+            {
+                offer.Address = ViewPages.Add(document);
+                offer.State = ViewState.Shown;
+            }
+            else
+            {
+                offer.State = ViewState.Failed;
+            }
+        }
+#pragma warning disable CA1031 // whatever an integration does, the chat carries on with the text answer
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            offer.State = ViewState.Failed;
+        }
+        StateHasChanged();
     }
 
     /// <summary>Phase 164: the chat's engine could not start. The person moves this chat to Sovrant's own and sends again.</summary>

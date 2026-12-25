@@ -187,6 +187,7 @@ public partial class App : Application
         services.AddSingleton<ActiveSessionsViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<SidebarViewModel>();
+        services.AddSingleton<Sovrant.Rendering.Forms.FormDrafts>();
         services.AddTransient<ChatViewModel>();
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<DiagnosticsViewModel>();

@@ -103,10 +103,13 @@ public sealed class SessionConfig
     public bool IntentCheck { get; set; } = true;
 
     /// <summary>
-    /// Phase 150: true when whoever shows this conversation can draw charts and the person wants them. Off unless an app
+    /// Phase 150: true when whoever shows this conversation can draw charts, forms and follow-up buttons, and the person wants them. Off unless an app
     /// turns it on, so that a surface which only prints text is never sent one.
     /// </summary>
     public bool ReplyCharts { get; set; }
+
+    /// <summary>Phase 102: true when whoever shows this conversation can show an integration's view and Governance allows it.</summary>
+    public bool ReplyViews { get; set; }
 
     private long _totalInputTokens;
     private long _totalOutputTokens;

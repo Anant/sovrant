@@ -19,6 +19,8 @@ using Sovrant.Desktop.ViewModels;
 using Sovrant.Desktop.Views.Shared;
 using Sovrant.Rendering;
 using Sovrant.Rendering.Charts;
+using Sovrant.Rendering.FollowUps;
+using Sovrant.Rendering.Forms;
 using Inline = Markdig.Syntax.Inlines.Inline;
 
 namespace Sovrant.Desktop.Controls;
@@ -52,6 +54,16 @@ public class SafeMarkdownPresenter : ContentControl
     {
         get => GetValue(MarkdownProperty);
         set => SetValue(MarkdownProperty, value);
+    }
+
+    public static readonly StyledProperty<MessageViewModel?> FormChatProperty =
+        AvaloniaProperty.Register<SafeMarkdownPresenter, MessageViewModel?>(nameof(FormChat));
+
+    /// <summary>The reply being shown, when it is in a chat: a form in it can then be answered.</summary>
+    public MessageViewModel? FormChat
+    {
+        get => GetValue(FormChatProperty);
+        set => SetValue(FormChatProperty, value);
     }
 
     /// <summary>True while more text is expected.</summary>
@@ -217,7 +229,7 @@ public class SafeMarkdownPresenter : ContentControl
         return new SolidColorBrush(Color.Parse(fallbackHex));
     }
 
-    private Border CreateChartPlaceholder() => new()
+    private Border CreatePlaceholder(string words) => new()
     {
         Margin = new Thickness(0, 8, 0, 12),
         Padding = new Thickness(12, 9),
@@ -225,7 +237,7 @@ public class SafeMarkdownPresenter : ContentControl
         BorderThickness = new Thickness(1),
         BorderBrush = ThemeBrush("SurfaceBorder", "#3A3A3A"),
         Background = ThemeBrush("SurfaceCard", "#2A2A2A"),
-        Child = new TextBlock { Text = "Chart · Writing…", FontSize = 12.5, Foreground = ThemeBrush("TextMuted", "#9E9E9E") },
+        Child = new TextBlock { Text = words, FontSize = 12.5, Foreground = ThemeBrush("TextMuted", "#9E9E9E") },
     };
 
     private Control? RenderBlock(Block block)
@@ -269,8 +281,20 @@ public class SafeMarkdownPresenter : ContentControl
                     [!DiagramCardView.AskForFixCommandProperty] = this[!AskForFixCommandProperty],
                 };
 
+            // Suggestions are buttons under the reply, not part of its text.
+            case CodeBlock { Parent: MarkdownDocument } code when ChartReader.IsChart(ReplyMarkdown.LanguageOf(code))
+                    && (ReplyMarkdown.IsBeingWritten(code, IsArriving)
+                        ? FollowUpReader.MayBeFollowUps(ReplyMarkdown.CodeOf(code))
+                        : FollowUpReader.LooksLikeFollowUps(ReplyMarkdown.CodeOf(code))):
+                return null;
+
             case CodeBlock code when ChartReader.IsChart(ReplyMarkdown.LanguageOf(code)) && ReplyMarkdown.IsBeingWritten(code, IsArriving):
-                return CreateChartPlaceholder();
+                return CreatePlaceholder(FormReader.LooksLikeForm(ReplyMarkdown.CodeOf(code)) ? FormText.Writing : "Chart · Writing…");
+
+            case CodeBlock { Parent: MarkdownDocument } code when FormChat is { FormChat: not null } reply
+                    && ChartReader.IsChart(ReplyMarkdown.LanguageOf(code)) && FormReader.LooksLikeForm(ReplyMarkdown.CodeOf(code))
+                    && FormReader.Read(ReplyMarkdown.CodeOf(code)) is { } form:
+                return new FormCardView { DataContext = new FormCardViewModel(ReplyMarkdown.CodeOf(code), form, reply) };
 
             case CodeBlock code when ChartReader.IsChart(ReplyMarkdown.LanguageOf(code)) && ChartReader.Read(ReplyMarkdown.CodeOf(code)) is { } chart:
                 return new ChartCardView { DataContext = new ChartCardViewModel(chart) };

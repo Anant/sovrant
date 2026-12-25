@@ -34,6 +34,28 @@
         }
     </section>
 
+    <section class="scard sfull" id="integration-views">
+        <h2>Integrations in chat</h2>
+        <p class="sdesc">Some integrations can show their own screen in a chat. It runs in a closed box that can't see the chat, files or sign-in. Web only for now.</p>
+        <div class="eng-opts" role="radiogroup" aria-label="Integrations in chat">
+            <label class="eng-opt @(_views == "off" ? "on" : "")">
+                <input type="radio" name="integration-views" checked="@(_views == "off")" @onchange='() => ChooseViews("off")' />
+                <b>Off</b>
+                <span>The text answer only.</span>
+            </label>
+            <label class="eng-opt @(_views == "ask" ? "on" : "")">
+                <input type="radio" name="integration-views" checked="@(_views == "ask")" @onchange='() => ChooseViews("ask")' />
+                <b>Ask first <span class="outcome-badge unknown">Default</span></b>
+                <span>Each person is asked the first time, and can say always for one integration.</span>
+            </label>
+            <label class="eng-opt @(_views == "always" ? "on" : "")">
+                <input type="radio" name="integration-views" checked="@(_views == "always")" @onchange='() => ChooseViews("always")' />
+                <b>Always show</b>
+                <span>Views open without asking.</span>
+            </label>
+        </div>
+    </section>
+
     <section class="scard sfull">
         <h2>Level and tools</h2>
     <div class="gov-card">
@@ -336,6 +358,7 @@
         if (!Session.IsAdmin) { Nav.NavigateTo("/", forceLoad: false); return; }
         Load();
         if (await SettingsStore.GetGlobalAsync(WorkspaceSettingsKeys.AgentEngine) is AgentEngines.Microsoft) _engine = AgentEngines.Microsoft;
+        _views = await SettingsStore.GetGlobalAsync(WorkspaceSettingsKeys.IntegrationViews) switch { "off" => "off", "always" => "always", _ => "ask" };
         _activeApprovals = await Approvals.CountCommandsAsync();
     }
 
@@ -386,6 +409,19 @@
         _protectedFiles = [.. config.ProtectedFiles];
         _secretPatterns = [.. config.SecretPatterns];
         _baseline = Snapshot();
+    }
+
+    private string _views = "ask";
+
+    private async Task ChooseViews(string views)
+    {
+        try
+        {
+            await SettingsStore.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.IntegrationViews, views);
+            _views = views;
+            _status = "Saved.";
+        }
+        catch (Exception ex) { _status = $"Save failed: {ex.Message}"; }
     }
 
     // Phase 164: read when a chat starts, so it applies to new chats only.

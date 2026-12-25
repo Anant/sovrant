@@ -30,6 +30,9 @@ public interface IWorkspaceSettingsStore
 /// <summary>Well-known keys for <see cref="IWorkspaceSettingsStore"/>.</summary>
 public static class WorkspaceSettingsKeys
 {
+    /// <summary>Phase 102: views from integrations, one of "ask" (the default), "off" or "always".</summary>
+    public const string IntegrationViews = "integrations.views";
+
     /// <summary>Per-session USD budget cap (decimal, invariant culture).</summary>
     public const string SessionBudgetUsd = "budget.session_usd";
 

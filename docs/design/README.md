@@ -707,7 +707,9 @@ Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (
 - Forms never ask for passwords or keys. Buttons are off while the reply is still arriving.
 - If a chart can't be drawn, its numbers are shown as a table with one line saying so.
 - **Settings > Chat defaults > Charts and forms in replies** turns it off per person.
-- **As built (charts, 2026-12-25):** the model writes an `openui` block with `BarChart`, `LineChart` or `Figures`; it is read by OpenUI.Lang.Core 1.1.0 against that list only, so nothing else can be drawn or run. Web shows OxyPlot's SVG as an image with our own hover areas over it, so OxyPlot.Blazor is not used. Until forms are built the switch is called *Charts in replies*.
+- **As built (charts, 2026-12-25):** the model writes an `openui` block with `BarChart`, `LineChart` or `Figures`; it is read by OpenUI.Lang.Core 1.1.0 against that list only, so nothing else can be drawn or run. Web shows OxyPlot's SVG as an image with our own hover areas over it, so OxyPlot.Blazor is not used. 
+- **As built (forms, 2026-12-25):** a form is an `openui` block with `Form`, `TextField`, `SelectField` and `CheckField` only, at most 8 fields. Its answers are sent as a message, which the chat does not show a second time because the card shows it. Half-filled forms are kept in memory, so they are lost when the app closes or the Web page is reloaded. The switch is called *Charts and forms in replies*.
+- **As built (follow-up buttons, 2026-12-25):** an `openui` block with `FollowUps`, at most 3 short lines, shown only under the latest reply. A click puts the words in the message box; the person sends them. The same switch turns them off.
 
 **Views from integrations (Phase 102, MCP Apps)**
 - The first time, a card asks: *Show once*, *Always for github*, *Text only*. The text answer is always shown as well.
@@ -715,6 +717,7 @@ Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (
 - The view can't see the chat, files or sign-in. When it wants to do something, the normal approval card appears **outside** the frame, so a view can't imitate it.
 - **Governance > Integrations in chat:** *Off*, *Ask first* (default), *Always show*.
 - **Web:** the view is served from a separate origin with its own rules, in an iframe with scripts allowed and same-origin off. It can't be written straight into the page, because the app's Content-Security-Policy would block its scripts and must not be loosened. **Desktop:** the WebView gets no file access, its own empty profile, and no navigation away. On Linux it needs WPE or WebKitGTK; without either, *Text only* is used and says why.
+- **As built (first part, 2026-12-25, Web):** Sovrant asks before showing, unless Governance says *Always show* or the person said *Always* for that integration. The page is served at a one-off `/view/` address with its own `sandbox` rules, which gives it an origin of its own without a second server address. A view's requests to act are refused for now, and views are not saved with the chat. `ModelContextProtocol` stays on 1.4, which has what a host needs.
 
 **Other apps, AG-UI (Phase 163)**
 - One switch in Governance, off by default, plus the address. Web only: the setting is about Sovrant Server, and the Desktop app never accepts connections.

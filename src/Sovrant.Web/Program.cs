@@ -145,6 +145,8 @@ public static class Program
             builder.Services.AddSingleton<ActiveContextService>();
             builder.Services.AddScoped<ActiveSessionsService>();
             builder.Services.AddScoped<ChatSeedService>();
+            builder.Services.AddScoped<Sovrant.Rendering.Forms.FormDrafts>();
+            builder.Services.AddSingleton<Sovrant.Web.Services.ViewPages>();
         }
         else
         {
@@ -208,6 +210,8 @@ public static class Program
             builder.Services.AddScoped<ActiveContextService>();
             builder.Services.AddScoped<ActiveSessionsService>();
             builder.Services.AddScoped<ChatSeedService>();
+            builder.Services.AddScoped<Sovrant.Rendering.Forms.FormDrafts>();
+            builder.Services.AddSingleton<Sovrant.Web.Services.ViewPages>();
         }
 
         builder.Services.AddRazorComponents()
@@ -268,6 +272,16 @@ public static class Program
                 db = new { status = health.Ok ? "ok" : "error", schema_version = health.SchemaVersion },
             });
         });
+        // Phase 102: an integration's view, loaded into a sandboxed frame. Its own rules replace the app's.
+        app.MapGet("/view/{token}", (string token, HttpContext ctx, Sovrant.Web.Services.ViewPages pages) =>
+        {
+            if (pages.Find(token) is not { } page) return Results.NotFound();
+            ctx.Response.Headers.ContentSecurityPolicy = Sovrant.Runtime.Mcp.Views.IntegrationViews.Policy(page);
+            ctx.Response.Headers.CacheControl = "no-store";
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+            return Results.Content(page.Html, "text/html; charset=utf-8");
+        }).AllowAnonymous();
         app.MapGet("/ready", () => RuntimeReady.Task.IsCompleted
             ? Results.Ok(new { status = "ready" })
             : Results.Json(new { status = "starting" }, statusCode: StatusCodes.Status503ServiceUnavailable));
