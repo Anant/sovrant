@@ -2660,11 +2660,10 @@ Allow users to browse, search, and install MCP servers from public registries wi
 
 ### Sub-area 2 — MCP Apps (SEP-1865) Host Support
 
-**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`). Asking, showing a view and acting from it with approval are built on Web and Desktop (2026-12-25, checked with a stand-in integration, Desktop on Linux only). No SDK upgrade was needed. The table below is the original idea; where it differs, these points win:
+**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`). Asking, showing a view and acting from it with approval are built on Web and Desktop (2026-12-25, checked with a stand-in integration, Desktop on Linux only). The table below is the original idea; where it differs, these points win:
 - The spec delivers an HTML page from a `ui://` resource, not React components. Support is negotiated through the standard MCP extension, not a `sovrant/…` capability name.
 - The official C# SDK documents only the server side (checked 2026-12-25), so the host is ours: fetch the resource, show it, pass messages, and send every action through the normal approval path.
 - **Web:** an iframe on a separate origin, because the app's Content-Security-Policy blocks inline scripts and must stay as it is. **Desktop:** `Avalonia.Controls.WebView` (MIT, Avalonia 12); on Linux it needs WPE or WebKitGTK, otherwise the text answer is used.
-- Sovrant is on `ModelContextProtocol` 1.4; the current release is 2.5. Decide on the upgrade first, as its own change.
 
 Surface interactive MCP App UIs inside Sovrant's Web and Desktop chat interfaces.
 
