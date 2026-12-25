@@ -26,7 +26,7 @@ window.sovrantViews = (function () {
                 send(frame, { id: id, result: {
                     protocolVersion: '2026-01-26',
                     hostInfo: { name: 'Sovrant', version: '1' },
-                    hostCapabilities: {},
+                    hostCapabilities: view.caller ? { serverTools: {} } : {},
                     hostContext: { theme: view.theme || (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'), displayMode: 'inline', platform: view.platform === 'web' ? 'web' : 'desktop' }
                 } });
                 break;
@@ -39,6 +39,19 @@ window.sovrantViews = (function () {
                 if (height > 0) frame.style.height = Math.min(Math.max(height, 80), 640) + 'px';
                 break;
             }
+            case 'tools/call': {
+                if (id === undefined) return;
+                const params = message.params || {};
+                if (!view.caller || typeof params.name !== 'string') {
+                    send(frame, { id: id, error: { code: -32601, message: "Sovrant doesn't allow this yet." } });
+                    break;
+                }
+                // Sovrant decides what may run and asks the person, outside this frame.
+                view.caller.invokeMethodAsync('CallTool', params.name, JSON.stringify(params.arguments || {}))
+                    .then(function (answer) { if (frames.get(frame) === view) send(frame, { id: id, result: JSON.parse(answer) }); },
+                        function () { if (frames.get(frame) === view) send(frame, { id: id, error: { code: -32603, message: 'Sovrant could not do this.' } }); });
+                break;
+            }
             case 'ping':
                 send(frame, { id: id, result: {} });
                 break;
@@ -48,8 +61,8 @@ window.sovrantViews = (function () {
     }
 
     return {
-        attach: function (frame, inputJson, resultJson, platform, theme) {
-            const view = { input: JSON.parse(inputJson), result: JSON.parse(resultJson), loads: 0, platform: platform || 'web', theme: theme };
+        attach: function (frame, inputJson, resultJson, platform, theme, caller) {
+            const view = { input: JSON.parse(inputJson), result: JSON.parse(resultJson), loads: 0, platform: platform || 'web', theme: theme, caller: caller };
             frames.set(frame, view);
             // A view that moves to another page is no longer the one that was asked about.
             frame.addEventListener('load', function () {

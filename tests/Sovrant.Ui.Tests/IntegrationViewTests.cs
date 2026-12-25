@@ -62,6 +62,21 @@ public sealed class IntegrationViewTests
     }
 
     [Fact]
+    public void A_view_may_use_only_its_own_integration_s_tools_that_allow_it()
+    {
+        var views = new IntegrationViews(new McpClientRegistry());
+        views.Note("github", "close_issue", Meta("""{"ui":{"visibility":["app"]}}"""));
+        views.Note("github", "delete_repo", Meta("""{"ui":{"visibility":["model"]}}"""));
+
+        Assert.True(views.ViewMayCall("github", "close_issue"));
+        Assert.False(views.ViewMayCall("github", "delete_repo"));
+        Assert.False(views.ViewMayCall("github", "Bash"));
+        Assert.False(views.ViewMayCall("other", "close_issue"));
+        views.Forget("github");
+        Assert.False(views.ViewMayCall("github", "close_issue"));
+    }
+
+    [Fact]
     public void Only_a_view_page_is_accepted()
     {
         Assert.NotNull(IntegrationViews.Read(Page(IntegrationViews.MimeType)));
@@ -154,6 +169,29 @@ public sealed class DesktopViewCardTests
 
         Assert.Equal(ViewCardState.Unavailable, card.State);
         Assert.Contains("needs WebKitGTK", card.Words, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_view_s_request_waits_for_the_person()
+    {
+        var ran = false;
+        var card = new ViewCardViewModel(Board, (_, _) => Task.FromResult<ViewDocument?>(Page), new MemoryPrefs(), "u1", null,
+            async (_, _, _, approve) =>
+            {
+                ran = await approve(CancellationToken.None);
+                return """{"content":[]}""";
+            });
+        await card.ShowCommand.ExecuteAsync(null);
+
+        var answering = card.HandleAsync("""{"call":1,"name":"close_issue","arguments":"{}"}""");
+
+        Assert.True(card.IsAskingToRun);
+        Assert.Contains("busy", await card.HandleAsync("""{"call":2,"name":"close_issue","arguments":"{}"}"""), StringComparison.Ordinal);
+        card.DenyRunCommand.Execute(null);
+        Assert.StartsWith("window.sovrantReply(1,", await answering, StringComparison.Ordinal);
+        Assert.False(ran);
+        Assert.False(card.IsAskingToRun);
+        Assert.Null(await card.HandleAsync("not a request"));
     }
 
     [Fact]

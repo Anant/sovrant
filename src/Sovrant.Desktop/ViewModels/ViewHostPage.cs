@@ -10,7 +10,7 @@ namespace Sovrant.Desktop.ViewModels;
 /// </summary>
 public static class ViewHostPage
 {
-    public static string Build(ViewDocument document, IntegrationView view, bool dark)
+    public static string Build(ViewDocument document, IntegrationView view, bool dark, bool canAct = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(view);
@@ -24,10 +24,16 @@ public static class ViewHostPage
             "<style>html,body{margin:0;height:100%;overflow:hidden}iframe{border:0;width:100%;height:100%!important;background:#fff}</style>" +
             "<iframe id=\"view\" sandbox=\"allow-scripts\" referrerpolicy=\"no-referrer\"></iframe>" +
             "<script>" + Bridge() + "</script>" +
-            "<script>(function(){var f=document.getElementById('view');" +
-            $"window.sovrantViews.attach(f,{Quoted(view.InputJson)},{Quoted(view.ResultJson)},'desktop','{(dark ? "dark" : "light")}');" +
+            "<script>(function(){var f=document.getElementById('view');var c=null,w={},n=0;" +
+            // The request goes to the app, which asks the person outside this page and answers with Reply.
+            (canAct ? "c={invokeMethodAsync:function(_,name,args){return new Promise(function(r){w[++n]=r;invokeCSharpAction(JSON.stringify({call:n,name:name,arguments:args}))})}};" +
+                "window.sovrantReply=function(id,answer){if(w[id]){w[id](answer);delete w[id]}};" : string.Empty) +
+            $"window.sovrantViews.attach(f,{Quoted(view.InputJson)},{Quoted(view.ResultJson)},'desktop','{(dark ? "dark" : "light")}',c);" +
             $"f.srcdoc={Quoted(meta + document.Html)};}})();</script>";
     }
+
+    /// <summary>The script that hands an answer back to the view that asked.</summary>
+    public static string Reply(int id, string answerJson) => $"window.sovrantReply({id},{Quoted(answerJson)})";
 
     // The default encoder escapes "<", so nothing from the integration can close the script it sits in.
     private static string Quoted(string text) => JsonValue.Create(text)!.ToJsonString();

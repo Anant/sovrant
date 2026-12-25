@@ -5263,4 +5263,6 @@ button.sf-crumb-link { padding: 0; font: inherit; background: transparent; curso
 .view-card iframe { display: block; width: 100%; height: 320px; border: 0; background: #fff; }
 .view-card.large { position: fixed; inset: 40px; z-index: 60; display: flex; flex-direction: column; box-shadow: 0 16px 48px rgba(0, 0, 0, .4); }
 .view-card.large iframe { flex: 1; height: auto !important; }
+.view-ask { margin: 0; padding: 10px 14px; border-top: 1px solid var(--surface-border); border-left: 3px solid var(--status-warn-text); font-size: 13px; }
+.view-ask .tool-input-preview { max-height: 120px; overflow: auto; }
 .view-foot { margin: 0; padding: 8px 14px; border-top: 1px solid var(--surface-border); font-size: 11.5px; color: var(--text-muted); }

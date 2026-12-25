@@ -149,7 +149,7 @@
             @foreach (var offer in Message.Views)
             {
                 <div class="msg-indent" @key="offer">
-                    <ViewCard Offer="offer" OnShow="OnShowView" />
+                    <ViewCard Offer="offer" OnShow="OnShowView" OnCall="OnViewCall" />
                 </div>
             }
 
@@ -385,6 +385,7 @@
     [Parameter] public EventCallback<string> OnShowVersion { get; set; }
     [Parameter] public EventCallback OnExport { get; set; }
     [Parameter] public EventCallback<(ViewOfferModel Offer, bool Always)> OnShowView { get; set; }
+    [Parameter] public Sovrant.Runtime.Mcp.Views.ViewCallHandler? OnViewCall { get; set; }
 
     private bool _editing;
     private bool _focusEdit;

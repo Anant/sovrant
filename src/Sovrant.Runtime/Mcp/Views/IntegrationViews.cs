@@ -21,6 +21,7 @@ public sealed partial class IntegrationViews(McpClientRegistry clients)
     private const int MaxDomains = 16;
 
     private readonly ConcurrentDictionary<string, (string Server, string Uri)> _tools = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<(string Server, string Tool), bool> _forViews = new();
     private static readonly AsyncLocal<Capture?> s_capture = new();
 
     [GeneratedRegex(@"^(https|wss)://(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -41,8 +42,14 @@ public sealed partial class IntegrationViews(McpClientRegistry clients)
         var ui = meta?["ui"] as JsonObject;
         var uri = Text(ui?["resourceUri"]) ?? Text(meta?["ui/resourceUri"]);
         if (uri?.StartsWith("ui://", StringComparison.Ordinal) == true) _tools[toolName] = (server, uri);
-        return ui?["visibility"] is not JsonArray who || who.Any(w => Text(w) == "model");
+        var who = ui?["visibility"] as JsonArray;
+        if (who is null || who.Any(w => Text(w) == "app")) _forViews[(server, toolName)] = true;
+        else _forViews.TryRemove((server, toolName), out _);
+        return who is null || who.Any(w => Text(w) == "model");
     }
+
+    /// <summary>Whether a view from this integration may ask for this tool: one of its own, not meant for the model alone.</summary>
+    public bool ViewMayCall(string server, string toolName) => _forViews.ContainsKey((server, toolName));
 
     /// <summary>Drops what is known about a server's tools, before they are read again.</summary>
     public void Forget(string server)
@@ -51,6 +58,8 @@ public sealed partial class IntegrationViews(McpClientRegistry clients)
         {
             if (view.Server == server) _tools.TryRemove(tool, out _);
         }
+        foreach (var key in _forViews.Keys.Where(k => k.Server == server))
+            _forViews.TryRemove(key, out _);
     }
 
     /// <summary>Starts listening, on this async flow, for the view of the tool call about to run.</summary>
