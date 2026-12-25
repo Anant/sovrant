@@ -54,14 +54,16 @@ What we are actively working on and shipping next, in priority order.
 | **Next** | Phase 146 | Web in front of Server for enterprise — each Web user signs in to Server as themselves (per-browser cookie on Web, their own Server token, one SignalR connection per tab); end-to-end tests of the headless setup; audit and fix what it finds (was Phase 145 Part C) |
 | **Later** | Phase 147 | Sandboxed code execution for hosted Web — when hosted users need Bash or file tools, they run in an isolated container per workspace or conversation (never on the server), like Claude Code's cloud sandboxes and claude.ai's code execution |
 | **Done** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), a workspace picker instead of dropdowns, a real project page, fewer nav groups; OvertChat-inspired ideas, reviewed 2026-12-11 |
-| **Proposed** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; React island in Web first, C# port of the language later |
+| **Approved — not built** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers planned in Web and Desktop, after a Web trial of OpenUI's React bundle |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
-| **Proposed** | Phase 152 | Chat and workflow polish - diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
+| **Approved — not built** | Phase 152 | Chat and workflow polish - replies that appear and format live, coloured code, plan cards, diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
 | **Built — pending UAT** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
 | **Built — pending UAT** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list, with the full searchable list on Home > Activity (it replaced the History page), the same kinds and icons in every rail mode and on the project page; runs get a project and folder |
 | **Proposed** | Phase 155 | Command Center on the shared Activity grid - the admin operations screen reuses the Activity grid (icons, chips, one-line rows, paging) for its session table, keeps Needs attention and masked private rows, and adds person / workspace filters |
 | **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
+| **Approved — not built** | Phase 163 | AG-UI endpoint on Sovrant Server - front ends built with the open AG-UI standard can chat with Sovrant; off by default |
+| **Approved — not built** | Phase 102 (part 2) | Views from integrations (MCP Apps) shown inside a chat, in a closed box, on Web and Desktop |
 | **Built — pending UAT** | Phase 162 | Workflows never run an unreviewed plan - confirmed: the Server's scheduler ran workflows whose plan had failed, was cancelled or was still being written. A workflow created for review now waits for a person; Web, Desktop and API |
 | **Built — pending UAT** | Phase 158 | Settings: a page worth opening - profile, appearance, chat defaults, permissions, security and About on one page; Web and Desktop (2026-12-24) |
 | **Partly done** | Phase 159 | Starter prompts - the six starter cards are hidden until each is proven; gap check written up, scripted and real-model runs still open |
@@ -2833,6 +2835,12 @@ Allow users to browse, search, and install MCP servers from public registries wi
 
 ### Sub-area 2 — MCP Apps (SEP-1865) Host Support
 
+**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`), not built. The table below is the original idea; where it differs, these points win:
+- The spec delivers an HTML page from a `ui://` resource, not React components. Support is negotiated through the standard MCP extension, not a `sovrant/…` capability name.
+- The official C# SDK documents only the server side (checked 2026-12-25), so the host is ours: fetch the resource, show it, pass messages, and send every action through the normal approval path.
+- **Web:** an iframe on a separate origin, because the app's Content-Security-Policy blocks inline scripts and must stay as it is. **Desktop:** `Avalonia.Controls.WebView` (MIT, Avalonia 12); on Linux it needs WPE or WebKitGTK, otherwise the text answer is used.
+- Sovrant is on `ModelContextProtocol` 1.4; the current release is 2.5. Decide on the upgrade first, as its own change.
+
 Surface interactive MCP App UIs inside Sovrant's Web and Desktop chat interfaces.
 
 | Feature | Detail |
@@ -4545,7 +4553,7 @@ Built bottom-up in six slices; each ends with its tests green and the CHANGELOG/
 
 ## Phase 150 — Generative UI on OpenUI (charts, tables, forms, conversation surfaces)
 
-**Status:** Proposed (2026-12-11), awaiting design approval. **Approach decided 2026-12-11: hybrid** — a Web spike on OpenUI's own browser bundle now (charts, forms), with the C# component contract kept aligned with OpenUI Lang so a .NET implementation can replace the bundle later. Based on a review of the open-source OpenUI project (https://github.com/thesysdev/openui, MIT). The openui.com documentation site could not be read during the review, so the language spec and the full component catalogue still need to be read from the docs before design is fixed.
+**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`), not built. **A throwaway Web trial of OpenUI's React bundle comes first (Eric, 2026-12-25);** its result decides whether Web uses the bundle or native parts. Desktop gets native parts either way. Earlier approach (2026-12-11): hybrid — a Web spike on OpenUI's own browser bundle now (charts, forms), with the C# component contract kept aligned with OpenUI Lang so a .NET implementation can replace the bundle later. Based on a review of the open-source OpenUI project (https://github.com/thesysdev/openui, MIT). The openui.com documentation site could not be read during the review, so the language spec and the full component catalogue still need to be read from the docs before design is fixed.
 
 ### Why
 
@@ -4557,14 +4565,20 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 
 **Decision for the design step:** evaluate `OpenUI.Lang.Core` first (run the upstream conformance fixtures ourselves; review the code, licence and dependencies; check it is maintained). If it holds up, use it as the parser/evaluator behind our own renderers instead of writing one; if not, build our own from the upstream spec and fixtures. **Decided 2026-12-11: the renderers are ours and native** — a Blazor renderer for Web and an Avalonia renderer for Desktop, both over the shared parsed tree. Which component library Web's renderer draws with is an open question: we first try our existing Web components and styles, and only adopt MudBlazor (`OpenUI.Lang.Blazor.Mud`, MudBlazor 8.10/9.11) if a component (charts, data grid, date picker) is too costly to build ourselves; MudBlazor would be a new Web dependency, so the decision is recorded here when made. We do not take a hard dependency on a single-maintainer package without a pin and a fallback.
 
-### What ships (to be designed)
+### Desktop options (checked 2026-12-25)
 
-0. **Evaluate the .NET implementation** (above) and record the decision. Also read **OvertChat's OpenUI integration** (MIT, https://github.com/yoloyash/overtchat; a Next.js and React Native app that renders OpenUI cards — figures, charts, tables, forms, follow-up buttons — in every client, switched on under Settings → Tools or with `/openui`, keeping a readable text version for copy, speech and search) as a working reference for prompts, allowed components and fallbacks. It is React, so it informs the Web spike and the component contract, not the .NET renderers.
-1. **Spike (Web):** mount OpenUI's prebuilt browser bundle in a Blazor component through JS interop, vendored into the Web project (no Node build), rendering charts, tables and one form from a model-emitted OpenUI Lang response.
+- **Avalonia renderers now exist**, which the December 11 check did not find. The furthest along is `OpenUISharp.Avalonia` 0.2 (MIT, .NET 10, Avalonia 12, no WebView), but its repository dates from 2026-12-15 and has one star. Use it as a reference, not a dependency; our own renderer stays the plan.
+- **Charts:** `ScottPlot.Avalonia` 5.1 (MIT, Avalonia 12) is an established library to try before drawing charts ourselves. The latest LiveCharts2 package for Avalonia still targets Avalonia 11.
+- **React bundle on Web: being tried** (Eric, 2026-12-25), outside the product code. The mocks assume native parts in both apps, so that stays the plan unless the trial changes it.
+
+### What ships
+
+0. **Evaluate the .NET implementation** (above) and record the decision. Also read **OvertChat's OpenUI integration** (MIT, https://github.com/yoloyash/overtchat; a Next.js and React Native app that renders OpenUI cards — figures, charts, tables, forms, follow-up buttons — in every client, switched on under Settings → Tools or with `/openui`, keeping a readable text version for copy, speech and search) as a working reference for prompts, allowed components and fallbacks. It is React, so it informs the component contract, not the .NET renderers.
+1. **Trial (Web, throwaway):** OpenUI's prebuilt browser bundle in a Blazor component through JS interop, with charts, a table and one form. Record size, theming, Content-Security-Policy, telemetry and how close it gets to the mocks. **Then the first native set:** figures, column and line charts, a table and a form, drawn natively in Web and Desktop from a model-emitted OpenUI Lang response.
 2. **Allowed component set:** a small, versioned allow-list generated into the system prompt; anything outside it is not rendered.
 3. **Form round-trip:** form submissions return through the normal tool/approval path (one shared schema for CLI, Desktop and Web user-input prompts, replacing the per-surface dialogs).
 4. **Dashboards:** charts for cost, tokens, run times and success rates on the dashboard and Command Center.
-5. **C# implementation (later, replaces the bundle):** a component contract in `Sovrant.Runtime` kept aligned with OpenUI Lang from day one, parsed by `OpenUI.Lang.Core` or our own port, with native Blazor and Avalonia renderers for the supported subset, so Web, Desktop and CLI share one standard. Decide after the spike whether Desktop uses a WebView or the native port.
+5. **C# implementation:** a component contract in `Sovrant.Runtime` kept aligned with OpenUI Lang from day one, parsed by `OpenUI.Lang.Core` or our own port, with native Blazor and Avalonia renderers for the supported subset, so Web, Desktop and CLI share one standard. Desktop uses the native renderer, not a WebView.
 6. **Pin and document:** exact package versions; docs on supported components and how to add one.
 7. **Form-state persistence:** a half-filled generated form survives navigating away and back (kept per conversation and form, cleared on submit or when the conversation is deleted); nothing sensitive is stored in the browser beyond the session, and password-type fields are never persisted.
 
@@ -4581,12 +4595,13 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 
 ### Acceptance criteria
 - [ ] OpenUI docs read and component catalogue recorded in the design
-- [ ] Spike renders a chart, a table and a form in Web chat from a model response
+- [ ] A chart, a table and a form render in chat, on Web and Desktop, from a model response
 - [ ] Allow-list enforced; invalid or out-of-list UI falls back to markdown
 - [ ] No outbound telemetry or Cloud calls (checked in a network capture)
 - [ ] Form submissions go through the tool/approval path; Trust Boundary applied
 - [ ] A half-filled form survives navigation and is cleared on submit (no password fields persisted)
-- [ ] Decision recorded for Desktop (WebView vs native port) and for the C# port
+- [x] Decision recorded for Desktop: native renderer (2026-12-25)
+- [ ] Trial result and the decision for Web (bundle or native) recorded
 - [ ] Docs, CHANGELOG, third-party notices updated
 
 ### Relationship to other phases
@@ -4640,20 +4655,30 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 
 ## Phase 152 — Chat and workflow polish (diagrams and message actions)
 
-**Status:** Proposed (2026-12-11), awaiting design approval. Collected from the UI improvement review; two items that fit neither Phase 149 (containers) nor Phase 150 (generative UI).
+**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`), not built. Live replies, coloured code and plan cards were added then. Collected from the UI improvement review; two items that fit neither Phase 149 (containers) nor Phase 150 (generative UI).
 
 ### What exists today (checked 2026-12-11)
 
 - **Message actions:** Web's `ChatMessage.razor` has "Copy reply", a per-code-block copy button and "Retry" on a failed message; `Ctrl+Shift+C` copies the last code block. I found no regenerate, edit-and-resend, branch, export or share.
 - **Diagrams:** no diagram or graph rendering (Mermaid, Graphviz or similar) in Web or Desktop. Orchestration and Workflows pages show lists and status, not graphs.
 
-### What ships (to be designed)
+- **Live text (checked 2026-12-25):** `ConversationRuntime.CollectStreamEventsAsync` gathers a whole model response before passing it on, so both apps show each response in one go. While a message is open, both show raw text and format it only at the end. Neither colours code. Plans are pasted in as a code block and steps are one line of text.
+
+### Order of work
+
+Each slice is its own PR, on Web and Desktop together:
+1. **Live replies in the runtime.** Pass text on as it arrives. Retry silently only before the first word; after that, keep the text and report the break. Nothing else here is visible without this.
+2. **Live formatting, coloured code, plan and step cards.**
+3. **Diagrams** in chat, then on Workflows.
+4. **Versions** (regenerate, edit and resend), then **export**.
+
+### What ships
 
 1. **Diagram rendering** — render diagrams from fenced `mermaid` blocks in chat and from workflow/plan data on the Orchestration and Workflows pages (steps, dependencies, who runs what, live status colours). Choose the engine in design (Mermaid is the obvious candidate; check its licence and that it can be bundled without a CDN). Fall back to the source as a code block if rendering fails.
 2. **Regenerate** — re-run the last reply, keeping the earlier answer reachable.
 3. **Edit and resend** — edit an earlier user message and continue from there as a **branch**, keeping the original thread; a simple way to switch between branches.
 4. **Export** — a conversation as Markdown (and optionally JSON), through the existing artifact/document paths.
-5. **Share** — decide in design what "share" means for a local-first product: an exported file or a read-only link within a Server/team deployment. Respect per-record privacy and the Trust Boundary; no public links by default.
+5. **Share** — not in this phase; export covers it for now (design, 2026-12-25). Original note: decide in design what "share" means for a local-first product: an exported file or a read-only link within a Server/team deployment. Respect per-record privacy and the Trust Boundary; no public links by default.
 6. **Both frontends** — Web and Desktop together; the CLI gets `/regenerate` and export if cheap.
 
 ### Cautions to attend to
@@ -4665,6 +4690,9 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 - **Bundle size and offline use:** a diagram engine adds a JS asset; vendor it, pin the version, and keep Web buildable without a Node toolchain.
 
 ### Acceptance criteria
+- [ ] The first words show while the model is still writing, on Web, Desktop and through Server, proved with a slow stand-in model
+- [ ] Formatting is live, code is coloured, and the safe-markdown rules hold in both apps for the same sample replies
+- [ ] Plans and steps are cards; *Approve and run*, *Edit steps* and *Don't run* work, also when connected to a server
 - [ ] Mermaid (or chosen engine) diagrams render in chat and on Orchestration/Workflows, with a safe fallback
 - [ ] Regenerate and edit-as-branch work without losing the original thread, on Web and Desktop
 - [ ] Export to Markdown works; share behaviour decided and implemented, honouring privacy
@@ -5023,3 +5051,42 @@ The scheduler runs only in Sovrant.Server. Web and Desktop create workflows the 
 
 ### Relationship to other phases
 - **Phase 129** (plan review and the scheduler), **Phase 143** (where this was first noted).
+
+---
+
+## Phase 163 — AG-UI endpoint on Sovrant Server
+
+**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`), not built. From the open source UI research Eric asked for.
+
+### Why
+AG-UI (https://github.com/ag-ui-protocol/ag-ui, MIT, 1.0) is an open standard for the events between an agent and an app. With it, a front end someone else builds, for example with CopilotKit, can chat with Sovrant without our SDK. It does not change how the Web or Desktop app looks, and both keep their own event path.
+
+### What ships
+1. **One route on Sovrant.Server:** `POST /v1/ag-ui`, answering with a stream of AG-UI events. It uses `AGUI.Abstractions` and `AGUI.Formatting` (official .NET SDK, MIT, .NET 10). Not `AGUI.Server`: that converts Microsoft.Extensions.AI streams, and Sovrant has its own `RuntimeEvent`.
+2. **A switch in Governance**, off by default. While off, the route answers 404.
+3. **The same rules as every other route:** the person's own bearer token, session ownership, rate limits, `SOVRANT_CORS_ORIGINS`, and the admin's tool, folder and command rules.
+4. **A mapping in one class, with a test for every event:**
+
+| Sovrant event | AG-UI event |
+|---|---|
+| Turn starts, `turn_complete`, `runtime_error` | `RUN_STARTED`, `RUN_FINISHED`, `RUN_ERROR` |
+| `text_chunk` | `TEXT_MESSAGE_START`, `_CONTENT`, `_END` |
+| `tool_use_requested`, `tool_result` | `TOOL_CALL_START`, `_ARGS`, `_END`, then `TOOL_CALL_RESULT` |
+| `step_progress` | `STEP_STARTED`, `STEP_FINISHED` |
+| `plan_presented` | `ACTIVITY_SNAPSHOT` |
+| `approval_requested`, a plan needing approval, `clarification_needed` | `RUN_FINISHED` with an interrupt; the answer comes back in the next run's `resume` |
+| Model picked, cost, history summarised, sign-in needed | `CUSTOM`, named `sovrant.*` |
+
+### Cautions to attend to
+- **Approvals pause differently.** AG-UI ends the run and resumes in a new one, while Sovrant's hub keeps the turn open and waits. The server must hold the waiting turn between the two, with a time limit, and accept an answer only from the same person.
+- **Client-side tools and state are ignored at first.** AG-UI lets a front end offer its own tools and shared state. Accepting tools from outside needs its own design.
+- **Tokens:** a person's token must not be put in a public web page. `docs/frontend-integration.md` already explains the proxy pattern; the new docs repeat it.
+
+### Acceptance criteria
+- [ ] The official AG-UI client completes a chat with a tool call and an approval against a running Server
+- [ ] Off by default; another person's session, a missing token and a blocked origin are refused
+- [ ] Every `RuntimeEvent` is mapped or listed as deliberately dropped, enforced by a test
+- [ ] Docs, CHANGELOG and third-party notices updated
+
+### Relationship to other phases
+- **Phase 152** slice 1 (live replies) comes first, or other apps get each response in one go too. **Phase 146** (Web in front of Server) is independent.
