@@ -506,6 +506,19 @@ So that code follows the project's own rules and "done" means it was built and t
 - The *working folder* is the folder marked **Save here**, or else the first folder the chat may use. With no folder set, nothing changes.
 - Commands start there, searches default to it, and git status and `.sovrant/memory.md` are read from it, not from wherever the app was started. The command line keeps the current directory.
 
+**Three kinds of folder, kept apart**
+
+| Folder | What it holds | Where it lives |
+|---|---|---|
+| Project and conversation folders (virtual) | How projects and conversations are organised | Sovrant's database. Nothing on disk moves |
+| Task file folders | The documents and files Sovrant makes for a task | Sovrant's own storage, on the machine that ran the task |
+| Code folders | A project's source on disk, ideally a Git checkout | Where an admin (Web) or the person (Desktop) put it |
+
+- Everything in this phase (working folder, `AGENTS.md`, checks) is about **code folders** only. Moving a conversation between virtual folders never changes which code folder it works in; moving it to another project does, because code folders belong to the project.
+- A generated document goes to the task's file folder. A source file goes to the code folder.
+- On screen, a disk location is always called a code folder or shown as a path, so it isn't mistaken for a Sovrant folder.
+- Source control (Phase 166) applies to code folders. Task files are not committed unless the person asks for one to be saved into the code folder.
+
 **Who sets the code folders** (decided 2026-12-25; changes Phase 161 on Web)
 - **Web:** an admin sets the code folders people can use. People and project Leads pick from them, or a folder inside one, and can't add others. With none set, there is no code work on Web.
 - **Desktop:** each person sets their own, as today. An admin limit stays optional.
