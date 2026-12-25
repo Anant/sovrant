@@ -58,6 +58,7 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
 | **Built — real model check open** | Phase 164 | Choice of agent engine - an admin can run new chats on Microsoft Agent Framework instead of Sovrant's own engine, which stays the default |
 | **Proposed** | Phase 165 | Work from the folder and check code changes - commands, searches and git use the chat's folder, AGENTS.md or CLAUDE.md is followed, code changes are built and tested before a reply says done, and longer work can finish |
+| **Proposed — not designed** | Phase 166 | Link source control and commit - each person connects their own account, and agents commit and open pull requests by good practice, never doing more than that sign-in or token allows |
 | **In progress (slices 1 to 4 built)** | Phase 152 | Chat and workflow polish - replies that appear and format live, coloured code, plan cards, diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
 | **Built — pending UAT** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
 | **Built — pending UAT** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list, with the full searchable list on Home > Activity (it replaced the History page), the same kinds and icons in every rail mode and on the project page; runs get a project and folder |
@@ -5125,4 +5126,32 @@ Sovrant's agent loop is its own code. Microsoft Agent Framework (MIT, .NET 10) i
 **Status:** Proposed 2026-12-25, awaiting design approval. The rules and mocks are under "Work from the folder and check code changes" in `docs/design/README.md`.
 
 ---
+
+## Phase 166 — Link source control and commit by good practice
+
+**Status:** Proposed 2026-12-25. Not designed or mocked yet; follows Phase 165, which supplies the working folder and the checks.
+
+**Linking**
+- Each person connects their own account, by OAuth sign-in or an access token. GitHub first; other providers after.
+- Credentials are kept encrypted, per person, and can be removed. They are never shared, shown to the model, written to a chat or log, or left in the shell's environment.
+
+**Permissions**
+- An agent can do only what all three allow: the sign-in or token, Sovrant's command rules and settings, and the person's approval.
+- Sovrant checks what the sign-in may do on a repository before work starts and says so (for example "read only: changes can't be pushed"). Branch protections are respected.
+
+**Good practice, applied by Sovrant and not left to the model**
+- Work on a new branch, never straight on the default branch. No force push, no history rewrite.
+- Small commits with a clear message, following the repository's own instructions (`AGENTS.md`).
+- The person is the author; a trailer says Sovrant helped.
+- Secrets and `.env` files are not committed.
+- Checks (Phase 165) run before a commit; failures are shown, not hidden.
+- Pushing and opening a pull request ask first. Merging stays with the person.
+
+**To settle in design**
+- OAuth on a self-hosted install needs an app registered by the admin; a token needs nothing.
+- Desktop may also use the Git sign-in already on the machine.
+- On a shared Web server, file and shell tools are off by default, so this needs an admin to turn them on, or the Phase 147 sandbox.
+
+---
+
 
