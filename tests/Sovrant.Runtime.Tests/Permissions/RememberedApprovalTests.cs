@@ -42,7 +42,7 @@ public sealed class RememberedApprovalTests : IAsyncLifetime
         _registry.Register(_live);
     }
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _provider.InitializeAsync();
         var users = new SqliteUserStore(_provider, NullLogger<SqliteUserStore>.Instance);
@@ -52,7 +52,7 @@ public sealed class RememberedApprovalTests : IAsyncLifetime
             await _sessions.AppendAsync(chat, new SessionEntry("e-" + chat, DateTimeOffset.UtcNow, "user", "hi"), Member);
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await _provider.DisposeAsync();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
