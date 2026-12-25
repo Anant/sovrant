@@ -642,6 +642,7 @@ Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (
 - **Settings > Chat defaults > Charts and forms in replies** turns it off per person.
 - **As built (charts, 2026-12-25):** the model writes an `openui` block with `BarChart`, `LineChart` or `Figures`; it is read by OpenUI.Lang.Core 1.1.0 against that list only, so nothing else can be drawn or run. Web shows OxyPlot's SVG as an image with our own hover areas over it, so OxyPlot.Blazor is not used. 
 - **As built (forms, 2026-12-25):** a form is an `openui` block with `Form`, `TextField`, `SelectField` and `CheckField` only, at most 8 fields. Its answers are sent as a message, which the chat does not show a second time because the card shows it. Half-filled forms are kept in memory, so they are lost when the app closes or the Web page is reloaded. The switch is called *Charts and forms in replies*.
+- **As built (follow-up buttons, 2026-12-25):** an `openui` block with `FollowUps`, at most 3 short lines, shown only under the latest reply. A click puts the words in the message box; the person sends them. The same switch turns them off.
 
 **Views from integrations (Phase 102, MCP Apps)**
 - The first time, a card asks: *Show once*, *Always for github*, *Text only*. The text answer is always shown as well.
