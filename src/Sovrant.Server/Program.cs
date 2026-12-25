@@ -76,6 +76,8 @@ builder.Services.AddSingleton<IPermissionPolicy, MutablePermissionPolicy>();
 // Questions to the person travel over the chat hub; everything else that needs approval is refused (Phase 161).
 builder.Services.AddSingleton<Sovrant.Server.Hubs.HubApprovals>();
 builder.Services.AddSingleton<IToolConfirmationHandler>(sp => sp.GetRequiredService<Sovrant.Server.Hubs.HubApprovals>());
+// Phase 163: AG-UI turns that wait for an answer.
+builder.Services.AddSingleton<Sovrant.Server.AgUi.AgUiRuns>();
 
 // ILogger (non-generic) needed by typed HTTP client providers.
 builder.Services.AddSingleton<ILogger>(sp =>
@@ -273,6 +275,7 @@ if (await identityService.IsFirstRunAsync().ConfigureAwait(false))
 // Routes.
 AuthRoutes.Map(app);
 ChatRoutes.Map(app);
+AgUiRoutes.Map(app);
 ConfigRoutes.Map(app);
 StatusRoutes.Map(app);
 ModelsRoutes.Map(app);

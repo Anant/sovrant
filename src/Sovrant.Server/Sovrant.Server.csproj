@@ -35,6 +35,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="AGUI.Abstractions" Version="1.0.1" />
+    <PackageReference Include="AGUI.Formatting" Version="1.0.1" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
   </ItemGroup>
 

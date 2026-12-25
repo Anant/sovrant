@@ -217,6 +217,12 @@ public static class WorkspaceSettingsKeys
     /// </summary>
     public const string AgentEngine = "agent.engine";
 
+    /// <summary>
+    /// Whether apps built on the open AG-UI standard can chat with Sovrant Server (Phase 163, "true"/"false"); for the
+    /// whole install. Default off.
+    /// </summary>
+    public const string AgUiEnabled = "agui.enabled";
+
     // ── Swarm orchestrator ────────────────────────────────────────────────
 
     /// <summary>Whether the swarm orchestrator is enabled (bool). Default false.</summary>

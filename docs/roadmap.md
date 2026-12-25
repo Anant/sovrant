@@ -31,7 +31,6 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 155 | Command Center on the shared Activity grid - the admin operations screen reuses the Activity grid (icons, chips, one-line rows, paging) for its session table, keeps Needs attention and masked private rows, and adds person / workspace filters |
 | **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
-| **Approved — not built** | Phase 163 | AG-UI endpoint on Sovrant Server - front ends built with the open AG-UI standard can chat with Sovrant; off by default |
 | **Built (stand-in integration only)** | Phase 102 (part 2) | Views from integrations (MCP Apps) shown inside a chat, in a closed box, on Web and Desktop |
 | **Built — pending UAT** | Phase 162 | Workflows never run an unreviewed plan - confirmed: the Server's scheduler ran workflows whose plan had failed, was cancelled or was still being written. A workflow created for review now waits for a person; Web, Desktop and API |
 | **Built — pending UAT** | Phase 158 | Settings: a page worth opening - profile, appearance, chat defaults, permissions, security and About on one page; Web and Desktop (2026-12-24) |
@@ -4457,7 +4456,7 @@ The scheduler runs only in Sovrant.Server. Web and Desktop create workflows the 
 
 ## Phase 163 — AG-UI endpoint on Sovrant Server
 
-**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`), not built. From the open source UI research Eric asked for.
+**Status:** Built 2026-12-25, checked with the official TypeScript client (`@ag-ui/client` 1.0.8) against a running Server with a stand-in model. From the open source UI research Eric asked for.
 
 ### Why
 AG-UI (https://github.com/ag-ui-protocol/ag-ui, MIT, 1.0) is an open standard for the events between an agent and an app. With it, a front end someone else builds, for example with CopilotKit, can chat with Sovrant without our SDK. It does not change how the Web or Desktop app looks, and both keep their own event path.
@@ -4484,10 +4483,10 @@ AG-UI (https://github.com/ag-ui-protocol/ag-ui, MIT, 1.0) is an open standard fo
 - **Tokens:** a person's token must not be put in a public web page. `docs/frontend-integration.md` already explains the proxy pattern; the new docs repeat it.
 
 ### Acceptance criteria
-- [ ] The official AG-UI client completes a chat with a tool call and an approval against a running Server
-- [ ] Off by default; another person's session, a missing token and a blocked origin are refused
-- [ ] Every `RuntimeEvent` is mapped or listed as deliberately dropped, enforced by a test
-- [ ] Docs, CHANGELOG and third-party notices updated
+- [x] The official AG-UI client completes a chat with a tool call and an approval against a running Server
+- [x] Off by default; another person's session, a missing token and a blocked origin are refused
+- [x] Every `RuntimeEvent` is mapped or listed as deliberately dropped, enforced by a test
+- [x] Docs, CHANGELOG and third-party notices updated
 
 ### Relationship to other phases
 - **Phase 152** slice 1 (live replies) comes first, or other apps get each response in one go too. **Phase 146** (Web in front of Server) is independent.

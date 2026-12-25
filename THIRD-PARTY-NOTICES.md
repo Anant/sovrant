@@ -9,6 +9,8 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | Component | Licence | Copyright | Used in | Source |
 |---|---|---|---|---|
 | .NET runtime and ASP.NET Core | MIT | Copyright (c) .NET Foundation and Contributors | CLI, Desktop, Server, Web | <https://github.com/dotnet> |
+| AGUI.Abstractions 1.0.1 | MIT | Copyright (c) AG-UI Protocol 2025 | Server | <https://github.com/ag-ui-protocol/ag-ui> |
+| AGUI.Formatting 1.0.1 | MIT | Copyright (c) AG-UI Protocol 2025 | Server | <https://github.com/ag-ui-protocol/ag-ui> |
 | Avalonia 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
 | Avalonia.Angle.Windows.Natives 2.1.27548.20260419 | BSD-3-Clause | Copyright 2018 The ANGLE Project Authors; packaged by The AvaloniaUI Project | Desktop | <https://avaloniaui.net/> |
 | Avalonia.AvaloniaEdit 12.0.0 | MIT | Copyright 2017-2026 © The AvaloniaUI Project | Desktop | <https://www.nuget.org/packages/Avalonia.AvaloniaEdit/12.0.0> |

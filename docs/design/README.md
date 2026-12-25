@@ -725,6 +725,7 @@ Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (
 **Other apps, AG-UI (Phase 163)**
 - One switch in Governance, off by default, plus the address. Web only: the setting is about Sovrant Server, and the Desktop app never accepts connections.
 - No other screen changes.
+- **As built (2026-12-25):** `POST /v1/ag-ui` on Sovrant Server. The thread id is the conversation, and only the newest message is taken. Turns over AG-UI ask before anything changes, whatever the server's own permission mode (Plan stays Plan). An approval, folder question or plan ends the run with an interrupt; the turn waits ten minutes, and only the same person's answer on the same thread continues it. A yes is for that once, never remembered. A question the model asks back ends with an interrupt answered by `{"answer": "…"}`. Files on the server's disk are never named by path in the events about saved files, checks and instructions. Views from integrations are not sent.
 
 - **Toggles:** two new groups on Chat, *Replies* and *Charts, forms and views*. *Streaming* became *Live reply*.
 - **Review links:** `web.html#stream`, `#reply`, `#cut`, `#planask`, `#planedit`, `#diagram`, `#diagram&source`, `#diagramfail`, `#regen`, `#editmsg`, `#versions`, `#export`, `#chart`, `#chart&astable`, `#form`, `#formdone`, `#uifail`, `#appask`, `#appview`, `#appact`, `#wfdiagram`, `#governance`, `#settings`; same on `desktop.html`.
