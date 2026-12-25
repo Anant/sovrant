@@ -5131,6 +5131,12 @@ Sovrant's agent loop is its own code. Microsoft Agent Framework (MIT, .NET 10) i
 
 **Status:** Proposed 2026-12-25. Not designed or mocked yet; follows Phase 165, which supplies the working folder and the checks.
 
+**Web and Desktop** (decided 2026-12-25)
+- Conversations and projects can show in both, but their folders are on different machines. What they share is the repository and branch; each side uses its own copy.
+- On Web the copy is inside a code folder an admin set; on Desktop, in a folder the person chose.
+- Opening work on the other side says what is there and what isn't: changes not yet pushed are named, so nobody builds on an old copy without knowing.
+- Sovrant never copies files between machines itself, and never resolves a conflict without the person.
+
 **Linking**
 - Each person connects their own account, by OAuth sign-in or an access token. GitHub first; other providers after.
 - Credentials are kept encrypted, per person, and can be removed. They are never shared, shown to the model, written to a chat or log, or left in the shell's environment.

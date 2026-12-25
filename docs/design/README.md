@@ -506,6 +506,12 @@ So that code follows the project's own rules and "done" means it was built and t
 - The *working folder* is the folder marked **Save here**, or else the first folder the chat may use. With no folder set, nothing changes.
 - Commands start there, searches default to it, and git status and `.sovrant/memory.md` are read from it, not from wherever the app was started. The command line keeps the current directory.
 
+**Who sets the code folders** (decided 2026-12-25; changes Phase 161 on Web)
+- **Web:** an admin sets the code folders people can use. People and project Leads pick from them, or a folder inside one, and can't add others. With none set, there is no code work on Web.
+- **Desktop:** each person sets their own, as today. An admin limit stays optional.
+- A folder path belongs to the machine it is on. It is never used on another one, even when Web and Desktop share conversations; code moves between them through source control (Phase 166).
+- Still to mock: the admin's list and the Web picker.
+
 **Follow its instructions**
 - `AGENTS.md` at the top of the working folder is read, or `CLAUDE.md` when there is none. Files in subfolders are not read yet. At most 32 KB; a longer file is cut and the reply says so.
 - The text is guidance only. It can't allow a command or a folder, or change a setting.
