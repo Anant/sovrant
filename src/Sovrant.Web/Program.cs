@@ -145,6 +145,7 @@ public static class Program
             builder.Services.AddSingleton<ActiveContextService>();
             builder.Services.AddScoped<ActiveSessionsService>();
             builder.Services.AddScoped<ChatSeedService>();
+            builder.Services.AddScoped<Sovrant.Rendering.Forms.FormDrafts>();
         }
         else
         {
@@ -208,6 +209,7 @@ public static class Program
             builder.Services.AddScoped<ActiveContextService>();
             builder.Services.AddScoped<ActiveSessionsService>();
             builder.Services.AddScoped<ChatSeedService>();
+            builder.Services.AddScoped<Sovrant.Rendering.Forms.FormDrafts>();
         }
 
         builder.Services.AddRazorComponents()

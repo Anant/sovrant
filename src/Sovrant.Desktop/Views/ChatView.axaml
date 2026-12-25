@@ -587,7 +587,7 @@
                               HorizontalAlignment="Stretch">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="vm:MessageViewModel">
-                            <Border Margin="0,8" Padding="0">
+                            <Border Margin="0,8" Padding="0" IsVisible="{Binding !IsShownInForm}">
                                 <Border.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Copy message"
@@ -715,6 +715,7 @@
                                                                  IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
 
                                             <ctrl:SafeMarkdownPresenter Markdown="{Binding ShownText}"
+                                                                        FormChat="{Binding}"
                                                                         IsArriving="{Binding IsStreaming}"
                                                                         AskForFixCommand="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).AskForDiagramFixCommand}"
                                                                         IsVisible="{Binding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

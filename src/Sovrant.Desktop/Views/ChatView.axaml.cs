@@ -107,6 +107,7 @@ public partial class ChatView : UserControl
                     ScrollToBottom();
             };
             vm.TurnCompleted += () => InputBox?.Focus();
+            vm.MessageBoxWanted += () => InputBox?.Focus();
         }
     }
 
