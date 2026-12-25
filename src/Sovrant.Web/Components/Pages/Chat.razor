@@ -91,15 +91,22 @@
         else
         {
             ChatMessageModel? question = null;
+            var answers = NextFromPerson();
             @foreach (var msg in _messages)
             {
                 if (msg.IsUser)
                 {
                     question = msg;
+                    // A form's card already shows these answers.
+                    if (IsShownInForm(msg)) continue;
                 }
                 <ChatMessage @key="msg" Message="msg"
                              Question="@(msg.IsUser ? null : question)"
                              CanAct="!_isSending"
+                             Answer="@(msg.IsUser ? null : answers.GetValueOrDefault(msg))"
+                             Conversation="@_sessionId"
+                             OnSendForm="SendFormAsync"
+                             OnAnswerInWords="FocusMessageBoxAsync"
                              CurrentModel="@(msg.ModelName ?? Config.Model)"
                              ModelChoices="ModelChoicesAsync"
                              OnRegenerate="RegenerateAsync"
@@ -689,6 +696,35 @@
 
         await SendToRuntimeAsync(text);
     }
+
+    /// <summary>For each reply, the next message the person sent: a form in the reply may have been answered there.</summary>
+    private Dictionary<ChatMessageModel, ChatMessageModel> NextFromPerson()
+    {
+        var answers = new Dictionary<ChatMessageModel, ChatMessageModel>();
+        ChatMessageModel? next = null;
+        for (var i = _messages.Count - 1; i >= 0; i--)
+        {
+            if (_messages[i].IsUser) next = _messages[i];
+            else if (next is not null) answers[_messages[i]] = next;
+        }
+        return answers;
+    }
+
+    private bool IsShownInForm(ChatMessageModel message)
+    {
+        var at = _messages.IndexOf(message);
+        return at > 0 && !_messages[at - 1].IsUser
+            && Sovrant.Rendering.Forms.FormReader.IsAnswerTo(_messages[at - 1].ShownText, message.Text);
+    }
+
+    /// <summary>A form's answers are sent as the person's message. What is typed in the message box stays there.</summary>
+    private async Task SendFormAsync(string answers)
+    {
+        if (_isSending || string.IsNullOrWhiteSpace(answers) || !Session.IsAuthenticated) return;
+        await SendToRuntimeAsync(answers);
+    }
+
+    private async Task FocusMessageBoxAsync() => await _inputRef.FocusAsync();
 
     /// <summary><em>Ask for a fix</em> on a diagram that couldn't be drawn. What is typed in the message box stays there.</summary>
     [JSInvokable]

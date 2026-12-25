@@ -6,6 +6,7 @@ using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Sovrant.Rendering;
 using Sovrant.Rendering.Charts;
+using Sovrant.Rendering.Forms;
 
 namespace Sovrant.Web.Components.Shared;
 
@@ -16,6 +17,12 @@ namespace Sovrant.Web.Components.Shared;
 /// </summary>
 public sealed class ReplyHtml
 {
+    /// <summary>
+    /// A block that starts with this is not HTML: the rest of it is the source of a form. Markdown never produces the
+    /// character, so a reply can't write one.
+    /// </summary>
+    public const char FormMarker = '\u0001';
+
     private Dictionary<(string Code, string? Language), string> _made = [];
     private Dictionary<(string Code, string? Language), string> _madeBefore = [];
 
@@ -23,7 +30,7 @@ public sealed class ReplyHtml
     {
         try
         {
-            var document = ReplyMarkdown.Parse(text, arriving);
+            var document = ReplyMarkdown.Parse(text.Replace(FormMarker.ToString(), string.Empty, StringComparison.Ordinal), arriving);
             (_madeBefore, _made) = (_made, []);
 
             var blocks = new List<string>(document.Count);
@@ -85,7 +92,22 @@ public sealed class ReplyHtml
                 renderer.WriteLine(reply.Remember(ReplyMarkdown.CodeOf(obj), "\0diagram", static (source, _) => DiagramHtml.Card(source)));
                 return;
             }
-            if (ChartReader.IsChart(language))
+            if (ChartReader.IsChart(language) && FormReader.LooksLikeForm(ReplyMarkdown.CodeOf(obj)))
+            {
+                if (beingWritten)
+                {
+                    renderer.WriteLine("<div class=\"ch-card\"><div class=\"ch-h\"><span class=\"code-writing\">" + FormText.Writing + "</span></div></div>");
+                    return;
+                }
+                // A form has fields to fill in, so the page draws it itself; only one that stands on its own can be.
+                if (obj.Parent is MarkdownDocument && FormReader.Read(ReplyMarkdown.CodeOf(obj)) is not null)
+                {
+                    renderer.Write(FormMarker);
+                    renderer.Write(ReplyMarkdown.CodeOf(obj));
+                    return;
+                }
+            }
+            else if (ChartReader.IsChart(language))
             {
                 if (beingWritten)
                 {

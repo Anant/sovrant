@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Sovrant.Desktop.Views.Shared.FormCardView">
+    <!-- Phase 150: a form in a reply. Sending it sends words, as the person's own message, and nothing else. -->
+    <UserControl.Styles>
+        <Style Selector="Button.act">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+        </Style>
+    </UserControl.Styles>
+    <Border Margin="0,8,0,12" CornerRadius="11" BorderThickness="1" ClipToBounds="True"
+            BorderBrush="{DynamicResource SurfaceBorder}" Background="{DynamicResource SurfaceCard}">
+        <StackPanel>
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" Margin="12,5,8,5" MinHeight="28">
+                <TextBlock x:Name="TitleText" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                <TextBlock x:Name="StateText" Grid.Column="1" Margin="8,0,0,0" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal">
+                    <Button x:Name="PreviousButton" Classes="act" Content="‹" AutomationProperties.Name="Previous version" Click="OnPrevious" />
+                    <TextBlock x:Name="VersionLabel" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" />
+                    <Button x:Name="NextButton" Classes="act" Content="›" AutomationProperties.Name="Next version" Click="OnNext" />
+                    <Button x:Name="ChangeButton" Classes="act" Click="OnChange" />
+                </StackPanel>
+            </Grid>
+            <Border x:Name="BodyBorder" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" Padding="14,12">
+                <StackPanel x:Name="Body" Spacing="12" />
+            </Border>
+            <Border x:Name="FootBorder" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" Padding="12,10">
+                <WrapPanel x:Name="Foot">
+                    <Button x:Name="SendButton" Classes="gpri" Margin="0,0,8,0" FontSize="12" Click="OnSend" />
+                    <Button x:Name="WordsButton" Classes="gsec" Margin="0,0,8,0" FontSize="12" Click="OnWords" />
+                    <TextBlock x:Name="FootText" VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
+                </WrapPanel>
+            </Border>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -1,3 +1,4 @@
+using Sovrant.Rendering.Forms;
 using Sovrant.Api.Ui;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -88,8 +89,10 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         SovrantConfig config,
         DesktopConfirmationHandler? confirmationHandler = null,
         IKnowledgeAttributionStore? attributionStore = null,
-        IWorkspaceService? workspaceService = null)
+        IWorkspaceService? workspaceService = null,
+        FormDrafts? formDrafts = null)
     {
+        Drafts = formDrafts ?? new();
         _sessionPool = sessionPool;
         _sessionStore = sessionStore;
         _auditStore = auditStore;
@@ -107,6 +110,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
 
         _activeContext.PropertyChanged += OnActiveContextPropertyChanged;
         Folders = FolderListViewModel.ForChat(() => SessionId);
+        Messages.CollectionChanged += OnMessagesChanged;
     }
 
     /// <summary>The folders on disk Sovrant may use in this chat.</summary>
@@ -788,6 +792,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
     {
         SendCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(InputWatermark));
+        LinkForms();
     }
 
     /// <summary>Phase 137 — the composer placeholder; says a reply is generating while sending.</summary>

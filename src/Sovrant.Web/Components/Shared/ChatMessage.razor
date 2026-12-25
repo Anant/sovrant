@@ -288,6 +288,13 @@
     /// <summary>The message this reply answers.</summary>
     [Parameter] public ChatMessageModel? Question { get; set; }
 
+    /// <summary>The next message the person sent after this reply: a form in it may have been answered there.</summary>
+    [Parameter] public ChatMessageModel? Answer { get; set; }
+
+    [Parameter] public string Conversation { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> OnSendForm { get; set; }
+    [Parameter] public EventCallback OnAnswerInWords { get; set; }
+
     /// <summary>False while a reply is being written.</summary>
     [Parameter] public bool CanAct { get; set; } = true;
 
@@ -387,6 +394,17 @@
             _blocks = _replyHtml.Render(now.Text, now.Arriving);
             _drawn = now;
         }
-        return @<text>@foreach (var block in _blocks) { @((MarkupString)block) }</text>;
+        return @<text>@foreach (var block in _blocks)
+        {
+            if (block.Length > 0 && block[0] == ReplyHtml.FormMarker)
+            {
+                <ReplyFormCard Source="@block[1..].TrimEnd()" Conversation="@Conversation" Arriving="!Message.IsComplete"
+                               Answer="Answer" CanAct="CanAct" OnSend="OnSendForm" OnChange="OnEdit" OnAnswerInWords="OnAnswerInWords" OnShowVersion="OnShowVersion" />
+            }
+            else
+            {
+                @((MarkupString)block)
+            }
+        }</text>;
     }
 }
