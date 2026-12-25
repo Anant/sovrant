@@ -56,6 +56,27 @@
         </div>
     </section>
 
+    <section class="scard sfull" id="other-apps">
+        <h2>Other apps</h2>
+        <div class="toggle-card toggle-card-bare">
+            <div>
+                <div class="toggle-title">Let other apps use Sovrant (AG-UI)</div>
+                <div class="toggle-desc">Apps built with the open AG-UI standard can chat with Sovrant Server. Each person signs in with their own token, and every rule on this page still applies.</div>
+            </div>
+            <label class="switch">
+                <input type="checkbox" checked="@_agUi" @onchange="ChooseAgUi" aria-label="Let other apps use Sovrant (AG-UI)" />
+                <span class="slider"></span>
+            </label>
+        </div>
+        <div class="toggle-card toggle-card-bare">
+            <div>
+                <div class="toggle-title">Address</div>
+                <div class="toggle-desc">Give this to the person connecting the app. It answers only while the switch is on.</div>
+            </div>
+            <code>/v1/ag-ui on your Sovrant Server</code>
+        </div>
+    </section>
+
     <section class="scard sfull">
         <h2>Level and tools</h2>
     <div class="gov-card">
@@ -359,6 +380,7 @@
         Load();
         if (await SettingsStore.GetGlobalAsync(WorkspaceSettingsKeys.AgentEngine) is AgentEngines.Microsoft) _engine = AgentEngines.Microsoft;
         _views = await SettingsStore.GetGlobalAsync(WorkspaceSettingsKeys.IntegrationViews) switch { "off" => "off", "always" => "always", _ => "ask" };
+        _agUi = await SettingsStore.GetGlobalAsync(WorkspaceSettingsKeys.AgUiEnabled) == "true";
         _activeApprovals = await Approvals.CountCommandsAsync();
     }
 
@@ -412,6 +434,20 @@
     }
 
     private string _views = "ask";
+    private bool _agUi;
+
+    // Phase 163: Sovrant Server reads this on each request, so it applies at once.
+    private async Task ChooseAgUi(ChangeEventArgs e)
+    {
+        var on = e.Value is true;
+        try
+        {
+            await SettingsStore.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.AgUiEnabled, on ? "true" : "false");
+            _agUi = on;
+            _status = "Saved.";
+        }
+        catch (Exception ex) { _status = $"Save failed: {ex.Message}"; }
+    }
 
     private async Task ChooseViews(string views)
     {

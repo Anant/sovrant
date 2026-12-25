@@ -178,6 +178,30 @@ await client.chat("hello", {
 
 ---
 
+## AG-UI
+
+Apps built on the open [AG-UI](https://github.com/ag-ui-protocol/ag-ui) standard can chat with Sovrant Server without the SDK. An admin turns it on first, under **Governance > Other apps**. While it is off the address answers 404.
+
+```ts
+import { HttpAgent } from "@ag-ui/client";
+
+const agent = new HttpAgent({
+  url: "http://localhost:5200/v1/ag-ui",
+  headers: { Authorization: `Bearer ${token}` },   // on your own backend, never in a public page
+  threadId: crypto.randomUUID(),                   // the conversation
+});
+```
+
+- Only the newest message is read. Sovrant keeps the conversation under the thread id.
+- Anything that would change something ends the run with an interrupt. Resume with `{ "approved": true }` or `false`. It waits ten minutes, and a yes is for that once.
+- A question back from the model ends with an interrupt too. Resume with `{ "answer": "…" }`.
+- Tools, state and context offered by your app are ignored.
+- What AG-UI has no event for arrives as `CUSTOM`, named `sovrant.*`.
+
+The token rule above applies: keep it on your backend and proxy the request.
+
+---
+
 ## SDK Reference
 
 ### Constructor Options
