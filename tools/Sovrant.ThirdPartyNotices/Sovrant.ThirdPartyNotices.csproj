@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Writes THIRD-PARTY-NOTICES.md from the restored packages of the shipped apps. Not shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- A dev tool: keep the default analyzer set rather than the product's "All". -->
+    <AnalysisMode>Default</AnalysisMode>
+  </PropertyGroup>
+
+</Project>

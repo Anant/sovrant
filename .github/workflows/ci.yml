@@ -23,6 +23,8 @@ jobs:
           dotnet-version: "10.0.x"
       - run: dotnet build Sovrant.slnx --configuration Release --nologo
       - run: dotnet test Sovrant.slnx --configuration Release --no-build --nologo
+      - name: Check third-party notices
+        run: dotnet run --project tools/Sovrant.ThirdPartyNotices --configuration Release --no-build -- --check
 
   sdk-js:
     runs-on: ubuntu-latest
