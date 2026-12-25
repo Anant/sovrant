@@ -9,6 +9,8 @@ public enum ChartKind
     Figures,
     Columns,
     Lines,
+    /// <summary>Rows and named columns, with no picture.</summary>
+    Table,
 }
 
 /// <summary>A headline number above a chart, as the model wrote it.</summary>
@@ -17,8 +19,8 @@ public sealed record ChartFigure(string Label, string Value);
 public sealed record ChartSeries(string Name, IReadOnlyList<double> Values);
 
 /// <summary>
-/// A chart in a reply (Phase 150), already checked: each app only has to draw it. When <see cref="Problem"/> is set
-/// there is no picture and the numbers are shown as a table.
+/// A chart or table in a reply (Phase 150), already checked: each app only has to draw it. When a chart has a
+/// <see cref="Problem"/> there is no picture and the numbers are shown as a table.
 /// </summary>
 public sealed record ReplyChart
 {
@@ -34,10 +36,35 @@ public sealed record ReplyChart
 
     public string Unit { get; init; } = string.Empty;
 
+    /// <summary>The column names of a <see cref="ChartKind.Table"/>.</summary>
+    public IReadOnlyList<string> Columns { get; init; } = [];
+
+    /// <summary>The cells of a <see cref="ChartKind.Table"/>, one for each column in every row.</summary>
+    public IReadOnlyList<IReadOnlyList<string>> Rows { get; init; } = [];
+
+    /// <summary>The headings of the table on screen: the table's own, or a chart's series.</summary>
+    public IReadOnlyList<string> Headers => Kind == ChartKind.Table ? Columns : [string.Empty, .. Series.Select(s => s.Name)];
+
+    /// <summary>The rows of the table on screen: the table's own, or a chart's values as they are shown.</summary>
+    public IReadOnlyList<IReadOnlyList<string>> TableRows => Kind == ChartKind.Table
+        ? Rows
+        : [.. Labels.Select((label, row) => (IReadOnlyList<string>)[label, .. Series.Select((_, i) => Cell(i, row))])];
+
+    /// <summary>A column of numbers lines up on the right.</summary>
+    public bool IsNumeric(int column) => Kind == ChartKind.Table
+        ? Rows.Any(row => row[column].Length > 0) && Rows.All(row => row[column].Length == 0 || IsNumber(row[column]))
+        : column > 0;
+
+    private static bool IsNumber(string cell)
+    {
+        var plain = cell.Trim().TrimStart('+', '-').TrimStart('$', '€', '£', '¥').TrimEnd('%');
+        return double.TryParse(plain, NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out _);
+    }
+
     /// <summary>One sentence saying why the numbers are a table and not a chart; null when the chart is drawn.</summary>
     public string? Problem { get; init; }
 
-    public bool IsDrawn => Kind != ChartKind.Figures && Problem is null;
+    public bool IsDrawn => Kind is ChartKind.Columns or ChartKind.Lines && Problem is null;
 
     /// <summary>One cell of the table: the number with its unit, or a dash where a series has none.</summary>
     public string Cell(int series, int label) =>
@@ -87,6 +114,12 @@ public sealed record ReplyChart
         var text = new StringBuilder();
         foreach (var figure in Figures)
             text.Append(Clean(figure.Label)).Append('\t').Append(Clean(figure.Value)).Append('\n');
+        if (Kind == ChartKind.Table)
+        {
+            if (Figures.Count > 0) text.Append('\n');
+            foreach (var row in Rows.Prepend(Columns)) text.AppendJoin('\t', row.Select(Clean)).Append('\n');
+            return text.ToString();
+        }
         if (Series.Count == 0) return text.ToString();
 
         if (Figures.Count > 0) text.Append('\n');
@@ -109,7 +142,7 @@ public sealed record ReplyChart
     private static string Clean(string cell)
     {
         var plain = cell.ReplaceLineEndings(" ").Replace('\t', ' ');
-        return plain.Length > 0 && plain[0] is '=' or '+' or '-' or '@' && !double.TryParse(plain.TrimEnd('%'), CultureInfo.InvariantCulture, out _)
+        return plain.Length > 0 && plain[0] is '=' or '+' or '-' or '@' && !IsNumber(plain)
             ? "'" + plain
             : plain;
     }

@@ -15,7 +15,11 @@ internal static class ChartHtml
     public const string Arriving =
         "<div class=\"ch-card\"><div class=\"ch-h\"><span>Chart</span><span class=\"ch-sp\"></span><span class=\"code-writing\">Writing…</span></div></div>";
 
-    /// <summary>The card for an <c>openui</c> block, or null when it is not a chart and should be shown as code.</summary>
+    /// <summary>The same, for a table.</summary>
+    public const string ArrivingTable =
+        "<div class=\"ch-card\"><div class=\"ch-h\"><span>Table</span><span class=\"ch-sp\"></span><span class=\"code-writing\">Writing…</span></div></div>";
+
+    /// <summary>The card for an <c>openui</c> block, or null when it is not a chart or table and should be shown as code.</summary>
     public static string? Card(string source)
     {
         if (ChartReader.Read(source) is not { } chart) return null;
@@ -72,13 +76,20 @@ internal static class ChartHtml
 
     private static void Table(StringBuilder html, ReplyChart chart)
     {
-        html.Append(chart.IsDrawn ? "<div class=\"ch-table\" hidden>" : "<div class=\"ch-table\">").Append("<table><thead><tr><th></th>");
-        foreach (var series in chart.Series) html.Append("<th class=\"num\">").Append(Encode(series.Name)).Append("</th>");
-        html.Append("</tr></thead><tbody>");
-        for (var label = 0; label < chart.Labels.Count; label++)
+        html.Append(chart.IsDrawn ? "<div class=\"ch-table\" hidden>" : "<div class=\"ch-table\">").Append("<table><thead><tr>");
+        var headers = chart.Headers;
+        var numeric = new bool[headers.Count];
+        for (var column = 0; column < headers.Count; column++)
         {
-            html.Append("<tr><td>").Append(Encode(chart.Labels[label])).Append("</td>");
-            for (var i = 0; i < chart.Series.Count; i++) html.Append("<td class=\"num\">").Append(Encode(chart.Cell(i, label))).Append("</td>");
+            numeric[column] = chart.IsNumeric(column);
+            html.Append(numeric[column] ? "<th class=\"num\">" : "<th>").Append(Encode(headers[column])).Append("</th>");
+        }
+        html.Append("</tr></thead><tbody>");
+        foreach (var row in chart.TableRows)
+        {
+            html.Append("<tr>");
+            for (var column = 0; column < row.Count; column++)
+                html.Append(numeric[column] ? "<td class=\"num\">" : "<td>").Append(Encode(row[column])).Append("</td>");
             html.Append("</tr>");
         }
         html.Append("</tbody></table></div>");
