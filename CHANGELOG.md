@@ -11,6 +11,14 @@ Versions correspond to tags on the `main` branch.
 
 > **Projects, folders and navigation (Phase 149).** Slices 1 (Runtime), 2 (Server API, SDK, remote client), 3 (Web shell) and 4 (Web pages) are in; slice 5 (Desktop) and slice 6 (keyboard sequences, bulk select, Agents-mode sessions) are in. Design: [docs/design](docs/design/README.md).
 
+### Fixed
+
+- **Word and PowerPoint files keep their tables, nested lists and links.** A table came out as the text `Markdig.Extensions.Tables.Table`, items under a list item were dropped, and link addresses were lost. PDFs keep nested lists too.
+- **Code search finds files in subfolders.** `Grep` with a filter such as `*.cs` only looked at the top folder. `Grep` and `Glob` now skip version control, package and .NET build output folders unless the path or pattern names them.
+- **Reading a file starts at the line asked for**, instead of the one after it.
+- **`Edit` no longer changes the wrong place.** Text that appears more than once is refused unless `replace_all` is set. It works on files with Windows line endings, keeps the byte-order mark, and leaves files that aren't UTF-8 or UTF-16 alone. `Edit` and `Write` keep a script executable.
+- **The agent is told to put project files on disk.** Its instructions said both to save code as an artifact and to use `Write` only for existing files.
+
 ### Added
 
 - **Charts in replies (Web and Desktop, Phase 150).** When numbers are easier to compare as a picture, a reply can show them as a card: headline figures on top, then a column or line chart with a legend and values on hover, **Show table** and **Copy data**. More than three series, too many points or numbers that don't line up are shown as a table that says why. **Settings > Chat defaults > Charts in replies** turns it off per person. Charts are read with OpenUI.Lang.Core and drawn with OxyPlot (both MIT). Desktop connected to a server and the command line don't ask for charts yet. Forms are not built yet.

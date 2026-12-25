@@ -10,8 +10,9 @@ public sealed class EditFileTool : ITool
     {
         Description =
             "Performs an exact string replacement in a file. " +
-            "The old_string must match exactly, including whitespace and line endings. " +
-            "Set replace_all to true to replace every occurrence instead of just the first.",
+            "The old_string must match exactly, including whitespace, and must appear only once: " +
+            "include enough surrounding lines to identify the place, or set replace_all to true " +
+            "to change every occurrence.",
     };
 
     public ToolDefinition Definition => s_definition;
@@ -39,22 +40,27 @@ public sealed class EditFileTool : ITool
 
         try
         {
-            var content = await File.ReadAllTextAsync(filePath, ct).ConfigureAwait(false);
+            var file = await TextFile.ReadAsync(filePath, ct).ConfigureAwait(false);
+            if (file is null)
+                return $"Error: {filePath} is not UTF-8 or UTF-16 text, so editing it would damage it.";
 
-            if (!content.Contains(oldString, StringComparison.Ordinal))
+            var content = file.Content;
+
+            // Files with Windows line endings: the text to find is usually written with "\n" only.
+            if (!content.Contains(oldString, StringComparison.Ordinal) && content.Contains("\r\n", StringComparison.Ordinal))
+                oldString = ToCrLf(oldString);
+            if (content.Contains("\r\n", StringComparison.Ordinal))
+                newString = ToCrLf(newString);
+
+            var count = CountOccurrences(content, oldString);
+            if (count == 0)
                 return $"Error: old_string not found in {filePath}";
+            if (count > 1 && !replaceAll)
+                return $"Error: old_string appears {count} times in {filePath}. Nothing was changed. " +
+                       "Include more surrounding lines so it matches one place, or set replace_all to true.";
 
-            var updated = replaceAll
-                ? content.Replace(oldString, newString, StringComparison.Ordinal)
-                : ReplaceFirst(content, oldString, newString);
-
-            var tmpPath = filePath + ".tmp";
-            await File.WriteAllTextAsync(tmpPath, updated, ct).ConfigureAwait(false);
-            File.Move(tmpPath, filePath, overwrite: true);
-
-            var count = replaceAll
-                ? CountOccurrences(content, oldString)
-                : 1;
+            var updated = content.Replace(oldString, newString, StringComparison.Ordinal);
+            await file.ReplaceAsync(updated, ct).ConfigureAwait(false);
             return $"Edited {filePath} — replaced {count} occurrence(s).";
         }
         catch (IOException ex) { return $"Error editing file: {ex.Message}"; }
@@ -66,11 +72,8 @@ public sealed class EditFileTool : ITool
         }
     }
 
-    private static string ReplaceFirst(string text, string search, string replace)
-    {
-        var pos = text.IndexOf(search, StringComparison.Ordinal);
-        return pos < 0 ? text : string.Concat(text.AsSpan(0, pos), replace, text.AsSpan(pos + search.Length));
-    }
+    private static string ToCrLf(string text) =>
+        text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
 
     private static int CountOccurrences(string text, string pattern)
     {

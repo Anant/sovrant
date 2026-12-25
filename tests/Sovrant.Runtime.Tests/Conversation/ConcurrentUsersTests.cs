@@ -93,7 +93,7 @@ public sealed class ConcurrentUsersTests
                 .Select(m => string.Concat(m.Content.OfType<InputContentBlock.TextBlock>().Select(t => t.Text))).ToList();
             Seen.Add(new Seen(req.Model, AmbientPrincipal.Current?.UserId, SessionContext.Current?.OwnerUserId,
                 userTexts[^1], userTexts, req.Tools?.Select(t => t.Name).ToList() ?? [],
-                req.System?.Contains("The Write tool is ONLY", StringComparison.Ordinal) == true));
+                req.System?.Contains("create them with Write", StringComparison.Ordinal) == true));
             await Task.Delay(Random.Shared.Next(1, 15), ct);
 
             yield return new StreamEvent.MessageStart(new MessageResponse("m1", "message", "assistant", [], req.Model, new Usage(InputTokens: 1)));

@@ -81,12 +81,11 @@ public sealed class ReadWriteEditToolTests : IDisposable
 
         var result = await tool.ExecuteAsync(input);
 
-        // Lines c and d (offset=2, limit=2) should be present
+        // offset is the first line shown, so b and c; a is before it and d is past the limit
+        Assert.Contains("\u2192b", result, StringComparison.Ordinal);
         Assert.Contains("\u2192c", result, StringComparison.Ordinal);
-        Assert.Contains("\u2192d", result, StringComparison.Ordinal);
-        // Line a (before offset) and e (after limit) should not appear as numbered lines
         Assert.DoesNotContain("\u2192a", result, StringComparison.Ordinal);
-        Assert.DoesNotContain("\u2192e", result, StringComparison.Ordinal);
+        Assert.DoesNotContain("\u2192d", result, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -140,7 +139,7 @@ public sealed class ReadWriteEditToolTests : IDisposable
         var result = await tool.ExecuteAsync(MakeInput(new { file_path = path, limit = 5 }));
 
         Assert.Contains("more lines", result);
-        Assert.Contains("offset=5", result);
+        Assert.Contains("offset=6", result);
     }
 
     [Fact]
@@ -163,18 +162,18 @@ public sealed class ReadWriteEditToolTests : IDisposable
     // ── EditTool ───────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task Edit_ReplaceFirst_Succeeds()
+    public async Task Edit_OneMatch_Succeeds()
     {
         var tool = new EditFileTool();
         var path = TempFile("edit.txt");
-        await File.WriteAllTextAsync(path, "foo bar foo");
+        await File.WriteAllTextAsync(path, "foo bar qux");
         var input = MakeInput(new { file_path = path, old_string = "foo", new_string = "baz", replace_all = false });
 
         var result = await tool.ExecuteAsync(input);
 
         Assert.DoesNotContain("Error", result, StringComparison.OrdinalIgnoreCase);
         var content = await File.ReadAllTextAsync(path);
-        Assert.Equal("baz bar foo", content);
+        Assert.Equal("baz bar qux", content);
     }
 
     [Fact]

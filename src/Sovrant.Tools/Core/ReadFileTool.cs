@@ -37,7 +37,8 @@ public sealed class ReadFileTool : ITool
 
         try
         {
-            var start = Math.Max(0, offset);
+            // offset is the first line number to show (1-based); 0 means from the top.
+            var start = Math.Max(0, offset - 1);
             var sb = new StringBuilder();
             var lineNumber = 0;
             var linesRead = 0;
@@ -56,7 +57,7 @@ public sealed class ReadFileTool : ITool
             }
 
             if (totalLines > start + linesRead)
-                sb.Append(CultureInfo.InvariantCulture, $"\n[{totalLines - start - linesRead} more lines — use offset={start + linesRead} to continue]");
+                sb.Append(CultureInfo.InvariantCulture, $"\n[{totalLines - start - linesRead} more lines — use offset={start + linesRead + 1} to continue]");
 
             return sb.ToString();
         }
