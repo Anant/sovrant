@@ -168,7 +168,7 @@ internal static class TurnRunner
                             AnsiConsole.MarkupLine($"[grey dim]  \U0001F4B2 ~${usd:F4} ({Markup.Escape(source)})[/]");
                         break;
 
-                    case RuntimeEvent.RuntimeError { Message: var msg }:
+                    case { Failure: { } msg }:
                         if (firstToken)
                         {
                             SovrantInputReader.ClearProcessingBox();
@@ -280,7 +280,7 @@ internal static class TurnRunner
                         AnsiConsole.MarkupLine($"[grey dim]  \U0001F4B2 ~${usd:F4} ({Markup.Escape(source)})[/]");
                     break;
 
-                case RuntimeEvent.RuntimeError { Message: var msg }:
+                case { Failure: { } msg }:
                     if (firstToken)
                     {
                         await spinner.StopAsync().ConfigureAwait(false);
@@ -360,7 +360,7 @@ internal static class TurnRunner
                     costSource = source;
                     break;
 
-                case RuntimeEvent.RuntimeError { Message: var msg }:
+                case { Failure: { } msg }:
                     errors.Add(msg);
                     break;
 

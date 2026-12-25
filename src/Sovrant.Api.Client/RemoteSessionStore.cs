@@ -223,4 +223,21 @@ public sealed class RemoteSessionStore : ISessionStore
 
     public Task<string?> GetAgentNameAsync(string sessionId, CancellationToken ct = default)
         => Task.FromResult<string?>(null);
+
+    public async Task SetEngineAsync(string sessionId, string engine, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        using var content = new StringContent(JsonSerializer.Serialize(new { engine }), System.Text.Encoding.UTF8, "application/json");
+        using var response = await _http.PatchAsync(new Uri($"/v1/sessions/{Uri.EscapeDataString(sessionId)}", UriKind.Relative), content, ct);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task<string?> GetEngineAsync(string sessionId, CancellationToken ct = default)
+    {
+        using var response = await _http.GetAsync(new Uri($"/v1/sessions/{Uri.EscapeDataString(sessionId)}", UriKind.Relative), ct);
+        if (!response.IsSuccessStatusCode)
+            return null;
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        return doc.RootElement.TryGetProperty("engine", out var e) ? e.GetString() : null;
+    }
 }

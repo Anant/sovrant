@@ -705,4 +705,29 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
         if (result is null || result is DBNull) return null;
         return (string)result;
     }
+
+    public async Task SetEngineAsync(string sessionId, string engine, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+        ArgumentNullException.ThrowIfNull(engine);
+
+        using var connection = connectionFactory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "UPDATE sessions SET engine = $engine WHERE session_id = $sid" + (ownerUserId is null ? "" : " AND user_id = $owner");
+        cmd.Parameters.AddWithValue("$engine", engine);
+        cmd.Parameters.AddWithValue("$sid", sessionId);
+        if (ownerUserId is not null) cmd.Parameters.AddWithValue("$owner", ownerUserId);
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<string?> GetEngineAsync(string sessionId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+
+        using var connection = connectionFactory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT engine FROM sessions WHERE session_id = $sid";
+        cmd.Parameters.AddWithValue("$sid", sessionId);
+        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+    }
 }

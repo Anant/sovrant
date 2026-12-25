@@ -48,6 +48,12 @@ public sealed class ChatMessageModel
     /// <summary>The provider that served this response.</summary>
     public string? ProviderName { get; set; }
 
+    /// <summary>Phase 164: the engine that made this reply, or null for Sovrant's own, which is not named.</summary>
+    public string? EngineName { get; set; }
+
+    /// <summary>Phase 164: the chat's engine could not start, so the message was not sent.</summary>
+    public bool EngineFailed { get; set; }
+
     /// <summary>Display name of the user who sent this message (local part of email). Never a raw ID.</summary>
     public string? UserDisplayName { get; set; }
 

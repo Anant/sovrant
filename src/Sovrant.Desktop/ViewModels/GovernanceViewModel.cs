@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sovrant.Runtime.Conversation.Engines;
 using Sovrant.Runtime.Governance;
 using Sovrant.Runtime.Permissions;
 using Sovrant.Runtime.Workspaces;
@@ -66,6 +67,39 @@ public partial class GovernanceViewModel : ViewModelBase
 {
     [ObservableProperty]
     private string _governanceLevel = string.Empty;
+
+    /// <summary>Phase 164: new chats run on Microsoft Agent Framework instead of Sovrant's own engine.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOwnEngine))]
+    private bool _isMicrosoftEngine;
+
+    public bool IsOwnEngine => !IsMicrosoftEngine;
+
+    /// <summary>Saves the engine for new chats. Open chats keep the one they started with.</summary>
+    [RelayCommand]
+    private async Task ChooseEngineAsync(string engine)
+    {
+        if (_settings is null)
+        {
+            StatusMessage = "Settings store unavailable.";
+            return;
+        }
+
+        try
+        {
+            await _settings.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.AgentEngine, engine);
+            IsMicrosoftEngine = engine == AgentEngines.Microsoft;
+            StatusMessage = "Saved.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Save failed: {ex.Message}";
+        }
+    }
+
+    private async Task LoadEngineAsync() =>
+        IsMicrosoftEngine = _settings is not null
+            && await _settings.GetGlobalAsync(WorkspaceSettingsKeys.AgentEngine) == AgentEngines.Microsoft;
 
     [ObservableProperty]
     private bool _auditLogEnabled;
@@ -207,14 +241,16 @@ public partial class GovernanceViewModel : ViewModelBase
         BlockedLocations = new("Blocked locations", "Nothing blocked.", @"C:\Users\*\AppData\**", "Add", FolderRules.GetLocationProblem, FoldersChanged);
         AllowedSystemFolders = new(string.Empty, "No exceptions.", @"C:\ProgramData\OurApp", "Allow this system folder", FolderRules.GetSystemFolderProblem, FoldersChanged);
         LoadConfig();
+        _ = LoadEngineAsync();
         _ = CountApprovalsAsync();
     }
 
     [RelayCommand]
-    private Task RefreshAsync()
+    private async Task RefreshAsync()
     {
         LoadConfig();
-        return CountApprovalsAsync();
+        await LoadEngineAsync();
+        await CountApprovalsAsync();
     }
 
     private async Task CountApprovalsAsync()

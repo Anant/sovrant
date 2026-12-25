@@ -495,6 +495,7 @@ public static class ServiceCollectionExtensions
 
         // Conversation runtime — transient so the pool creates independent instances per session.
         services.AddTransient<IConversationRuntime, ConversationRuntime>();
+        services.AddSingleton<Conversation.Engines.IAgentEngineSelector, Conversation.Engines.AgentEngineSelector>();
 
         // Session pool — singleton that keeps one runtime alive per session ID.
         services.AddSingleton<IRuntimeSessionPool, RuntimeSessionPool>();

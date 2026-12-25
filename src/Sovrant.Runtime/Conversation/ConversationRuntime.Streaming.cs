@@ -222,6 +222,50 @@ public sealed partial class ConversationRuntime
         public string Key => $"{Name}|{Input.GetRawText()}";
     }
 
+    /// <summary>What one turn keeps from round to round.</summary>
+    private sealed class TurnState(
+        string userMessage, InputMessage requestMessage, string folderNote, TurnUsage usage,
+        System.Diagnostics.Stopwatch stopwatch, ExecutionContext? flow, CancellationToken originalCt)
+    {
+        public string UserMessage { get; } = userMessage;
+        public InputMessage RequestMessage { get; } = requestMessage;
+        public string FolderNote { get; } = folderNote;
+        public TurnUsage Usage { get; } = usage;
+        public System.Diagnostics.Stopwatch Stopwatch { get; } = stopwatch;
+
+        /// <summary>The flow in which the turn's async-local scopes are set; tools run in it.</summary>
+        public ExecutionContext? Flow { get; } = flow;
+
+        /// <summary>The person's Stop, without the turn's own time limits.</summary>
+        public CancellationToken OriginalCt { get; } = originalCt;
+
+        public int Round { get; set; }
+        public bool Ended { get; set; }
+        public bool TimedOut { get; set; }
+
+        /// <summary>The tools the last reply asked for, and the results of those that ran, in the same order.</summary>
+        public List<ToolCall> ToolCalls { get; set; } = [];
+        public List<(string Output, bool IsError)> Results { get; } = [];
+        public string? RepeatedFailure { get; set; }
+
+        /// <summary>Phase 116 G: chosen in the first round and used for the whole turn.</summary>
+        public IReadOnlySet<string>? McpToolFilter { get; set; }
+
+        /// <summary>Chosen in the first round and sent with every request of the turn.</summary>
+        public string? KnowledgeAddendum { get; set; }
+
+        /// <summary>What the last round of tools did, to notice a model that keeps asking for the same thing.</summary>
+        public string LastRound { get; set; } = string.Empty;
+        public int SameRounds { get; set; }
+        public Dictionary<string, string> LastErrors { get; } = new(StringComparer.Ordinal);
+
+        public bool TextShown { get; set; }
+        public bool SeparateText { get; set; }
+
+        /// <summary>Set when the model has to finish without more tools; says why.</summary>
+        public string? FinishNow { get; set; }
+    }
+
     /// <summary>Tokens used by a turn, over all its requests.</summary>
     private sealed class TurnUsage
     {

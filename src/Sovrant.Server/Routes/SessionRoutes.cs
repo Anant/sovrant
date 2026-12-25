@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Serialization;
 using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Conversation.Engines;
 using Sovrant.Runtime.Permissions;
 using Sovrant.Runtime.Session;
 using Sovrant.Server.Auth;
@@ -23,7 +24,7 @@ internal static class SessionRoutes
         app.MapGet("/v1/sessions", ListSessions);
         app.MapGet("/v1/sessions/active", GetActiveSessions);
         app.MapGet("/v1/sessions/{id}", GetSession);
-        app.MapPatch("/v1/sessions/{id}", RenameSession);
+        app.MapPatch("/v1/sessions/{id}", UpdateSession);
         app.MapDelete("/v1/sessions/{id}", DeleteSession);
         app.MapPut("/v1/sessions/{id}/config", PutSessionConfig);
         app.MapGet("/v1/sessions/{id}/config", GetSessionConfig);
@@ -135,13 +136,14 @@ internal static class SessionRoutes
             Messages = messages,
             TotalInputTokens = totalInput,
             TotalOutputTokens = totalOutput,
+            Engine = await store.GetEngineAsync(id, ct).ConfigureAwait(false),
         });
     }
 
     /// <summary>Renames the caller's own conversation.</summary>
-    private static async Task<IResult> RenameSession(
+    private static async Task<IResult> UpdateSession(
         string id,
-        SessionTitleRequest req,
+        SessionUpdateRequest req,
         HttpContext ctx,
         ISessionStore store,
         CancellationToken ct)
@@ -149,13 +151,19 @@ internal static class SessionRoutes
         ArgumentNullException.ThrowIfNull(req);
         if (!InputValidation.IsValidSessionId(id))
             return Results.BadRequest(new { error = "Invalid session ID format." });
-        if (string.IsNullOrWhiteSpace(req.Title) || req.Title.Length > 200)
+        // Only an admin chooses another engine; a conversation can always go back to Sovrant's own.
+        if (req.Engine is not (null or AgentEngines.Sovrant))
+            return Results.BadRequest(new { error = $"engine can only be '{AgentEngines.Sovrant}'." });
+        if ((req.Engine is null && string.IsNullOrWhiteSpace(req.Title)) || req.Title?.Length > 200)
             return Results.BadRequest(new { error = "title must be 1 to 200 characters." });
         // A conversation can get its title before its first message, so it may not exist yet.
         if (ctx.GetUserId() is not { } me || (await store.GetOwnerAsync(id, ct).ConfigureAwait(false) ?? me) != me)
             return Results.NotFound(new { error = $"Session '{id}' not found." });
 
-        await store.SetTitleAsync(id, req.Title.Trim(), me, ct).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(req.Title))
+            await store.SetTitleAsync(id, req.Title.Trim(), me, ct).ConfigureAwait(false);
+        if (req.Engine is not null)
+            await store.SetEngineAsync(id, req.Engine, me, ct).ConfigureAwait(false);
         return Results.Ok(new { updated = true });
     }
 
@@ -384,7 +392,9 @@ internal sealed class SessionConfigUpdateRequest
     public string? PermissionMode { get; init; }
 }
 
-internal sealed record SessionTitleRequest([property: JsonPropertyName("title")] string? Title);
+internal sealed record SessionUpdateRequest(
+    [property: JsonPropertyName("title")] string? Title,
+    [property: JsonPropertyName("engine")] string? Engine);
 
 internal sealed class SessionDetailDto
 {
@@ -399,6 +409,10 @@ internal sealed class SessionDetailDto
 
     [JsonPropertyName("total_output_tokens")]
     public long TotalOutputTokens { get; init; }
+
+    /// <summary>The engine the conversation runs on, or null when none was saved, which means Sovrant's own.</summary>
+    [JsonPropertyName("engine")]
+    public string? Engine { get; init; }
 }
 
 internal sealed class SessionSummaryDto

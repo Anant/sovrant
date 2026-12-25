@@ -77,6 +77,10 @@ public sealed class RuntimeEventDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? RequiresApproval { get; init; }
 
+    [JsonPropertyName("engine")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Engine { get; init; }
+
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Reason { get; init; }
@@ -125,7 +129,8 @@ public sealed class RuntimeEventDto
     /// <summary>Maps a core <see cref="RuntimeEvent"/> to its DTO form.</summary>
     public static RuntimeEventDto FromEvent(RuntimeEvent ev) => ev switch
     {
-        RuntimeEvent.ModelSelected e => new() { Type = "model_selected", Model = e.Model, ProviderName = e.ProviderName },
+        RuntimeEvent.ModelSelected e => new() { Type = "model_selected", Model = e.Model, ProviderName = e.ProviderName, Engine = e.Engine },
+        RuntimeEvent.EngineUnavailable e => new() { Type = "engine_unavailable", Engine = e.Engine },
         RuntimeEvent.TextChunk e => new() { Type = "text_chunk", Text = e.Text },
         RuntimeEvent.ToolUseRequested e => new() { Type = "tool_use_requested", ToolUseId = e.ToolUseId, ToolName = e.ToolName, Input = e.Input },
         RuntimeEvent.ToolResult e => new() { Type = "tool_result", ToolUseId = e.ToolUseId, ToolName = e.ToolName, Content = e.Content, IsError = e.IsError },
@@ -147,7 +152,8 @@ public sealed class RuntimeEventDto
     /// <summary>Maps a DTO back to a core <see cref="RuntimeEvent"/>.</summary>
     public RuntimeEvent? ToEvent() => Type switch
     {
-        "model_selected" => new RuntimeEvent.ModelSelected(Model ?? string.Empty, ProviderName ?? string.Empty),
+        "model_selected" => new RuntimeEvent.ModelSelected(Model ?? string.Empty, ProviderName ?? string.Empty, Engine),
+        "engine_unavailable" => new RuntimeEvent.EngineUnavailable(Engine ?? string.Empty),
         "text_chunk" => new RuntimeEvent.TextChunk(Text ?? string.Empty),
         "tool_use_requested" => new RuntimeEvent.ToolUseRequested(ToolUseId ?? string.Empty, ToolName ?? string.Empty, Input ?? default),
         "tool_result" => new RuntimeEvent.ToolResult(ToolUseId ?? string.Empty, ToolName ?? string.Empty, Content ?? string.Empty, IsError ?? false),

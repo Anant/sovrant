@@ -5,8 +5,22 @@ public abstract partial record RuntimeEvent
 {
     private RuntimeEvent() { }
 
+    /// <summary>What went wrong, for places that can only show a message; null when this event isn't a failure.</summary>
+    public string? Failure => this switch
+    {
+        RuntimeError e => e.Message,
+        EngineUnavailable e => $"{e.Engine} could not start, so the message was not sent. An admin can choose the engine for new chats in Governance.",
+        _ => null,
+    };
+
     /// <summary>Emitted after routing resolves the provider, before any text streams.</summary>
-    public sealed record ModelSelected(string Model, string ProviderName) : RuntimeEvent;
+    /// <param name="Model">The model that answers.</param>
+    /// <param name="ProviderName">Who runs it.</param>
+    /// <param name="Engine">The name of the engine the chat runs on, or null for Sovrant's own.</param>
+    public sealed record ModelSelected(string Model, string ProviderName, string? Engine = null) : RuntimeEvent;
+
+    /// <summary>The engine this chat runs on could not start. The message was not saved or sent.</summary>
+    public sealed record EngineUnavailable(string Engine) : RuntimeEvent;
 
     /// <summary>A streaming text chunk from the model.</summary>
     public sealed record TextChunk(string Text) : RuntimeEvent;

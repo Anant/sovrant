@@ -802,6 +802,27 @@
                                                 </ItemsControl>
                                             </StackPanel>
 
+                                            <!-- Phase 164: the chat's engine could not start -->
+                                            <Border Margin="0,6,0,0" Padding="12,10" CornerRadius="10" MaxWidth="520" HorizontalAlignment="Left"
+                                                    BorderThickness="1" BorderBrush="{DynamicResource StatusFail}" IsVisible="{Binding EngineFailed}">
+                                                <DockPanel>
+                                                    <ctrl:SovrantIcon DockPanel.Dock="Left" IconName="warning" Size="16" Margin="0,2,10,0" VerticalAlignment="Top"
+                                                                      Foreground="{DynamicResource StatusFailText}" />
+                                                    <StackPanel Spacing="4">
+                                                        <TextBlock Text="The Microsoft engine could not start." FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextPrimary}" />
+                                                        <TextBlock Text="Your message was not sent to the model. Sovrant's own engine can answer it, and this chat then stays on it."
+                                                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                                                        <WrapPanel Margin="0,5,0,0">
+                                                            <Button Classes="gpri" Content="Use Sovrant's engine" Margin="0,0,8,0"
+                                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).UseOwnEngineCommand}" />
+                                                            <Button Classes="gsec" Content="Try again"
+                                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).RetryLastCommand}" />
+                                                        </WrapPanel>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
                                             <!-- Error banner with retry -->
                                             <Border Margin="0,6,0,0"
                                                     Padding="12,10"
@@ -1127,11 +1148,14 @@
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
                                             </StackPanel>
-                                            <!-- Phase 137 — one muted meta line: model · elapsed · Copy -->
+                                            <!-- Phase 137 — one muted meta line: model · engine, if not Sovrant's · elapsed · Copy -->
                                             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0"
-                                                        IsVisible="{Binding IsComplete}">
+                                                        IsVisible="{Binding HasMetaLine}">
                                                 <TextBlock Text="{Binding SenderLabel}" FontSize="11.5"
                                                            Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding EngineName, StringFormat='·  {0}'}" FontSize="11.5"
+                                                           Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"
+                                                           IsVisible="{Binding EngineName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                 <TextBlock Text="·" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"
                                                            IsVisible="{Binding ElapsedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                 <TextBlock Text="{Binding ElapsedText}" FontSize="11.5"

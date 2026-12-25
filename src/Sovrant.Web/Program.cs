@@ -1,5 +1,6 @@
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Logging;
+using Sovrant.Engine.Microsoft;
 using Sovrant.Agents;
 using Sovrant.Api.Auth;
 using Sovrant.Commands;
@@ -128,6 +129,7 @@ public static class Program
             var config = ConfigLoader.Load();
             builder.Services.AddSovrantRuntime(config, bootstrapConfig);
             builder.Services.AddSovrantTools();
+            builder.Services.AddMicrosoftAgentEngine();
             builder.Services.AddOrchestrationSystem();
             builder.Services.AddSovrantCommands();
             builder.Services.AddHttpClient("ProviderProbe", client => client.Timeout = TimeSpan.FromSeconds(10));
@@ -158,6 +160,7 @@ public static class Program
             // Core runtime — same as Desktop's App.axaml.cs BuildApp()
             builder.Services.AddSovrantRuntime(config, bootstrapConfig);
             builder.Services.AddSovrantTools();
+            builder.Services.AddMicrosoftAgentEngine();
             builder.Services.AddOrchestrationSystem();
             builder.Services.AddSovrantCommands();
             builder.Services.AddHttpClient("ProviderProbe", client =>

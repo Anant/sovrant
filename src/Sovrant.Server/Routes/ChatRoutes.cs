@@ -277,7 +277,7 @@ internal static class ChatRoutes
                         SseWriter.StopChunk(completionId, model, inp, outp), ct).ConfigureAwait(false);
                     break;
 
-                case RuntimeEvent.RuntimeError { Message: var msg }:
+                case { Failure: { } msg }:
                     await SseWriter.WriteChunkAsync(ctx.Response, new ChatCompletionChunk
                     {
                         Id = completionId,

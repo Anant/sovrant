@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Sovrant.Runtime\Sovrant.Runtime.csproj" />
+    <ProjectReference Include="..\..\src\Sovrant.Engine.Microsoft\Sovrant.Engine.Microsoft.csproj" />
   </ItemGroup>
 
 </Project>

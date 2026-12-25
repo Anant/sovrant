@@ -1,4 +1,5 @@
 @page "/governance"
+@using Sovrant.Runtime.Conversation.Engines
 @using Sovrant.Runtime.Governance
 @using Sovrant.Runtime.Workspaces
 @using Sovrant.Web.Services
@@ -11,6 +12,27 @@
 
 <SettingsPage Title="Governance" Subtitle="What agents may do in this workspace. Every change saves as you make it and applies to everyone in the workspace."
               Status="@_status">
+    <section class="scard sfull" id="engine">
+        <h2>Agent engine</h2>
+        <p class="sdesc">The part of Sovrant that talks to the model, runs tools and decides when a reply is finished. Your models, tools, approvals and folder rules are the same with either.</p>
+        <div class="eng-opts" role="radiogroup" aria-label="Agent engine">
+            <label class="eng-opt @(_engine == AgentEngines.Sovrant ? "on" : "")">
+                <input type="radio" name="agent-engine" checked="@(_engine == AgentEngines.Sovrant)" @onchange="() => ChooseEngine(AgentEngines.Sovrant)" />
+                <b>Sovrant <span class="outcome-badge unknown">Default</span></b>
+                <span>Sovrant's own engine. Used everywhere: chats, agents, teams and workflows.</span>
+            </label>
+            <label class="eng-opt @(_engine == AgentEngines.Microsoft ? "on" : "")">
+                <input type="radio" name="agent-engine" checked="@(_engine == AgentEngines.Microsoft)" @onchange="() => ChooseEngine(AgentEngines.Microsoft)" />
+                <b>Microsoft Agent Framework <span class="outcome-badge warn">Preview</span></b>
+                <span>Microsoft's open source engine, for teams that already build on it or want to compare. Used in chats, with or without an agent.</span>
+            </label>
+        </div>
+        @if (_engine == AgentEngines.Microsoft)
+        {
+            <p class="eng-note"><SovrantIcon Name="warning" Size="14" /><span>New chats use it from now on. Chats that are already open keep the engine they started with. Teams, swarms and workflows stay on Sovrant's engine.</span></p>
+        }
+    </section>
+
     <section class="scard sfull">
         <h2>Level and tools</h2>
     <div class="gov-card">
@@ -254,6 +276,7 @@
 </SettingsPage>
 
 @code {
+    private string _engine = AgentEngines.Sovrant;
     private string _level = "standard";
     private bool _auditLog = true;
     private bool _memberFileTools;
@@ -305,6 +328,7 @@
     {
         if (!Session.IsAdmin) { Nav.NavigateTo("/", forceLoad: false); return; }
         Load();
+        if (await SettingsStore.GetGlobalAsync(WorkspaceSettingsKeys.AgentEngine) is AgentEngines.Microsoft) _engine = AgentEngines.Microsoft;
         _activeApprovals = await Approvals.CountCommandsAsync();
     }
 
@@ -355,6 +379,18 @@
         _protectedFiles = [.. config.ProtectedFiles];
         _secretPatterns = [.. config.SecretPatterns];
         _baseline = Snapshot();
+    }
+
+    // Phase 164: read when a chat starts, so it applies to new chats only.
+    private async Task ChooseEngine(string engine)
+    {
+        try
+        {
+            await SettingsStore.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.AgentEngine, engine);
+            _engine = engine;
+            _status = "Saved.";
+        }
+        catch (Exception ex) { _status = $"Save failed: {ex.Message}"; }
     }
 
     private void ToggleBuiltIn(string id)

@@ -1,6 +1,7 @@
 @page "/"
 @page "/chat"
 @using Sovrant.Runtime.Conversation
+@using Sovrant.Runtime.Conversation.Engines
 @using Sovrant.Runtime.Mcp
 @using Sovrant.Runtime.Session
 @using Sovrant.Commands
@@ -92,6 +93,7 @@
             {
                 <ChatMessage Message="msg"
                              OnRetry="RetryLast"
+                             OnUseOwnEngine="UseOwnEngine"
                              OnApprove="ApproveTool"
                              OnApproveForTurn="ApproveToolForTurn"
                              OnDeny="DenyTool"
@@ -419,6 +421,7 @@
         {
             await Sovrant.Web.Program.RuntimeReady.Task;
             var entries = await SessionStore.LoadAsync(sessionId, ownerUserId: Me);
+            var engine = AgentEngines.NameOf(await SessionStore.GetEngineAsync(sessionId));
             var compactedPending = false;
             foreach (var entry in entries)
             {
@@ -438,6 +441,7 @@
                         UserDisplayName = entry.Role == "user" ? _userDisplayName : null,
                         ModelName = entry.Role == "assistant" ? entry.Model : null,
                         ProviderName = entry.Role == "assistant" ? entry.Provider : null,
+                        EngineName = entry.Role == "assistant" ? engine : null,
                         HistoryCompacted = compactedPending && entry.Role == "assistant",
                     });
                     if (entry.Role == "assistant") compactedPending = false;
@@ -968,9 +972,15 @@
     {
         switch (ev)
         {
-            case RuntimeEvent.ModelSelected { Model: var model, ProviderName: var prov }:
+            case RuntimeEvent.ModelSelected { Model: var model, ProviderName: var prov, Engine: var engine }:
                 msg.ModelName = model;
                 msg.ProviderName = prov;
+                msg.EngineName = engine;
+                break;
+
+            case RuntimeEvent.EngineUnavailable:
+                msg.StopThinking();
+                msg.EngineFailed = true;
                 break;
 
             case RuntimeEvent.TextChunk { Text: var chunk }:
@@ -1041,6 +1051,21 @@
                 msg.StepProgressText = $"Step {current}/{total}: {intent} [{status}]";
                 break;
         }
+    }
+
+    /// <summary>Phase 164: the chat's engine could not start. The person moves this chat to Sovrant's own and sends again.</summary>
+    private async Task UseOwnEngine()
+    {
+        try
+        {
+            await SessionStore.SetEngineAsync(_sessionId, AgentEngines.Sovrant, ownerUserId: Me);
+        }
+        catch (Exception ex)
+        {
+            ShowPageError($"Couldn't change the engine of this chat: {ex.Message}");
+            return;
+        }
+        await RetryLast();
     }
 
     private async Task RetryLast()

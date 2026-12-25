@@ -204,7 +204,7 @@ internal static class WebhookRoutes
                     sessionConfig?.AddTokens(inp, outp);
                     break;
 
-                case RuntimeEvent.RuntimeError { Message: var msg }:
+                case { Failure: { } msg }:
                     response.Errors.Add(msg);
                     break;
             }

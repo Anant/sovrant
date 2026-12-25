@@ -54,6 +54,49 @@
                 </StackPanel>
             </DockPanel>
 
+            <!-- Phase 164: the engine new chats run on. -->
+            <Border Classes="gsection">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Agent engine" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="The part of Sovrant that talks to the model, runs tools and decides when a reply is finished. Your models, tools, approvals and folder rules are the same with either."
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                    <ctrl:AutoGridPanel MinItemWidth="340" Spacing="8">
+                        <ctrl:AutoGridPanel.Styles>
+                            <Style Selector="Button.gcard.on /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+                            </Style>
+                        </ctrl:AutoGridPanel.Styles>
+                        <Button Classes="gcard" Classes.on="{Binding IsOwnEngine}" Command="{Binding ChooseEngineCommand}" CommandParameter="sovrant" Padding="12,10"
+                                AutomationProperties.Name="Sovrant">
+                            <StackPanel Spacing="3">
+                                <WrapPanel>
+                                    <TextBlock Text="Sovrant" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                                    <Border Classes="gmeta"><TextBlock Text="Default" Foreground="{DynamicResource TextSecondary}" /></Border>
+                                </WrapPanel>
+                                <TextBlock Text="Sovrant's own engine. Used everywhere: chats, agents, teams and workflows." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="gcard" Classes.on="{Binding IsMicrosoftEngine}" Command="{Binding ChooseEngineCommand}" CommandParameter="microsoft" Padding="12,10"
+                                AutomationProperties.Name="Microsoft Agent Framework">
+                            <StackPanel Spacing="3">
+                                <WrapPanel>
+                                    <TextBlock Text="Microsoft Agent Framework" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                                    <Border Classes="gmeta"><TextBlock Text="Preview" Foreground="{DynamicResource StatusWarnText}" /></Border>
+                                </WrapPanel>
+                                <TextBlock Text="Microsoft's open source engine, for teams that already build on it or want to compare. Used in chats, with or without an agent." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                    </ctrl:AutoGridPanel>
+                    <DockPanel IsVisible="{Binding IsMicrosoftEngine}">
+                        <ctrl:SovrantIcon DockPanel.Dock="Left" IconName="warning" Size="14" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Text="New chats use it from now on. Chats that are already open keep the engine they started with. Teams, swarms and workflows stay on Sovrant's engine."
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
             <!-- Phase 161: command rules, full width above the grid. -->
             <Border Classes="gsection">
                 <StackPanel Margin="14,12,14,14" Spacing="10">

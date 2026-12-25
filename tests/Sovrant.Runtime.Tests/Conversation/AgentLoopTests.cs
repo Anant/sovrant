@@ -7,6 +7,7 @@ using Sovrant.Api.Routing;
 using Sovrant.Api.Types;
 using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Conversation.Engines;
 using Sovrant.Runtime.Metrics;
 using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Tools;
@@ -14,8 +15,13 @@ using Sovrant.Runtime.Tools;
 namespace Sovrant.Runtime.Tests.Conversation;
 
 /// <summary>The turn loop: live text, tool rounds, how a turn ends, and what stays in the conversation.</summary>
-public sealed class AgentLoopTests
+public class AgentLoopTests
 {
+    /// <summary>The engine these conversations run on; null for Sovrant's own.</summary>
+    private protected virtual IAgentEngine? Engine => null;
+
+    private Chat NewChat(params Reply[] replies) => new(Engine, replies);
+
     private const string Ask = "please read the files in this folder";
 
     // ── Live text ───────────────────────────────────────────────────────
@@ -24,7 +30,7 @@ public sealed class AgentLoopTests
     public async Task Text_Is_Passed_On_While_The_Model_Is_Still_Writing()
     {
         var release = new TaskCompletionSource();
-        var chat = new Chat(new Reply().Says("first").Waits(release.Task).Says(" second"));
+        var chat = NewChat(new Reply().Says("first").Waits(release.Task).Says(" second"));
 
         await using var events = chat.Runtime.RunTurnAsync(Ask).GetAsyncEnumerator();
         while (await events.MoveNextAsync() && events.Current is not RuntimeEvent.TextChunk) { }
@@ -38,7 +44,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task A_Connection_Lost_Mid_Reply_Keeps_The_Text_And_Says_So_Without_Repeating_It()
     {
-        var chat = new Chat(new Reply().Says("half an answer").Throws(new IOException("reset")), new Reply().Says("again"));
+        var chat = NewChat(new Reply().Says("half an answer").Throws(new IOException("reset")), new Reply().Says("again"));
 
         var events = await chat.Send(Ask);
 
@@ -51,7 +57,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task A_Connection_Lost_Before_Any_Text_Is_Tried_Again()
     {
-        var chat = new Chat(new Reply().Throws(new IOException("reset")), new Reply().Says("answer"));
+        var chat = NewChat(new Reply().Throws(new IOException("reset")), new Reply().Says("answer"));
 
         var events = await chat.Send(Ask);
 
@@ -63,7 +69,7 @@ public sealed class AgentLoopTests
     public async Task A_Provider_That_Takes_Too_Long_Is_An_Error_Not_A_Crash()
     {
         // What HttpClient throws when its own timeout passes: a cancellation nobody asked for.
-        var chat = new Chat(new Reply().Throws(new TaskCanceledException("HttpClient.Timeout")));
+        var chat = NewChat(new Reply().Throws(new TaskCanceledException("HttpClient.Timeout")));
 
         Assert.Contains(ConversationRuntime.ProviderTooSlowError, Error(await chat.Send(Ask)), StringComparison.Ordinal);
     }
@@ -83,7 +89,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task Using_One_Tool_Many_Times_In_A_Row_Is_Normal_Work()
     {
-        var chat = new Chat([.. Enumerable.Range(1, 6).Select(i => new Reply().Calls("Read", $$"""{"file":"{{i}}.txt"}""")), new Reply().Says("done")]);
+        var chat = NewChat([.. Enumerable.Range(1, 6).Select(i => new Reply().Calls("Read", $$"""{"file":"{{i}}.txt"}""")), new Reply().Says("done")]);
 
         var events = await chat.Send(Ask);
 
@@ -95,7 +101,7 @@ public sealed class AgentLoopTests
     public async Task A_Model_Stuck_On_The_Same_Call_Is_Asked_To_Answer_With_What_It_Has()
     {
         var stuck = Enumerable.Range(0, 3).Select(_ => new Reply().Calls("Read", """{"file":"a.txt"}"""));
-        var chat = new Chat([.. stuck, new Reply().Says("Here is what I found.")]);
+        var chat = NewChat([.. stuck, new Reply().Says("Here is what I found.")]);
 
         var events = await chat.Send(Ask);
 
@@ -107,7 +113,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task A_Stuck_Model_That_Still_Gives_No_Answer_Is_Reported()
     {
-        var chat = new Chat([.. Enumerable.Range(0, 5).Select(_ => new Reply().Calls("Read", """{"file":"a.txt"}"""))]);
+        var chat = NewChat([.. Enumerable.Range(0, 5).Select(_ => new Reply().Calls("Read", """{"file":"a.txt"}"""))]);
 
         var events = await chat.Send(Ask);
 
@@ -118,7 +124,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task Repeating_A_Call_Whose_Result_Changes_Is_Not_Being_Stuck()
     {
-        var chat = new Chat([.. Enumerable.Range(0, 5).Select(_ => new Reply().Calls("Status", "{}")), new Reply().Says("finished")]);
+        var chat = NewChat([.. Enumerable.Range(0, 5).Select(_ => new Reply().Calls("Status", "{}")), new Reply().Says("finished")]);
         var n = 0;
         chat.Tools.Answer = (_, _) => new ToolExecutionResult(true, $"{++n * 20}%");
 
@@ -129,7 +135,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task At_The_Round_Limit_The_Model_Answers_With_What_It_Has()
     {
-        var chat = new Chat([.. Enumerable.Range(1, 20).Select(i => new Reply().Calls("Read", $$"""{"file":"{{i}}.txt"}""")), new Reply().Says("Twenty read, five left.")]);
+        var chat = NewChat([.. Enumerable.Range(1, 20).Select(i => new Reply().Calls("Read", $$"""{"file":"{{i}}.txt"}""")), new Reply().Says("Twenty read, five left.")]);
 
         var events = await chat.Send(Ask);
 
@@ -141,7 +147,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task A_Build_That_Fails_Again_After_An_Edit_Does_Not_End_The_Turn()
     {
-        var chat = new Chat(
+        var chat = NewChat(
             new Reply().Calls("Build", "{}"), new Reply().Calls("Edit", """{"n":1}"""),
             new Reply().Calls("Build", "{}"), new Reply().Calls("Edit", """{"n":2}"""),
             new Reply().Says("fixed"));
@@ -153,7 +159,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task The_Same_Call_Failing_The_Same_Way_Twice_Running_Ends_The_Turn()
     {
-        var chat = new Chat(new Reply().Calls("Build", "{}"), new Reply().Calls("Build", "{}"), new Reply().Says("never sent"));
+        var chat = NewChat(new Reply().Calls("Build", "{}"), new Reply().Calls("Build", "{}"), new Reply().Says("never sent"));
         chat.Tools.Answer = (_, _) => new ToolExecutionResult(false, "no such project", IsError: true);
 
         Assert.Contains("no such project", Error(await chat.Send(Ask)), StringComparison.Ordinal);
@@ -165,7 +171,7 @@ public sealed class AgentLoopTests
     [InlineData(null)]       // no finish reason at all
     public async Task Tool_Calls_Run_Whatever_The_Stop_Reason(string? stopReason)
     {
-        var chat = new Chat(new Reply().Calls("Read", """{"file":"a.txt"}""").Stops(stopReason), new Reply().Says("done"));
+        var chat = NewChat(new Reply().Calls("Read", """{"file":"a.txt"}""").Stops(stopReason), new Reply().Says("done"));
 
         Assert.Equal("done", Text(await chat.Send(Ask)));
         Assert.Single(chat.Tools.Calls);
@@ -176,7 +182,7 @@ public sealed class AgentLoopTests
     [InlineData("")]
     public async Task A_Call_Cut_Off_In_The_Middle_Is_Not_Run_And_The_Model_Is_Told(string input)
     {
-        var chat = new Chat(new Reply().Calls("Write", input).Stops("max_tokens"), new Reply().Says("done"));
+        var chat = NewChat(new Reply().Calls("Write", input).Stops("max_tokens"), new Reply().Says("done"));
 
         await chat.Send(Ask);
 
@@ -189,7 +195,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task Calls_Without_An_Id_Are_Still_Matched_To_Their_Results()
     {
-        var chat = new Chat(new Reply().Calls("Read", """{"n":1}""", id: "").Calls("Read", """{"n":2}""", id: ""), new Reply().Says("done"));
+        var chat = NewChat(new Reply().Calls("Read", """{"n":1}""", id: "").Calls("Read", """{"n":2}""", id: ""), new Reply().Says("done"));
 
         await chat.Send(Ask);
 
@@ -204,7 +210,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task Text_Around_Tool_Calls_Is_Separate_Paragraphs()
     {
-        var chat = new Chat(new Reply().Says("I'll read it.").Calls("Read", "{}"), new Reply().Says("It says hello."));
+        var chat = NewChat(new Reply().Says("I'll read it.").Calls("Read", "{}"), new Reply().Says("It says hello."));
 
         Assert.Equal("I'll read it.\n\nIt says hello.", Text(await chat.Send(Ask)));
         Assert.Equal(["I'll read it.", "It says hello."], chat.Store.Assistant);
@@ -213,7 +219,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task A_Reply_Cut_Off_At_The_Length_Limit_Says_So()
     {
-        var chat = new Chat(new Reply().Says("a long story").Stops("max_tokens"));
+        var chat = NewChat(new Reply().Says("a long story").Stops("max_tokens"));
 
         Assert.EndsWith(ConversationRuntime.CutOffNote, Text(await chat.Send(Ask)), StringComparison.Ordinal);
         Assert.Equal("a long story", chat.Store.Assistant.Single());
@@ -223,7 +229,7 @@ public sealed class AgentLoopTests
     public async Task Stop_Keeps_The_Finished_Work_For_The_Next_Message()
     {
         using var stop = new CancellationTokenSource();
-        var chat = new Chat(new Reply().Calls("Read", """{"file":"a.txt"}"""), new Reply().Waits(Task.Delay(Timeout.Infinite, stop.Token)), new Reply().Says("continuing"));
+        var chat = NewChat(new Reply().Calls("Read", """{"file":"a.txt"}"""), new Reply().Waits(Task.Delay(Timeout.Infinite, stop.Token)), new Reply().Says("continuing"));
         chat.Provider.OnRequest = n => { if (n == 2) stop.CancelAfter(20); };
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => chat.Send(Ask, stop.Token));
@@ -239,7 +245,7 @@ public sealed class AgentLoopTests
     public async Task Stop_During_The_Answer_Keeps_The_Text_That_Was_Shown()
     {
         using var stop = new CancellationTokenSource();
-        var chat = new Chat(new Reply().Says("half").Waits(Task.Delay(Timeout.Infinite, stop.Token)));
+        var chat = NewChat(new Reply().Says("half").Waits(Task.Delay(Timeout.Infinite, stop.Token)));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
         {
@@ -254,7 +260,7 @@ public sealed class AgentLoopTests
     public async Task A_New_Message_Waits_Until_The_Stopped_Turn_Has_Ended()
     {
         var release = new TaskCompletionSource();
-        var chat = new Chat(new Reply().Says("first").Waits(release.Task), new Reply().Says("second"));
+        var chat = NewChat(new Reply().Says("first").Waits(release.Task), new Reply().Says("second"));
         var firstShown = new TaskCompletionSource();
         var first = Task.Run(async () =>
         {
@@ -279,7 +285,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task Tokens_And_Cost_Cover_Every_Request_Of_The_Turn()
     {
-        var chat = new Chat(new Reply().Calls("Read", """{"n":1}"""), new Reply().Calls("Read", """{"n":2}"""), new Reply().Says("done"));
+        var chat = NewChat(new Reply().Calls("Read", """{"n":1}"""), new Reply().Calls("Read", """{"n":2}"""), new Reply().Says("done"));
 
         var events = await chat.Send(Ask);
 
@@ -293,7 +299,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task A_Turn_That_Fails_Part_Way_Still_Records_What_It_Used()
     {
-        var chat = new Chat(new Reply().Calls("Read", "{}"), new Reply().Throws(new InvalidOperationException("API error 400 (x): no")));
+        var chat = NewChat(new Reply().Calls("Read", "{}"), new Reply().Throws(new InvalidOperationException("API error 400 (x): no")));
 
         await chat.Send(Ask);
 
@@ -305,7 +311,7 @@ public sealed class AgentLoopTests
     [Fact]
     public async Task A_Reopened_Conversation_That_Used_Tools_Is_Offered_Them_Again()
     {
-        var chat = new Chat(new Reply().Says("ok"));
+        var chat = NewChat(new Reply().Says("ok"));
         chat.Store.Saved = [Entry("user", "read a.txt"), Entry("tool_result", "hello"), Entry("assistant", "It says hello. Shall I go on?")];
         await chat.Runtime.InitializeSessionAsync("s1");
 
@@ -334,13 +340,14 @@ public sealed class AgentLoopTests
     /// <summary>A conversation with a scripted model.</summary>
     private sealed class Chat
     {
-        public Chat(params Reply[] replies)
+        public Chat(IAgentEngine? engine, params Reply[] replies)
         {
             Provider = new ScriptedProvider(replies);
             var registry = new InMemoryToolRegistry();
             registry.Register(new ToolDefinition("Read", JsonDocument.Parse("{}").RootElement), (_, _) => Task.FromResult("unused"));
             Runtime = new ConversationRuntime(Provider, Tools, registry, Store, new SovrantConfig { Model = "test-model" },
-                NullLogger<ConversationRuntime>.Instance, costFacade: Costs.Facade);
+                NullLogger<ConversationRuntime>.Instance, costFacade: Costs.Facade,
+                engines: engine is null ? null : new FixedEngine(engine));
         }
 
         public ScriptedProvider Provider { get; }
@@ -454,5 +461,25 @@ public sealed class AgentLoopTests
             Recorded.Add((inputTokens, outputTokens));
             return 0.01m;
         }
+    }
+}
+
+/// <summary>Every rule of the agent loop holds on Microsoft Agent Framework too (Phase 164).</summary>
+public sealed class AgentLoopOnMicrosoftEngineTests : AgentLoopTests
+{
+    private protected override IAgentEngine? Engine { get; } = new Sovrant.Engine.Microsoft.MicrosoftAgentEngine();
+}
+
+/// <summary>Runs every conversation on one engine.</summary>
+internal sealed class FixedEngine(IAgentEngine? engine, string id = AgentEngines.Microsoft) : IAgentEngineSelector
+{
+    public List<(string Session, string Engine)> Kept { get; } = [];
+    public Task<string> SelectAsync(string sessionId, bool isNew, CancellationToken ct = default) => Task.FromResult(id);
+    public IAgentEngine? Find(string id) => engine;
+
+    public Task KeepAsync(string sessionId, string id, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        Kept.Add((sessionId, id));
+        return Task.CompletedTask;
     }
 }

@@ -56,6 +56,7 @@ What we are actively working on and shipping next, in priority order.
 | **Done** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), a workspace picker instead of dropdowns, a real project page, fewer nav groups; OvertChat-inspired ideas, reviewed 2026-12-11 |
 | **Approved — not built** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers in Web and Desktop, charts by OxyPlot in both |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
+| **Built — real model check open** | Phase 164 | Choice of agent engine - an admin can run new chats on Microsoft Agent Framework instead of Sovrant's own engine, which stays the default |
 | **In progress (slice 1 built)** | Phase 152 | Chat and workflow polish - replies that appear and format live, coloured code, plan cards, diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
 | **Built — pending UAT** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
 | **Built — pending UAT** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list, with the full searchable list on Home > Activity (it replaced the History page), the same kinds and icons in every rail mode and on the project page; runs get a project and folder |
@@ -5090,3 +5091,30 @@ AG-UI (https://github.com/ag-ui-protocol/ag-ui, MIT, 1.0) is an open standard fo
 
 ### Relationship to other phases
 - **Phase 152** slice 1 (live replies) comes first, or other apps get each response in one go too. **Phase 146** (Web in front of Server) is independent.
+
+---
+
+## Phase 164 — Choice of agent engine
+
+**Status:** Built 2026-12-25 from the approved design ("Phase 164" in `docs/design/README.md`). Open: a check with a real model, so the card says Preview.
+
+### Why
+Sovrant's agent loop is its own code. Microsoft Agent Framework (MIT, .NET 10) is a maintained alternative with its own ecosystem. Offering it as an option lets a team that already builds on it stay with it, without giving up Sovrant's rules.
+
+### What ships
+1. **An engine behind `IConversationRuntime`** that uses `Microsoft.Agents.AI` for the loop. `ConversationRuntimeFactory` picks the engine, so chats with and without an agent, on Web, Desktop and Server, all get it from one place.
+2. **Adapters, not replacements:** its chat client wraps `ILlmProvider`, and its functions call `IToolExecutor`. Approvals, command and folder rules, Trust Boundary and cost stay where they are.
+3. **The Governance setting**, and the engine name saved with each conversation.
+
+### Cautions to attend to
+- **Dependencies:** the version tried (1.29.0) needs Microsoft.Extensions 11.x; use 11.0.1, since 11.0.0 brings a package with a known vulnerability. All projects use 11.0.1.
+- **Two loops to keep equal:** the same scripted-model tests must run against both engines.
+- **Preview** stays on the card until those tests pass and it has been used with real models.
+
+### Acceptance criteria
+- [x] The agent loop tests pass on both engines, including Stop, approvals, cut-off replies and long tool work
+- [x] A tool or folder that is refused on Sovrant's engine is refused on the other
+- [x] Changing the setting leaves existing chats on their engine
+- [x] Checked in the running Web and Desktop apps with a stand-in model
+- [ ] Checked in both with a real model
+- [x] Docs, CHANGELOG and third-party notices updated

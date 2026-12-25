@@ -1762,7 +1762,7 @@ function settingsHTML(s){
   /* Phase 153: sections sit in a responsive grid (two or more columns on a wide window) instead of one 760px column;
      Every setting saves as soon as it changes (no save bar); Diagnostics leads with a status summary. */
   const strip = s.t==='Diagnostics' ? `<div class="stats"><div class="stat"><div class="lab">Healthy</div><div class="val">3</div></div><div class="stat"><div class="lab">Failing</div><div class="val" style="color:var(--fail)">1</div></div><div class="stat"><div class="lab">Offline</div><div class="val">1</div></div><div class="stat"><div class="lab">Last checked</div><div class="val" style="font-size:16px;padding-top:6px">just now</div></div></div>` : '';
-  return `${phHTML(s)}${strip}${s.t==='Governance'?govSafetyHTML():''}<div class="sgrid">${fsecHTML(s.secs)}</div>${s.t==='Settings'?myFsHTML():''}`;
+  return `${phHTML(s)}${strip}${s.t==='Governance'?govSafetyHTML():''}<div class="sgrid">${s.t==='Governance'?engineHTML():''}${fsecHTML(s.secs)}</div>${s.t==='Settings'?myFsHTML():''}`;
 }
 
 /* Orchestration's detail pane is richer than a generic Browse detail —
@@ -2645,7 +2645,7 @@ function renderInner(){
       +[['create','New project'],['move','Move dialog'],['movewarn','Move: widens access'],['palette','Palette'],['keys','Shortcuts']].map(([k,t])=>cb(k,t)).join('')+sep
       +sep+[['folderask','Folder approval'],['savewhere','Where to save'],['folderlimit','Outside admin limit'],['sysfolder','System folder'],['approve','Command approval'],['approveno','Never remembered']].map(([k,t])=>cb(k,t)).join('')
       +`<button class="cbtn${diskPop?' on':''}" onclick="diskPop=!diskPop;render()">Folders popover</button><button class="cbtn${hdrMenu?' on':''}" onclick="hdrMenu=!hdrMenu;diskPop=false;render()">More menu</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No admin limit</button><button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">Project: no folders</button><button class="cbtn${sysPick?' on':''}" onclick="sysPick=!sysPick;render()">System folder chosen</button><button class="cbtn${welcomeRole==='member'?' on':''}" onclick="setWelcomeRole(welcomeRole==='admin'?'member':'admin')">Member view</button>`+sep
-      +'<b style="font-size:11.5px;align-self:center">Replies</b>'+CX_STATES.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Charts, forms and views</b>'+CX_STATES2.map(([k,t])=>cb(k,t)).join('')+sep
+      +'<b style="font-size:11.5px;align-self:center">Replies</b>'+CX_STATES.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Charts, forms and views</b>'+CX_STATES2.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Engine</b>'+CX_STATES3.map(([k,t])=>cb(k,t)).join('')+sep
       +`<button class="cbtn${multiWs?'':' on'}" onclick="toggleMultiWs()">Single workspace</button><button class="cbtn${convPriv?' on':''}" onclick="toggleConvPriv()">Private conversation</button><button class="cbtn${plusMenu?' on':''}" onclick="togglePlusMenu()">Add menu</button>`;
   } else if(cur==='projects'){
     ct.style.display='flex';
@@ -3047,7 +3047,16 @@ const CX_DESK=false;
 let cxCode=false, cxVer=2, wfView='list', cxTable=false, cxTip=-1;
 const CX_STATES=[['stream','Live reply'],['reply','Finished reply'],['cut','Reply cut off'],['planask','Plan to approve'],['diagram','Diagram'],['diagramfail','Diagram fails'],['regen','Regenerate'],['editmsg','Edit message'],['versions','Versions'],['export','Export']];
 const CX_STATES2=[['chart','Chart'],['form','Form'],['formdone','Form sent'],['uifail','Shown as text'],['appask','Integration view: ask'],['appview','Integration view'],['appact','View asks to act']];
-const cxIs=k=>[...CX_STATES,...CX_STATES2].some(x=>x[0]===k);
+/* Phase 164 (approved 2026-12-25): an admin picks the engine that runs new chats. */
+const CX_STATES3=[['engreply','Microsoft engine'],['engfail','Engine did not start']];
+let engine='sovrant';
+function engineHTML(){
+  const o=(k,t,b,d)=>`<div class="vopt${engine===k?' on':''}" role="radio" aria-checked="${engine===k}" tabindex="0" onclick="engine='${k}';render()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><b>${t}<span class="badge ${b[1]}" style="margin:0">${b[0]}</span></b>${d}</div>`;
+  return `<div class="fsec" id="engine"><h4>Agent engine</h4><div style="padding:12px 16px 14px"><div style="font-size:12px;line-height:1.5;color:var(--t2)">The part of Sovrant that talks to the model, runs tools and decides when a reply is finished. Your models, tools, approvals and folder rules are the same with either.</div>
+    <div class="visopts" role="radiogroup" aria-label="Agent engine" style="margin-top:12px">${o('sovrant','Sovrant',['Default','b-mut'],"Sovrant's own engine. Used everywhere: chats, agents, teams and workflows.")}${o('ms','Microsoft Agent Framework',['Preview','b-warn'],"Microsoft's open source engine, for teams that already build on it or want to compare. Used in chats, with or without an agent.")}</div>
+    ${engine==='ms'?`<div class="cx-note" style="margin:10px 0 0">${sv(ICONS.warning,2)}<span>New chats use it from now on. Chats that are already open keep the engine they started with. Teams, swarms and workflows stay on Sovrant's engine.</span></div>`:''}</div></div>`;
+}
+const cxIs=k=>[...CX_STATES,...CX_STATES2,...CX_STATES3].some(x=>x[0]===k);
 const cxCard=(ic,title,sub,acts,body,foot)=>`<div class="cx-card"><div class="cx-h">${sv(ic,2)}<span>${title}</span>${sub?`<span class="cx-s">${sub}</span>`:''}<span class="sp"></span>${acts||''}</div>${body}${foot?`<div class="cx-f">${foot}</div>`:''}</div>`;
 const cxAct=(t,ic,click,on)=>`<button class="cx-a${on?' on':''}"${click?` onclick="${click}"`:''}>${ic?sv(ic,2):''}${t}</button>`;
 const cxUser=(t,below)=>`<div class="msg u"><div class="who">AM</div><div><div class="bub">${t}</div>${below||''}</div></div>`;
@@ -3055,7 +3064,7 @@ const cxEdit=()=>`<div class="cx-umeta">${cxAct('Edit',ICONS.rename,"setChatStat
 const cxBot=(h)=>`<div class="msg a cxw"><div class="who">${sv(I.chat,2)}</div><div class="cx">${h}</div></div>`;
 const cxStrip=(t,run)=>`<div class="strip${run?' run':''}"><span style="display:flex;color:var(--t3)">${sv(I.chev,2.4)}</span><span class="cnt">${run?'Running':t[0]}</span><span>· ${t[1]}</span></div>`;
 const cxVerHTML=(n,of,what)=>`<span class="cx-ver" role="group" aria-label="${what}"><button class="l" ${n===1?'disabled':''} aria-label="Previous version" onclick="cxVer=1;render()">${sv(I.chev,2.4)}</button>${n} of ${of}<button ${n===of?'disabled':''} aria-label="Next version" onclick="cxVer=${of};render()">${sv(I.chev,2.4)}</button></span>`;
-const cxMeta=(o)=>{ o=o||{}; return `<div class="cx-meta"><span class="inf">gemma-4-31b-it · ${o.t||'8.4s'}</span>${o.ver||''}${cxAct('Copy')}${cxAct('Regenerate',ICONS.refresh,"setChatState('regen')",o.menu)}${cxAct('Export',null,"setChatState('export')")}${o.menu||''}</div>`; };
+const cxMeta=(o)=>{ o=o||{}; return `<div class="cx-meta"><span class="inf">gemma-4-31b-it · ${o.eng?o.eng+' · ':''}${o.t||'8.4s'}</span>${o.ver||''}${cxAct('Copy')}${cxAct('Regenerate',ICONS.refresh,"setChatState('regen')",o.menu)}${cxAct('Export',null,"setChatState('export')")}${o.menu||''}</div>`; };
 const cxStep=(st,t,r)=>`<div class="cx-st ${st}"><span class="ic">${st==='done'?sv(ICONS.done,2):st==='fail'?sv(ICONS.failed,2):st==='now'?'<span class="cx-ring"></span>':'<span class="cx-dot"></span>'}</span><b>${t}</b>${r?`<span class="r">${r}</span>`:''}</div>`;
 const cxPlan=(steps,sub,foot)=>cxCard(ICONS.workflow,'Plan',sub,'',`<div>${steps.map(x=>cxStep(...x)).join('')}</div>`,foot);
 const CX_CODE=`<span class="c">// Price for a month of usage, with volume tiers</span>
@@ -3144,6 +3153,8 @@ const CX={
   appview:()=>cxUser('Show the release board.')+cxBot(cxStrip(['1 action','github · list_issues · 0.8s'])+cxAppCard()+`<div class="bub"><p>There are 4 open items: 2 to do, 1 in progress and 1 ready to close (#214).</p></div>`+cxMeta({t:'2.2s'})),
   appact:()=>cxUser('Show the release board.')+cxBot(cxAppCard())
 };
+CX.engreply=()=>cxUser('Which files use today’s prices?')+cxBot(cxStrip(['3 actions','Grep · Read ×2 · 4.1s'])+`<div class="bub"><p>Two files use them: <code>PriceTable.cs</code> and <code>Invoice.cs</code>.</p></div>`+cxMeta({t:'4.1s',eng:'Microsoft Agent Framework'}));
+CX.engfail=()=>cxUser('Which files use today’s prices?')+cxBot(`<div class="fx-deny">${sv(ICONS.warning,2)}<div><b>The Microsoft engine could not start.</b><p>Your message was not sent to the model. Sovrant's own engine can answer it, and this chat then stays on it.</p><div style="display:flex;gap:8px;margin-top:9px"><button class="btn sm pri" onclick="setChatState('reply')">Use Sovrant's engine</button><button class="btn sm" onclick="setChatState('engreply')">Try again</button></div></div></div>`);
 CX.export=()=>CX.reply();
 /* The same approval card as Phase 161; a view never acts on its own. */
 const cxApproval=()=>`<div class="fx-appr"><div class="ah">${sv(ICONS.warning,2)}The github view wants to close an issue</div><span class="cmd mono">github · close_issue · #214 Billing survey</span><div class="bt"><button class="btn pri" onclick="setChatState('appview')">Allow once</button><button class="btn" onclick="setChatState('appview')">Decline</button></div></div>`;
@@ -3216,7 +3227,8 @@ function wfDiagramHTML(){ return `<div class="fsec" style="margin-bottom:16px"><
   if(h.has('diskpop')) { cur='chat'; diskPop=true; }
   if(h.has('hdrmenu')) { cur='chat'; hdrMenu=true; }
   for(const st of ['folderask','savewhere','folderlimit','sysfolder','approve','approveno']) if(h.has(st)) { cur='chat'; chatState=st; }
-  for(const st of [...CX_STATES,...CX_STATES2]) if(h.has(st[0])) { cur='chat'; chatState=st[0]; }
+  for(const st of [...CX_STATES,...CX_STATES2,...CX_STATES3]) if(h.has(st[0])) { cur='chat'; chatState=st[0]; }
+  if(h.has('enginems')) { cur='governance'; engine='ms'; }
   if(h.has('source')) cxCode=true;
   if(h.has('astable')) cxTable=true;
   if(h.has('wfdiagram')) { cur='workflows'; wfView='diagram'; gSel=0; }
