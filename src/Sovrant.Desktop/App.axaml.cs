@@ -447,7 +447,7 @@ public partial class App : Application
         principal.Role = null;
         principal.Email = null;
 
-        var desktop = (IClassicDesktopStyleApplicationLifetime)Current!.ApplicationLifetime!;
+        if (Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
 
         MainWindow?.Hide();
 

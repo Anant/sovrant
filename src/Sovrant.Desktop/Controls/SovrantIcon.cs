@@ -40,7 +40,7 @@ public sealed class SovrantIcon : LucideIcon
 /// <summary>
 /// Phase 136 — Desktop's map from <see cref="IconNames"/> to Lucide.Avalonia glyphs. This
 /// package bundles a newer Lucide release than Web's Blazicons.Lucide, so a few glyphs are
-/// named differently here (delete: <c>Trash</c> vs Web's <c>Trash2</c>, the same drawing).
+/// named differently here (delete: <c>Trash</c> on both).
 /// </summary>
 public static class SovrantIconMap
 {
@@ -109,7 +109,7 @@ public static class SovrantIconMap
         [IconNames.Public] = LucideIconKind.LockOpen,
         [IconNames.Done] = LucideIconKind.CircleCheck,
         [IconNames.Failed] = LucideIconKind.CircleX,
-        [IconNames.Warning] = LucideIconKind.TriangleAlert,
+        [IconNames.Warning] = LucideIconKind.TriangleExclamationPoint,
         // Brand fallbacks
         [IconNames.ProviderCloud] = LucideIconKind.Cloud,
         [IconNames.ProviderLocal] = LucideIconKind.Server,

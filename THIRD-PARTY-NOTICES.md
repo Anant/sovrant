@@ -9,49 +9,49 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | Component | Licence | Copyright | Used in | Source |
 |---|---|---|---|---|
 | .NET runtime and ASP.NET Core | MIT | Copyright (c) .NET Foundation and Contributors | CLI, Desktop, Server, Web | <https://github.com/dotnet> |
-| Avalonia 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
+| Avalonia 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
 | Avalonia.Angle.Windows.Natives 2.1.27548.20260419 | BSD-3-Clause | Copyright 2018 The ANGLE Project Authors; packaged by The AvaloniaUI Project | Desktop | <https://avaloniaui.net/> |
 | Avalonia.AvaloniaEdit 12.0.0 | MIT | Copyright 2017-2026 © The AvaloniaUI Project | Desktop | <https://www.nuget.org/packages/Avalonia.AvaloniaEdit/12.0.0> |
-| Avalonia.Controls.WebView 12.0.1 | MIT | Copyright 2019-2026 © AvaloniaUI OÜ | Desktop | <https://avaloniaui.net/> |
-| Avalonia.Desktop 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
-| Avalonia.Fonts.Inter 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
-| Avalonia.FreeDesktop 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
-| Avalonia.FreeDesktop.AtSpi 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
-| Avalonia.HarfBuzz 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
-| Avalonia.Native 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
-| Avalonia.Remote.Protocol 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
-| Avalonia.Skia 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
-| Avalonia.Themes.Fluent 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
-| Avalonia.Win32 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
-| Avalonia.X11 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
+| Avalonia.Controls.WebView 12.1.2 | MIT | Copyright 2019-2026 © AvaloniaUI OÜ | Desktop | <https://avaloniaui.net/> |
+| Avalonia.Desktop 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
+| Avalonia.Fonts.Inter 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
+| Avalonia.FreeDesktop 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
+| Avalonia.FreeDesktop.AtSpi 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
+| Avalonia.HarfBuzz 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
+| Avalonia.Native 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
+| Avalonia.Remote.Protocol 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
+| Avalonia.Skia 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
+| Avalonia.Themes.Fluent 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
+| Avalonia.Win32 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
+| Avalonia.X11 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
 | Blazicons 4.0.21 | MIT | Copyright (c) 2022 Kyle Herzog | Web | <https://github.com/kyleherzog/Blazicons> |
-| Blazicons.Lucide 3.0.8 | MIT | Copyright (c) 2024 Kyle Herzog | Web | <https://github.com/kyleherzog/Blazicons.Lucide> |
+| Blazicons.Lucide 3.2.13 | MIT | Copyright (c) 2024 Kyle Herzog | Web | <https://github.com/kyleherzog/Blazicons.Lucide> |
 | BlazorComponentUtilities 1.8.0 | MIT | Copyright (c) 2011-2019 Ed Charbeneau | Web | <https://github.com/EdCharbeneau/CssBuilder> |
-| BlazorMonaco 3.4.0 | MIT | Copyright (c) 2020 serdarciplak | Web | <https://serdarciplak.github.io/BlazorMonaco/> |
-| ClosedXML 0.105.0 | MIT | Copyright (c) Jan Havlíček, Francois Botha, Aleksei Pankratev, Manuel de Leon, Amir Ghezelbash | CLI, Desktop, Server, Web | <https://github.com/ClosedXML/ClosedXML> |
+| BlazorMonaco 3.5.0 | MIT | Copyright (c) 2020 serdarciplak | Web | <https://serdarciplak.github.io/BlazorMonaco/> |
+| ClosedXML 0.105.1 | MIT | Copyright (c) Jan Havlíček, Francois Botha, Aleksei Pankratev, Manuel de Leon, Amir Ghezelbash | CLI, Desktop, Server, Web | <https://github.com/ClosedXML/ClosedXML> |
 | ClosedXML.Parser 2.0.0 | MIT | Copyright (c) Jan Havlíček | CLI, Desktop, Server, Web | <https://github.com/ClosedXML/ClosedXML.Parser> |
 | Codicons (in Monaco Editor) | CC-BY-4.0 | Copyright (c) Microsoft Corporation | Web | <https://github.com/microsoft/vscode-codicons> |
 | CommunityToolkit.Mvvm 8.4.2 | MIT | (c) .NET Foundation and Contributors. All rights reserved. | Desktop | <https://github.com/CommunityToolkit/dotnet> |
 | DocumentFormat.OpenXml 3.5.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://github.com/dotnet/Open-XML-SDK> |
 | DocumentFormat.OpenXml.Framework 3.5.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://github.com/dotnet/Open-XML-SDK> |
-| DOMPurify 3.1.7 (in Monaco Editor) | Apache-2.0 | Copyright Dr.-Ing. Mario Heiderich, Cure53 | Web | <https://github.com/cure53/DOMPurify> |
+| DOMPurify 3.2.7 (in Monaco Editor) | Apache-2.0 | Copyright Dr.-Ing. Mario Heiderich, Cure53 | Web | <https://github.com/cure53/DOMPurify> |
 | ExcelNumberFormat 1.1.0 | MIT | Copyright (c) ExcelNumberFormat developers | CLI, Desktop, Server, Web | <https://github.com/andersnm/ExcelNumberFormat> |
-| ExCSS 4.3.1 | MIT | Copyright (c) Tyler Brinks | Desktop | <https://github.com/TylerBrinks/ExCSS> |
+| ExCSS 4.3.2 | MIT | Copyright (c) Tyler Brinks | Desktop | <https://github.com/TylerBrinks/ExCSS> |
 | Google.Protobuf 3.30.2 | BSD-3-Clause | Copyright 2015, Google Inc. | CLI, Desktop, Server, Web | <https://github.com/protocolbuffers/protobuf> |
 | GregsEx 0.7.2 | MIT | Copyright (c) Sébastien Ros | Desktop, Web | <https://github.com/sebastienros/gregsex> |
-| HarfBuzzSharp 8.3.1.3 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
-| HarfBuzzSharp.NativeAssets.Linux 8.3.1.3 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
-| HarfBuzzSharp.NativeAssets.macOS 8.3.1.3 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
-| HarfBuzzSharp.NativeAssets.Win32 8.3.1.3 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
+| HarfBuzzSharp 14.4.0 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
+| HarfBuzzSharp.NativeAssets.Linux 14.4.0 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
+| HarfBuzzSharp.NativeAssets.macOS 14.4.0 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
+| HarfBuzzSharp.NativeAssets.Win32 14.4.0 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
 | Inter typeface | OFL-1.1 | Copyright (c) 2016 The Inter Project Authors | Desktop | <https://github.com/rsms/inter> |
 | Konscious.Security.Cryptography.Argon2 1.3.1 | MIT | (c) 2024 Keef Aragon | CLI, Desktop, Server, Web | <https://github.com/kmaragon/Konscious.Security.Cryptography> |
 | Konscious.Security.Cryptography.Blake2 1.1.1 | MIT | (c) 2024 Keef Aragon | CLI, Desktop, Server, Web | <https://github.com/kmaragon/Konscious.Security.Cryptography> |
 | Lucide icons | ISC and MIT (Feather) | Copyright (c) Lucide Icons and Contributors; Copyright (c) 2013-present Cole Bemis | Desktop, Web | <https://github.com/lucide-icons/lucide> |
-| Lucide.Avalonia 0.2.25 | MIT | Copyright (c) 2024 Compunet | Desktop | <https://www.nuget.org/packages/Lucide.Avalonia/0.2.25> |
-| Markdig 1.3.2 | BSD-2-Clause | Copyright (c) Alexandre Mutel | CLI, Desktop, Server, Web | <https://xoofx.github.io/markdig> |
+| Lucide.Avalonia 0.2.36 | MIT | Copyright (c) 2024 Compunet | Desktop | <https://www.nuget.org/packages/Lucide.Avalonia/0.2.36> |
+| Markdig 1.8.0 | BSD-2-Clause | Copyright (c) Alexandre Mutel | CLI, Desktop, Server, Web | <https://xoofx.github.io/markdig> |
 | marked 14.0.0 (in Monaco Editor) | MIT | Copyright (c) 2018+ MarkedJS; Copyright (c) 2011-2018 Christopher Jeffrey | Web | <https://github.com/markedjs/marked> |
 | Mermaider 0.20.2 | MIT | Copyright (c) Nullean | Desktop, Web | <https://mermaider.nullean.net/> |
-| MicroCom.Runtime 0.11.4 | MIT | Copyright 2021 © Nikita Tsukanov | Desktop | <https://www.nuget.org/packages/MicroCom.Runtime/0.11.4> |
+| MicroCom.Runtime 0.11.7 | MIT | Copyright 2021 © Nikita Tsukanov | Desktop | <https://www.nuget.org/packages/MicroCom.Runtime/0.11.7> |
 | Microsoft.Agents.AI 1.29.0 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://learn.microsoft.com/agent-framework/> |
 | Microsoft.Agents.AI.Abstractions 1.29.0 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://learn.microsoft.com/agent-framework/> |
 | Microsoft.AspNetCore.App.Internal.Assets 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | Web | <https://asp.net/> |
@@ -95,35 +95,35 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | ModelContextProtocol 1.4.0 | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. | CLI, Desktop, Server, Web | <https://csharp.sdk.modelcontextprotocol.io/> |
 | ModelContextProtocol.AspNetCore 1.4.0 | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. | Server | <https://csharp.sdk.modelcontextprotocol.io/> |
 | ModelContextProtocol.Core 1.4.0 | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. | CLI, Desktop, Server, Web | <https://csharp.sdk.modelcontextprotocol.io/> |
-| Monaco Editor 0.54.0 | MIT | Copyright (c) 2016 - present Microsoft Corporation | Web | <https://github.com/microsoft/monaco-editor> |
+| Monaco Editor 0.55.1 | MIT | Copyright (c) 2016 - present Microsoft Corporation | Web | <https://github.com/microsoft/monaco-editor> |
 | Npgsql 9.0.3 | PostgreSQL | Copyright 2024 © The Npgsql Development Team | Desktop, Web | <https://github.com/npgsql/npgsql> |
 | OpenUI.Lang.Core 1.1.0 | MIT | Copyright (c) 2026 DeepForgeTech | Desktop, Web | <https://github.com/DeepForgeTech/openui-dotnet> |
 | Oxyplot.Avalonia 2.2.0 | MIT | Copyright (c) OxyPlot contributors | Desktop | <http://oxyplot.org/> |
-| OxyPlot.Core 2.2.0 | MIT | Copyright (c) 2014-2022 OxyPlot Contributors | Desktop, Web | <https://oxyplot.github.io/> |
+| OxyPlot.Core 2.2.1 | MIT | Copyright (c) 2014-2022 OxyPlot Contributors | Desktop, Web | <https://oxyplot.github.io/> |
 | PDFsharp 6.2.4 | MIT | © 2026 empira | CLI, Desktop, Server, Web | <https://docs.pdfsharp.net/> |
 | PDFsharp-MigraDoc 6.2.4 | MIT | © 2026 empira | CLI, Desktop, Server, Web | <https://docs.pdfsharp.net/> |
 | RBush.Signed 4.0.0 | MIT | Copyright © 2017-2024 Turning Code, LLC (and others) | CLI, Desktop, Server, Web | <https://www.nuget.org/packages/RBush.Signed/4.0.0> |
-| Scriban 7.2.4 | BSD-2-Clause | Copyright (c) Alexandre Mutel | CLI, Desktop, Server, Web | <https://scriban.github.io/> |
-| ShimSkiaSharp 5.1.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
+| Scriban 7.7.0 | BSD-2-Clause | Copyright (c) Alexandre Mutel | CLI, Desktop, Server, Web | <https://scriban.github.io/> |
+| ShimSkiaSharp 6.0.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
 | SixLabors.Fonts 1.0.0 | Apache-2.0 | Copyright © Six Labors | CLI, Desktop, Server, Web | <https://github.com/SixLabors/Fonts> |
-| SkiaSharp 3.119.4 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
-| SkiaSharp.NativeAssets.Linux 3.119.4 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
-| SkiaSharp.NativeAssets.macOS 3.119.4 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
-| SkiaSharp.NativeAssets.Win32 3.119.4 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
-| Spectre.Console 0.57.0 | MIT | Copyright (c) Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | CLI, Desktop, Server, Web | <https://github.com/spectreconsole/spectre.console> |
-| Spectre.Console.Ansi 0.57.0 | MIT | Copyright (c) Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | CLI, Desktop, Server, Web | <https://github.com/spectreconsole/spectre.console> |
+| SkiaSharp 4.151.1 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
+| SkiaSharp.NativeAssets.Linux 4.151.1 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
+| SkiaSharp.NativeAssets.macOS 4.151.1 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
+| SkiaSharp.NativeAssets.Win32 4.151.1 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
+| Spectre.Console 0.57.2 | MIT | Copyright (c) Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | CLI, Desktop, Server, Web | <https://github.com/spectreconsole/spectre.console> |
+| Spectre.Console.Ansi 0.57.2 | MIT | Copyright (c) Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | CLI, Desktop, Server, Web | <https://github.com/spectreconsole/spectre.console> |
 | SQLite 3.53.4 | Public domain | Copyright 2014-2026 SourceGear, LLC (native builds; SQLite itself is public domain) | CLI, Desktop, Server, Web | <https://sqlite.org/> |
 | SQLitePCLRaw.config.e_sqlite3 3.0.5 | Apache-2.0 | Copyright 2014-2026 SourceGear, LLC | CLI, Desktop, Server, Web | <https://www.nuget.org/packages/SQLitePCLRaw.config.e_sqlite3/3.0.5> |
 | SQLitePCLRaw.core 3.0.5 | Apache-2.0 | Copyright 2014-2025 SourceGear, LLC | CLI, Desktop, Server, Web | <https://www.nuget.org/packages/SQLitePCLRaw.core/3.0.5> |
 | SQLitePCLRaw.provider.e_sqlite3 3.0.5 | Apache-2.0 | Copyright 2014-2025 SourceGear, LLC | CLI, Desktop, Server, Web | <https://www.nuget.org/packages/SQLitePCLRaw.provider.e_sqlite3/3.0.5> |
 | Sugiyama 0.20.2 | MIT | Copyright (c) Nullean | Desktop, Web | <https://mermaider.nullean.net/> |
-| Svg.Animation 5.1.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
-| Svg.Controls.Skia.Avalonia 12.0.0.12 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
-| Svg.Custom 5.1.0 | MS-PL | Copyright © Wiesław Šoltés 2026; based on SVG.NET by the svg-net contributors | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
-| Svg.Model 5.1.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
-| Svg.SceneGraph 5.1.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
-| Svg.Skia 5.1.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
-| System.CommandLine 3.0.0-preview.2.26159.112 | MIT | © Microsoft Corporation. All rights reserved. | CLI | <https://github.com/dotnet/command-line-api> |
+| Svg.Animation 6.0.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
+| Svg.Controls.Skia.Avalonia 12.2.0.2 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
+| Svg.Custom 6.0.0 | MS-PL | Copyright © Wiesław Šoltés 2026; based on SVG.NET by the svg-net contributors | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
+| Svg.Model 6.0.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
+| Svg.SceneGraph 6.0.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
+| Svg.Skia 6.0.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
+| System.CommandLine 3.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI | <https://github.com/dotnet/command-line-api> |
 | System.Diagnostics.EventLog 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI | <https://dot.net/> |
 | System.IO.Packaging 10.0.2 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/> |
 | System.Numerics.Tensors 11.0.0 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/> |
@@ -131,7 +131,7 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | TextMate grammars (in TextMateSharp.Grammars) | MIT, Apache-2.0, BSD and TextMate Bundle License | Copyright (c) Microsoft Corporation and the grammar authors | Desktop, Web | <https://github.com/microsoft/vscode> |
 | TextMateSharp 3.0.2 | MIT | Copyright (c) Daniel Peñalba | Desktop, Web | <https://github.com/danipen/TextMateSharp> |
 | TextMateSharp.Grammars 3.0.2 | MIT | Copyright (c) Daniel Peñalba | Desktop, Web | <https://github.com/danipen/TextMateSharp> |
-| Tmds.DBus.Protocol 0.92.0 | MIT | Copyright (c) Tom Deseyn | Desktop | <https://www.nuget.org/packages/Tmds.DBus.Protocol/0.92.0> |
+| Tmds.DBus.Protocol 0.94.1 | MIT | Copyright (c) Tom Deseyn | Desktop | <https://www.nuget.org/packages/Tmds.DBus.Protocol/0.94.1> |
 
 ## Licence texts
 
@@ -1039,7 +1039,7 @@ Redistribution and use in source and binary forms, with or without modification,
 This software is provided by the copyright holders and contributors “as is” and any express or implied warranties, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose are disclaimed. In no event shall the copyright owner or contributors be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of the use of this software, even if advised of the possibility of such damage.
 ~~~~
 
-### Monaco Editor 0.54.0: monaco-editor.txt
+### Monaco Editor 0.55.1: monaco-editor.txt
 
 ~~~~text
 The MIT License (MIT)
@@ -1065,7 +1065,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Monaco Editor 0.54.0: monaco-editor-notices.txt
+### Monaco Editor 0.55.1: monaco-editor-notices.txt
 
 ~~~~text
 THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
@@ -2224,10 +2224,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### HarfBuzzSharp 8.3.1.3 (LICENSE.txt)
+### HarfBuzzSharp 14.4.0 (LICENSE.txt)
 
 ~~~~text
-Applies to: HarfBuzzSharp 8.3.1.3 (LICENSE.txt), HarfBuzzSharp.NativeAssets.Linux 8.3.1.3 (LICENSE.txt), HarfBuzzSharp.NativeAssets.macOS 8.3.1.3 (LICENSE.txt), HarfBuzzSharp.NativeAssets.Win32 8.3.1.3 (LICENSE.txt), SkiaSharp 3.119.4 (LICENSE.txt), SkiaSharp.NativeAssets.Linux 3.119.4 (LICENSE.txt), SkiaSharp.NativeAssets.macOS 3.119.4 (LICENSE.txt), SkiaSharp.NativeAssets.Win32 3.119.4 (LICENSE.txt)
+Applies to: HarfBuzzSharp 14.4.0 (LICENSE.txt), HarfBuzzSharp.NativeAssets.Linux 14.4.0 (LICENSE.txt), HarfBuzzSharp.NativeAssets.macOS 14.4.0 (LICENSE.txt), HarfBuzzSharp.NativeAssets.Win32 14.4.0 (LICENSE.txt), SkiaSharp 4.151.1 (LICENSE.txt), SkiaSharp.NativeAssets.Linux 4.151.1 (LICENSE.txt), SkiaSharp.NativeAssets.macOS 4.151.1 (LICENSE.txt), SkiaSharp.NativeAssets.Win32 4.151.1 (LICENSE.txt)
 
 Copyright (c) 2015-2016 Xamarin, Inc.
 Copyright (c) 2017-2018 Microsoft Corporation.
@@ -2250,10 +2250,10 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### HarfBuzzSharp.NativeAssets.Linux 8.3.1.3 (THIRD-PARTY-NOTICES.txt)
+### HarfBuzzSharp.NativeAssets.Linux 14.4.0 (THIRD-PARTY-NOTICES.txt)
 
 ~~~~text
-Applies to: HarfBuzzSharp.NativeAssets.Linux 8.3.1.3 (THIRD-PARTY-NOTICES.txt), HarfBuzzSharp.NativeAssets.macOS 8.3.1.3 (THIRD-PARTY-NOTICES.txt), HarfBuzzSharp.NativeAssets.Win32 8.3.1.3 (THIRD-PARTY-NOTICES.txt), SkiaSharp.NativeAssets.Linux 3.119.4 (THIRD-PARTY-NOTICES.txt), SkiaSharp.NativeAssets.macOS 3.119.4 (THIRD-PARTY-NOTICES.txt), SkiaSharp.NativeAssets.Win32 3.119.4 (THIRD-PARTY-NOTICES.txt)
+Applies to: HarfBuzzSharp.NativeAssets.Linux 14.4.0 (THIRD-PARTY-NOTICES.txt), HarfBuzzSharp.NativeAssets.macOS 14.4.0 (THIRD-PARTY-NOTICES.txt), HarfBuzzSharp.NativeAssets.Win32 14.4.0 (THIRD-PARTY-NOTICES.txt), SkiaSharp.NativeAssets.Linux 4.151.1 (THIRD-PARTY-NOTICES.txt), SkiaSharp.NativeAssets.macOS 4.151.1 (THIRD-PARTY-NOTICES.txt), SkiaSharp.NativeAssets.Win32 4.151.1 (THIRD-PARTY-NOTICES.txt)
 
 THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
 Do not translate or localize
