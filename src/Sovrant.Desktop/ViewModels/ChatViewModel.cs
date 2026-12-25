@@ -865,19 +865,8 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
                 msg.AppendText($"\n\n**Clarification needed:** {question}");
                 break;
 
-            case RuntimeEvent.PlanPresented { PlanId: var planId, FormattedPlan: var plan, RequiresApproval: var needsApproval }:
-                msg.PlanId = planId;
-                msg.PlanContent = plan;
-                msg.PlanRequiresApproval = needsApproval;
-                msg.AppendText($"\n\n**Plan:**\n```\n{plan}\n```");
-                if (needsApproval)
-                    msg.AppendText("\n\n*This plan requires approval before execution.*");
-                break;
-
-            case RuntimeEvent.StepProgress { Current: var current, Total: var total, Intent: var intent, Status: var status }:
-                msg.CurrentStep = current;
-                msg.TotalSteps = total;
-                msg.StepProgressText = $"Step {current}/{total}: {intent} [{status}]";
+            case RuntimeEvent.PlanUpdated { Steps: var steps }:
+                msg.Plan = steps;
                 break;
         }
     }

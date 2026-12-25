@@ -98,7 +98,8 @@
                              OnApproveForTurn="ApproveToolForTurn"
                              OnDeny="DenyTool"
                              OnCommandAnswer="AnswerCommand"
-                             OnFolderAnswer="AnswerFolder" />
+                             OnFolderAnswer="AnswerFolder"
+                             OnPlanAnswer="AnswerPlan" />
             }
         }
     </div>
@@ -525,7 +526,8 @@
                 Status = "Awaiting approval...",
                 IsPendingConfirmation = true,
                 PendingRequest = request,
-                Result = request.Folder?.Path ?? request.Command?.Command ?? request.Input.ToString(),
+                Result = request.Folder?.Path ?? request.Command?.Command
+                    ?? (request.Plan is { } plan ? string.Join('\n', plan.Steps) : request.Input.ToString()),
             });
         }
     }
@@ -1049,20 +1051,8 @@
                 msg.AppendText($"\n\n**Clarification needed:** {question}");
                 break;
 
-            case RuntimeEvent.PlanPresented { PlanId: var planId, FormattedPlan: var plan, RequiresApproval: var needsApproval }:
-                if (msg.IsThinking) msg.StopThinking();
-                msg.PlanId = planId;
-                msg.PlanContent = plan;
-                msg.PlanRequiresApproval = needsApproval;
-                msg.AppendText($"\n\n**Plan:**\n```\n{plan}\n```");
-                if (needsApproval)
-                    msg.AppendText("\n\n*This plan requires approval before execution.*");
-                break;
-
-            case RuntimeEvent.StepProgress { Current: var current, Total: var total, Intent: var intent, Status: var status }:
-                msg.CurrentStep = current;
-                msg.TotalSteps = total;
-                msg.StepProgressText = $"Step {current}/{total}: {intent} [{status}]";
+            case RuntimeEvent.PlanUpdated { Steps: var steps }:
+                msg.Plan = steps;
                 break;
         }
     }
@@ -1138,6 +1128,15 @@
         tool.IsPendingConfirmation = false;
         tool.Status = allowed ? "Allowed" : "Declined";
         tool.IsError = !allowed;
+        StateHasChanged();
+    }
+
+    private void AnswerPlan((ToolUseModel Tool, Sovrant.Runtime.Permissions.PlanAnswer Answer) answered)
+    {
+        var (tool, answer) = answered;
+        // The tool that asked has its own line with the answer, so the question needs none.
+        _messages.Find(m => m.ToolUses.Contains(tool))?.ToolUses.Remove(tool);
+        tool.PendingRequest?.AnswerPlan(answer);
         StateHasChanged();
     }
 
