@@ -3,6 +3,8 @@
 @using Sovrant.Runtime.Conversation
 @using Sovrant.Runtime.Conversation.Engines
 @using Sovrant.Runtime.Mcp
+@using Sovrant.Runtime.Mcp.Views
+@using Sovrant.Runtime.Workspaces
 @using Sovrant.Runtime.Session
 @using Sovrant.Commands
 @using Sovrant.Web.Adapters
@@ -106,6 +108,7 @@
                              Answer="@(msg.IsUser ? null : answers.GetValueOrDefault(msg))"
                              Conversation="@_sessionId"
                              OnSendForm="SendFormAsync"
+                             OnShowView="ShowViewAsync"
                              IsLatest="@(msg == _messages[^1])"
                              OnFollowUp="UseFollowUpAsync"
                              OnAnswerInWords="FocusMessageBoxAsync"
@@ -237,6 +240,7 @@
     [Inject] private SlashCommandDispatcher CommandDispatcher { get; set; } = default!;
     [Inject] private BlazorConfirmationHandler ConfirmationHandler { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private ViewPages ViewPages { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
     [Inject] private ActiveSessionsService ActiveSessions { get; set; } = default!;
@@ -940,6 +944,8 @@
                 pooled.Config.Model = pick?.Model;
                 // Phase 158: this person's own reply limit, web search and intent check, for this conversation only.
                 (await Sovrant.Runtime.Preferences.ChatDefaults.LoadAsync(Me, Prefs, WsSettings, WebSearch, ActiveContext.WorkspaceId, ct)).ApplyTo(pooled.Config);
+                _viewMode = IntegrationViews.ModeFrom(await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.IntegrationViews, ct));
+                pooled.Config.ReplyViews = _viewMode != IntegrationViewMode.Off;
             }
 
             // Phase 145: this user's permission mode applies to this conversation only. Applied when the
@@ -1139,7 +1145,62 @@
             case RuntimeEvent.PlanUpdated { Steps: var steps }:
                 msg.Plan = steps;
                 break;
+
+            case RuntimeEvent.ViewOffered { View: var view }:
+                var offer = new ViewOfferModel(view);
+                msg.Views.Add(offer);
+                _ = InvokeAsync(() => ShowIfAllowedAsync(offer));
+                break;
         }
+    }
+
+    private IntegrationViewMode _viewMode;
+
+    // Governance may show views without asking, and a person may have said "always" for this integration.
+    private async Task ShowIfAllowedAsync(ViewOfferModel offer)
+    {
+        if (_viewMode == IntegrationViewMode.Always || (await AlwaysShownAsync()).Contains(offer.View.Server, StringComparer.Ordinal))
+            await LoadViewAsync(offer);
+    }
+
+    private async Task<string[]> AlwaysShownAsync() =>
+        (await Prefs.GetAsync(Me, Sovrant.Runtime.Preferences.UserPreferenceKeys.ViewsAlways))?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? [];
+
+    private async Task ShowViewAsync((ViewOfferModel Offer, bool Always) choice)
+    {
+        if (!Session.IsAuthenticated) return;
+        if (choice.Always)
+        {
+            var servers = (await AlwaysShownAsync()).Append(choice.Offer.View.Server).Distinct(StringComparer.Ordinal);
+            await Prefs.SetAsync(Me, Sovrant.Runtime.Preferences.UserPreferenceKeys.ViewsAlways, string.Join('\n', servers));
+        }
+        await LoadViewAsync(choice.Offer);
+    }
+
+    private async Task LoadViewAsync(ViewOfferModel offer)
+    {
+        offer.State = ViewState.Loading;
+        StateHasChanged();
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            if (await Services.GetRequiredService<IntegrationViews>().LoadAsync(offer.View, timeout.Token) is { } document)
+            {
+                offer.Address = ViewPages.Add(document);
+                offer.State = ViewState.Shown;
+            }
+            else
+            {
+                offer.State = ViewState.Failed;
+            }
+        }
+#pragma warning disable CA1031 // whatever an integration does, the chat carries on with the text answer
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            offer.State = ViewState.Failed;
+        }
+        StateHasChanged();
     }
 
     /// <summary>Phase 164: the chat's engine could not start. The person moves this chat to Sovrant's own and sends again.</summary>

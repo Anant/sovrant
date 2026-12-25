@@ -650,6 +650,7 @@ Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (
 - The view can't see the chat, files or sign-in. When it wants to do something, the normal approval card appears **outside** the frame, so a view can't imitate it.
 - **Governance > Integrations in chat:** *Off*, *Ask first* (default), *Always show*.
 - **Web:** the view is served from a separate origin with its own rules, in an iframe with scripts allowed and same-origin off. It can't be written straight into the page, because the app's Content-Security-Policy would block its scripts and must not be loosened. **Desktop:** the WebView gets no file access, its own empty profile, and no navigation away. On Linux it needs WPE or WebKitGTK; without either, *Text only* is used and says why.
+- **As built (first part, 2026-12-25, Web):** Sovrant asks before showing, unless Governance says *Always show* or the person said *Always* for that integration. The page is served at a one-off `/view/` address with its own `sandbox` rules, which gives it an origin of its own without a second server address. A view's requests to act are refused for now, and views are not saved with the chat. `ModelContextProtocol` stays on 1.4, which has what a host needs.
 
 **Other apps, AG-UI (Phase 163)**
 - One switch in Governance, off by default, plus the address. Web only: the setting is about Sovrant Server, and the Desktop app never accepts connections.

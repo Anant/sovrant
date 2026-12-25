@@ -26,6 +26,7 @@ public sealed partial class McpToolRegistrar : IAsyncDisposable
     private readonly McpClientRegistry _clientRegistry;
     private readonly McpServerStatusRegistry _status;
     private readonly ILogger<McpToolRegistrar> _logger;
+    private readonly Views.IntegrationViews? _views;
     private readonly List<McpClient> _clients = [];
     private readonly SemaphoreSlim _clientsLock = new(1, 1);
     private readonly ConcurrentDictionary<string, McpServerConfig> _configs = new(StringComparer.Ordinal);
@@ -49,13 +50,15 @@ public sealed partial class McpToolRegistrar : IAsyncDisposable
         IToolRegistry registry,
         McpClientRegistry clientRegistry,
         McpServerStatusRegistry status,
-        ILogger<McpToolRegistrar> logger)
+        ILogger<McpToolRegistrar> logger,
+        Views.IntegrationViews? views = null)
     {
         _clientFactory = clientFactory;
         _registry = registry;
         _clientRegistry = clientRegistry;
         _status = status;
         _logger = logger;
+        _views = views;
     }
 
     /// <summary>Waits before each automatic retry of a network-type failure (≈10 s, 1 min, 5 min). Settable for tests.</summary>
@@ -188,6 +191,7 @@ public sealed partial class McpToolRegistrar : IAsyncDisposable
                 await existing.DisposeAsync().ConfigureAwait(false);
             }
             _clientRegistry.ForgetServerTools(serverName);
+            _views?.Forget(serverName);
 
             var client = await _clientFactory.CreateAsync(serverName, config, ct).ConfigureAwait(false);
             _clients.Add(client);
@@ -216,6 +220,10 @@ public sealed partial class McpToolRegistrar : IAsyncDisposable
             else
                 inputSchema = JsonElement.Parse("{}");
 
+            // A tool meant only for an integration's own view is not the model's to call.
+            if (_views?.Note(serverName, tool.Name, tool.ProtocolTool.Meta) == false)
+                continue;
+
             var definition = new ToolDefinition(tool.Name, inputSchema) { Description = tool.Description };
             _clientRegistry.MapTool(tool.Name, serverName);
 
@@ -224,6 +232,8 @@ public sealed partial class McpToolRegistrar : IAsyncDisposable
                 var args = BuildArguments(input);
                 var result = await capturedClient.CallToolAsync(capturedName, args, cancellationToken: innerCt)
                     .ConfigureAwait(false);
+
+                _views?.Answered(capturedName, args, result);
 
                 if (result.Content is null || result.Content.Count == 0)
                     return string.Empty;

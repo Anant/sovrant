@@ -108,6 +108,9 @@ public sealed class SessionConfig
     /// </summary>
     public bool ReplyCharts { get; set; }
 
+    /// <summary>Phase 102: true when whoever shows this conversation can show an integration's view and Governance allows it.</summary>
+    public bool ReplyViews { get; set; }
+
     private long _totalInputTokens;
     private long _totalOutputTokens;
 

@@ -447,6 +447,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMcpClientFactory, SovrantMcpClientFactory>();
         services.AddSingleton<McpClientRegistry>();
         services.AddSingleton<McpServerStatusRegistry>(); // Phase 139
+        services.AddSingleton<Mcp.Views.IntegrationViews>();
         services.AddSingleton<McpToolRegistrar>();
         services.AddSingleton<ICredentialStore>(sp =>
             new SqliteCredentialStore(sp.GetRequiredService<ISqliteConnectionFactory>(), bootstrap.KeystorePath));

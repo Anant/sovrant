@@ -48,6 +48,9 @@ public static class UserPreferenceKeys
     /// <summary>Phase 150: "false" turns off charts in replies; anything else leaves them on.</summary>
     public const string ReplyCharts = "chat.reply_charts";
 
+    /// <summary>Phase 102: integrations whose views this person always wants shown, one per line.</summary>
+    public const string ViewsAlways = "chat.views_always";
+
     /// <summary>Phase 140: "true" once the user has been shown the Welcome page.</summary>
     public const string WelcomeSeen = "onboarding.welcome_seen";
 
