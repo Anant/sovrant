@@ -15,7 +15,8 @@ namespace Sovrant.Runtime.Conversation;
 /// profiles, and that pick must apply to their conversations only. This router wraps the install's
 /// default router: when the current conversation (<see cref="SessionContext"/>) has a
 /// <see cref="SessionConfig.ProviderProfileId"/>, the request goes to that shared profile's base URL
-/// with its key; otherwise it goes to the default router unchanged. Nothing global is rewritten, so
+/// with its key; a conversation with no profile goes to the default router unchanged, and one whose
+/// profile is gone fails instead of going somewhere else. Nothing global is rewritten, so
 /// one member switching models never changes anyone else's.
 /// </summary>
 public sealed class SessionProviderRouter : ISmartRouter, IAsyncDisposable
@@ -72,10 +73,18 @@ public sealed class SessionProviderRouter : ISmartRouter, IAsyncDisposable
     {
         var profileId = SessionContext.Current?.ProviderProfileId;
         if (string.IsNullOrEmpty(profileId))
+        {
+            if (SessionContext.Current is { MustPickModel: true })
+                throw new InvalidOperationException("No model is set. Pick one in the model menu.");
             return null;
+        }
         var profile = await _profiles.GetAsync(profileId, ct).ConfigureAwait(false);
         if (profile is null || !Uri.TryCreate(EnsureTrailingSlash(profile.BaseUrl), UriKind.Absolute, out var baseUri))
-            return null; // deleted or unusable: fall back to the install default
+        {
+            // Never send the conversation to a provider its owner didn't choose.
+            throw new InvalidOperationException(
+                "The provider picked for this conversation is no longer available. Pick a model from the model menu.");
+        }
         var key = string.IsNullOrEmpty(profile.CredentialId)
             ? string.Empty
             : await _credentials.RetrieveAsync(profile.CredentialId, ct).ConfigureAwait(false) ?? string.Empty;

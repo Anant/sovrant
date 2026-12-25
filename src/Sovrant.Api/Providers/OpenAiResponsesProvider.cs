@@ -74,7 +74,8 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
     public string Name => "openai-responses";
 
     /// <inheritdoc/>
-    public Uri BaseUrl => _http.BaseAddress ?? new Uri("about:blank");
+    public Uri BaseUrl =>
+        (_auth is IBaseUrlOverride { BaseUrl: { } ov } ? ov : _http.BaseAddress) ?? new Uri("about:blank");
 
     /// <inheritdoc/>
     public async Task<Result<MessageResponse>> SendAsync(MessagesRequest req, CancellationToken ct = default)
@@ -268,7 +269,11 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
     {
         var apiKey = await _auth.GetAuthHeaderAsync(ct).ConfigureAwait(false);
         var json = JsonSerializer.Serialize(req, SovrantJsonContext.Default.OpenAiResponsesRequest);
-        var httpReq = new HttpRequestMessage(HttpMethod.Post, "responses")
+        // The configured provider's address wins over the HttpClient's default, as for chat completions.
+        var requestUri = _auth is IBaseUrlOverride { BaseUrl: { } configured }
+            ? new Uri(new Uri(configured.ToString().TrimEnd('/') + "/"), "responses")
+            : new Uri("responses", UriKind.Relative);
+        var httpReq = new HttpRequestMessage(HttpMethod.Post, requestUri)
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         };

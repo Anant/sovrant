@@ -44,6 +44,10 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     private string Model => AgentModel is { Length: > 0 } own ? own
         : SessionContext.Current?.Model is { Length: > 0 } m ? m : _config.Model;
 
+    /// <summary>Shown when a turn starts and no model has been chosen.</summary>
+    internal const string NoModelReason =
+        "No model is set. Pick one in the model menu, or set SOVRANT_MODEL (command line: --model).";
+
     /// <summary>The model an agent was given; it wins over the model of the conversation that started the agent.</summary>
     internal string? AgentModel { get; init; }
 
@@ -625,6 +629,14 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         if (_config.InactiveProviderReason is { } inactiveReason)
         {
             yield return new RuntimeEvent.RuntimeError(inactiveReason);
+            turn.Ended = true;
+            yield break;
+        }
+
+        // Sovrant never picks a model for anyone: with none chosen, say so and send nothing.
+        if (string.IsNullOrWhiteSpace(request.Model))
+        {
+            yield return new RuntimeEvent.RuntimeError(NoModelReason);
             turn.Ended = true;
             yield break;
         }

@@ -76,7 +76,8 @@ public static class ServiceCollectionExtensions
             new Mcp.CredentialStoreAuthProvider(
                 sp.GetRequiredService<Mcp.ICredentialStore>(),
                 Sovrant.Api.Auth.CredentialKeys.LlmApiKey,
-                fallback: credentials.LlmApiKey));
+                fallback: credentials.LlmApiKey,
+                config: config));
 
         // Override the bootstrap IApiKeyResolver registered by AddLlmProviders with the
         // store-aware version now that ICredentialStore is available. Used by
