@@ -11,6 +11,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Changed
 
+- **Build and test tools.** Tests run on xunit v3 (4.0.4; the UI tests stay on 3.2.2, which Avalonia's headless runner requires). The JavaScript SDK uses TypeScript 7, tsup 9 and vitest 5; `tsc` writes its type files. CI uses current GitHub Actions.
 - **Chats work in their code folder and check what they change (Phase 165).** Commands, searches, relative paths and Git use the folder marked **Save here** (or the first one), and `AGENTS.md`, or `CLAUDE.md`, at its top is followed. After a reply changes source files, Sovrant builds and tests them itself, through the usual command rules and approvals, and a **Checks** card shows what each command returned; a failure gets two tries at a fix. Replies that work with files get 50 rounds and 15 minutes, and offer **Continue** at the limit. Both can be turned off under **Settings > Code**. The command line keeps the current directory.
 - **MCP SDK 2.5.0.** Sovrant now speaks the 2026-07-28 version of the Model Context Protocol and falls back for older clients and servers. The HTTP endpoint at `/mcp` keeps sessions as before.
 - **Packages updated.** Minor and patch updates, among them Avalonia 12.2.2, Markdig 1.8.0, Scriban 7.7.0, BlazorMonaco 3.5.0 (Monaco 0.55.1) and the stable System.CommandLine 3.0.1. The warning icon and the Web delete icon follow Lucide's new names. PDFsharp stays on 6.2.4, because 6.5 moves it from MIT to AGPL-3.0.

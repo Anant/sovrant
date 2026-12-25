@@ -14,13 +14,13 @@ public sealed class AgentTemplateRegistryTests : IAsyncLifetime
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"sovrant_agents_test_{Guid.NewGuid():N}.db");
     private SqliteStorageProvider? _provider;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _provider = new SqliteStorageProvider(NullLogger<SqliteStorageProvider>.Instance, _dbPath);
         await _provider.InitializeAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (_provider is not null) await _provider.DisposeAsync();
         SqliteConnection.ClearAllPools();

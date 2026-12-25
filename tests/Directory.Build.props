@@ -2,5 +2,7 @@
   <!-- xUnit test naming uses underscores; suppress CA1707 in test projects only -->
   <PropertyGroup>
     <NoWarn>$(NoWarn);CA1707</NoWarn>
+    <!-- xUnit v3 asks every async call in a test to pass TestContext.Current.CancellationToken. -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
   </PropertyGroup>
 </Project>
