@@ -19,7 +19,7 @@
     <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.1" />
-    <PackageReference Include="ModelContextProtocol" Version="1.4.0" />
+    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
   </ItemGroup>
 
   <ItemGroup>
