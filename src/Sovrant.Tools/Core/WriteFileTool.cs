@@ -51,9 +51,11 @@ public sealed class WriteFileTool : ITool
             if (!string.IsNullOrEmpty(dir))
                 Directory.CreateDirectory(dir);
 
-            var tmpPath = filePath + ".tmp";
-            await File.WriteAllTextAsync(tmpPath, content, ct).ConfigureAwait(false);
-            File.Move(tmpPath, filePath, overwrite: true);
+            // Overwriting keeps the file's byte-order mark, encoding and permissions.
+            var existing = File.Exists(filePath)
+                ? await TextFile.ReadAsync(filePath, ct).ConfigureAwait(false)
+                : null;
+            await (existing ?? TextFile.New(filePath)).ReplaceAsync(content, ct).ConfigureAwait(false);
             var lineCount = content.Split('\n').Length;
             return $"File written: {filePath} ({lineCount} lines)";
         }

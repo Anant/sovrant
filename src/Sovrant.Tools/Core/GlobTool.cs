@@ -14,7 +14,8 @@ public sealed class GlobTool(IFolderAccess? folders = null) : ITool
         Description =
             "Finds files matching a glob pattern (e.g. \"**/*.cs\", \"src/**/*.ts\"). " +
             "Results are sorted by modification time, most recent first. " +
-            "Use the path parameter to restrict the search to a specific directory.",
+            "Use the path parameter to restrict the search to a specific directory. " +
+            "Version control, package and build output folders are skipped unless path or pattern names them.",
     };
 
     public ToolDefinition Definition => s_definition;
@@ -40,8 +41,10 @@ public sealed class GlobTool(IFolderAccess? folders = null) : ITool
         if (!result.HasMatches)
             return Task.FromResult("No files found.");
 
+        var searched = SearchFolders.Filter(searchPath, pattern);
         const int MaxResults = 1000;
         var allPaths = result.Files
+            .Where(f => searched(f.Path))
             .Select(f => Path.Combine(searchPath, f.Path))
             .Where(f => folders?.CanRead(f) != false)
             .ToList();

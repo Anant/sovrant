@@ -64,8 +64,10 @@ public sealed partial class ConversationRuntime
         // own memory files or git state into the prompt: they belong to whoever runs the server.
         if (HostToolsAvailable())
         {
-            sb.Append("The Write tool is ONLY for editing existing source code files at absolute paths. ")
-              .Append("Never use Write to create new documents or save generated content.");
+            sb.Append("The exception is work on files on disk. Source code, tests and configuration that belong to a ")
+              .Append("project in a folder you are working in, and any file the user asks to have on disk, are real files: ")
+              .Append("create them with Write and change them with Edit, at absolute paths, not as artifacts. ")
+              .Append("Don't use Write for other documents or generated content.");
 
             // Phase 43 (moved here from the unused SystemPromptBuilder in Phase 148): tell the model which
             // shell runs its commands, so it doesn't write bash one-liners PowerShell can't parse.

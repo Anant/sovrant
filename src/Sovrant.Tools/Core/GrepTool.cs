@@ -19,7 +19,8 @@ public sealed class GrepTool(IFolderAccess? folders = null) : ITool
         Description =
             "Searches file contents using a regular expression. " +
             "output_mode can be \"files_with_matches\" (default), \"content\" (matching lines), or \"count\". " +
-            "Use glob to restrict to specific file types (e.g. \"*.cs\").",
+            "Use glob to restrict to specific file types (e.g. \"*.cs\" matches at any depth). " +
+            "Version control, package and build output folders are skipped unless path or glob names them.",
     };
 
     public ToolDefinition Definition => s_definition;
@@ -98,10 +99,13 @@ public sealed class GrepTool(IFolderAccess? folders = null) : ITool
 
     private static IEnumerable<string> GetMatchingFiles(string root, string globPattern)
     {
+        // "*.cs" means C# files anywhere under the folder, not only directly in it.
+        var pattern = globPattern.AsSpan().IndexOfAny('/', '\\') < 0 ? "**/" + globPattern : globPattern;
         var matcher = new Matcher();
-        matcher.AddInclude(globPattern);
+        matcher.AddInclude(pattern);
         var dirInfo = new DirectoryInfoWrapper(new DirectoryInfo(root));
-        return matcher.Execute(dirInfo).Files.Select(f => Path.Combine(root, f.Path));
+        var searched = SearchFolders.Filter(root, pattern);
+        return matcher.Execute(dirInfo).Files.Where(f => searched(f.Path)).Select(f => Path.Combine(root, f.Path));
     }
 
     private static JsonElement CreateSchema() => JsonElement.Parse("""
