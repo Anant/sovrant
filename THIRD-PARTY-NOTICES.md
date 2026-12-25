@@ -64,7 +64,7 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | Microsoft.AspNetCore.SignalR.Protocols.Json 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop | <https://asp.net/> |
 | Microsoft.Data.Sqlite.Core 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://docs.microsoft.com/dotnet/standard/data/sqlite/> |
 | Microsoft.Extensions.AI 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/> |
-| Microsoft.Extensions.AI.Abstractions 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/> |
+| Microsoft.Extensions.AI.Abstractions 11.1.0 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/> |
 | Microsoft.Extensions.AI.Evaluation 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/> |
 | Microsoft.Extensions.Compliance.Abstractions 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/> |
 | Microsoft.Extensions.Configuration 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop | <https://dot.net/> |
@@ -92,9 +92,9 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | Microsoft.Extensions.Options.ConfigurationExtensions 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop | <https://dot.net/> |
 | Microsoft.Extensions.VectorData.Abstractions 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://learn.microsoft.com/dotnet/ai/vector-stores/overview> |
 | Microsoft.ML.Tokenizers 2.0.0 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/ml> |
-| ModelContextProtocol 1.4.0 | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. | CLI, Desktop, Server, Web | <https://csharp.sdk.modelcontextprotocol.io/> |
-| ModelContextProtocol.AspNetCore 1.4.0 | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. | Server | <https://csharp.sdk.modelcontextprotocol.io/> |
-| ModelContextProtocol.Core 1.4.0 | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. | CLI, Desktop, Server, Web | <https://csharp.sdk.modelcontextprotocol.io/> |
+| ModelContextProtocol 2.5.0 | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. | CLI, Desktop, Server, Web | <https://csharp.sdk.modelcontextprotocol.io/> |
+| ModelContextProtocol.AspNetCore 2.5.0 | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. | Server | <https://csharp.sdk.modelcontextprotocol.io/> |
+| ModelContextProtocol.Core 2.5.0 | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. | CLI, Desktop, Server, Web | <https://csharp.sdk.modelcontextprotocol.io/> |
 | Monaco Editor 0.55.1 | MIT | Copyright (c) 2016 - present Microsoft Corporation | Web | <https://github.com/microsoft/monaco-editor> |
 | Npgsql 9.0.3 | PostgreSQL | Copyright 2024 © The Npgsql Development Team | Desktop, Web | <https://github.com/npgsql/npgsql> |
 | OpenUI.Lang.Core 1.1.0 | MIT | Copyright (c) 2026 DeepForgeTech | Desktop, Web | <https://github.com/DeepForgeTech/openui-dotnet> |

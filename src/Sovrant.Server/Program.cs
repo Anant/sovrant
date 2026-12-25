@@ -94,7 +94,9 @@ var mcpHttpEnabled = string.Equals(
 if (mcpHttpEnabled)
 {
     builder.Services.AddMcpServer(McpServerSetup.ConfigureMcpServerOptions)
-        .WithHttpTransport()
+        // Version 2 of the SDK is stateless unless told otherwise. Resource subscriptions and the
+        // logging level need a session, so keep sessions as before.
+        .WithHttpTransport(o => o.Stateless = false)
         .AddSovrantMcpHandlers();
 }
 
