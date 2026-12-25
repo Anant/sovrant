@@ -19,6 +19,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **The API server no longer streams unless asked.** A `/v1/chat/completions` request without `stream` got a stream; it now gets one JSON reply, as in the OpenAI API. Send `"stream": true` to keep streaming.
 - **The command line reports failure.** A failed command or request exited with code 0, also with `--ci`, and log lines were mixed into the output. Failures now exit non-zero and logs go to stderr.
 - **A new Web install shows its provider straight away.** With `LLM_API_KEY` set, the first admin saw no providers until the server was restarted.
 - **Plain requests get tools.** The first message of a chat only got tools if it matched certain keywords, so "What is in notes.txt?" or "Make me a PDF invoice" could not be carried out. Tools are now offered for every message except a greeting or thanks.
