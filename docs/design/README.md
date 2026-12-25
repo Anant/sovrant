@@ -496,6 +496,7 @@ Everything a person can set for themselves, on one page of sections: Profile, Ap
 - **Check what you ask for** (decided 2026-12-24): on, an unclear message such as a bare "test" gets a question back and no tools yet; off, it goes straight to the model.
 - **Set by your admin:** max tokens and web search are shown but cannot be changed when an admin set them for the whole install.
 - **Web and Desktop:** same sections. On Web, theme and motion are kept in the browser, and only admins see where the data is. Desktop keeps its Connection tab and shows the folders first.
+- **Layout** (2026-12-25): two columns that stack on their own, so no card stretches to match the one beside it. Profile, Appearance, Permissions and Security on the left; Chat defaults, Code and About on the right. A narrow window shows one column in that order. The folder and approval lists span the page.
 - **Review links:** `web.html#settings`, `#settings&password`, `#settings&passwordwrong`; same on `desktop.html`.
 
 ## Work from the folder and check code changes (2026-12-25, approved and built, Phase 165)

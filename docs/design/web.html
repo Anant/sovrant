@@ -290,6 +290,8 @@
   .utbl .rowmenu{width:28px;height:28px;border-radius:7px;border:none;background:transparent;color:var(--t2);cursor:pointer;display:inline-flex;align-items:center;justify-content:center} .utbl .rowmenu:hover{background:var(--hover)} .utbl .rowmenu svg{width:16px;height:16px}
   .sgrid{padding:0 22px 26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(470px,1fr));gap:14px;align-items:start}
   .sgrid .fsec{margin:0}
+  .sgrid.scols{grid-template-columns:repeat(auto-fit,minmax(400px,1fr))}
+  .scol{display:flex;flex-direction:column;gap:14px;min-width:0}
   .ovgrid{display:flex;flex-wrap:wrap;gap:14px;padding:0 22px 22px;align-items:flex-start} .ovgrid .tablewrap{flex:2 1 560px;min-width:0} .ovgrid .attn{flex:1 1 280px}
   .ovgrid .tablewrap{margin:0}
   .attn{border:1px solid var(--border);border-radius:11px;background:var(--card);padding:14px 16px}
@@ -1741,6 +1743,11 @@ function overviewHTML(s){
     <div class="ovgrid"><div class="tablewrap"><table><thead><tr><th>Kind</th><th>Title</th><th>Status</th><th>Owner</th><th>Last activity</th><th>Cost</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
+/* Settings: two columns that stack on their own, so no card stretches to match the one beside it. */
+function settingsColsHTML(secs){
+  const col=names=>`<div class="scol">${fsecHTML(names.map(n=>secs.find(x=>x[0]===n)).filter(Boolean))}</div>`;
+  return `<div class="sgrid scols">${col(['Profile','Appearance','Permissions','Security'])}${col(['Chat defaults','Code','About'])}</div>`;
+}
 function fsecHTML(secs){
   return secs.map(([h,rows])=>`<div class="fsec">${h?`<h4>${h}</h4>`:''}${rows.map(([t,d,ctl0])=>{
     /* Phase 148: "@SOVRANT_X" on a control = set by the server's environment with SOVRANT_ENV_OVERRIDE on:
@@ -1763,7 +1770,7 @@ function settingsHTML(s){
   /* Phase 153: sections sit in a responsive grid (two or more columns on a wide window) instead of one 760px column;
      Every setting saves as soon as it changes (no save bar); Diagnostics leads with a status summary. */
   const strip = s.t==='Diagnostics' ? `<div class="stats"><div class="stat"><div class="lab">Healthy</div><div class="val">3</div></div><div class="stat"><div class="lab">Failing</div><div class="val" style="color:var(--fail)">1</div></div><div class="stat"><div class="lab">Offline</div><div class="val">1</div></div><div class="stat"><div class="lab">Last checked</div><div class="val" style="font-size:16px;padding-top:6px">just now</div></div></div>` : '';
-  return `${phHTML(s)}${strip}${s.t==='Governance'?govSafetyHTML():''}<div class="sgrid">${s.t==='Governance'?engineHTML():''}${fsecHTML(s.secs)}</div>${s.t==='Settings'?myFsHTML():''}`;
+  return `${phHTML(s)}${strip}${s.t==='Governance'?govSafetyHTML():''}${s.t==='Settings'?settingsColsHTML(s.secs):`<div class="sgrid">${s.t==='Governance'?engineHTML():''}${fsecHTML(s.secs)}</div>`}${s.t==='Settings'?myFsHTML():''}`;
 }
 
 /* Orchestration's detail pane is richer than a generic Browse detail —
