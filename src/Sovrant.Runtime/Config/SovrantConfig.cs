@@ -8,7 +8,7 @@ namespace Sovrant.Runtime.Config;
 public sealed class SovrantConfig
 {
     /// <summary>The model identifier to use for LLM requests.</summary>
-    public string Model { get; set; } = "gpt-4o-mini";
+    public string Model { get; set; } = string.Empty;
 
     /// <summary>The maximum number of output tokens per request.</summary>
     public int MaxTokens { get; set; } = 8192;
@@ -65,15 +65,6 @@ public sealed class SovrantConfig
     /// </summary>
     public int CompactThreshold { get; init; } = 80_000;
 
-    /// <summary>
-    /// Maps capability level names (<c>high</c>, <c>standard</c>, <c>fast</c>) to specific model
-    /// identifiers for this deployment. When an agent template's <c>RecommendedLevel</c> matches
-    /// a key here, the corresponding model is used instead of the default <see cref="Model"/>.
-    /// Example: <c>{ "high": "claude-opus-4-6", "standard": "gpt-4o", "fast": "gpt-4o-mini" }</c>
-    /// </summary>
-    public IReadOnlyDictionary<string, string> ModelLevels { get; init; } =
-        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
     /// <summary>Trust boundary configuration (sanitization, ethical harness, intent verification).</summary>
     public TrustBoundaryConfig TrustBoundary { get; init; } = new();
 
@@ -98,7 +89,6 @@ public sealed class SovrantConfig
         BaseUrl = BaseUrl,
         ApiKey = ApiKey,
         CompactThreshold = CompactThreshold,
-        ModelLevels = ModelLevels,
         TrustBoundary = TrustBoundary,
         WebSearchOverride = WebSearchOverride,
         InactiveProviderReason = InactiveProviderReason,
