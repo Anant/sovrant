@@ -86,10 +86,10 @@ public sealed class AdHocAgentRunner
             await _runStore.UpdateStatusAsync(
                 runId,
                 result.Success ? "succeeded" : "failed",
-                inputTokens: 0,
-                outputTokens: 0,
-                costUsd: null,
-                ct).ConfigureAwait(false);
+                inputTokens: result.InputTokens,
+                outputTokens: result.OutputTokens,
+                costUsd: result.CostUsd,
+                CancellationToken.None).ConfigureAwait(false);
 
             return new AdHocAgentRunResult(
                 RunId: runId,

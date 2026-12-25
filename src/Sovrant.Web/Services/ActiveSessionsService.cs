@@ -15,22 +15,18 @@ public sealed class ActiveSessionsService : IDisposable
     // ── Registration ──────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Registers a new background session. Returns false when the active-session
-    /// limit has been reached (caller should show an error toast and abort).
+    /// Starts a turn. Each one gets its own entry, so Stop reaches the reply that is running now and coming back
+    /// to the chat replays only that reply. The turn passes <paramref name="cts"/> along with what it reports:
+    /// a stopped turn that is still winding down is then not mistaken for the one after it.
     /// </summary>
-    public bool TryRegister(string sessionId, string title, CancellationTokenSource cts)
+    public void BeginTurn(string sessionId, string? title, CancellationTokenSource cts)
     {
         lock (_lock)
         {
-            var running = _sessions.Values.Count(s => s.Status == ActiveSessionStatus.Running);
-            // Synchronous limit check — caller reads max from GetMaxActiveAsync before calling
-            if (_sessions.ContainsKey(sessionId)) return false; // already registered
-
-            var entry = new ActiveSessionEntry(sessionId, title, cts, DateTime.UtcNow);
-            _sessions[sessionId] = entry;
+            var name = title ?? (_sessions.TryGetValue(sessionId, out var previous) ? previous.Title : sessionId);
+            _sessions[sessionId] = new ActiveSessionEntry(sessionId, name, cts, DateTime.UtcNow);
         }
         OnChanged?.Invoke();
-        return true;
     }
 
     public bool HasSession(string sessionId)
@@ -61,7 +57,6 @@ public sealed class ActiveSessionsService : IDisposable
         }
     }
 
-    /// <summary>Removes the live handler without cancelling. Called on Chat dispose.</summary>
     /// <summary>True while this conversation's reply is still running (not finished, failed or cancelled).</summary>
     public bool IsRunning(string sessionId)
     {
@@ -69,6 +64,7 @@ public sealed class ActiveSessionsService : IDisposable
             return _sessions.TryGetValue(sessionId, out var entry) && entry.Status == ActiveSessionStatus.Running;
     }
 
+    /// <summary>Removes the live handler without cancelling. Called on Chat dispose.</summary>
     public void Detach(string sessionId)
     {
         lock (_lock)
@@ -81,12 +77,12 @@ public sealed class ActiveSessionsService : IDisposable
     // ── Event pipeline ────────────────────────────────────────────────────────
 
     /// <summary>Buffers the event and forwards it to the live handler if one is attached.</summary>
-    public void PushEvent(string sessionId, object evt)
+    public void PushEvent(string sessionId, object evt, CancellationTokenSource? turn = null)
     {
         Action<object>? handler;
         lock (_lock)
         {
-            if (!_sessions.TryGetValue(sessionId, out var entry)) return;
+            if (Find(sessionId, turn) is not { } entry) return;
             // Merges text chunks so a long reply replays in full (it used to stop at 500 events).
             Sovrant.Runtime.Conversation.RuntimeEventBuffer.Add(entry.Buffer, evt);
             handler = entry.LiveHandler;
@@ -94,30 +90,30 @@ public sealed class ActiveSessionsService : IDisposable
         handler?.Invoke(evt);
     }
 
-    public void Complete(string sessionId)
+    public void Complete(string sessionId, CancellationTokenSource? turn = null)
     {
         lock (_lock)
         {
-            if (_sessions.TryGetValue(sessionId, out var entry))
+            if (Find(sessionId, turn) is { } entry)
             {
                 entry.Status = ActiveSessionStatus.Completed;
                 entry.EndedAt = DateTime.UtcNow;
-                ScheduleAutoCleanup(sessionId);
+                ScheduleAutoCleanup(entry);
             }
         }
         OnChanged?.Invoke();
     }
 
-    public void Fail(string sessionId, string error)
+    public void Fail(string sessionId, string error, CancellationTokenSource? turn = null)
     {
         lock (_lock)
         {
-            if (_sessions.TryGetValue(sessionId, out var entry))
+            if (Find(sessionId, turn) is { } entry)
             {
                 entry.Status = ActiveSessionStatus.Failed;
                 entry.Error = error;
                 entry.EndedAt = DateTime.UtcNow;
-                ScheduleAutoCleanup(sessionId);
+                ScheduleAutoCleanup(entry);
             }
         }
         OnChanged?.Invoke();
@@ -133,7 +129,7 @@ public sealed class ActiveSessionsService : IDisposable
             entry.Status = ActiveSessionStatus.Failed;
             entry.Error = "Cancelled";
             entry.EndedAt = DateTime.UtcNow;
-            ScheduleAutoCleanup(sessionId);
+            ScheduleAutoCleanup(entry);
         }
         try { cts?.Cancel(); } catch { /* already disposed */ }
         OnChanged?.Invoke();
@@ -154,14 +150,23 @@ public sealed class ActiveSessionsService : IDisposable
                 .ToList();
     }
 
+    /// <summary>The chat's entry, unless <paramref name="turn"/> names a turn that a newer one has replaced. Call under the lock.</summary>
+    private ActiveSessionEntry? Find(string sessionId, CancellationTokenSource? turn) =>
+        _sessions.TryGetValue(sessionId, out var entry) && (turn is null || ReferenceEquals(entry.Cts, turn)) ? entry : null;
+
     // ── Cleanup ───────────────────────────────────────────────────────────────
 
-    private void ScheduleAutoCleanup(string sessionId)
+    private void ScheduleAutoCleanup(ActiveSessionEntry entry)
     {
         // called inside lock — fire-and-forget cleanup after 30 min
         _ = Task.Delay(TimeSpan.FromMinutes(30)).ContinueWith(_ =>
         {
-            lock (_lock) _sessions.Remove(sessionId);
+            lock (_lock)
+            {
+                // Only what was finished then: the chat may have a newer reply by now.
+                if (_sessions.TryGetValue(entry.SessionId, out var current) && ReferenceEquals(current, entry))
+                    _sessions.Remove(entry.SessionId);
+            }
             OnChanged?.Invoke();
         }, TaskScheduler.Default);
     }

@@ -125,6 +125,9 @@ public sealed class SwarmSession
         nameof(SwarmEvent.BudgetExceeded) => JsonSerializer.Deserialize<SwarmEvent.BudgetExceeded>(payload, s_jsonOptions),
         nameof(SwarmEvent.QualityGateStarted) => JsonSerializer.Deserialize<SwarmEvent.QualityGateStarted>(payload, s_jsonOptions),
         nameof(SwarmEvent.QualityGateCompleted) => JsonSerializer.Deserialize<SwarmEvent.QualityGateCompleted>(payload, s_jsonOptions),
+        nameof(SwarmEvent.WaveCompleted) => JsonSerializer.Deserialize<SwarmEvent.WaveCompleted>(payload, s_jsonOptions),
+        nameof(SwarmEvent.CoordinationReceived) => JsonSerializer.Deserialize<SwarmEvent.CoordinationReceived>(payload, s_jsonOptions),
+        nameof(SwarmEvent.CoordinationSent) => JsonSerializer.Deserialize<SwarmEvent.CoordinationSent>(payload, s_jsonOptions),
         nameof(SwarmEvent.SwarmCompleted) => JsonSerializer.Deserialize<SwarmEvent.SwarmCompleted>(payload, s_jsonOptions),
         _ => null,
     };

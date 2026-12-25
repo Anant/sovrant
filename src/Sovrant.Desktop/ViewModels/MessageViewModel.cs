@@ -478,6 +478,12 @@ public partial class MessageViewModel : ViewModelBase
             return $"{prefix}The provider hit an internal error (500). Try again.";
 
         // Connection errors
+        if (raw.Contains("connection to the provider was lost", StringComparison.OrdinalIgnoreCase))
+            return $"{prefix}The connection to the provider was lost before the reply was finished. Try again.";
+        if (raw.Contains("took too long to answer", StringComparison.OrdinalIgnoreCase))
+            return $"{prefix}The provider took too long to answer. Try again or switch to a different model.";
+        if (raw.Contains("returned an empty response", StringComparison.OrdinalIgnoreCase))
+            return $"{prefix}The model returned an empty response. This often happens when a free model is busy. Try again.";
         if (raw.Contains("connection", StringComparison.OrdinalIgnoreCase) && raw.Contains("refused", StringComparison.OrdinalIgnoreCase))
             return $"{prefix}Could not connect to the provider. Check your internet connection and the base URL in Settings.";
         if (raw.Contains("No such host", StringComparison.OrdinalIgnoreCase) ||

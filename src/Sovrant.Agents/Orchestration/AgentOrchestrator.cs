@@ -147,17 +147,24 @@ public sealed partial class AgentOrchestrator : IAgentOrchestrator
                 // the suggested template with the matched member's Name so the
                 // SwarmOrchestrator's team-member lookup (which keys on Name)
                 // resolves to the right person.
-                if (teamId is not null &&
-                    teamProfile?.DecompositionMode == TeamDecompositionMode.RoleAware)
+                if (teamProfile?.DecompositionMode == TeamDecompositionMode.RoleAware)
                 {
                     var assignments = EnsembleSelector.SelectMembers(
-                        plan.Tasks.ToList(), [teamId], _teamRegistry);
+                        plan.Tasks.ToList(), TeamIdsOf(request), _teamRegistry);
                     foreach (var node in plan.Tasks)
                     {
                         if (assignments.TryGetValue(node.Id, out var member) && member is not null)
+                        {
                             node.AgentTemplate = member.Name;
+                            node.MemberId = member.Id;
+                        }
                     }
                 }
+            }
+            else if (TeamIdsOf(request).SelectMany(_teamRegistry.GetTeamMembers).ToList() is { Count: > 0 } members)
+            {
+                plan = MemberPlan(runId, request.Goal, teamId, members,
+                    oneByOne: teamProfile?.RunMode == TeamRunMode.Sequential);
             }
             else
             {
@@ -206,6 +213,11 @@ public sealed partial class AgentOrchestrator : IAgentOrchestrator
                 QualityGateThreshold = qualityGateThreshold,
                 FileLocksEnabled = lockFiles,
                 TaskTimeoutSeconds = _swarmConfig.TaskTimeoutSeconds,
+                DecomposerLevel = _swarmConfig.DecomposerLevel,
+                WorkerLevel = _swarmConfig.WorkerLevel,
+                TemplateOverrides = _swarmConfig.TemplateOverrides,
+                AllowedMcpServers = _swarmConfig.AllowedMcpServers,
+                Federation = _swarmConfig.Federation,
                 Permissions = request.Permissions,
             };
 
@@ -252,7 +264,10 @@ public sealed partial class AgentOrchestrator : IAgentOrchestrator
                 _ => "succeeded",
             };
             await _runStore.UpdateStatusAsync(
-                runId, statusStr, result.TotalTokensUsed, 0, null, ct).ConfigureAwait(false);
+                runId, statusStr,
+                // Without a split between the two, the total goes under input.
+                result.InputTokens > 0 ? result.InputTokens : result.TotalTokensUsed, result.OutputTokens, result.CostUsd,
+                CancellationToken.None).ConfigureAwait(false);
 
             LogRunComplete(_logger, runId, result.Status);
 
@@ -275,12 +290,15 @@ public sealed partial class AgentOrchestrator : IAgentOrchestrator
                 PublishedTeamId = publishedTeamId,
             };
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex)
         {
+            // Written even when ct is cancelled, or a stopped run would be listed as running for ever.
             LogRunFailed(_logger, runId, ex.Message);
-            await _runStore.UpdateStatusAsync(runId, "failed", ct: ct).ConfigureAwait(false);
+            await _runStore.UpdateStatusAsync(runId, ex is OperationCanceledException ? "cancelled" : "failed",
+                ct: CancellationToken.None).ConfigureAwait(false);
             if (ownConversation)
-                await _conversations!.CompleteAsync(runId, request.UserId, KindLabel(mode), succeeded: false, ex.Message, ct: ct).ConfigureAwait(false);
+                await _conversations!.CompleteAsync(runId, request.UserId, KindLabel(mode), succeeded: false,
+                    ex is OperationCanceledException ? "The run was stopped." : ex.Message, ct: CancellationToken.None).ConfigureAwait(false);
             throw;
         }
     }
@@ -322,7 +340,8 @@ public sealed partial class AgentOrchestrator : IAgentOrchestrator
 
         request.OnEvent?.Invoke(new SwarmEvent.QualityGateCompleted(runId, verdict));
 
-        if (verdict.Score >= config.QualityGateThreshold)
+        // A review that failed says nothing about the work, so it is no reason to do it all again.
+        if (verdict.Score >= config.QualityGateThreshold || SwarmQualityGate.IsNoVerdict(verdict))
         {
             initialResult.QualityGate = verdict;
             return initialResult;
@@ -335,10 +354,19 @@ public sealed partial class AgentOrchestrator : IAgentOrchestrator
             node.Output = null;
             node.Error = null;
             node.RetryCount = 0;
+            node.TokensUsed = 0;
         }
+        plan.ReviewFeedback = verdict.Feedback;
 
         var retryResult = await _swarmOrchestrator.ExecuteAsync(
             plan, config, request.OnEvent, swarmContext, ct).ConfigureAwait(false);
+
+        // The first attempt was paid for too.
+        retryResult.TotalTokensUsed += initialResult.TotalTokensUsed;
+        retryResult.InputTokens += initialResult.InputTokens;
+        retryResult.OutputTokens += initialResult.OutputTokens;
+        if (initialResult.CostUsd is { } firstCost)
+            retryResult.CostUsd = (retryResult.CostUsd ?? 0) + firstCost;
 
         if (retryResult.Status != SwarmStatus.Completed)
         {
@@ -371,6 +399,30 @@ public sealed partial class AgentOrchestrator : IAgentOrchestrator
         if (request.TeamIds is { Count: > 0 }) return request.TeamIds[0];
         return null;
     }
+
+    private static IReadOnlyList<string> TeamIdsOf(EnsembleRunRequest request) =>
+        request.TeamId is not null ? [request.TeamId] : request.TeamIds ?? [];
+
+    /// <summary>
+    /// A team that doesn't split the goal: every member works on it in their own role. All at once, or one by one with each
+    /// building on what the member before them did.
+    /// </summary>
+    private static SwarmPlan MemberPlan(string runId, string goal, string? teamId, List<TeamMemberInfo> members, bool oneByOne) => new()
+    {
+        Id = runId,
+        OriginalPrompt = goal,
+        TeamId = teamId,
+        WaveCount = oneByOne ? members.Count : 1,
+        Tasks = members.Select((m, i) => new SwarmTaskNode
+        {
+            Id = $"task-{i + 1:D2}",
+            Description = members.Count == 1 ? goal : $"As {m.Name}, do the part of this that fits your role: {goal}",
+            AgentTemplate = m.Name,
+            MemberId = m.Id,
+            Wave = oneByOne ? i : 0,
+            Dependencies = oneByOne && i > 0 ? [$"task-{i:D2}"] : [],
+        }).ToList(),
+    };
 
     private string? PublishEphemeralTeam(EnsembleRunRequest request, SwarmPlan plan, string runId)
     {

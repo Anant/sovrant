@@ -50,7 +50,7 @@ public sealed class SwarmOrchestratorFileLockTests
         Assert.Equal(SwarmTaskStatus.Blocked, plan.Tasks[0].Status);
         Assert.Contains("locked by", plan.Tasks[0].Error!, StringComparison.Ordinal);
         Assert.True(locks.IsLockedByOtherCalls > 0, "IsLockedByOther must be consulted when locks are enabled.");
-        _ = result; // SwarmOrchestrator treats Blocked as a non-failure for the overall run status.
+        Assert.Equal(SwarmStatus.Failed, result.Status); // the task never ran
     }
 
     [Fact]

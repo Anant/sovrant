@@ -101,6 +101,7 @@ public sealed class SovrantConfig
         ModelLevels = ModelLevels,
         TrustBoundary = TrustBoundary,
         WebSearchOverride = WebSearchOverride,
+        InactiveProviderReason = InactiveProviderReason,
     };
 }
 

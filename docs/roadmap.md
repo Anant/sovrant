@@ -56,7 +56,7 @@ What we are actively working on and shipping next, in priority order.
 | **Done** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), a workspace picker instead of dropdowns, a real project page, fewer nav groups; OvertChat-inspired ideas, reviewed 2026-12-11 |
 | **Approved — not built** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers in Web and Desktop, charts by OxyPlot in both |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
-| **Approved — not built** | Phase 152 | Chat and workflow polish - replies that appear and format live, coloured code, plan cards, diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
+| **In progress (slice 1 built)** | Phase 152 | Chat and workflow polish - replies that appear and format live, coloured code, plan cards, diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
 | **Built — pending UAT** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
 | **Built — pending UAT** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list, with the full searchable list on Home > Activity (it replaced the History page), the same kinds and icons in every rail mode and on the project page; runs get a project and folder |
 | **Proposed** | Phase 155 | Command Center on the shared Activity grid - the admin operations screen reuses the Activity grid (icons, chips, one-line rows, paging) for its session table, keeps Needs attention and masked private rows, and adds person / workspace filters |
@@ -4655,19 +4655,19 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 
 ## Phase 152 — Chat and workflow polish (diagrams and message actions)
 
-**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`), not built. Live replies, coloured code and plan cards were added then. Collected from the UI improvement review; two items that fit neither Phase 149 (containers) nor Phase 150 (generative UI).
+**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`). Slice 1 (live replies) is built; the rest is not. Live replies, coloured code and plan cards were added then. Collected from the UI improvement review; two items that fit neither Phase 149 (containers) nor Phase 150 (generative UI).
 
 ### What exists today (checked 2026-12-11)
 
 - **Message actions:** Web's `ChatMessage.razor` has "Copy reply", a per-code-block copy button and "Retry" on a failed message; `Ctrl+Shift+C` copies the last code block. I found no regenerate, edit-and-resend, branch, export or share.
 - **Diagrams:** no diagram or graph rendering (Mermaid, Graphviz or similar) in Web or Desktop. Orchestration and Workflows pages show lists and status, not graphs.
 
-- **Live text (checked 2026-12-25):** `ConversationRuntime.CollectStreamEventsAsync` gathers a whole model response before passing it on, so both apps show each response in one go. While a message is open, both show raw text and format it only at the end. Neither colours code. Plans are pasted in as a code block and steps are one line of text.
+- **Live text (before slice 1, checked 2026-12-25):** `ConversationRuntime.CollectStreamEventsAsync` gathers a whole model response before passing it on, so both apps show each response in one go. While a message is open, both show raw text and format it only at the end. Neither colours code. Plans are pasted in as a code block and steps are one line of text.
 
 ### Order of work
 
 Each slice is its own PR, on Web and Desktop together:
-1. **Live replies in the runtime.** Pass text on as it arrives. Retry silently only before the first word; after that, keep the text and report the break. Nothing else here is visible without this.
+1. **Live replies in the runtime (built 2026-12-25).** Pass text on as it arrives. Retry silently only before the first word; after that, keep the text and report the break. Nothing else here is visible without this.
 2. **Live formatting, coloured code, plan and step cards.**
 3. **Diagrams** in chat, then on Workflows.
 4. **Versions** (regenerate, edit and resend), then **export**.
