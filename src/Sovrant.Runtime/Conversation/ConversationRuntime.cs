@@ -160,9 +160,11 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         Knowledge.IKnowledgeAttributionStore? attributionStore = null,
         Workspaces.IWorkspaceService? workspaceService = null,
         Folders.IFolderService? folders = null,
-        Engines.IAgentEngineSelector? engines = null)
+        Engines.IAgentEngineSelector? engines = null,
+        Checks.ICheckPlanner? checkPlanner = null)
     {
         _engines = engines;
+        _checkPlanner = checkPlanner;
         _folders = folders;
         _workspaceService = workspaceService;
         _router = router;
@@ -392,17 +394,39 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         using var running = Auth.RunningWork.Track(
             SessionContext.Current?.OwnerUserId ?? _ownerUserId ?? Auth.AmbientPrincipal.Current?.UserId, turnCts);
         ct = turnCts.Token;
-        // The scopes above are async-local. After each event this method yields, it goes on in the caller's flow, where
-        // they are not set, so tools run in the flow captured here.
-        var turnFlow = ExecutionContext.Capture();
-
         // Read for every message: the person can change the folders between two of them.
-        var folderNote = _folders is not null && HostToolsAvailable()
-            ? Folders.FolderNote.For(await _folders.GetForChatAsync(SessionContext.Current?.OwnerUserId ?? _ownerUserId,
-                SessionContext.Current?.SessionId ?? _sessionId, ct).ConfigureAwait(false), _folders.ServerManaged)
-            : string.Empty;
+        var chat = _folders is not null && HostToolsAvailable()
+            ? await _folders.GetForChatAsync(SessionContext.Current?.OwnerUserId ?? _ownerUserId,
+                SessionContext.Current?.SessionId ?? _sessionId, ct).ConfigureAwait(false)
+            : null;
+        var folderNote = chat is null ? string.Empty : Folders.FolderNote.For(chat, _folders!.ServerManaged);
 
-        var turn = new TurnState(userMessage, requestMessage, folderNote, usage, turnSw, turnFlow, originalCt);
+        // Phase 165: the chat works in its folder. An agent it starts works in the same one.
+        var outer = Folders.WorkingFolder.Current;
+        var own = outer is null && UsesChatFolder && chat is not null && WorkingPath(chat) is { } path
+            ? new Folders.WorkingFolder(path, SessionContext.Current?.SessionId ?? SessionId)
+            : null;
+        using var workingScope = own?.Begin();
+        var working = own ?? outer;
+        var instructions = working is not null && SessionContext.Current?.FollowFolderInstructions != false
+            ? Folders.FolderInstructions.Read(working.Path)
+            : null;
+        // Checks are for chats: not for an agent on a task, which answers to whoever started it.
+        var checks = own is not null && !AlwaysOfferTools && _checkPlanner is not null
+            && SessionContext.Current?.CheckCodeChanges != false
+            && _toolRegistry.GetDefinitions().Any(t => t.Name == "Bash");
+        var turnFlowWithFolder = ExecutionContext.Capture();
+
+        var turn = new TurnState(userMessage, requestMessage, folderNote, usage, turnSw, turnFlowWithFolder, originalCt)
+        {
+            Deadline = deadline,
+            MaxRounds = MaxToolRounds,
+            Working = working,
+            Instructions = instructions,
+            WorkNote = HostToolsAvailable() ? WorkNote(working, instructions, checks) : string.Empty,
+            CheckChanges = checks,
+            ForceChecks = checks && userMessage == Checks.CodeCheckRequests.CheckAgain,
+        };
         using var planMode = PlanModeForReply.Begin(SessionContext.Current);
         using var folderHold = _folders?.BeginReply(SessionContext.Current?.SessionId ?? _sessionId);
         var loop = _engine is null ? RunOwnLoopAsync(turn, ct) : RunOnEngineAsync(_engine, turn, ct);
@@ -410,10 +434,12 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             yield return ev;
 
         // Every other ending has reported itself.
+        if (turn.TimedOut && !running.StoppedBySignOut && !deadline.RunLimitReached)
+            yield return new RuntimeEvent.ReplyLimitReached($"{deadline.TurnTimeout.TotalMinutes:0.#} minutes");
         if (turn.TimedOut)
             yield return new RuntimeEvent.RuntimeError(running.StoppedBySignOut ? Auth.RunningWork.StoppedMessage
                 : deadline.RunLimitReached ? RunLimits.StoppedMessage(deadline.RunLimit)
-                : $"Turn timed out after {turnTimeoutSeconds} seconds.");
+                : $"Turn timed out after {deadline.TurnTimeout.TotalSeconds:0} seconds.");
     }
 
     /// <summary>Sovrant's own engine: ask the model, run the tools it calls, and again until it answers.</summary>
@@ -444,7 +470,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     /// Asks the model for its next reply and passes it on. Afterwards <see cref="TurnState.ToolCalls"/> holds the tools it
     /// wants run, or <see cref="TurnState.Ended"/> is set because it answered or the turn can't go on.
     /// </summary>
-    private async IAsyncEnumerable<RuntimeEvent> NextReplyAsync(TurnState turn, [EnumeratorCancellation] CancellationToken ct)
+    private async IAsyncEnumerable<RuntimeEvent> ModelReplyAsync(TurnState turn, [EnumeratorCancellation] CancellationToken ct)
     {
         turn.ToolCalls = [];
         turn.Results.Clear();
@@ -453,17 +479,18 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             turn.TimedOut = turn.Ended = true;
             yield break;
         }
-        if (turn.FinishNow is null && turn.Round >= MaxToolRounds)
+        if (turn.FinishNow is null && turn.Round >= turn.MaxRounds)
         {
-            LogMaxRoundsReached(_logger, MaxToolRounds, SessionId);
-            turn.FinishNow = $"You have used all {MaxToolRounds} rounds of tool calls for this message.";
+            LogMaxRoundsReached(_logger, turn.MaxRounds, SessionId);
+            turn.FinishNow = $"You have used all {turn.MaxRounds} rounds of tool calls for this message.";
+            yield return new RuntimeEvent.ReplyLimitReached($"{turn.MaxRounds} rounds of actions");
         }
 
         using var turnScope = _logger.BeginScope(
             new Dictionary<string, object?> { ["turn"] = turn.Round });
 
         if (turn.Round > 0)
-            LogToolRound(_logger, turn.Round, MaxToolRounds, SessionId);
+            LogToolRound(_logger, turn.Round, turn.MaxRounds, SessionId);
 
         var allTools = _toolRegistry.GetDefinitions();
 
@@ -494,7 +521,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         // If the user explicitly enabled MCP servers for this session, bypass
         // the intent gate entirely — the user opted in via the Connections UI.
         IReadOnlyList<ToolDefinition> tools;
-        if (turn.Round > 0 || AlwaysOfferTools || _sessionHasUsedTools || HasActiveMcpServers())
+        if (turn.Round > 0 || turn.ForceChecks || AlwaysOfferTools || _sessionHasUsedTools || HasActiveMcpServers())
         {
             // Tool-use rounds, sessions that already used tools, and sessions
             // with MCP servers enabled always get the full tool list.
@@ -580,7 +607,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             CapMaxTokens(Model, SessionContext.Current?.MaxTokens ?? _config.MaxTokens),
             MessagesForRequest(turn.RequestMessage, turn.KnowledgeAddendum, turn.FinishNow))
         {
-            System = _systemPrompt + turn.FolderNote + (SessionContext.Current?.ReplyCharts == true ? ChartPrompt.Text + FormPrompt.Text + FollowUpPrompt.Text : string.Empty),
+            System = _systemPrompt + turn.WorkNote + turn.FolderNote + (SessionContext.Current?.ReplyCharts == true ? ChartPrompt.Text + FormPrompt.Text + FollowUpPrompt.Text : string.Empty),
             Tools = tools.Count > 0 ? tools : null,
             Stream = true,   // runtime always uses streaming internally
             WebSearch = SessionContext.Current?.WebSearch ?? _config.WebSearchOverride,
@@ -716,13 +743,28 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             && await MaybeCompactHistoryAsync(reply.InputTokens, turn.Usage, ct).ConfigureAwait(false) is { } compacted)
             yield return compacted;
 
+        if (turn.ToolCalls.Count == 0 && reply.StopReason is not ("refusal" or "content_filter") && MustCheck(turn))
+        {
+            await foreach (var ev in RunChecksAsync(turn, ct).ConfigureAwait(false))
+                yield return ev;
+            if (turn.Ended) yield break;
+            if (turn.CheckFailure is { } failed)
+            {
+                // Another round: the model reads what failed and fixes it.
+                _history.Add(InputMessage.UserText(failed));
+                turn.Round++;
+                turn.SeparateText = turn.TextShown;
+                yield break;
+            }
+        }
+
         if (turn.ToolCalls.Count == 0)
         {
             turn.Usage.Answered = true;
             if (turn.FinishNow is not null && assistantText.Length == 0)
             {
-                yield return new RuntimeEvent.RuntimeError(turn.Round >= MaxToolRounds
-                    ? $"Maximum tool rounds ({MaxToolRounds}) reached."
+                yield return new RuntimeEvent.RuntimeError(turn.Round >= turn.MaxRounds
+                    ? $"Maximum tool rounds ({turn.MaxRounds}) reached."
                     : "The model kept making the same tool call and gave no answer. Try rephrasing the request, or another model.");
                 turn.Ended = true;
                 yield break;
@@ -730,6 +772,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
 
             if (reply.StopReason == "max_tokens" && assistantText.Length > 0)
                 yield return new RuntimeEvent.TextChunk(CutOffNote);
+
+            if (turn.Instructions is { } followed && !AlwaysOfferTools)
+                yield return new RuntimeEvent.InstructionsFollowed(turn.Working!.Path, followed.FileName, followed.Text, followed.Cut);
 
             turn.Stopwatch.Stop();
             LogTurnComplete(_logger, turn.Stopwatch.ElapsedMilliseconds, turn.Usage.InputTokens, turn.Usage.OutputTokens);
@@ -788,6 +833,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
 
         yield return new RuntimeEvent.ToolUseRequested(tu.Id, tu.Name, toolInput);
 
+        GiveRoomForFileWork(turn, tu.Name);
         LogToolDispatched(_logger, tu.Name);
         var toolSw = Stopwatch.StartNew();
 
@@ -797,6 +843,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         {
             execResult = await RunInFlow(turn.Flow, () =>
             {
+                Checks.CommandRun.Current = turn.CheckRun;
                 if (SessionContext.Current?.ReplyViews == true) offered = Mcp.Views.IntegrationViews.Listen();
                 return _toolExecutor.ExecuteAsync(tu.Name, toolInput, ct);
             }).ConfigureAwait(false);

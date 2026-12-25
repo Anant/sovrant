@@ -60,7 +60,7 @@ public sealed class RunDeadline : IDisposable
     private static readonly AsyncLocal<RunDeadline?> s_current = new();
 
     private readonly CancellationTokenSource _cts;
-    private readonly TimeSpan _turnTimeout;
+    private TimeSpan _turnTimeout;
     private readonly TimeProvider _clock;
     private readonly DateTimeOffset _runEnds;
     private readonly RunDeadline? _previous;
@@ -96,6 +96,23 @@ public sealed class RunDeadline : IDisposable
         var d = new RunDeadline(cts, turnTimeout, runLimit, clock ?? TimeProvider.System);
         s_current.Value = d;
         return d;
+    }
+
+    /// <summary>The per-reply timeout now in force.</summary>
+    public TimeSpan TurnTimeout
+    {
+        get { lock (_gate) return _turnTimeout; }
+    }
+
+    /// <summary>Phase 165: gives a reply that works with files more time. Never shortens; the run limit still applies.</summary>
+    public void Extend(TimeSpan turnTimeout)
+    {
+        lock (_gate)
+        {
+            if (turnTimeout <= _turnTimeout) return;
+            _turnTimeout = turnTimeout;
+            Arm();
+        }
     }
 
     /// <summary>While disposed-not-yet, the per-reply timeout is paused (only the run limit applies).</summary>

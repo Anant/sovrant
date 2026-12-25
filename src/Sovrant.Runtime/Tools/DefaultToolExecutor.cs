@@ -101,6 +101,7 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
     /// <inheritdoc/>
     public async Task<ToolGuardResult> CheckAsync(string toolName, JsonElement input, CancellationToken ct = default)
     {
+        input = InWorkingFolder(toolName, input);
         if (GetHostBlock(toolName) is { } hostBlock)
             return new(hostBlock, MustAsk: false);
 
@@ -175,6 +176,9 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
     private static string? GetInputText(JsonElement input) =>
         input.ValueKind == JsonValueKind.Undefined ? null : input.ToString();
 
+    private static JsonElement InWorkingFolder(string toolName, JsonElement input) =>
+        WorkingFolder.Current is { } working ? ToolPaths.Anchor(toolName, input, working.Path) : input;
+
     /// <inheritdoc/>
     public async Task<ToolExecutionResult> ExecuteAsync(
         string toolName,
@@ -184,6 +188,9 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
         // Host policy first (shared Web servers): refused outright, before any approval prompt.
         if (GetHostBlock(toolName) is { } hostBlock)
             return hostBlock;
+
+        // Before any check, so that what is approved is what runs.
+        input = InWorkingFolder(toolName, input);
 
         var isDestructive = ModeAwarePermissionPolicy.IsDestructive(toolName);
         var decision = _policy.Evaluate(toolName, isDestructive);
@@ -318,6 +325,8 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
             string output;
             using (FolderScope.Begin(folders?.Scope))
                 output = await handler(input, ct).ConfigureAwait(false);
+            if (ToolPaths.WrittenFile(toolName, input) is { } written && !output.StartsWith("Error", StringComparison.Ordinal))
+                WorkingFolder.Current?.NoteWrite(written);
             if (folders?.SavedAs is { } savedAs)
                 output = $"[The person chose where to save this file: {savedAs}]\n{output}";
 

@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using Sovrant.Runtime.Folders;
+
 namespace Sovrant.Tools;
 
 /// <summary>
@@ -7,10 +10,9 @@ namespace Sovrant.Tools;
 /// spawned a fresh process inheriting Sovrant's launch cwd, and <c>cd /foo</c>
 /// died with the child.
 ///
-/// Currently a process-wide singleton — there is no per-conversation session
-/// plumbing through to tools yet. When multi-session support lands, this can
-/// grow a keyed store; for now the "one interactive shell per process" model
-/// matches how a human runs a terminal.
+/// A conversation with a working folder (Phase 165) keeps its own place, starting
+/// there. Without one there is a single shell per process, which matches how a
+/// human runs a terminal.
 ///
 /// Thread-safe: the getter/setter are guarded by a simple lock because tool
 /// executions on the same conversation are sequential but nothing in the
@@ -20,6 +22,7 @@ public sealed class ShellSessionState
 {
     private readonly object _gate = new();
     private string _currentDirectory;
+    private readonly ConcurrentDictionary<(string SessionId, string Folder), string> _byChat = new();
 
     public ShellSessionState()
     {
@@ -32,11 +35,19 @@ public sealed class ShellSessionState
     /// </summary>
     public string CurrentDirectory
     {
-        get { lock (_gate) return _currentDirectory; }
+        get
+        {
+            if (WorkingFolder.Current is { } working)
+                return _byChat.GetOrAdd((working.SessionId, working.Path), working.Path);
+            lock (_gate) return _currentDirectory;
+        }
         set
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(value);
-            lock (_gate) _currentDirectory = value;
+            if (WorkingFolder.Current is { } working)
+                _byChat[(working.SessionId, working.Path)] = value;
+            else
+                lock (_gate) _currentDirectory = value;
         }
     }
 }

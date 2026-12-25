@@ -374,6 +374,8 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         session.MaxTokens = defaults.MaxTokens;
         session.IntentCheck = defaults.IntentCheck;
         session.ReplyCharts = defaults.Charts;
+        session.FollowFolderInstructions = defaults.FollowInstructions;
+        session.CheckCodeChanges = defaults.CheckCode;
         session.ReplyViews = await ReadViewModeAsync(ct).ConfigureAwait(false);
         session.WebSearch = defaults.WebSearchSetByAdmin ? defaults.WebSearch : null;
     }
@@ -904,6 +906,18 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
 
             case RuntimeEvent.HistoryCompacted:
                 msg.HistoryCompacted = true;
+                break;
+
+            case RuntimeEvent.CodeChecks checks:
+                msg.Checks = checks;
+                break;
+
+            case RuntimeEvent.InstructionsFollowed instructions:
+                msg.Instructions = instructions;
+                break;
+
+            case RuntimeEvent.ReplyLimitReached { Limit: var limit }:
+                msg.LimitReached = limit;
                 break;
 
             case RuntimeEvent.ClarificationNeeded { Question: var question }:

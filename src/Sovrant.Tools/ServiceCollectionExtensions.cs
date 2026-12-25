@@ -211,6 +211,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ITool, CodeValidateTool>();
 
         // Quality / verification tools
+        services.AddSingleton<Sovrant.Runtime.Checks.ICheckPlanner, Sovrant.Tools.Quality.CheckPlanner>();
         services.AddSingleton<ITool>(sp => new VerifyTool(
             sp.GetService<Sovrant.Runtime.Workspaces.ILiveSettings<Sovrant.Runtime.Governance.GovernanceConfig>>()));
 

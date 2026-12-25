@@ -40,12 +40,12 @@ public sealed class TaskCreateTool : ITool
         _registry.Add(info);
 
         // Fire and forget — run the process in background
-        _ = RunProcessAsync(info, command, timeoutMs);
+        _ = RunProcessAsync(info, command, timeoutMs, Sovrant.Runtime.Folders.WorkingFolder.PathOrCurrent);
 
         return Task.FromResult(string.Create(CultureInfo.InvariantCulture, $"Task started. ID: {info.Id}\nCommand: {command}"));
     }
 
-    private static async Task RunProcessAsync(BackgroundTaskInfo info, string command, int timeoutMs)
+    private static async Task RunProcessAsync(BackgroundTaskInfo info, string command, int timeoutMs, string directory)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(info.Cts.Token);
         cts.CancelAfter(timeoutMs);
@@ -84,6 +84,7 @@ public sealed class TaskCreateTool : ITool
                 StartInfo = new ProcessStartInfo
                 {
                     FileName = shell,
+                    WorkingDirectory = directory,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     UseShellExecute = false,

@@ -122,6 +122,15 @@ public sealed class RuntimeEventDto
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "JSON serialization DTO")]
     public string? AuthorizationUrl { get; init; }
 
+    /// <summary>Phase 165: the folder of the checks or instructions.</summary>
+    [JsonPropertyName("folder")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Folder { get; init; }
+
+    [JsonPropertyName("checks")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Checks.CodeCheck>? CodeChecks { get; init; }
+
     /// <summary>For <see cref="ApprovalRequested"/>: what the person is asked (Phase 161).</summary>
     [JsonPropertyName("approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -151,6 +160,9 @@ public sealed class RuntimeEventDto
         RuntimeEvent.StepProgress e => new() { Type = "step_progress", Current = e.Current, Total = e.Total, Intent = e.Intent, Status = e.Status },
         RuntimeEvent.PlanUpdated e => new() { Type = "plan_updated", Steps = e.Steps },
         RuntimeEvent.HistoryCompacted e => new() { Type = "history_compacted", Total = e.SummarisedMessages },
+        RuntimeEvent.CodeChecks e => new() { Type = "code_checks", Folder = e.Folder, Status = e.State.ToString(), CodeChecks = e.Checks, Reason = e.Reason },
+        RuntimeEvent.InstructionsFollowed e => new() { Type = "instructions_followed", Folder = e.Folder, Source = e.FileName, Content = e.Text, IsError = e.Cut },
+        RuntimeEvent.ReplyLimitReached e => new() { Type = "reply_limit_reached", Reason = e.Limit },
         _ => new() { Type = "unknown" },
     };
 
@@ -175,6 +187,12 @@ public sealed class RuntimeEventDto
         "step_progress" => new RuntimeEvent.StepProgress(Current ?? 0, Total ?? 0, Intent ?? string.Empty, Status ?? string.Empty),
         "plan_updated" => new RuntimeEvent.PlanUpdated(Steps ?? []),
         "history_compacted" => new RuntimeEvent.HistoryCompacted(Total ?? 0),
+        "code_checks" => new RuntimeEvent.CodeChecks(
+            Folder ?? string.Empty,
+            Enum.TryParse<Checks.CodeChecksState>(Status, out var state) ? state : Checks.CodeChecksState.NotChecked,
+            CodeChecks ?? [], Reason),
+        "instructions_followed" => new RuntimeEvent.InstructionsFollowed(Folder ?? string.Empty, Source ?? string.Empty, Content ?? string.Empty, IsError ?? false),
+        "reply_limit_reached" => new RuntimeEvent.ReplyLimitReached(Reason ?? string.Empty),
         _ => null,
     };
 }

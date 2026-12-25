@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Sovrant.Api.Types;
+using Sovrant.Runtime.Checks;
 using Sovrant.Tools.Shell;
 
 namespace Sovrant.Tools.Core;
@@ -53,7 +54,9 @@ public sealed class BashTool : ITool
             return "Error: command is required.";
 
         var timeoutMs = input.GetIntProp("timeout", DefaultTimeoutMs);
-        var cwd = _sessionState.CurrentDirectory;
+        // A check Sovrant runs itself starts in the folder it checks and doesn't move the conversation's shell.
+        var check = CommandRun.Current;
+        var cwd = check?.Folder ?? _sessionState.CurrentDirectory;
 
         // Verify the tracked cwd still exists before handing it to the shell.
         // If a previous command did `rm -rf` on it, fall back to the process
@@ -66,6 +69,7 @@ public sealed class BashTool : ITool
 
         try
         {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             ProcessExecutor.Result result;
             if (OperatingSystem.IsWindows())
             {
@@ -77,7 +81,9 @@ public sealed class BashTool : ITool
                 var wrapped =
                     command +
                     "\n" +
-                    $"Write-Output ('{CwdSentinel}' + (Get-Location).Path)\n";
+                    "$__sovrantExit = if ($?) { 0 } elseif ($LASTEXITCODE) { $LASTEXITCODE } else { 1 }\n" +
+                    $"Write-Output ('{CwdSentinel}' + (Get-Location).Path)\n" +
+                    "exit $__sovrantExit\n";
 
                 var shell = _shellEnv.PowerShell?.Path
                     ?? ShellEnvironment.FindPowerShellExecutable()
@@ -100,7 +106,9 @@ public sealed class BashTool : ITool
                 var wrapped =
                     command +
                     "\n" +
-                    $"printf '%s%s\\n' '{CwdSentinel}' \"$(pwd)\"\n";
+                    "__sovrant_exit=$?\n" +
+                    $"printf '%s%s\\n' '{CwdSentinel}' \"$(pwd)\"\n" +
+                    "exit $__sovrant_exit\n";
 
                 result = await ProcessExecutor.RunWithTempFileAsync(
                     "/bin/bash", [], wrapped, ".sh", timeoutMs, OutputCapChars,
@@ -110,7 +118,9 @@ public sealed class BashTool : ITool
             // Strip the sentinel line from the output and, if present, update
             // the tracked cwd. If the sentinel never fired (timeout, hard
             // exit, crashed shell), leave the cwd unchanged.
-            var cleaned = ExtractCwdAndClean(result.Output);
+            var cleaned = ExtractCwdAndClean(result.Output, keepPlace: check is not null);
+            if (check is not null)
+                (check.ExitCode, check.Duration) = (result.ExitCode, clock.Elapsed);
 
             // Phase 43 #22 — detect the Windows PowerShell "running scripts is
             // disabled" error and append actionable guidance. Without this the
@@ -137,7 +147,7 @@ public sealed class BashTool : ITool
     /// and if present updates <see cref="_sessionState"/>. Returns the cleaned
     /// output suitable for showing to the model.
     /// </summary>
-    private string ExtractCwdAndClean(string output)
+    private string ExtractCwdAndClean(string output, bool keepPlace)
     {
         if (string.IsNullOrEmpty(output)) return output;
 
@@ -159,7 +169,7 @@ public sealed class BashTool : ITool
         var lineEnd = eol < 0 ? output.Length : eol + 1;
         var cleaned = output[..lineStart] + output[lineEnd..];
 
-        if (!string.IsNullOrWhiteSpace(newCwd) && Directory.Exists(newCwd))
+        if (!keepPlace && !string.IsNullOrWhiteSpace(newCwd) && Directory.Exists(newCwd))
         {
             _sessionState.CurrentDirectory = newCwd;
         }

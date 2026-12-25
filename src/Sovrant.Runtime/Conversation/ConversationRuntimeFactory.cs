@@ -47,7 +47,11 @@ public static class ConversationRuntimeFactory
             attributionStore: services.GetService<Knowledge.IKnowledgeAttributionStore>(),
             workspaceService: services.GetService<IWorkspaceService>(),
             folders: services.GetService<Folders.IFolderService>(),
-            engines: services.GetService<Engines.IAgentEngineSelector>());
+            engines: services.GetService<Engines.IAgentEngineSelector>(),
+            checkPlanner: services.GetService<Checks.ICheckPlanner>())
+        {
+            UsesChatFolder = services.GetService<Folders.CommandLineWorkingDirectory>() is null,
+        };
     }
 
     /// <summary>
@@ -83,10 +87,12 @@ public static class ConversationRuntimeFactory
             capabilityCatalog: services.GetService<Prompt.ICapabilityCatalog>(),
             sanitizer: services.GetService<TrustBoundary.IPromptSanitizer>(),
             workspaceService: services.GetService<IWorkspaceService>(),
-            folders: services.GetService<Folders.IFolderService>())
+            folders: services.GetService<Folders.IFolderService>(),
+            checkPlanner: services.GetService<Checks.ICheckPlanner>())
         {
             AgentModel = model,
             AlwaysOfferTools = true,
+            UsesChatFolder = services.GetService<Folders.CommandLineWorkingDirectory>() is null,
         };
     }
 }

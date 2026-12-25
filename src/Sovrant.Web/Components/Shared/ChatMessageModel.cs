@@ -112,6 +112,15 @@ public sealed class ChatMessageModel
     /// <summary>Phase 148 — older messages were summarised during this reply to fit the model's context window.</summary>
     public bool HistoryCompacted { get; set; }
 
+    /// <summary>Phase 165 — how the checks of this reply's code changes stand, or null when there were none.</summary>
+    public Sovrant.Runtime.Conversation.RuntimeEvent.CodeChecks? Checks { get; set; }
+
+    /// <summary>Phase 165 — the folder instructions this reply followed.</summary>
+    public Sovrant.Runtime.Conversation.RuntimeEvent.InstructionsFollowed? Instructions { get; set; }
+
+    /// <summary>Phase 165 — the limit this reply reached.</summary>
+    public string? LimitReached { get; set; }
+
     /// <summary>Summary of what was actually done, derived from ToolUses after completion.</summary>
     public string? ActionSummary { get; set; }
 
@@ -257,6 +266,7 @@ public sealed class ChatMessageModel
     public void CompleteStreaming(bool cutOff = false)
     {
         if (!IsComplete) IsCutOff = cutOff;
+        Checks = Sovrant.Runtime.Checks.CodeCheckText.Ended(Checks);
         DropOpenPlan();
         IsThinking = false;
         IsStreaming = false;
@@ -290,6 +300,7 @@ public sealed class ChatMessageModel
         UpdateElapsed();
         IsStreaming = false;
         HasError = true;
+        Checks = Sovrant.Runtime.Checks.CodeCheckText.Ended(Checks);
         DropOpenPlan();
         ErrorTitle = ReplyErrorText.Title(textArrived: !string.IsNullOrEmpty(Text));
         ErrorMessage = ReplyErrorText.Detail(FriendlyError(rawError), textArrived: !string.IsNullOrEmpty(Text));
