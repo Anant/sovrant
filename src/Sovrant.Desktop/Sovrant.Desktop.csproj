@@ -27,11 +27,14 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\icon.png" />
+    <!-- The bridge a view from an integration talks to: one file for Web and Desktop. -->
+    <EmbeddedResource Include="..\Sovrant.Web\wwwroot\js\view-bridge.js" LogicalName="view-bridge.js" />
     <None Include="Assets\icon.ico" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.0.4" />
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.0.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.0.4" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.0.4" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.0.4" />

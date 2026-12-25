@@ -12,6 +12,7 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | Avalonia 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
 | Avalonia.Angle.Windows.Natives 2.1.27548.20260419 | BSD-3-Clause | Copyright 2018 The ANGLE Project Authors; packaged by The AvaloniaUI Project | Desktop | <https://avaloniaui.net/> |
 | Avalonia.AvaloniaEdit 12.0.0 | MIT | Copyright 2017-2026 © The AvaloniaUI Project | Desktop | <https://www.nuget.org/packages/Avalonia.AvaloniaEdit/12.0.0> |
+| Avalonia.Controls.WebView 12.0.1 | MIT | Copyright 2019-2026 © AvaloniaUI OÜ | Desktop | <https://avaloniaui.net/> |
 | Avalonia.Desktop 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
 | Avalonia.Fonts.Inter 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
 | Avalonia.FreeDesktop 12.0.4 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |

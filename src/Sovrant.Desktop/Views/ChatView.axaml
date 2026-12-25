@@ -1201,6 +1201,14 @@
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
                                             </StackPanel>
+                                            <!-- Phase 102 — integrations' own views, asked about first -->
+                                            <ItemsControl ItemsSource="{Binding Views}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:ViewCardViewModel">
+                                                        <shared:ViewCardView />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
                                             <!-- Phase 150 — what to ask next, under the latest reply -->
                                             <ItemsControl ItemsSource="{Binding FollowUps}" IsVisible="{Binding HasFollowUps}"
                                                           Margin="0,6,0,4" AutomationProperties.Name="Suggested next messages">
