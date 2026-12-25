@@ -586,7 +586,7 @@ public partial class MessageViewModel : ViewModelBase
 
         tool.PendingRequest = request;
         tool.Result = request.Folder?.Path ?? request.Command?.Command
-            ?? (request.Plan is { } plan ? string.Join('\n', plan.Steps) : request.Input.ToString());
+            ?? (request.Plan is { } plan ? string.Join('\n', plan.Steps) : Sovrant.Runtime.Permissions.ApprovalSummary.For(request.Input));
         tool.Status = "Awaiting approval...";
         tool.IsPendingConfirmation = true;
     }
