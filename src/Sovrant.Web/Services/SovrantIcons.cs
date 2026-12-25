@@ -46,7 +46,7 @@ internal static class SovrantIcons
         [IconNames.More] = Lucide.Ellipsis,
         [IconNames.Rename] = Lucide.Pencil,
         [IconNames.Compose] = Lucide.SquarePen,
-        [IconNames.Delete] = Lucide.Trash2,
+        [IconNames.Delete] = Lucide.Trash,
         [IconNames.Send] = Lucide.Send,
         [IconNames.Attach] = Lucide.Paperclip,
         [IconNames.Allow] = Lucide.Check,
@@ -79,7 +79,7 @@ internal static class SovrantIcons
         [IconNames.Public] = Lucide.LockOpen,
         [IconNames.Done] = Lucide.CircleCheck,
         [IconNames.Failed] = Lucide.CircleX,
-        [IconNames.Warning] = Lucide.TriangleAlert,
+        [IconNames.Warning] = Lucide.TriangleExclamationPoint,
         // Brand fallbacks
         [IconNames.ProviderCloud] = Lucide.Cloud,
         [IconNames.ProviderLocal] = Lucide.Server,

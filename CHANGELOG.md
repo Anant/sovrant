@@ -11,6 +11,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Changed
 
+- **Packages updated.** Minor and patch updates, among them Avalonia 12.2.2, Markdig 1.8.0, Scriban 7.7.0, BlazorMonaco 3.5.0 (Monaco 0.55.1) and the stable System.CommandLine 3.0.1. The warning icon and the Web delete icon follow Lucide's new names. PDFsharp stays on 6.2.4, because 6.5 moves it from MIT to AGPL-3.0.
 - **On Web and Server, only admins control folders (Phase 167).** **Governance > Code folders** is where an admin adds folders on the server and says which projects, which people, or everyone outside a project may work in them, and which one gets new files. Everyone else, project Leads included, sees folder names and can't add, change or remove any. Folder questions no longer appear in chat, and with no folder given, new documents and code are kept with the task's files. One reply at a time changes files in a folder. **This removes access people had:** folder lists and folder approvals set before stop applying, and an admin can add or dismiss each old list in Governance. The **Turn the limit off** choice is gone on Web. Desktop is unchanged unless it is connected to a server.
 
 > **Projects, folders and navigation (Phase 149).** Slices 1 (Runtime), 2 (Server API, SDK, remote client), 3 (Web shell) and 4 (Web pages) are in; slice 5 (Desktop) and slice 6 (keyboard sequences, bulk select, Agents-mode sessions) are in. Design: [docs/design](docs/design/README.md).

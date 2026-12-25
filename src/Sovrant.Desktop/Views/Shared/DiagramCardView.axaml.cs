@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Sovrant.Desktop.ViewModels;
 using Sovrant.Rendering;
@@ -50,7 +51,7 @@ public partial class DiagramCardView : UserControl
         if (file is null) return;
 
         await using var stream = await file.OpenWriteAsync();
-        bitmap.Save(stream);
+        bitmap.Save(stream, new PngBitmapEncoderOptions());
     }
 
     private void OnOpenLarge(object? sender, RoutedEventArgs e)

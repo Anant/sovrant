@@ -33,16 +33,16 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.0.4" />
-    <PackageReference Include="Avalonia.Controls.WebView" Version="12.0.1" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.0.4" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.0.4" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.0.4" />
-    <!-- Phase 136: built against Avalonia 11.3 but verified on 12.0.4; SovrantIconRenderTests guards upgrades. -->
-    <PackageReference Include="Lucide.Avalonia" Version="0.2.25" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <!-- Phase 136: built against Avalonia 11.3 but verified on 12.2.2; SovrantIconRenderTests guards upgrades. -->
+    <PackageReference Include="Lucide.Avalonia" Version="0.2.36" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- Draws diagrams. Newer versions need a newer SkiaSharp than Avalonia 12.0 has, and fail when the first one is drawn. -->
-    <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.0.0.12" />
+    <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.2.0.2" />
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <PackageReference Include="OxyPlot.Avalonia" Version="2.2.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
