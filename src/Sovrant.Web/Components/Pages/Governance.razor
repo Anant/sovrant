@@ -35,7 +35,7 @@
 
     <section class="scard sfull" id="integration-views">
         <h2>Integrations in chat</h2>
-        <p class="sdesc">Some integrations can show their own screen in a chat. It runs in a closed box that can't see the chat, files or sign-in. Web only for now.</p>
+        <p class="sdesc">Some integrations can show their own screen in a chat. It runs in a closed box that can't see the chat, files or sign-in.</p>
         <div class="eng-opts" role="radiogroup" aria-label="Integrations in chat">
             <label class="eng-opt @(_views == "off" ? "on" : "")">
                 <input type="radio" name="integration-views" checked="@(_views == "off")" @onchange='() => ChooseViews("off")' />

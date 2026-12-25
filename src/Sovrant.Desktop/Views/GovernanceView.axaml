@@ -97,6 +97,52 @@
                 </StackPanel>
             </Border>
 
+            <!-- Phase 102: integrations' own screens in chats. -->
+            <Border Classes="gsection">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Integrations in chat" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="Some integrations can show their own screen in a chat. It runs in a closed box that can't see the chat, files or sign-in."
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                    <ctrl:AutoGridPanel MinItemWidth="220" Spacing="8">
+                        <ctrl:AutoGridPanel.Styles>
+                            <Style Selector="Button.gcard.on /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+                            </Style>
+                        </ctrl:AutoGridPanel.Styles>
+                        <Button Classes="gcard" Classes.on="{Binding AreViewsOff}" Command="{Binding ChooseViewsCommand}" CommandParameter="off" Padding="12,10"
+                                AutomationProperties.Name="Off">
+                            <StackPanel Spacing="3">
+                                <WrapPanel>
+                                    <TextBlock Text="Off" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                                </WrapPanel>
+                                <TextBlock Text="The text answer only." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="gcard" Classes.on="{Binding AreViewsAsked}" Command="{Binding ChooseViewsCommand}" CommandParameter="ask" Padding="12,10"
+                                AutomationProperties.Name="Ask first">
+                            <StackPanel Spacing="3">
+                                <WrapPanel>
+                                    <TextBlock Text="Ask first" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                                    <Border Classes="gmeta"><TextBlock Text="Default" Foreground="{DynamicResource TextSecondary}" /></Border>
+                                </WrapPanel>
+                                <TextBlock Text="Each person is asked the first time, and can say always for one integration." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="gcard" Classes.on="{Binding AreViewsShown}" Command="{Binding ChooseViewsCommand}" CommandParameter="always" Padding="12,10"
+                                AutomationProperties.Name="Always show">
+                            <StackPanel Spacing="3">
+                                <WrapPanel>
+                                    <TextBlock Text="Always show" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                                </WrapPanel>
+                                <TextBlock Text="Views open without asking." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                    </ctrl:AutoGridPanel>
+                </StackPanel>
+            </Border>
+
             <!-- Phase 161: command rules, full width above the grid. -->
             <Border Classes="gsection">
                 <StackPanel Margin="14,12,14,14" Spacing="10">

@@ -374,6 +374,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         session.MaxTokens = defaults.MaxTokens;
         session.IntentCheck = defaults.IntentCheck;
         session.ReplyCharts = defaults.Charts;
+        session.ReplyViews = await ReadViewModeAsync(ct).ConfigureAwait(false);
         session.WebSearch = defaults.WebSearchSetByAdmin ? defaults.WebSearch : null;
     }
 
@@ -851,6 +852,10 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
 
             case RuntimeEvent.ToolResult t:
                 msg.UpdateToolResult(t.ToolUseId, t.Content, t.IsError);
+                break;
+
+            case RuntimeEvent.ViewOffered { View: var view }:
+                OfferView(view, msg);
                 break;
 
             case RuntimeEvent.TurnComplete t:

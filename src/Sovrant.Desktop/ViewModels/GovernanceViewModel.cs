@@ -242,6 +242,7 @@ public partial class GovernanceViewModel : ViewModelBase
         AllowedSystemFolders = new(string.Empty, "No exceptions.", @"C:\ProgramData\OurApp", "Allow this system folder", FolderRules.GetSystemFolderProblem, FoldersChanged);
         LoadConfig();
         _ = LoadEngineAsync();
+        _ = LoadViewsAsync();
         _ = CountApprovalsAsync();
     }
 
@@ -250,6 +251,7 @@ public partial class GovernanceViewModel : ViewModelBase
     {
         LoadConfig();
         await LoadEngineAsync();
+        await LoadViewsAsync();
         await CountApprovalsAsync();
     }
 

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using ModelContextProtocol.Protocol;
+using Sovrant.Desktop.ViewModels;
 using Sovrant.Runtime.Mcp;
 using Sovrant.Runtime.Mcp.Views;
 using Sovrant.Web.Services;
@@ -98,5 +99,72 @@ public sealed class IntegrationViewTests
         Assert.StartsWith("/view/", address, StringComparison.Ordinal);
         Assert.Equal("<p>Board</p>", pages.Find(address["/view/".Length..])!.Html);
         Assert.Null(pages.Find("0000"));
+    }
+}
+
+public sealed class DesktopViewCardTests
+{
+    private static readonly IntegrationView Board = new("github", "list_issues", "ui://github/board", "{}",
+        """{"content":[{"type":"text","text":"</script><b>"}]}""");
+
+    private static ViewCardViewModel Card(MemoryPrefs prefs, ViewDocument? page, string? unavailable = null) =>
+        new(Board, (_, _) => Task.FromResult(page), prefs, "u1", unavailable);
+
+    private static readonly ViewDocument Page = new("<p>\"Board\"</p>", [], []);
+
+    [Fact]
+    public async Task It_asks_first_and_loads_nothing_until_then()
+    {
+        var card = Card(new MemoryPrefs(), Page);
+
+        await card.ShowIfAllowedAsync(IntegrationViewMode.Ask);
+
+        Assert.Equal(ViewCardState.Asking, card.State);
+        Assert.Null(card.Page);
+    }
+
+    [Fact]
+    public async Task Always_for_an_integration_is_remembered()
+    {
+        var prefs = new MemoryPrefs();
+        await Card(prefs, Page).AlwaysShowCommand.ExecuteAsync(null);
+        var next = Card(prefs, Page);
+
+        await next.ShowIfAllowedAsync(IntegrationViewMode.Ask);
+
+        Assert.Equal(ViewCardState.Shown, next.State);
+    }
+
+    [Fact]
+    public async Task A_page_that_cannot_be_read_leaves_the_text_answer()
+    {
+        var card = Card(new MemoryPrefs(), page: null);
+
+        await card.ShowCommand.ExecuteAsync(null);
+
+        Assert.Equal(ViewCardState.Failed, card.State);
+    }
+
+    [Fact]
+    public async Task A_computer_without_a_web_view_is_told_why_and_is_not_asked()
+    {
+        var card = Card(new MemoryPrefs(), Page, "showing it needs WebKitGTK.");
+
+        await card.ShowIfAllowedAsync(IntegrationViewMode.Always);
+
+        Assert.Equal(ViewCardState.Unavailable, card.State);
+        Assert.Contains("needs WebKitGTK", card.Words, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_page_keeps_the_view_in_a_sandboxed_frame_and_its_data_as_data()
+    {
+        var html = ViewHostPage.Build(Page, Board, dark: true);
+
+        Assert.Contains("sandbox=\"allow-scripts\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("allow-same-origin", html, StringComparison.Ordinal);
+        Assert.Contains("frame-src 'none'", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("</script><b>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<p>\"Board\"</p>", html, StringComparison.Ordinal);
     }
 }

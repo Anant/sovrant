@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             x:Class="Sovrant.Desktop.Views.Shared.ViewCardView"
+             x:DataType="vm:ViewCardViewModel">
+    <Border IsVisible="{Binding IsOffered}" Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource SurfaceBorder}"
+            BorderThickness="1" CornerRadius="10" Margin="0,8">
+        <StackPanel>
+            <StackPanel IsVisible="{Binding IsAsking}" Margin="14,12" Spacing="8">
+                <TextBlock Text="{Binding Question}" FontWeight="SemiBold" FontSize="13.5" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                <TextBlock Text="{Binding Explanation}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                <WrapPanel>
+                    <Button Classes="gpri" FontSize="12" Content="Show once" Command="{Binding ShowCommand}" Margin="0,0,8,0" />
+                    <Button Classes="gsec" FontSize="12" Content="{Binding AlwaysLabel}" Command="{Binding AlwaysShowCommand}" Margin="0,0,8,0" />
+                    <Button Classes="gsec" FontSize="12" Content="Text only" Command="{Binding TextOnlyCommand}" />
+                </WrapPanel>
+            </StackPanel>
+
+            <TextBlock IsVisible="{Binding HasWords}" Text="{Binding Words}" Margin="14,12" FontSize="12.5" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextSecondary}" />
+
+            <StackPanel IsVisible="{Binding IsShown}">
+                <DockPanel Margin="14,6">
+                    <Button DockPanel.Dock="Right" Content="Hide" Command="{Binding TextOnlyCommand}" Background="Transparent" FontSize="12" />
+                    <Button DockPanel.Dock="Right" Content="{Binding LargeLabel}" Command="{Binding ToggleLargeCommand}" Background="Transparent" FontSize="12" />
+                    <TextBlock Text="{Binding Server}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                </DockPanel>
+                <Border x:Name="Frame" Height="{Binding Height}" />
+                <TextBlock Text="{Binding MadeBy}" Margin="14,8" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

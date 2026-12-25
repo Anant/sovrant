@@ -1159,21 +1159,15 @@
     // Governance may show views without asking, and a person may have said "always" for this integration.
     private async Task ShowIfAllowedAsync(ViewOfferModel offer)
     {
-        if (_viewMode == IntegrationViewMode.Always || (await AlwaysShownAsync()).Contains(offer.View.Server, StringComparer.Ordinal))
+        if (_viewMode == IntegrationViewMode.Always || await IntegrationViewChoices.IsAlwaysAsync(Prefs, Me, offer.View.Server))
             await LoadViewAsync(offer);
     }
-
-    private async Task<string[]> AlwaysShownAsync() =>
-        (await Prefs.GetAsync(Me, Sovrant.Runtime.Preferences.UserPreferenceKeys.ViewsAlways))?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? [];
 
     private async Task ShowViewAsync((ViewOfferModel Offer, bool Always) choice)
     {
         if (!Session.IsAuthenticated) return;
         if (choice.Always)
-        {
-            var servers = (await AlwaysShownAsync()).Append(choice.Offer.View.Server).Distinct(StringComparer.Ordinal);
-            await Prefs.SetAsync(Me, Sovrant.Runtime.Preferences.UserPreferenceKeys.ViewsAlways, string.Join('\n', servers));
-        }
+            await IntegrationViewChoices.AllowAlwaysAsync(Prefs, Me, choice.Offer.View.Server);
         await LoadViewAsync(choice.Offer);
     }
 
