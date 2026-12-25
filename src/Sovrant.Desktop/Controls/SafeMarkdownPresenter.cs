@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -14,6 +15,8 @@ using Markdig.Extensions.TaskLists;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Sovrant.Api.Ui;
+using Sovrant.Desktop.ViewModels;
+using Sovrant.Desktop.Views.Shared;
 using Sovrant.Rendering;
 using Inline = Markdig.Syntax.Inlines.Inline;
 
@@ -41,6 +44,9 @@ public class SafeMarkdownPresenter : ContentControl
     public static readonly StyledProperty<bool> IsArrivingProperty =
         AvaloniaProperty.Register<SafeMarkdownPresenter, bool>(nameof(IsArriving));
 
+    public static readonly StyledProperty<ICommand?> AskForFixCommandProperty =
+        AvaloniaProperty.Register<SafeMarkdownPresenter, ICommand?>(nameof(AskForFixCommand));
+
     public string? Markdown
     {
         get => GetValue(MarkdownProperty);
@@ -52,6 +58,13 @@ public class SafeMarkdownPresenter : ContentControl
     {
         get => GetValue(IsArrivingProperty);
         set => SetValue(IsArrivingProperty, value);
+    }
+
+    /// <summary>Sends a message about a diagram that couldn't be drawn; leave it out where there is no chat to send it to.</summary>
+    public ICommand? AskForFixCommand
+    {
+        get => GetValue(AskForFixCommandProperty);
+        set => SetValue(AskForFixCommandProperty, value);
     }
 
     static SafeMarkdownPresenter()
@@ -236,6 +249,13 @@ public class SafeMarkdownPresenter : ContentControl
                 };
                 SetInlines(paraTb, paragraph.Inline);
                 return paraTb;
+
+            case CodeBlock code when DiagramDrawer.IsDiagram(ReplyMarkdown.LanguageOf(code)) && !ReplyMarkdown.IsBeingWritten(code, IsArriving):
+                return new DiagramCardView
+                {
+                    DataContext = new DiagramCardViewModel(ReplyMarkdown.CodeOf(code)),
+                    [!DiagramCardView.AskForFixCommandProperty] = this[!AskForFixCommandProperty],
+                };
 
             case CodeBlock code:
                 return CreateCodeBlock(code);

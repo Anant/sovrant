@@ -669,6 +669,7 @@
 
                                             <ctrl:SafeMarkdownPresenter Markdown="{Binding ShownText}"
                                                                         IsArriving="{Binding IsStreaming}"
+                                                                        AskForFixCommand="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).AskForDiagramFixCommand}"
                                                                         IsVisible="{Binding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
                                             <!-- Phase 126 #4 — answer-first: thin divider between the completed

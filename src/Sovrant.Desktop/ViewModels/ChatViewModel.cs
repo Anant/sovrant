@@ -218,6 +218,14 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         await SendToRuntimeAsync(text, ct);
     }
 
+    /// <summary><em>Ask for a fix</em> on a diagram that couldn't be drawn. What is typed in the message box stays there.</summary>
+    [RelayCommand]
+    private async Task AskForDiagramFixAsync(string? request, CancellationToken ct)
+    {
+        if (!IsSending && !string.IsNullOrWhiteSpace(request))
+            await SendToRuntimeAsync(request, ct);
+    }
+
     private async Task HandleSlashCommandAsync(string text, CancellationToken ct)
     {
         HasMessages = true;

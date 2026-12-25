@@ -262,3 +262,81 @@ document.addEventListener('click', function (e) {
         setTimeout(function () { button.textContent = 'Copy'; }, 1500);
     });
 });
+
+// The buttons on diagram cards, for the same reason.
+(function () {
+    let askForFix = null;
+
+    // The page that can send a message to the model says so here; pass null when it goes away.
+    window.sovrantDiagrams = { register: function (page) { askForFix = page; } };
+
+    const shownImage = function (card) {
+        return Array.from(card.querySelectorAll('.dg-drawing img')).find(function (img) { return img.offsetParent !== null; });
+    };
+
+    const toggleSource = function (card, button) {
+        const drawing = card.querySelector('.dg-drawing');
+        const source = card.querySelector('pre');
+        drawing.hidden = !drawing.hidden;
+        source.hidden = !drawing.hidden;
+        button.textContent = drawing.hidden ? 'Show diagram' : 'Show source';
+        card.querySelectorAll('[data-diagram="download"], [data-diagram="large"]').forEach(function (b) { b.hidden = drawing.hidden; });
+    };
+
+    // A PNG at twice the size, so that it opens anywhere and stays sharp in a document.
+    const download = function (img) {
+        const canvas = document.createElement('canvas');
+        canvas.width = Number(img.getAttribute('width')) * 2;
+        canvas.height = Number(img.getAttribute('height')) * 2;
+        const context = canvas.getContext('2d');
+        context.fillStyle = getComputedStyle(img.parentElement).backgroundColor;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(function (blob) {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'diagram.png';
+            link.click();
+            setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+        });
+    };
+
+    const openLarge = function (img) {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'dg-large';
+        dialog.setAttribute('aria-label', 'Diagram');
+        dialog.innerHTML = '<div class="dg-card-h"><span>Diagram</span><span class="dg-card-sp"></span><button type="button" class="btn-copy">Close</button></div><div class="dg-large-b"></div>';
+        const large = img.cloneNode();
+        dialog.lastElementChild.append(large);
+        dialog.querySelector('button').addEventListener('click', function () { dialog.close(); });
+        dialog.addEventListener('click', function (e) { if (e.target === dialog) dialog.close(); });
+        dialog.addEventListener('close', function () { dialog.remove(); });
+        document.body.append(dialog);
+        dialog.showModal();
+
+        // As large as fits, up to three times; one too big to fit keeps its own size and scrolls.
+        const width = Number(img.getAttribute('width')), height = Number(img.getAttribute('height'));
+        const room = dialog.lastElementChild;
+        const scale = Math.min(3, Math.max(1, Math.min((room.clientWidth - 40) / width, (room.clientHeight - 40) / height)));
+        large.style.width = width * scale + 'px';
+        large.style.height = height * scale + 'px';
+    };
+
+    document.addEventListener('click', function (e) {
+        const button = e.target instanceof Element ? e.target.closest('[data-diagram]') : null;
+        const card = button?.closest('.dg-card');
+        if (!card) return;
+        switch (button.dataset.diagram) {
+            case 'source': toggleSource(card, button); break;
+            case 'copy':
+                navigator.clipboard.writeText(card.querySelector('pre code').textContent).then(function () {
+                    button.textContent = 'Copied!';
+                    setTimeout(function () { button.textContent = 'Copy'; }, 1500);
+                });
+                break;
+            case 'download': download(shownImage(card)); break;
+            case 'large': openLarge(shownImage(card)); break;
+            case 'fix': askForFix?.invokeMethodAsync('OnAskForDiagramFix', button.dataset.request); break;
+        }
+    });
+})();

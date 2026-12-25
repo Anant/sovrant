@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:draw="using:Sovrant.Rendering"
+             xmlns:shared="using:Sovrant.Desktop.Views.Shared"
+             xmlns:ui="using:Sovrant.Api.Ui"
+             x:Class="Sovrant.Desktop.Views.Shared.DiagramCardView"
+             x:DataType="vm:DiagramCardViewModel">
+    <!-- Phase 152: a diagram in a reply. The drawing is a picture, so nothing in it can run. -->
+    <UserControl.Styles>
+        <Style Selector="Button.act">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+        </Style>
+    </UserControl.Styles>
+    <Border Margin="0,8,0,12" CornerRadius="11" BorderThickness="1" ClipToBounds="True"
+            BorderBrush="{DynamicResource SurfaceBorder}" Background="{DynamicResource SurfaceCard}">
+        <StackPanel>
+            <Border Padding="12,5,8,5" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
+                <Grid ColumnDefinitions="Auto,*">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Workflow}" Size="14" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static draw:DiagramCardText.Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <WrapPanel Grid.Column="1" HorizontalAlignment="Right">
+                        <Button Classes="act" Content="{Binding SourceText}" IsVisible="{Binding IsDrawn}" Command="{Binding ToggleSourceCommand}" />
+                        <Button x:Name="CopyButton" Classes="act" Content="{x:Static draw:DiagramCardText.Copy}" Click="OnCopy" />
+                        <Button x:Name="SaveButton" Classes="act" Content="{x:Static draw:DiagramCardText.SaveImage}" IsVisible="{Binding ShowsDrawing}" Click="OnSave" />
+                        <Button x:Name="LargeButton" Classes="act" Content="{x:Static draw:DiagramCardText.OpenLarge}" IsVisible="{Binding ShowsDrawing}" Click="OnOpenLarge" />
+                    </WrapPanel>
+                </Grid>
+            </Border>
+            <ctrl:DiagramImage x:Name="Drawing" Margin="14" HorizontalAlignment="Center" Diagram="{Binding Diagram}" IsVisible="{Binding ShowsDrawing}" />
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding !ShowsDrawing}">
+                <SelectableTextBlock Text="{Binding Source}" Padding="14,12" FontSize="12" LineHeight="20" TextWrapping="NoWrap"
+                                     FontFamily="Consolas,Menlo,DejaVu Sans Mono,Liberation Mono,monospace" Foreground="{DynamicResource TextPrimary}" />
+            </ScrollViewer>
+            <Border Padding="12,8" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" IsVisible="{Binding !IsDrawn}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Diagram.Problem}" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" />
+                    <Button Grid.Column="1" x:Name="FixButton" Classes="gsec" Margin="8,0,0,0" FontSize="12" Content="{x:Static draw:DiagramCardText.AskForFix}"
+                            Command="{Binding $parent[shared:DiagramCardView].AskForFixCommand}" CommandParameter="{Binding Diagram.FixRequest}"
+                            IsVisible="{Binding $parent[shared:DiagramCardView].AskForFixCommand, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </Grid>
+            </Border>
+        </StackPanel>
+    </Border>
+</UserControl>

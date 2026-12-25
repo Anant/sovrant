@@ -29,6 +29,10 @@ public static class CodeColors
     private const int MaxLineLength = 2_000;
     private static readonly TimeSpan s_maxTime = TimeSpan.FromMilliseconds(250);
 
+    // A grammar builds its rules the first time they are needed, which can take longer than the colouring itself.
+    private static readonly TimeSpan s_firstMaxTime = TimeSpan.FromSeconds(2);
+    private static readonly HashSet<string> s_used = [];
+
     private static readonly RegistryOptions s_options = new(ThemeName.DarkPlus);
     private static readonly Registry s_registry = new(s_options);
     private static readonly FrozenDictionary<string, string> s_scopes = FindScopes();
@@ -47,13 +51,12 @@ public static class CodeColors
 
         lock (s_lock)
         {
-            return s_registry.LoadGrammar(scope) is { } grammar
-                ? Split(code, grammar)
-                : [new CodePiece(code, CodeKind.Plain)];
+            if (s_registry.LoadGrammar(scope) is not { } grammar) return [new CodePiece(code, CodeKind.Plain)];
+            return Split(code, grammar, s_used.Add(scope) ? s_firstMaxTime : s_maxTime);
         }
     }
 
-    private static List<CodePiece> Split(string code, IGrammar grammar)
+    private static List<CodePiece> Split(string code, IGrammar grammar, TimeSpan maxTime)
     {
         var pieces = new List<CodePiece>();
         var started = Stopwatch.GetTimestamp();
@@ -64,7 +67,7 @@ public static class CodeColors
             var newLine = code.IndexOf('\n', position);
             var end = newLine < 0 ? code.Length : newLine;
             var line = code[position..end];
-            var left = s_maxTime - Stopwatch.GetElapsedTime(started);
+            var left = maxTime - Stopwatch.GetElapsedTime(started);
             if (line.Length > MaxLineLength || left <= TimeSpan.Zero)
             {
                 Add(pieces, code[position..], CodeKind.Plain);
