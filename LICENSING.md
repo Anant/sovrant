@@ -52,6 +52,19 @@ Practical consequences:
 
 By submitting a pull request, you agree that your contribution may be distributed under this LICENSE and any future license Anant Corporation releases Sovrant under. A formal Contributor License Agreement (CLA) may be required before contributions are merged once the project formalizes its governance.
 
+## Third-party components
+
+Sovrant includes third-party software, fonts and icons, each under its own licence. They are credited in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md), which is copied next to every app when it is built or published.
+
+That file is generated. After adding, removing or upgrading a package, run:
+
+```bash
+dotnet restore Sovrant.slnx
+dotnet run --project tools/Sovrant.ThirdPartyNotices
+```
+
+The tool stops on a licence it does not know, and CI fails if the file is out of date. Code, fonts or icons bundled inside a package, or copied into this repository, are recorded by hand in `tools/Sovrant.ThirdPartyNotices/components.json`.
+
 ## Need a different license?
 
 If your intended use does not fit within the BSL terms — for example, if you want to build a hosted Sovrant service, embed Sovrant in a commercial product where the BSL terms are not workable, or need different commercial terms — contact Anant Corporation to discuss a separate commercial license.
