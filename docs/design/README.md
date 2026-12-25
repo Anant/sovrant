@@ -576,3 +576,69 @@ Everything a person can set for themselves, on one page of sections: Profile, Ap
 - **Remembering a command:** *Allow for this chat* and *Allow for 1 hour* cover exactly the command on the card; the hour counts in all of the person's chats. *Always allow* suggests the program and its subcommand. Commands that ask every time offer only *Allow once* and *Decline*, and say why.
 - **No list yet:** where nobody set folders (installs and projects from before Phase 161) the chip says *Folders: any*. Outside a project the card's second button is *Add to my folders*.
 - **Review links:** `web.html#governance`, `#governance&fsopen`, `#projsettings`, `#projsettings&projnone`, `#settings`, `#settings&mynone`, `#chat&diskpop`, `#folderask`, `#savewhere`, `#folderlimit`, `#sysfolder`, `#projsettings&syspick`, `#settings&syspick`, `#diskpop&syspick`, `#savewhere&syspick`, `#approve`, `#approveno`; same on `desktop.html`.
+
+### Chat upgrade – Phases 152, 150, 102 and 163 (mock, proposed 2026-12-25)
+
+Six improvements from the open source UI research, for Web and Desktop. Nothing here is built. Roadmap phases hold the plan; this section holds the design rules.
+
+**Same screen, two sets of parts.** Both apps read the same events and the same parsed content from `Sovrant.Runtime`; only the last drawing step differs.
+
+| Part | Web | Desktop (Avalonia 12) | Shared |
+|---|---|---|---|
+| Formatting while a reply arrives | Markdig (already used), with `SafeMarkdown` | LiveMarkdown.Avalonia 3.2 (Apache-2.0), or our own `SafeMarkdownPresenter` extended | One set of sample replies checked in both |
+| Coloured code | The bundled Monaco editor's colouring, to be tried first | TextMate colouring (comes with LiveMarkdown; AvaloniaEdit.TextMate 12 otherwise) | Colour tokens `--k-*` |
+| Diagrams | Mermaider's SVG, shown as an image | The same SVG, through Svg.Controls.Skia.Avalonia 12 or LiveMarkdown's Mermaid add-on | Mermaider 0.20 (MIT, .NET, no browser) |
+| Charts | Our own SVG in a Blazor component | ScottPlot.Avalonia 5.1 (MIT, Avalonia 12) | One chart model, colours `--v1` to `--v3` |
+| Tables and forms | Our existing Web controls | Avalonia's own controls | One field and validation model |
+| Reading OpenUI | OpenUI.Lang.Core, if it passes review | The same | Phase 150 step 0 |
+| Integration views (MCP Apps) | Sandboxed iframe | Avalonia.Controls.WebView 12 (MIT) | One host for messages and approvals |
+| Regenerate, edit, versions, export | Our own | Our own | All logic in `Sovrant.Runtime` |
+| AG-UI | Sovrant Server only | Sovrant Server only | `AGUI.Abstractions` + `AGUI.Formatting` 1.0 (MIT) |
+
+Versions and licences were read from the NuGet packages on 2026-12-25; none has been run inside Sovrant yet. LiveCharts2 was passed over for Desktop because its latest Avalonia package still targets Avalonia 11. Everywhere (AGPL-3.0) is an Avalonia assistant worth looking at for ideas; its code must not be copied.
+
+**Live reply and finished reply (Phase 152)**
+- Words are formatted as they arrive: headings, lists, tables and code never show raw `**` or `#` marks. An unfinished code block is drawn as a code block with *Writing…*; *Copy* appears when it is complete.
+- Redraw at most about ten times a second, and only the last block. Scrolling up stops the page from following the reply.
+- **Plan card.** A plan is a card, not a code block. Each step has one state: waiting, running, done or failed, with an icon as well as a colour. While a reply runs, the card sits above the text and the plain step line goes away.
+- **Plan to approve.** *Approve and run*, *Edit steps*, *Don't run*. Approving a plan approves the plan only: commands and new folders still ask.
+- **Reply cut off.** If the connection drops after words have arrived, they stay and a card offers *Try again*. A failure before the first word is retried silently, as today.
+- **Under a reply:** model and time, *Copy*, *Regenerate*, *Export*. Under your own message: *Edit*. They are always visible, so they work by touch and keyboard.
+
+**Diagrams (Phase 152)**
+- A `mermaid` block becomes a drawing with *Show source*, *Copy*, *Download* (Desktop: *Save image…*) and *Open large*. It carries a text description for screen readers.
+- The SVG is shown as an image, never put into the page, so nothing inside it can run. It is drawn again for the light or dark theme.
+- If it can't be drawn, the source is shown with one line saying why, and *Ask for a fix*.
+- **Workflows > Steps** has *List | Diagram*. The drawing comes from the saved steps, not from the model. Orchestration follows the same rule later.
+
+**Regenerate, edit and versions (Phase 152)**
+- *Regenerate* offers *Try again* and *Try with another model*. *Edit* reopens your message in place.
+- Nothing is overwritten. Each creates a **version**, and `‹ 2 of 2 ›` moves between them. The word is *version*, never *branch*.
+- The model sees only the version on screen, and so does *Export*.
+- Files and commands are not undone. When a reply changed something, the menu and the editor say so, and new changes ask again.
+
+**Export (Phase 152)**
+- Markdown or JSON, of the version on screen. What Sovrant did (commands, files, results) is left out unless ticked.
+- The dialog always says the file is no longer protected. Web downloads; Desktop opens *Save as…*. No share links in this phase.
+
+**Charts, tables and forms in replies (Phase 150)**
+- First set: figures, column and line charts, table, form, follow-up buttons. Anything else falls back to words.
+- A chart has one axis, at most three series, a legend, values on hover, and *Show table* with the same numbers. Colours are fixed in order and were checked for colour blindness and contrast in both themes. More series than three become a table.
+- **A form sends words, nothing else.** Answers go back as a message, so a form can't skip an approval. *Answer in words instead* is always there. After sending, it becomes a read-only summary with *Change*, which makes a new version.
+- Forms never ask for passwords or keys. Buttons are off while the reply is still arriving.
+- If a chart can't be drawn, its numbers are shown as a table with one line saying so.
+- **Settings > Chat defaults > Charts and forms in replies** turns it off per person.
+
+**Views from integrations (Phase 102, MCP Apps)**
+- The first time, a card asks: *Show once*, *Always for github*, *Text only*. The text answer is always shown as well.
+- The view sits in a frame Sovrant draws, naming the integration, with *Open large* and *Hide*. A line under it says who made it. The inside is the integration's own design and is not themed.
+- The view can't see the chat, files or sign-in. When it wants to do something, the normal approval card appears **outside** the frame, so a view can't imitate it.
+- **Governance > Integrations in chat:** *Off*, *Ask first* (default), *Always show*.
+- **Web:** the view is served from a separate origin with its own rules, in an iframe with scripts allowed and same-origin off. It can't be written straight into the page, because the app's Content-Security-Policy would block its scripts and must not be loosened. **Desktop:** the WebView gets no file access, its own empty profile, and no navigation away. On Linux it needs WPE or WebKitGTK; without either, *Text only* is used and says why.
+
+**Other apps, AG-UI (Phase 163)**
+- One switch in Governance, off by default, plus the address. Web only: the setting is about Sovrant Server, and the Desktop app never accepts connections.
+- No other screen changes.
+
+- **Toggles:** two new groups on Chat, *Replies* and *Charts, forms and views*. *Streaming* became *Live reply*.
+- **Review links:** `web.html#stream`, `#reply`, `#cut`, `#planask`, `#diagram`, `#diagram&source`, `#diagramfail`, `#regen`, `#editmsg`, `#versions`, `#export`, `#chart`, `#chart&astable`, `#form`, `#formdone`, `#uifail`, `#appask`, `#appview`, `#appact`, `#wfdiagram`, `#governance`, `#settings`; same on `desktop.html`.
