@@ -1,9 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using Sovrant.Agents.Models;
-using Sovrant.Agents.Shared;
 using Sovrant.Agents.Templates;
-using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Storage;
 
 namespace Sovrant.Agents.Tests.Templates;
@@ -258,48 +256,5 @@ public sealed class AgentTemplateRegistryTests : IAsyncLifetime
         {
             Directory.Delete(dir, recursive: true);
         }
-    }
-
-    // ── Model resolution ─────────────────────────────────────────────────────
-
-    [Fact]
-    public void ResolveModel_UserOverride_Wins()
-    {
-        var config = new SovrantConfig { Model = "default-model" };
-        var result = SovrantAgentFactory.ResolveModel("explicit-model", RecommendedLevel.High, config);
-        Assert.Equal("explicit-model", result);
-    }
-
-    [Fact]
-    public void ResolveModel_ModelLevels_UsedWhenNoOverride()
-    {
-        var config = new SovrantConfig
-        {
-            Model = "default-model",
-            ModelLevels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["High"] = "high-model",
-                ["Standard"] = "standard-model",
-            },
-        };
-
-        Assert.Equal("high-model", SovrantAgentFactory.ResolveModel(null, RecommendedLevel.High, config));
-        Assert.Equal("standard-model", SovrantAgentFactory.ResolveModel(null, RecommendedLevel.Standard, config));
-    }
-
-    [Fact]
-    public void ResolveModel_FallsBackToSessionModel()
-    {
-        var config = new SovrantConfig { Model = "session-model" };
-        var result = SovrantAgentFactory.ResolveModel(null, RecommendedLevel.High, config);
-        Assert.Equal("session-model", result);
-    }
-
-    [Fact]
-    public void ResolveModel_EmptyOverride_FallsThrough()
-    {
-        var config = new SovrantConfig { Model = "default-model" };
-        var result = SovrantAgentFactory.ResolveModel("   ", RecommendedLevel.Standard, config);
-        Assert.Equal("default-model", result);
     }
 }

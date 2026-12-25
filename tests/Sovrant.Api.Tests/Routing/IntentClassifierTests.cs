@@ -28,7 +28,6 @@ public sealed class IntentClassifierTests
     {
         var result = IntentClassifier.Classify(input);
         Assert.Equal(IntentClass.Refactor, result.Intent);
-        Assert.Equal(ModelTier.High, result.RecommendedTier);
     }
 
     [Theory]
@@ -40,7 +39,6 @@ public sealed class IntentClassifierTests
     {
         var result = IntentClassifier.Classify(input);
         Assert.Equal(IntentClass.Planning, result.Intent);
-        Assert.Equal(ModelTier.High, result.RecommendedTier);
     }
 
     [Theory]
@@ -53,7 +51,6 @@ public sealed class IntentClassifierTests
     {
         var result = IntentClassifier.Classify(input);
         Assert.Equal(IntentClass.CodeGeneration, result.Intent);
-        Assert.Equal(ModelTier.Standard, result.RecommendedTier);
     }
 
     [Theory]
@@ -209,7 +206,6 @@ public sealed class IntentClassifierTests
     {
         var result = IntentClassifier.Classify("hello, nice to meet you");
         Assert.Equal(IntentClass.Conversation, result.Intent);
-        Assert.Equal(ModelTier.Fast, result.RecommendedTier);
     }
 
     // ── Complexity scoring ──────────────────────────────────────────────
@@ -253,28 +249,5 @@ public sealed class IntentClassifierTests
 
         var score = IntentClassifier.EstimateComplexity(text, 20);
         Assert.InRange(score, 0f, 1.0f);
-    }
-
-    // ── Tier mapping ────────────────────────────────────────────────────
-
-    [Fact]
-    public void MapTier_HighComplexityCodeGen_Escalates()
-    {
-        var tier = IntentClassifier.MapTier(IntentClass.CodeGeneration, 0.8f, 0);
-        Assert.Equal(ModelTier.High, tier);
-    }
-
-    [Fact]
-    public void MapTier_LowComplexityCodeGen_Standard()
-    {
-        var tier = IntentClassifier.MapTier(IntentClass.CodeGeneration, 0.3f, 0);
-        Assert.Equal(ModelTier.Standard, tier);
-    }
-
-    [Fact]
-    public void MapTier_DeepConversation_Escalates()
-    {
-        var tier = IntentClassifier.MapTier(IntentClass.Conversation, 0.2f, 10);
-        Assert.Equal(ModelTier.Standard, tier);
     }
 }

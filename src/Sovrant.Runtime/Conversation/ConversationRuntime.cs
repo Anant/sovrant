@@ -44,6 +44,10 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     private string Model => AgentModel is { Length: > 0 } own ? own
         : SessionContext.Current?.Model is { Length: > 0 } m ? m : _config.Model;
 
+    /// <summary>Shown when a turn starts and no model has been chosen.</summary>
+    internal const string NoModelReason =
+        "No model is set. Pick one in the model menu, or set SOVRANT_MODEL (command line: --model).";
+
     /// <summary>The model an agent was given; it wins over the model of the conversation that started the agent.</summary>
     internal string? AgentModel { get; init; }
 
@@ -543,15 +547,25 @@ public sealed partial class ConversationRuntime : IConversationRuntime
 
                 // Phase 158: people can turn the question off; the message then goes to the model with the tools on offer.
                 var unclear = gateResult.NeedsClarification;
-                var askFirst = unclear && SessionContext.Current?.IntentCheck != false;
+                // Only for a conversation's first message: later, "yes" or "run" answers what came before.
+                var askFirst = unclear && _history.Count == 1 && SessionContext.Current?.IntentCheck != false;
                 if (askFirst)
-                    yield return new RuntimeEvent.ClarificationNeeded(
-                        gateResult.SuggestedClarification ?? "Could you clarify what you'd like me to do?");
+                {
+                    // The question is the whole reply; the model is called once they have answered.
+                    var question = gateResult.SuggestedClarification ?? "Could you clarify what you'd like me to do?";
+                    yield return new RuntimeEvent.ClarificationNeeded(question);
+                    _history.Add(InputMessage.AssistantText(question));
+                    await AppendSessionEntryAsync("assistant", question, ct).ConfigureAwait(false);
+                    turn.Usage.Answered = true;
+                    turn.Ended = true;
+                    yield return new RuntimeEvent.TurnComplete("end_turn", 0, 0, Model);
+                    yield break;
+                }
 
                 if (!unclear && gateResult.Narration is not null)
                     yield return new RuntimeEvent.IntentNarrated(gateResult.Narration);
 
-                tools = gateResult.RequiresTools || (unclear && !askFirst)
+                tools = gateResult.RequiresTools || unclear
                     ? FilterToolsForModel(allTools, turn.McpToolFilter)
                     : [];
             }
@@ -629,23 +643,21 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             yield break;
         }
 
+        // Sovrant never picks a model for anyone: with none chosen, say so and send nothing.
+        if (string.IsNullOrWhiteSpace(request.Model))
+        {
+            yield return new RuntimeEvent.RuntimeError(NoModelReason);
+            turn.Ended = true;
+            yield break;
+        }
+
         // RouteAsync can throw if all providers are unhealthy.
         // Catch outside yield (yield-in-try/catch is not permitted in iterators).
         Sovrant.Api.Providers.ILlmProvider? provider = null;
         string? routingError = null;
         try
         {
-            if (_router.IntentRoutingEnabled)
-            {
-                var decision = await _router.RouteWithIntentAsync(request, ct).ConfigureAwait(false);
-                provider = decision.Provider;
-                if (decision.ResolvedModel is not null)
-                    request = request with { Model = decision.ResolvedModel };
-            }
-            else
-            {
-                provider = await _router.RouteAsync(request, ct).ConfigureAwait(false);
-            }
+            provider = await _router.RouteAsync(request, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { throw; }
         catch (InvalidOperationException ex) { routingError = ex.Message; }
@@ -667,8 +679,6 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         LogProviderSelected(_logger, resolvedProvider.Name);
 
         // Emit model/provider info immediately so UIs can show it before text streams.
-        // Use Model (the user's selected model) rather than request.Model
-        // which may have been overridden by intent routing to a different tier.
         if (turn.Round == 0)
             yield return new RuntimeEvent.ModelSelected(Model, FriendlyProviderName(resolvedProvider), _engine?.Name);
 

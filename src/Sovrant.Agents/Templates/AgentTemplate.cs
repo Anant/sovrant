@@ -16,7 +16,7 @@ public sealed record AgentTemplate(
 
     /// <summary>
     /// The capability tier this template needs for best results.
-    /// Resolved to an actual model via <c>SovrantConfig.ModelLevels</c>.
+    /// Describes the template only; an agent always runs on the person's chosen model.
     /// </summary>
     RecommendedLevel RecommendedLevel,
 

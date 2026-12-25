@@ -158,7 +158,6 @@ public partial class AdminViewModel : ViewModelBase
     // General settings for the config workspace
     [ObservableProperty] private int _wsMaxTokens = 32000;
     [ObservableProperty] private bool _wsStreaming = true;
-    [ObservableProperty] private bool _wsIntentRouting;
     [ObservableProperty] private string _wsWebSearchBackend = "Auto";
 
     // Member management
@@ -218,7 +217,6 @@ public partial class AdminViewModel : ViewModelBase
 
     partial void OnWsMaxTokensChanged(int value) => AutoSaveGeneral();
     partial void OnWsStreamingChanged(bool value) => AutoSaveGeneral();
-    partial void OnWsIntentRoutingChanged(bool value) => AutoSaveGeneral();
     partial void OnWsWebSearchBackendChanged(string value) => AutoSaveGeneral();
 
     private void AutoSaveGeneral()
@@ -559,8 +557,6 @@ public partial class AdminViewModel : ViewModelBase
             System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : 32000;
         var streamRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralStreaming);
         WsStreaming = !string.Equals(streamRaw, "false", StringComparison.OrdinalIgnoreCase);
-        var intentRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralIntentRouting);
-        WsIntentRouting = string.Equals(intentRaw, "true", StringComparison.OrdinalIgnoreCase);
         var wsRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralWebSearchBackend);
         WsWebSearchBackend = string.IsNullOrEmpty(wsRaw) ? "Auto" : wsRaw;
 
@@ -585,8 +581,6 @@ public partial class AdminViewModel : ViewModelBase
             WsMaxTokens.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await _wsSettings.SetAsync(wsId, WorkspaceSettingsKeys.GeneralStreaming,
             WsStreaming ? "true" : "false");
-        await _wsSettings.SetAsync(wsId, WorkspaceSettingsKeys.GeneralIntentRouting,
-            WsIntentRouting ? "true" : "false");
         await _wsSettings.SetAsync(wsId, WorkspaceSettingsKeys.GeneralWebSearchBackend,
             WsWebSearchBackend);
         Status = "General settings saved.";

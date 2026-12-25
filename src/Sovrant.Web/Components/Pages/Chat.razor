@@ -819,7 +819,7 @@
         if (_messages.Count == 0 || _messages[^1].Role != "user" || _messages[^1].Text != text)
             _messages.Add(new ChatMessageModel { Role = "user", Text = text, IsComplete = true, UserDisplayName = _userDisplayName });
 
-        var assistantMsg = new ChatMessageModel { Role = "assistant", ModelName = Config.Model, TurnIndex = _nextTurnIndex++ };
+        var assistantMsg = new ChatMessageModel { Role = "assistant", ModelName = string.Empty, TurnIndex = _nextTurnIndex++ };
         assistantMsg.StartThinking(text);
         _messages.Add(assistantMsg);
         _streamingMsg = assistantMsg;
@@ -944,6 +944,8 @@
                     Me, ActiveContext.WorkspaceId, Prefs, ProfileStore, WsSettings, ct);
                 pooled.Config.ProviderProfileId = pick?.ProfileId;
                 pooled.Config.Model = pick?.Model;
+                assistantMsg.ModelName = pick?.Model ?? string.Empty;
+                pooled.Config.MustPickModel = true;
                 // Phase 158: this person's own reply limit, web search and intent check, for this conversation only.
                 (await Sovrant.Runtime.Preferences.ChatDefaults.LoadAsync(Me, Prefs, WsSettings, WebSearch, ActiveContext.WorkspaceId, ct)).ApplyTo(pooled.Config);
                 _viewMode = IntegrationViews.ModeFrom(await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.IntegrationViews, ct));
