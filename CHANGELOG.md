@@ -15,6 +15,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Approval cards are readable.** Approving a document showed the raw input with internal ids. Web and Desktop now show labelled lines such as the format, file name and the start of the text.
 - **Web: New agent opens.** Agents > New agent ended the page's connection.
 - **`sovrant mcp-server` starts.** It was missing the agent services and read the database before creating it.
 
