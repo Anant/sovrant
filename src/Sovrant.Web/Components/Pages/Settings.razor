@@ -85,6 +85,12 @@
                     <span class="slider"></span>
                 </label>
             </SettingRow>
+            <SettingRow Name="Charts in replies" Help="Sovrant may answer with a chart. Off: words and plain tables only.">
+                <label class="switch">
+                    <input type="checkbox" aria-label="Charts in replies" @bind="_replyCharts" @bind:after="SaveReplyChartsAsync" />
+                    <span class="slider"></span>
+                </label>
+            </SettingRow>
             <SettingRow Name="Web search" Help="@(_defaults.WebSearchSetByAdmin ? "Set by your admin." : "Which search a chat may use.")">
                 <select class="set-input" aria-label="Web search" disabled="@_defaults.WebSearchSetByAdmin" @bind="_webSearch" @bind:after="SaveWebSearchAsync">
                     @foreach (var choice in ChatDefaults.WebSearchChoices)
@@ -175,6 +181,7 @@
     private bool _reduceMotion;
     private int _maxTokens;
     private bool _intentCheck = true;
+    private bool _replyCharts = true;
     private WebSearchBackend _webSearch;
     private PermissionMode _permissionMode;
     private IReadOnlyList<WorkspaceRoleLine> _workspaceRoles = [];
@@ -192,6 +199,7 @@
         _defaults = await ChatDefaults.LoadAsync(Me, Prefs, WsSettings, InstallWebSearch);
         _maxTokens = _defaults.MaxTokens ?? Config.MaxTokens;
         _intentCheck = _defaults.IntentCheck;
+        _replyCharts = _defaults.Charts;
         _webSearch = _defaults.WebSearch ?? Config.WebSearchOverride ?? InstallWebSearch.Backend;
         // Phase 145: your own saved mode (it applies to your conversations only), else the install default.
         var saved = await Prefs.GetAsync(Me, UserPreferenceKeys.PermissionMode);
@@ -221,6 +229,8 @@
     private Task SaveMaxTokensAsync() => SaveAsync(async () => _maxTokens = await ChatDefaults.SaveMaxTokensAsync(Prefs, Me, _maxTokens));
 
     private Task SaveIntentCheckAsync() => SaveAsync(() => Prefs.SetAsync(Me, UserPreferenceKeys.IntentCheck, _intentCheck ? "true" : "false"));
+
+    private Task SaveReplyChartsAsync() => SaveAsync(() => Prefs.SetAsync(Me, UserPreferenceKeys.ReplyCharts, _replyCharts ? "true" : "false"));
 
     private Task SaveWebSearchAsync() => SaveAsync(() => Prefs.SetAsync(Me, UserPreferenceKeys.WebSearch, _webSearch.ToString()));
 

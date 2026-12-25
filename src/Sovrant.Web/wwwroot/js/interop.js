@@ -350,3 +350,22 @@ document.addEventListener('click', function (e) {
         }
     });
 })();
+
+// The buttons on chart cards: replies are plain HTML, so one listener serves them all.
+document.addEventListener('click', function (e) {
+    const button = e.target instanceof Element ? e.target.closest('[data-chart]') : null;
+    const card = button?.closest('.ch-card');
+    if (!card) return;
+    if (button.dataset.chart === 'copy') {
+        navigator.clipboard.writeText(button.dataset.text).then(function () {
+            button.textContent = 'Copied!';
+            setTimeout(function () { button.textContent = 'Copy data'; }, 1500);
+        });
+        return;
+    }
+    const plot = card.querySelector('.ch-body');
+    const table = card.querySelector('.ch-table');
+    plot.hidden = !plot.hidden;
+    table.hidden = !plot.hidden;
+    button.textContent = plot.hidden ? 'Show chart' : 'Show table';
+});

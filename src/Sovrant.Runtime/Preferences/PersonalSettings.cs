@@ -99,7 +99,7 @@ public sealed record WorkspaceRoleLine(string Workspace, string Role, int? MaxTo
 /// chat's workspace, then the install-wide one. Null means none was set and the install default applies.
 /// </summary>
 public sealed record ChatDefaults(int? MaxTokens, WebSearchBackend? WebSearch, bool IntentCheck,
-    bool MaxTokensSetByAdmin = false, bool WebSearchSetByAdmin = false)
+    bool MaxTokensSetByAdmin = false, bool WebSearchSetByAdmin = false, bool Charts = true)
 {
     /// <summary>The range offered in Settings, the same as in workspace settings.</summary>
     public const int MinTokens = 256;
@@ -133,7 +133,8 @@ public sealed record ChatDefaults(int? MaxTokens, WebSearchBackend? WebSearch, b
         var tokens = adminTokens ?? ParseTokens(await prefs.GetAsync(userId, UserPreferenceKeys.MaxTokens, ct).ConfigureAwait(false));
         var search = adminSearch ?? ParseSearch(await prefs.GetAsync(userId, UserPreferenceKeys.WebSearch, ct).ConfigureAwait(false));
         var check = await prefs.GetAsync(userId, UserPreferenceKeys.IntentCheck, ct).ConfigureAwait(false) != "false";
-        return new ChatDefaults(tokens, search, check, adminTokens is not null, adminSearch is not null);
+        var charts = await prefs.GetAsync(userId, UserPreferenceKeys.ReplyCharts, ct).ConfigureAwait(false) != "false";
+        return new ChatDefaults(tokens, search, check, adminTokens is not null, adminSearch is not null, charts);
     }
 
     /// <summary>
@@ -170,6 +171,7 @@ public sealed record ChatDefaults(int? MaxTokens, WebSearchBackend? WebSearch, b
         session.MaxTokens = MaxTokens;
         session.WebSearch = WebSearch;
         session.IntentCheck = IntentCheck;
+        session.ReplyCharts = Charts;
     }
 
     /// <summary>Saves the person's limit, kept inside the offered range, and returns what was stored.</summary>

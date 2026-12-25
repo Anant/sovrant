@@ -75,6 +75,20 @@ public sealed class ChatDefaultsInAChatTests
         Assert.NotEmpty(_provider.Last!.Tools ?? []);
     }
 
+    [Fact]
+    public async Task TheModelIsToldAboutCharts_OnlyWhereTheyCanBeDrawn()
+    {
+        await SayAsync(Runtime(), "hello", new ChatDefaults(null, null, IntentCheck: false));
+        Assert.Contains(ChartPrompt.Text, _provider.Last!.System, StringComparison.Ordinal);
+
+        await SayAsync(Runtime(), "hello", new ChatDefaults(null, null, IntentCheck: false, Charts: false));
+        Assert.DoesNotContain("## Charts", _provider.Last.System, StringComparison.Ordinal);
+
+        // A surface that sets no defaults, such as the command line, only prints text.
+        await SayAsync(Runtime(), "hello");
+        Assert.DoesNotContain("## Charts", _provider.Last.System, StringComparison.Ordinal);
+    }
+
     private sealed class UnclearGate : IIntentGate
     {
         public Task<IntentGateResult> ClassifyAsync(string message, int conversationDepth, CancellationToken ct = default) =>

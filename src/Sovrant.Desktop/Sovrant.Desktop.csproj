@@ -41,6 +41,7 @@
     <!-- Draws diagrams. Newer versions need a newer SkiaSharp than Avalonia 12.0 has, and fail when the first one is drawn. -->
     <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.0.0.12" />
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
+    <PackageReference Include="OxyPlot.Avalonia" Version="2.2.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.1" />
