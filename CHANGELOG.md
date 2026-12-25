@@ -15,6 +15,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **The API server no longer streams unless asked.** A `/v1/chat/completions` request without `stream` got a stream; it now gets one JSON reply, as in the OpenAI API. Send `"stream": true` to keep streaming.
 - **Web: New agent opens.** Agents > New agent ended the page's connection.
 - **`sovrant mcp-server` starts.** It was missing the agent services and read the database before creating it.
 
