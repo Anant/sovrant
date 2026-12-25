@@ -15,6 +15,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Web: document links open, and Artifacts lists saved files.** A file's link from a chat or tool result returned not found, and the Artifacts page showed none of them.
 - **Web: New agent opens.** Agents > New agent ended the page's connection.
 - **`sovrant mcp-server` starts.** It was missing the agent services and read the database before creating it.
 
