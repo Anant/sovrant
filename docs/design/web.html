@@ -842,6 +842,45 @@
   .hp-full section.hp-topic{margin-bottom:26px;scroll-margin-top:8px}
   .hp-none{text-align:center;color:var(--t2);font-size:13px;padding:24px 0}
   @media (max-width:900px){.hp-art{grid-template-columns:1fr}}
+  /* ── Chat upgrade (Phases 152, 150, 102, 163 — proposed 2026-12-25). cx = one reply's rich content. ── */
+  :root{--k-kw:#6D52C6;--k-str:#23703A;--k-fn:#1F5C96;--k-num:#9A5A00;--k-com:#5F5F5F;--v1:#6D52C6;--v2:#C77B12;--v3:#0B8A5F}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--k-kw:#B7A2F5;--k-str:#7CC58F;--k-fn:#7FB4E6;--k-num:#E3B062;--k-com:#9E9E9E;--v1:#8B73DB;--v2:#C08022;--v3:#2A9D8C}}
+  :root[data-theme="dark"]{--k-kw:#B7A2F5;--k-str:#7CC58F;--k-fn:#7FB4E6;--k-num:#E3B062;--k-com:#9E9E9E;--v1:#8B73DB;--v2:#C08022;--v3:#2A9D8C}
+  .cx{min-width:0;flex:1} .cx .bub p{margin:0 0 10px} .cx .bub h4{font-size:15px;font-weight:600;margin:14px 0 6px} .cx .bub h4:first-child{margin-top:0}
+  .cx .bub ul{margin:0 0 10px;padding-left:20px} .cx .bub li{margin:3px 0}
+  .msg.cxw{width:min(760px,100%)}
+  .cx-card{border:1px solid var(--border);border-radius:11px;background:var(--card);margin:8px 0 12px;overflow:hidden;font-size:12.5px;color:var(--t2)}
+  .cx-h{display:flex;align-items:center;gap:8px;min-height:38px;padding:5px 8px 5px 12px;border-bottom:1px solid var(--border);color:var(--t1);font-weight:600}
+  .cx-h>svg{width:14px;height:14px;color:var(--t2);flex-shrink:0} .cx-h .sp{flex:1} .cx-h .cx-s{font-weight:400;color:var(--t3);font-size:12px}
+  .cx-h .badge{margin:0}
+  .cx-a{border:none;background:transparent;color:var(--t2);font:inherit;font-weight:500;font-size:12px;height:28px;padding:0 8px;border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .cx-a:hover,.cx-a.on{background:var(--hover);color:var(--t1)} .cx-a svg{width:13px;height:13px} .cx-a:focus-visible,.cx .btn:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+  .cx-b{padding:12px 14px} .cx-f{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--border)} .cx-f .fine{font-size:11.5px;color:var(--t3)}
+  .cx pre{margin:0;padding:12px 14px;font:12px/1.65 'JetBrains Mono',monospace;color:var(--t1);overflow:auto;white-space:pre}
+  .cx pre .k{color:var(--k-kw)} .cx pre .s{color:var(--k-str)} .cx pre .f{color:var(--k-fn)} .cx pre .n{color:var(--k-num)} .cx pre .c{color:var(--k-com)}
+  .cx-st{display:flex;gap:10px;align-items:flex-start;padding:6px 14px;color:var(--t2)} .cx-st:first-child{padding-top:11px} .cx-st:last-child{padding-bottom:11px}
+  .cx-st .ic{width:16px;height:16px;flex-shrink:0;margin-top:2px;color:var(--t3);display:flex;align-items:center;justify-content:center} .cx-st .ic svg{width:16px;height:16px}
+  .cx-st.done .ic{color:var(--ok)} .cx-st.fail .ic{color:var(--fail)} .cx-st b{color:var(--t1);font-weight:500} .cx-st.done b{color:var(--t2)} .cx-st .r{margin-left:auto;font-size:11.5px;color:var(--t3);white-space:nowrap}
+  .cx-ring{width:13px;height:13px;border-radius:50%;border:2px solid var(--border);border-top-color:var(--brand);animation:cxspin .9s linear infinite} .cx-dot{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--t3)}
+  @keyframes cxspin{to{transform:rotate(360deg)}} @media (prefers-reduced-motion:reduce){.cx-ring{animation:none}}
+  .cx-t{width:100%;border-collapse:collapse} .cx-t th,.cx-t td{padding:8px 14px;text-align:left;border-top:1px solid var(--border);font-size:12.5px;color:var(--t1)} .cx-t th{border-top:none;color:var(--t2);font-weight:600;font-size:12px} .cx-t .num{text-align:right;font-variant-numeric:tabular-nums}
+  .cx-ver{display:inline-flex;align-items:center;gap:2px;color:var(--t2);font-variant-numeric:tabular-nums} .cx-ver button{border:none;background:transparent;color:inherit;width:22px;height:22px;border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center} .cx-ver button:hover{background:var(--hover)} .cx-ver button:disabled{opacity:.35;cursor:default} .cx-ver svg{width:12px;height:12px} .cx-ver .l{transform:rotate(180deg)}
+  .cx-meta{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:11.5px;color:var(--t3);flex-wrap:wrap;position:relative} .cx-meta .inf{margin-right:6px}
+  .cx-menu{position:absolute;left:0;bottom:32px;width:300px;background:var(--card);border:1px solid var(--border);border-radius:11px;box-shadow:0 14px 34px rgba(0,0,0,.22);padding:6px;z-index:15;font-size:12.5px;color:var(--t1)}
+  .cx-menu .mi{display:flex;align-items:center;gap:9px;min-height:34px;padding:4px 9px;border-radius:7px;cursor:pointer} .cx-menu .mi:hover{background:var(--hover)} .cx-menu .mi svg{width:14px;height:14px;color:var(--t2)} .cx-menu .mi .r{margin-left:auto;color:var(--t3);font-size:11.5px} .cx-menu .nt{padding:8px 9px;border-top:1px solid var(--border);margin-top:5px;color:var(--t2);font-size:12px;line-height:1.45}
+  .cx-umeta{display:flex;justify-content:flex-end;align-items:center;gap:4px;margin-top:4px;font-size:11.5px;color:var(--t2)}
+  .cx-edit{border:1px solid var(--brand);border-radius:12px;background:var(--inp);box-shadow:0 0 0 3px var(--ring);padding:12px 14px;width:min(560px,100%);font-size:13.5px;line-height:1.6;color:var(--t1)} .cx-edit .ft2{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:var(--t2);line-height:1.45} .cx-edit .ft2 span{flex:1}
+  .cx-stat{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border)} .cx-stat div{background:var(--card);padding:11px 14px;font-size:12px;color:var(--t2)} .cx-stat b{display:block;font-size:19px;font-weight:600;color:var(--t1);letter-spacing:-.01em} .cx-stat i{font-style:normal;color:var(--t3)}
+  .cx-leg{display:flex;gap:14px;font-size:12px;color:var(--t2)} .cx-leg span{display:inline-flex;align-items:center;gap:6px} .cx-leg i{width:10px;height:10px;border-radius:3px}
+  .cx-fu{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 8px} .cx-fu button{border:1px solid var(--border);background:transparent;color:var(--t1);font:inherit;font-size:12.5px;border-radius:999px;min-height:32px;padding:4px 13px;cursor:pointer} .cx-fu button:hover{border-color:var(--brand);background:var(--brand-soft)}
+  .cx-form{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;padding:14px} .cx-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:500;color:var(--t2)} .cx-form .w{grid-column:1/-1} .cx-form .inpb{width:100%;min-width:0;height:34px} .cx-form .er{color:var(--fail);font-weight:400;display:flex;gap:5px;align-items:center} .cx-form .er svg{width:12px;height:12px}
+  .cx-ck{flex-direction:row!important;align-items:center;gap:8px!important;color:var(--t1)!important} .cx-ck input{accent-color:var(--brand);width:15px;height:15px;margin:0}
+  .cx-ans{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;padding:12px 14px;font-size:12.5px} .cx-ans dt{color:var(--t3)} .cx-ans dd{margin:0;color:var(--t1)}
+  .cx-note{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--t2);line-height:1.5;margin:6px 0 8px} .cx-note svg{width:14px;height:14px;flex-shrink:0;margin-top:2px;color:var(--t3)} .cx-note.w svg{color:var(--warn)}
+  .cx-seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;padding:2px;gap:2px} .cx-seg button{border:none;background:transparent;color:var(--t2);font:inherit;font-size:12px;font-weight:500;height:26px;padding:0 11px;border-radius:6px;cursor:pointer} .cx-seg button.on{background:var(--hover);color:var(--t1)}
+  .cx-dg{padding:14px;overflow:auto;background:var(--card)} .cx-dg svg{display:block;margin:0 auto;max-width:100%;height:auto} .cx-dg text{font-family:'Inter',sans-serif}
+  .cx-app{height:228px;background:#fff;color:#1f2937;padding:14px 16px;font-size:12.5px} .cx-app .bd{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px} .cx-app .cl{background:#f3f4f6;border-radius:8px;padding:8px} .cx-app .cl b{font-size:11.5px;color:#4b5563} .cx-app .tk{background:#fff;border:1px solid #e5e7eb;border-radius:6px;padding:7px 8px;margin-top:6px;line-height:1.35} .cx-app .tk small{color:#6b7280}
+  .cx-app .go{border:none;background:#1f6f43;color:#fff;border-radius:6px;padding:6px 11px;font:inherit;font-weight:600;cursor:pointer}
 </style>
 
 <div class="wrap">
@@ -1144,7 +1183,7 @@ const S = {
     items:[{n:'OpenAI',b:['api.openai.com'],tag:['Enabled','b-ok']},{n:'OpenRouter',b:['openrouter.ai'],tag:['Key expired','b-warn']}],
     note:'Health belongs on the row. An expired key was invisible for a whole session — the badge is the fix.'},
   governance:{g:'admin',p:'Settings',t:'Governance',url:'/governance',
-    secs:[['Permissions',[['Permission mode','How tool calls are approved.','sel:Ask each time'],['Allow file writes','Let agents modify files on disk.','sw:1']]],['File and shell tools',[['Allow file and shell tools on this server',"For everyone, admins included. They run as the server's own account, so an agent could reach other people's files, the database and the server's settings. Leave off unless one trusted team uses this server.",'sw:0'],['Let members use file and shell tools','Only applies when the switch above is on. Off: only admins can use them.','sw:0']]],['Audit',[['Retain audit log','Keep a record of every tool call.','sw:1']]]],
+    secs:[['Permissions',[['Permission mode','How tool calls are approved.','sel:Ask each time'],['Allow file writes','Let agents modify files on disk.','sw:1']]],['File and shell tools',[['Allow file and shell tools on this server',"For everyone, admins included. They run as the server's own account, so an agent could reach other people's files, the database and the server's settings. Leave off unless one trusted team uses this server.",'sw:0'],['Let members use file and shell tools','Only applies when the switch above is on. Off: only admins can use them.','sw:0']]],['Integrations in chat',[['Interactive views from integrations','An integration can show its own screen inside a chat, in a closed box. Ask first lets each person decide.','sel:Ask first']]],['Other apps',[['Let other apps use Sovrant (AG-UI)','Apps built with the open AG-UI standard can chat with Sovrant Server. Each person signs in with their own token, and every rule on this page still applies.','sw:0'],['Address','Give this to the person connecting the app. It answers only while the switch is on.','ro:/v1/ag-ui on your Sovrant Server']]],['Audit',[['Retain audit log','Keep a record of every tool call.','sw:1']]]],
     note:'Phase 161 (proposed): the admin limit on where Sovrant may go on disk, command rules and always-allowed commands sit above the rows. Settings pattern. Each row is one control plus the sentence explaining what it does. File and shell tools are off on a hosted server by default (Phase 145 Part D) and hidden from the model; Desktop and the CLI keep them.'},
   trust:{g:'admin',p:'Settings',t:'Trust Boundary',url:'/trust-boundary',
     secs:[['Prompt sanitisation',[['Sanitise untrusted content','Strip instructions found in tool output.','sw:1'],['Intent gate','Classify intent before exposing tools.','sw:1']]],['Ethics',[['Refuse destructive actions','Block irreversible operations.','sw:1']]]],
@@ -1160,7 +1199,7 @@ const S = {
     acts:[['Add',1]], empty:1,
     note:'Slack, Teams, Discord, webhooks. Empty until one is configured.'},
   settings:{g:null,p:'Settings',t:'Settings',url:'/settings',
-    secs:[['Profile',[['Display name','Shown on your sessions and to teammates.','txt:Alex Morgan'],['Email','Your sign-in. Ask an admin to change it.','ro:alex.morgan@example.com'],['Role','Across this Sovrant. Set by your admins.','ro:Admin'],['Workspaces','Your role in each one, and what its admins set for chats there.','ro:Personal: Owner · Design team: Member, 4096 max tokens']]],['Appearance',[['Theme','Follow the system, or pick one. Kept in this browser.','sel:Dark'],['Reduce motion','Minimise animation. Kept in this browser.','sw:0']]],['Chat defaults',[['Model','Used by new chats. You can still switch in a chat, and your last pick becomes the default.','sel:OpenRouter / gpt-5-mini'],['Max tokens','Ceiling for a single response.','n:32000'],['Check what you ask for','When a message is unclear, Sovrant asks what you mean and uses no tools yet. Safety checks stay on either way.','sw:1'],['Web search','Which search a chat may use.','sel:Auto']]],['Permissions',[['Permission mode','Whether the tools ask first. Ask each time is the safest.','sel:Ask each time']]],['Security',[['Password','Change the password you sign in with.','btn:Change password'],['Sign out','End this session on this device.','btn:Sign out']]],['About',[['Version','The Sovrant you are using.','ro:2.1.0'],['Your data','Where this install keeps its database and files.','ro:C:\\Users\\alex\\.sovrant']]]],
+    secs:[['Profile',[['Display name','Shown on your sessions and to teammates.','txt:Alex Morgan'],['Email','Your sign-in. Ask an admin to change it.','ro:alex.morgan@example.com'],['Role','Across this Sovrant. Set by your admins.','ro:Admin'],['Workspaces','Your role in each one, and what its admins set for chats there.','ro:Personal: Owner · Design team: Member, 4096 max tokens']]],['Appearance',[['Theme','Follow the system, or pick one. Kept in this browser.','sel:Dark'],['Reduce motion','Minimise animation. Kept in this browser.','sw:0']]],['Chat defaults',[['Model','Used by new chats. You can still switch in a chat, and your last pick becomes the default.','sel:OpenRouter / gpt-5-mini'],['Max tokens','Ceiling for a single response.','n:32000'],['Check what you ask for','When a message is unclear, Sovrant asks what you mean and uses no tools yet. Safety checks stay on either way.','sw:1'],['Web search','Which search a chat may use.','sel:Auto'],['Charts and forms in replies','Sovrant may answer with a chart, a table or a short form. Off: words and plain tables only.','sw:1']]],['Permissions',[['Permission mode','Whether the tools ask first. Ask each time is the safest.','sel:Ask each time']]],['Security',[['Password','Change the password you sign in with.','btn:Change password'],['Sign out','End this session on this device.','btn:Sign out']]],['About',[['Version','The Sovrant you are using.','ro:2.1.0'],['Your data','Where this install keeps its database and files.','ro:C:\\Users\\alex\\.sovrant']]]],
     note:'Phase 158. One page of sections in the shared settings grid; every control saves as soon as it changes, except the password, which has its own dialog. Reached from the footer, not the rail.'}
 };
 
@@ -1789,8 +1828,8 @@ function workflowDetailHTML(sel){
       <span class="badge ${sel.tag[1]}" style="margin:0 0 8px">${sel.tag[0]}</span>
       <h3 style="font-size:15px">${sel.goal}</h3>
     </div>${!isTerminal?'<button class="btn ghost" style="color:var(--fail)">Cancel</button>':''}</div>
-    <div class="slab" style="padding:0 0 8px">Plan</div>
-    <div class="fsec" style="margin-bottom:16px">${steps}</div>
+    <div style="display:flex;align-items:center;margin-bottom:8px"><div class="slab" style="padding:0;flex:1">Plan</div>${wfSegHTML()}</div>
+    ${wfView==='diagram'?wfDiagramHTML():`<div class="fsec" style="margin-bottom:16px">${steps}</div>`}
     <div class="slab" style="padding:0 0 8px">Event journal</div>
     <div class="sheet" style="margin-bottom:16px">${events}</div>
     <div style="display:flex;gap:8px">
@@ -2389,6 +2428,7 @@ function overlaysHTML(){
     if(chatState==='create') return createDialogHTML();
     if(chatState==='palette') return paletteHTML();
     if(chatState==='keys') return keysHTML();
+    if(chatState==='export') return cxExportHTML();
   }
   if(cur==='projects'){
     if(projOverlay==='confirm') return confirmPrivateHTML();
@@ -2399,6 +2439,7 @@ function overlaysHTML(){
 }
 
 function chatHTML(s){
+  if(cxIs(chatState)) return cxHTML();
   if(chatState==='empty') return onboardingHTML();
   if(chatState==='welcome') return `<div class="convo">${welcomeHTML()}
     <div class="composer"><div class="cbox"><div class="ta">Type a message or / for commands…</div>
@@ -2406,26 +2447,17 @@ function chatHTML(s){
   </div>`;
   return `<div class="convo" style="position:relative">${chatHeadHTML()}
     <div class="msgs">
-      <div class="msg u"><div class="who">AM</div><div class="bub">Why are OpenRouter chats failing?</div></div>
+      <div class="msg u"><div class="who">AM</div><div><div class="bub">Why are OpenRouter chats failing?</div>${cxEdit()}</div></div>
       <div class="msg a"><div class="who">${sv(I.chat,2)}</div><div>
         <div class="strip"><span style="display:flex;color:var(--t3)">${sv(I.chev,2.4)}</span><span class="cnt">4 actions</span><span>· Read ×2 · Grep · Bash · 2.4s</span></div>
         <div class="bub">Your OpenRouter key is expired — the API returns <code>401 API key expired</code> on every request. Two other things surfaced in the log: Ollama is being called although it isn't configured, and a request was rejected for sending 144 tools against a 128 limit.</div>
-        <div class="ameta"><span>gemma-4-31b-it</span><span>·</span><span>6.2s</span><span>·</span><span class="act" title="Copy reply">Copy</span></div>
+        ${cxMeta({t:'6.2s'})}
       </div></div>
       ${chatState==='folderlimit'||chatState==='sysfolder'?fsDeniedHTML():''}${chatState==='folderask'?fsAskPendingHTML():''}${chatState==='savewhere'?fsSavePendingHTML():''}
-      ${chatState==='stream' ? `<div class="msg u"><div class="who">AM</div><div class="bub">Rotate the key and confirm chats work again.</div></div>
-      <div class="msg a"><div class="who">${sv(I.chat,2)}</div><div>
-        <div class="cnote">Earlier messages were summarised to fit the model's context window.</div>
-        <div class="strip run"><span style="display:flex;color:var(--t3)">${sv(I.chev,2.4)}</span><span class="cnt">Running</span><span>· Bash · 1.1s</span></div>
-        <div class="bub">I'll open the provider settings, swap in the new key, and send a test message through OpenRouter<span class="caret"></span></div>
-      </div></div>` : ''}
     </div>
     ${['folderask','savewhere','approve','approveno'].includes(chatState)?fsApprovalHTML():''}
-    ${chatState==='stream'
-      ? `<div class="composer"><div class="cbox busy"><div class="ta">Generating a reply…</div>
-      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span><button class="send stop" title="Stop generating (Esc)" aria-label="Stop generating">${sv(ICONS.stop,2.6)}</button></div></div></div>`
-      : `<div class="composer"><div class="cbox"><div class="ta">Type a message or / for commands…</div>
-      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span><button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button></div></div></div>`}
+    <div class="composer"><div class="cbox"><div class="ta">Type a message or / for commands…</div>
+      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span><button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button></div></div></div>
   </div>`;
 }
 
@@ -2608,11 +2640,12 @@ function renderInner(){
   if(cur==='chat'){
     ct.style.display='flex';
     const cb=(k,t)=>`<button class="cbtn${chatState===k?' on':''}" onclick="setChatState('${k}')">${t}</button>`, sep='<span class="tsep"></span>';
-    ct.innerHTML=[['thread','Thread'],['stream','Streaming'],['welcome','Welcome']].map(([k,t])=>cb(k,t)).join('')+sep
+    ct.innerHTML=[['thread','Thread'],['welcome','Welcome']].map(([k,t])=>cb(k,t)).join('')+sep
       +[['sessions','Session list'],['switcher','Workspace picker'],['projmenu','Project menu'],['menu','Folder menu'],['bulk','Bulk select'],['drag','Dragging'],['dragno','Refused drop'],['empty','First project']].map(([k,t])=>cb(k,t)).join('')+sep
       +[['create','New project'],['move','Move dialog'],['movewarn','Move: widens access'],['palette','Palette'],['keys','Shortcuts']].map(([k,t])=>cb(k,t)).join('')+sep
       +sep+[['folderask','Folder approval'],['savewhere','Where to save'],['folderlimit','Outside admin limit'],['sysfolder','System folder'],['approve','Command approval'],['approveno','Never remembered']].map(([k,t])=>cb(k,t)).join('')
       +`<button class="cbtn${diskPop?' on':''}" onclick="diskPop=!diskPop;render()">Folders popover</button><button class="cbtn${hdrMenu?' on':''}" onclick="hdrMenu=!hdrMenu;diskPop=false;render()">More menu</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No admin limit</button><button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">Project: no folders</button><button class="cbtn${sysPick?' on':''}" onclick="sysPick=!sysPick;render()">System folder chosen</button><button class="cbtn${welcomeRole==='member'?' on':''}" onclick="setWelcomeRole(welcomeRole==='admin'?'member':'admin')">Member view</button>`+sep
+      +'<b style="font-size:11.5px;align-self:center">Replies</b>'+CX_STATES.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Charts, forms and views</b>'+CX_STATES2.map(([k,t])=>cb(k,t)).join('')+sep
       +`<button class="cbtn${multiWs?'':' on'}" onclick="toggleMultiWs()">Single workspace</button><button class="cbtn${convPriv?' on':''}" onclick="toggleConvPriv()">Private conversation</button><button class="cbtn${plusMenu?' on':''}" onclick="togglePlusMenu()">Add menu</button>`;
   } else if(cur==='projects'){
     ct.style.display='flex';
@@ -3007,6 +3040,132 @@ function helpHTML(){
   return `<div class="hp"><button class="hp-back" onclick="openHelp(null)">← All help topics</button>
     <div class="hp-art"><nav class="hp-side" aria-label="Help topics">${side}</nav><article class="hp-main"><h2>${t[3]}</h2><p class="hp-lead">${t[5]}</p>${how}</article></div></div>`;
 }
+/* ---- Chat upgrade (proposed 2026-12-25). Phase 152: live formatting, plan cards, diagrams, regenerate / edit / versions, export.
+   Phase 150: charts, tables and forms in replies. Phase 102: views from integrations. Phase 163: AG-UI (Governance row, Web only).
+   Every state is one entry in CX; chatHTML hands over to cxHTML for them. ---- */
+const CX_DESK=false;
+let cxCode=false, cxVer=2, wfView='list', cxTable=false, cxTip=-1;
+const CX_STATES=[['stream','Live reply'],['reply','Finished reply'],['cut','Reply cut off'],['planask','Plan to approve'],['diagram','Diagram'],['diagramfail','Diagram fails'],['regen','Regenerate'],['editmsg','Edit message'],['versions','Versions'],['export','Export']];
+const CX_STATES2=[['chart','Chart'],['form','Form'],['formdone','Form sent'],['uifail','Shown as text'],['appask','Integration view: ask'],['appview','Integration view'],['appact','View asks to act']];
+const cxIs=k=>[...CX_STATES,...CX_STATES2].some(x=>x[0]===k);
+const cxCard=(ic,title,sub,acts,body,foot)=>`<div class="cx-card"><div class="cx-h">${sv(ic,2)}<span>${title}</span>${sub?`<span class="cx-s">${sub}</span>`:''}<span class="sp"></span>${acts||''}</div>${body}${foot?`<div class="cx-f">${foot}</div>`:''}</div>`;
+const cxAct=(t,ic,click,on)=>`<button class="cx-a${on?' on':''}"${click?` onclick="${click}"`:''}>${ic?sv(ic,2):''}${t}</button>`;
+const cxUser=(t,below)=>`<div class="msg u"><div class="who">AM</div><div><div class="bub">${t}</div>${below||''}</div></div>`;
+const cxEdit=()=>`<div class="cx-umeta">${cxAct('Edit',ICONS.rename,"setChatState('editmsg')")}</div>`;
+const cxBot=(h)=>`<div class="msg a cxw"><div class="who">${sv(I.chat,2)}</div><div class="cx">${h}</div></div>`;
+const cxStrip=(t,run)=>`<div class="strip${run?' run':''}"><span style="display:flex;color:var(--t3)">${sv(I.chev,2.4)}</span><span class="cnt">${run?'Running':t[0]}</span><span>· ${t[1]}</span></div>`;
+const cxVerHTML=(n,of,what)=>`<span class="cx-ver" role="group" aria-label="${what}"><button class="l" ${n===1?'disabled':''} aria-label="Previous version" onclick="cxVer=1;render()">${sv(I.chev,2.4)}</button>${n} of ${of}<button ${n===of?'disabled':''} aria-label="Next version" onclick="cxVer=${of};render()">${sv(I.chev,2.4)}</button></span>`;
+const cxMeta=(o)=>{ o=o||{}; return `<div class="cx-meta"><span class="inf">gemma-4-31b-it · ${o.t||'8.4s'}</span>${o.ver||''}${cxAct('Copy')}${cxAct('Regenerate',ICONS.refresh,"setChatState('regen')",o.menu)}${cxAct('Export',null,"setChatState('export')")}${o.menu||''}</div>`; };
+const cxStep=(st,t,r)=>`<div class="cx-st ${st}"><span class="ic">${st==='done'?sv(ICONS.done,2):st==='fail'?sv(ICONS.failed,2):st==='now'?'<span class="cx-ring"></span>':'<span class="cx-dot"></span>'}</span><b>${t}</b>${r?`<span class="r">${r}</span>`:''}</div>`;
+const cxPlan=(steps,sub,foot)=>cxCard(ICONS.workflow,'Plan',sub,'',`<div>${steps.map(x=>cxStep(...x)).join('')}</div>`,foot);
+const CX_CODE=`<span class="c">// Price for a month of usage, with volume tiers</span>
+<span class="k">public static decimal</span> <span class="f">Price</span>(<span class="k">int</span> units, IReadOnlyList&lt;Tier&gt; tiers)
+{
+    <span class="k">var</span> total = <span class="n">0m</span>;
+    <span class="k">foreach</span> (<span class="k">var</span> tier <span class="k">in</span> tiers)
+        total += tier.<span class="f">UnitsIn</span>(units) * tier.Rate;
+    <span class="k">return</span> Math.<span class="f">Round</span>(total, <span class="n">2</span>);
+}`;
+const cxCodeCard=(live)=>`<div class="cx-card"><div class="cx-h"><span class="cx-s mono">csharp</span><span class="sp"></span>${live?'<span class="cx-s">Writing…</span>':cxAct('Copy')}</div><pre>${live?CX_CODE.split('\n').slice(0,5).join('\n')+'<span class="caret"></span>':CX_CODE}</pre></div>`;
+/* A small boxes-and-arrows drawing, shared by chat diagrams and the workflow page. nodes: [x,y,w,title,sub,state] */
+function cxDiagram(w,h,nodes,edges,label){
+  const col={done:'var(--ok)',now:'var(--brand)',wait:'var(--warn)'};
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" role="img" aria-label="${label}"><defs><marker id="cxar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--t3)"/></marker></defs>
+    ${edges.map(([d,t,tx,ty])=>`<path d="${d}" fill="none" stroke="var(--t3)" stroke-width="1.5" marker-end="url(#cxar)"/>${t?`<text x="${tx}" y="${ty}" font-size="11.5" fill="var(--t2)" text-anchor="middle">${t}</text>`:''}`).join('')}
+    ${nodes.map(([x,y,nw,t,s,st])=>`<rect x="${x}" y="${y}" width="${nw}" height="${s?48:38}" rx="8" fill="var(--bg)" stroke="${col[st]||'var(--border)'}" stroke-width="${st?2:1.25}"/><text x="${x+nw/2}" y="${y+(s?21:24)}" font-size="12.5" font-weight="600" fill="var(--t1)" text-anchor="middle">${t}</text>${s?`<text x="${x+nw/2}" y="${y+37}" font-size="11.5" fill="var(--t2)" text-anchor="middle">${s}</text>`:''}`).join('')}</svg>`;
+}
+const cxChatDiagram=()=>cxDiagram(640,196,[[8,74,122,'Usage events'],[176,74,122,'Price engine'],[350,8,128,'Invoice draft'],[350,140,128,'Finance report'],[518,74,114,'Finance']],
+  [['M130 93H174'],['M298 86C324 86 322 27 348 27'],['M298 100C324 100 322 159 348 159'],['M478 27C502 27 494 84 516 84','approve',538,46],['M478 159C502 159 494 102 516 102','review',534,146]],'Usage events go to the price engine, which writes an invoice draft and a finance report. Finance approves the invoice and reviews the report.');
+const CX_MMD=`flowchart LR
+  usage[Usage events] --> engine[Price engine]
+  engine --> draft[Invoice draft]
+  engine --> report[Finance report]
+  draft -- approve --> finance[Finance]
+  report -- review --> finance`;
+function cxDiagramCard(){ return cxCard(ICONS.workflow,'Diagram','',cxAct(cxCode?'Show diagram':'Show source',null,'cxCode=!cxCode;render()')+cxAct('Copy')+cxAct(CX_DESK?'Save image…':'Download',null)+cxAct('Open large'),
+  cxCode?`<pre>${CX_MMD.replace(/>/g,'&gt;')}</pre>`:`<div class="cx-dg">${cxChatDiagram()}</div>`); }
+/* Phase 150: grouped columns, two series, one axis, a legend, hover values and the same numbers as a table. */
+const CX_ROWS=[['Jul',12400,11800],['Aug',13100,13900],['Sep',12900,15200],['Oct',14200,17600],['Nov',14800,19300]];
+function cxChartCard(){
+  const fmt=v=>'$'+v.toLocaleString('en-US'), H=170, y=v=>14+H-(v/20000)*H;
+  const plot=`<div class="cx-b" style="position:relative"><div class="cx-leg"><span><i style="background:var(--v1)"></i>Current pricing</span><span><i style="background:var(--v2)"></i>Usage-based</span></div>
+    <svg viewBox="0 0 660 216" width="100%" role="img" aria-label="Monthly revenue under current and usage-based pricing, July to November. Usage-based passes current pricing from August and reaches $19,300 in November." style="display:block;margin-top:6px">
+    ${[0,5000,10000,15000,20000].map(v=>`<line x1="54" x2="654" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)" stroke-width="1"/><text x="46" y="${y(v)+4}" font-size="11.5" fill="var(--t3)" text-anchor="end">${v?'$'+v/1000+'K':'$0'}</text>`).join('')}
+    ${CX_ROWS.map(([m,a,b],i)=>{ const x=54+i*120+36, bar=(v,dx,c)=>`<path d="M${x+dx} ${y(0)}V${y(v)+4}q0-4 4-4h14q4 0 4 4V${y(0)}z" fill="${c}"/>`;
+      return `<g onmouseenter="cxTipShow(${i})" onmouseleave="cxTipShow(-1)"><rect x="${54+i*120}" y="14" width="120" height="${H}" fill="transparent"/>${bar(a,0,'var(--v1)')}${bar(b,24,'var(--v2)')}</g><text x="${x+23}" y="204" font-size="12" fill="var(--t2)" text-anchor="middle">${m}</text>${i===4?`<text x="${x+36}" y="${y(b)-5}" font-size="11.5" font-weight="600" fill="var(--t1)" text-anchor="middle">${fmt(b)}</text>`:''}`; }).join('')}</svg>
+    <div id="cxtip" style="position:absolute;top:44px;right:14px;display:none;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:12px;color:var(--t1);line-height:1.5"></div></div>`;
+  const table=`<table class="cx-t"><thead><tr><th>Month</th><th class="num">Current pricing</th><th class="num">Usage-based</th></tr></thead><tbody>${CX_ROWS.map(([m,a,b])=>`<tr><td>${m}</td><td class="num">${fmt(a)}</td><td class="num">${fmt(b)}</td></tr>`).join('')}</tbody></table>`;
+  return `<div class="cx-card"><div class="cx-h"><span>Monthly revenue by pricing model</span><span class="sp"></span>${cxAct(cxTable?'Show chart':'Show table',null,'cxTable=!cxTable;render()')}${cxAct('Copy data')}</div>
+    <div class="cx-stat"><div><b>$77,800</b>Usage-based, 5 months</div><div><b>$67,400</b>Current pricing, 5 months</div><div><b>+15%</b>Difference</div></div>${cxTable?table:plot}</div>`;
+}
+function cxTipShow(i){ const t=document.getElementById('cxtip'); if(!t) return; t.style.display=i<0?'none':'block'; if(i>=0){ const r=CX_ROWS[i]; t.innerHTML=`<b>${r[0]}</b><br>Current pricing $${r[1].toLocaleString('en-US')}<br>Usage-based $${r[2].toLocaleString('en-US')}`; } }
+function cxFormCard(){ return cxCard(ICONS.compose,'Details for the dry run','','',`<div class="cx-form">
+    <label>Billing month<select class="inpb"><option>November 2026</option></select></label>
+    <label>Customers<select class="inpb"><option>Pilot group (24)</option></select></label>
+    <label class="w">Send the report to<input class="inpb" value="finance" aria-invalid="true" style="border-color:var(--fail)"><span class="er">${sv(ICONS.warning,2.2)}Enter a full email address, like finance@example.com.</span></label>
+    <label class="w cx-ck"><input type="checkbox" checked>Include customers with no usage</label></div>`,
+    `<button class="btn pri" onclick="setChatState('formdone')">Send answers</button><button class="btn ghost">Answer in words instead</button><span class="fine">Sending answers runs nothing by itself. Sovrant still asks before it acts.</span>`); }
+function cxAppCard(act){ return cxCard(ICONS.integrations,'Release board','from github',cxAct('Open large')+cxAct('Hide'),
+  `<div class="cx-app"><div style="display:flex;align-items:center"><b style="font-size:14px">Q3 launch</b><span style="flex:1"></span><button class="go" onclick="setChatState('appact')">Close issue #214</button></div><div class="bd">
+    <div class="cl"><b>To do · 2</b><div class="tk">Backfill script<br><small>#221</small></div><div class="tk">Price page copy<br><small>#219</small></div></div>
+    <div class="cl"><b>In progress · 1</b><div class="tk">Usage pricing<br><small>#217</small></div></div>
+    <div class="cl"><b>Ready · 1</b><div class="tk">Billing survey<br><small>#214</small></div></div></div></div>`,
+  `<span class="fine">Shown by the github integration, not by Sovrant. It can't see your chat, files or sign-in.</span>`); }
+const cxFu=a=>`<div class="cx-fu">${a.map(t=>`<button>${t}</button>`).join('')}</div>`;
+const cxQ='Work out usage-based pricing for the billing module.';
+const CX={
+  stream:()=>cxUser(cxQ)+cxBot(`<div class="cnote">Earlier messages were summarised to fit the model's context window.</div>`
+    +cxPlan([['done','Read the billing code','4 files'],['now','Write the price calculation'],['','Run the tests']],'Step 2 of 3')
+    +`<div class="bub"><h4>Price calculation</h4><p>Each tier charges only for the units that fall <b>inside it</b>, so crossing a limit never raises the price of earlier units.</p></div>`+cxCodeCard(true)),
+  reply:()=>cxUser(cxQ,cxEdit())+cxBot(cxStrip(['7 actions','Read ×4 · Edit ×2 · Bash · 8.4s'])
+    +`<div class="bub"><h4>Price calculation</h4><p>Each tier charges only for the units that fall <b>inside it</b>, so crossing a limit never raises the price of earlier units.</p></div>`+cxCodeCard()
+    +`<div class="bub"><p>With the tiers from <code>pricing.json</code>:</p></div><div class="cx-card"><table class="cx-t"><thead><tr><th>Units</th><th class="num">Rate</th><th class="num">Price</th></tr></thead><tbody><tr><td>First 1,000</td><td class="num">$0.020</td><td class="num">$20.00</td></tr><tr><td>Next 4,000</td><td class="num">$0.015</td><td class="num">$60.00</td></tr></tbody></table></div>`+cxMeta()),
+  cut:()=>cxUser(cxQ)+cxBot(`<div class="bub"><h4>Price calculation</h4><p>Each tier charges only for the units that fall <b>inside it</b>, so crossing a limit never raises</p></div><div class="fx-deny">${sv(ICONS.warning,2)}<div><b>The reply stopped early.</b><p>The connection to OpenRouter dropped. What arrived is kept above.</p><div style="display:flex;gap:8px;margin-top:9px"><button class="btn sm" onclick="setChatState('stream')">Try again</button></div></div></div>`),
+  planask:()=>cxUser('Move the billing module to usage-based pricing.')+cxBot(`<div class="bub"><p>Here is how I would do it. Nothing has run yet.</p></div>`
+    +cxPlan([['','Find the code that uses today’s prices'],['','Write the new calculation and a backfill script'],['','Run the backfill as a dry run and write a report']],'3 steps · needs your approval',
+      `<button class="btn pri" onclick="setChatState('stream')">Approve and run</button><button class="btn">Edit steps</button><button class="btn ghost">Don't run</button><span class="fine">Commands and new folders still ask as they come up.</span>`)),
+  diagram:()=>cxUser('Show me how the pieces fit together.')+cxBot(`<div class="bub"><p>The price engine writes two things, and Finance sees both before anything is billed.</p></div>`+cxDiagramCard()+cxMeta({t:'3.1s'})),
+  diagramfail:()=>cxUser('Show me how the pieces fit together.')+cxBot(`<div class="bub"><p>The price engine writes two things, and Finance sees both before anything is billed.</p></div>`
+    +cxCard(ICONS.workflow,'Diagram','',cxAct('Copy'),`<pre>${CX_MMD.replace('[Finance]','[Finance').replace(/>/g,'&gt;')}</pre>`,`<span class="fine" style="flex:1">This diagram has a mistake on line 5, so its source is shown instead.</span><button class="btn sm">Ask for a fix</button>`)+cxMeta({t:'3.1s'})),
+  regen:()=>cxUser(cxQ)+cxBot(cxStrip(['7 actions','Read ×4 · Edit ×2 · Bash · 8.4s'])+`<div class="bub"><h4>Price calculation</h4><p>Each tier charges only for the units that fall <b>inside it</b>, so crossing a limit never raises the price of earlier units.</p></div>`+cxCodeCard()
+    +cxMeta({menu:`<div class="cx-menu" role="menu"><div class="mi" role="menuitem" onclick="setChatState('versions')">${sv(ICONS.refresh,2)}Try again<span class="r">gemma-4-31b-it</span></div><div class="mi" role="menuitem">${sv(ICONS.model,2)}Try with another model<span class="r">›</span></div><div class="nt">The first reply is kept. It changed 2 files; those changes stay, and Sovrant asks again before changing more.</div></div>`})),
+  editmsg:()=>`<div class="msg u"><div class="who">AM</div><div class="cx-edit" role="group" aria-label="Edit your message">Work out usage-based pricing for the billing module, with a <b style="font-weight:500">free tier of 100 units</b>.<span class="caret"></span><div class="ft2"><span>Starts a new version from here. The first one is kept.</span><button class="btn sm" onclick="setChatState('reply')">Cancel</button><button class="btn sm pri" onclick="cxVer=2;setChatState('versions')">Send</button></div></div></div>`
+    +cxBot(`<div style="opacity:.5"><div class="bub"><h4>Price calculation</h4><p>Each tier charges only for the units that fall <b>inside it</b>, so crossing a limit never raises the price of earlier units.</p></div></div><div class="cx-note w">${sv(ICONS.warning,2)}<span>This reply changed 2 files. Editing your message does not undo them.</span></div>`),
+  versions:()=>cxUser(cxVer===2?'Work out usage-based pricing for the billing module, with a free tier of 100 units.':cxQ,`<div class="cx-umeta">${cxVerHTML(cxVer,2,'Versions of your message')}${cxAct('Edit',ICONS.rename,"setChatState('editmsg')")}</div>`)
+    +cxBot(cxVer===2?`<div class="bub"><p>The first 100 units are now free. After that, each tier charges only for the units <b>inside it</b>.</p></div>`+cxMeta({t:'5.2s'})
+      :`<div class="bub"><p>Each tier charges only for the units that fall <b>inside it</b>, so crossing a limit never raises the price of earlier units.</p></div>`+cxMeta()),
+  chart:()=>cxUser('Compare revenue under both pricing models.')+cxBot(`<div class="bub"><p>Usage-based pricing overtakes the current model in August and stays ahead.</p></div>`+cxChartCard()+cxFu(['Which customers would pay more?','Show it per customer','Add December'])+cxMeta({t:'6.0s'})),
+  form:()=>cxUser('Run the dry run for finance.')+cxBot(`<div class="bub"><p>I need three details first.</p></div>`+cxFormCard()),
+  formdone:()=>cxUser('Run the dry run for finance.')+cxBot(`<div class="bub"><p>I need three details first.</p></div>`+cxCard(ICONS.done,'Details for the dry run','Sent',cxAct('Change',ICONS.rename,"setChatState('form')"),`<dl class="cx-ans"><dt>Billing month</dt><dd>November 2026</dd><dt>Customers</dt><dd>Pilot group (24)</dd><dt>Send the report to</dt><dd>finance@example.com</dd><dt>Customers with no usage</dt><dd>Included</dd></dl>`)
+    +cxStrip(['','Bash · 1.1s'],1)),
+  uifail:()=>cxUser('Compare revenue under both pricing models.')+cxBot(`<div class="bub"><p>Usage-based pricing overtakes the current model in August and stays ahead.</p></div><div class="cx-card"><table class="cx-t"><thead><tr><th>Month</th><th class="num">Current pricing</th><th class="num">Usage-based</th></tr></thead><tbody>${CX_ROWS.map(([m,a,b])=>`<tr><td>${m}</td><td class="num">$${a.toLocaleString('en-US')}</td><td class="num">$${b.toLocaleString('en-US')}</td></tr>`).join('')}</tbody></table></div><div class="cx-note">${sv(ICONS.warning,2)}<span>The chart could not be drawn, so its numbers are shown as a table.</span></div>`+cxMeta({t:'6.0s'})),
+  appask:()=>cxUser('Show the release board.')+cxBot(cxStrip(['1 action','github · list_issues · 0.8s'])+cxCard(ICONS.integrations,'Show an interactive view from github?','','',`<div class="cx-b">The github integration wants to show its own screen in this chat. It runs in a closed box: it can't see your chat, files or sign-in, and it asks before it does anything.</div>`,
+      `<button class="btn pri" onclick="setChatState('appview')">Show once</button><button class="btn">Always for github</button><button class="btn ghost">Text only</button>`)+`<div class="bub"><p>There are 4 open items: 2 to do, 1 in progress and 1 ready to close (#214).</p></div>`),
+  appview:()=>cxUser('Show the release board.')+cxBot(cxStrip(['1 action','github · list_issues · 0.8s'])+cxAppCard()+`<div class="bub"><p>There are 4 open items: 2 to do, 1 in progress and 1 ready to close (#214).</p></div>`+cxMeta({t:'2.2s'})),
+  appact:()=>cxUser('Show the release board.')+cxBot(cxAppCard())
+};
+CX.export=()=>CX.reply();
+/* The same approval card as Phase 161; a view never acts on its own. */
+const cxApproval=()=>`<div class="fx-appr"><div class="ah">${sv(ICONS.warning,2)}The github view wants to close an issue</div><span class="cmd mono">github · close_issue · #214 Billing survey</span><div class="bt"><button class="btn pri" onclick="setChatState('appview')">Allow once</button><button class="btn" onclick="setChatState('appview')">Decline</button></div></div>`;
+function cxHTML(){
+  const busy=chatState==='stream'||chatState==='formdone', wait=chatState==='planask';
+  return `<div class="convo" style="position:relative">${chatHeadHTML()}<div class="msgs">${CX[chatState]()}</div>${chatState==='appact'?cxApproval():''}
+    <div class="composer"><div class="cbox${busy?' busy':''}"><div class="ta">${busy?'Generating a reply…':wait?'Approve the plan, or say what to change…':'Type a message or / for commands…'}</div>
+      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span>${busy?`<button class="send stop" title="Stop generating (Esc)" aria-label="Stop generating">${sv(ICONS.stop,2.6)}</button>`:`<button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button>`}</div></div></div></div>`;
+}
+let cxFmt='md', cxWork=false;
+function cxExportHTML(){
+  const o=(k,t,d)=>`<div class="vopt${cxFmt===k?' on':''}" role="radio" aria-checked="${cxFmt===k}" tabindex="0" onclick="cxFmt='${k}';render()"><b>${t}</b>${d}</div>`;
+  return `<div class="sfscrim"><div class="sfdlg wide" role="dialog" aria-label="Export conversation"><h3>Export “Proposal draft v2”</h3><div class="sd">Saves the version of the conversation you are looking at.</div>
+    <div class="dlg-b"><div class="visopts" role="radiogroup" aria-label="Format">${o('md','Markdown','To read or paste elsewhere.')}${o('json','JSON','Every message, for other tools.')}</div>
+      <div class="whorow" onclick="cxWork=!cxWork;render()" style="cursor:pointer"><span class="cb${cxWork?' on':''}">${cxWork?sv(ICONS.allow,3):''}</span><span>Include what Sovrant did (commands, files and results)</span></div>
+      <div class="lwarn">${sv(ICONS.warning,2)}<div><b>The file is not protected by Sovrant.</b> Anyone you give it to can read it. ${cxWork?'Commands and results can hold file contents and addresses.':'Passwords and keys Sovrant recognises are removed.'}</div></div></div>
+    <div class="ft"><span style="flex:1"></span><button class="btn" onclick="setChatState('reply')">Cancel</button><button class="btn pri">${CX_DESK?'Save as…':'Download'}</button></div></div></div>`;
+}
+/* Workflows > Steps: the same steps as a list or a drawing. */
+function wfSegHTML(){ return `<div class="cx-seg" role="group" aria-label="Show steps as">${[['list','List'],['diagram','Diagram']].map(([k,t])=>`<button class="${wfView===k?'on':''}" aria-pressed="${wfView===k}" onclick="wfView='${k}';render()">${t}</button>`).join('')}</div>`; }
+function wfDiagramHTML(){ return `<div class="fsec" style="margin-bottom:16px"><div class="cx-dg">${cxDiagram(300,212,[[40,6,220,'1. Survey the code','Done · 4 files','done'],[40,80,220,'2. Price and backfill','Running · 1m 10s','now'],[40,154,220,'3. Dry run and report','Waits for your approval','wait']],[['M150 54V78'],['M150 128V152']],'Step 1, survey the code, is done. Step 2, price and backfill, is running. Step 3, dry run and report, waits for your approval.')}</div></div>`; }
+
 /* Deep links for reviews: #home&glance&member&activity&first … opens Home in that state. */
 (function(){ const h=new Set(location.hash.slice(1).split('&').filter(Boolean));
   if(h.has('settings')) cur='settings';
@@ -3057,6 +3216,10 @@ function helpHTML(){
   if(h.has('diskpop')) { cur='chat'; diskPop=true; }
   if(h.has('hdrmenu')) { cur='chat'; hdrMenu=true; }
   for(const st of ['folderask','savewhere','folderlimit','sysfolder','approve','approveno']) if(h.has(st)) { cur='chat'; chatState=st; }
+  for(const st of [...CX_STATES,...CX_STATES2]) if(h.has(st[0])) { cur='chat'; chatState=st[0]; }
+  if(h.has('source')) cxCode=true;
+  if(h.has('astable')) cxTable=true;
+  if(h.has('wfdiagram')) { cur='workflows'; wfView='diagram'; gSel=0; }
   if(h.has('help')) cur='help';
   for(const t of HELP_TOPICS) if(h.has('help-'+t[0])) { cur='help'; helpTopic=t[0]; }
   if(h.has('helpall')) { cur='help'; helpAll=true; }
