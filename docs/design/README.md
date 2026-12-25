@@ -534,6 +534,7 @@ So that code follows the project's own rules and "done" means it was built and t
 - Every command goes through the usual command rules and approvals.
 - The **Checks** card is filled from what actually ran (command and exit code), never from what the model says.
 - A failure gets two tries at a fix; then the reply says what still fails. **Try again** starts another round.
+- A line between the answers says what happened (*The tests failed, so I'm fixing it.*, then *The tests still fail.*), so a second answer doesn't read as a repeat. It is not kept when the chat is reopened.
 - When nothing could run (declined, blocked, no command known, or file tools off), the reply says the changes were **not checked** and why.
 - **Settings > Code > Check code changes** (on by default).
 

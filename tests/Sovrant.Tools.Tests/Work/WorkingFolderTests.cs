@@ -111,6 +111,7 @@ public sealed class WorkingFolderTests : IDisposable
         Assert.Contains(events.OfType<RuntimeEvent.CodeChecks>(), c => c.State == CodeChecksState.Failed);
         Assert.Contains(chat.Model.Requests[2].Messages[^1].Content.OfType<InputContentBlock.TextBlock>(),
             b => b.Text.Contains("failed with exit code", StringComparison.Ordinal));
+        Assert.Contains("I changed it.\n\n*The tests failed, so I'm fixing it.*\n\nFixed.", Said(events), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -128,6 +129,7 @@ public sealed class WorkingFolderTests : IDisposable
         Assert.Equal(CodeChecksState.Failed, LastChecks(events).State);
         Assert.Equal(3, events.OfType<RuntimeEvent.CodeChecks>().Count(c => c.State == CodeChecksState.Failed));
         Assert.Equal(7, chat.Model.Requests.Count);
+        Assert.Contains("*The tests still fail.*\n\nIt still fails.", Said(events), StringComparison.Ordinal);
         Assert.Contains(events, e => e is RuntimeEvent.TurnComplete);
     }
 
@@ -193,6 +195,8 @@ public sealed class WorkingFolderTests : IDisposable
 
         Assert.Equal(("CLAUDE.md", true, FolderInstructions.MaxBytes), (read.FileName, read.Cut, read.Text.Length));
     }
+
+    private static string Said(List<RuntimeEvent> events) => string.Concat(events.OfType<RuntimeEvent.TextChunk>().Select(t => t.Text));
 
     private Chat NewChat(params Turn[] turns) => NewChat(turns, askFirst: false);
 
