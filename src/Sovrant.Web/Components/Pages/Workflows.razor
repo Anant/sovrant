@@ -1,7 +1,9 @@
 @page "/workflows"
 @using Sovrant.Runtime.Artifacts
 @using Sovrant.Runtime.Engine
+@using Sovrant.Runtime.Storage
 @using Sovrant.Runtime.Workflows
+@using Sovrant.Rendering
 @using Sovrant.Web.Services
 @using Sovrant.Web.Components.Shared
 @using Sovrant.Api.Ui
@@ -133,17 +135,28 @@
             }
             else
             {
-                @foreach (var step in _selectedPlan.Steps)
+                <div class="view-seg dg-steps-view" role="group" aria-label="Show steps as">
+                    <button type="button" class="@(_showDiagram ? "" : "on")" aria-pressed="@(_showDiagram ? "false" : "true")" @onclick="() => _showDiagram = false">List</button>
+                    <button type="button" class="@(_showDiagram ? "on" : "")" aria-pressed="@(_showDiagram ? "true" : "false")" @onclick="() => _showDiagram = true">Diagram</button>
+                </div>
+                @if (_showDiagram && StepsDiagram() is { Problem: null } diagram)
                 {
-                    <div class="ma-member-card">
-                        <div class="ma-member-info">
-                            <div>
-                                <span class="ma-member-name">@(step.Index + 1). @step.Intent</span>
+                    <div class="dg-drawing dg-steps">@((MarkupString)DiagramHtml.Images(diagram))</div>
+                }
+                else
+                {
+                    @foreach (var step in _selectedPlan.Steps)
+                    {
+                        <div class="ma-member-card">
+                            <div class="ma-member-info">
+                                <div>
+                                    <span class="ma-member-name">@(step.Index + 1). @step.Intent</span>
+                                </div>
+                                <div class="ma-member-meta"><span>@step.ExpectedOutcome</span></div>
                             </div>
-                            <div class="ma-member-meta"><span>@step.ExpectedOutcome</span></div>
+                            <span class="ma-role-badge">@step.ModelTier</span>
                         </div>
-                        <span class="ma-role-badge">@step.ModelTier</span>
-                    </div>
+                    }
                 }
             }
         </div>
@@ -212,6 +225,7 @@
 @code {
     [Inject] private IWorkflowStore WorkflowStore { get; set; } = default!;
     [Inject] private IWorkflowExecutor Executor { get; set; } = default!;
+    [Inject] private IRuntimeTraceStore Traces { get; set; } = default!;
     [Inject] private WorkflowPlanningService Planner { get; set; } = default!;
     [Inject] private WorkflowSessionNotifier SessionNotifier { get; set; } = default!;
     [Inject] private WorkflowExportService Exporter { get; set; } = default!;
@@ -239,6 +253,10 @@
     private Workflow? _selected;
     private RuntimePlan? _selectedPlan;
     private List<WorkflowEvent> _selectedEvents = [];
+    private IReadOnlyDictionary<int, WorkflowStepProgress> _stepProgress = new Dictionary<int, WorkflowStepProgress>();
+    private Diagram? _stepsDiagram;
+    /// <summary>Whether the plan's steps are shown as a drawing rather than a list.</summary>
+    private bool _showDiagram;
     private int _artifactCount;
     private readonly List<EditableStep> _editableSteps = [];
 
@@ -329,6 +347,8 @@
 
         _selectedPlan = WorkflowPlanJson.TryDeserialize(_selected.PlanJson, _selected.Goal);
         _selectedEvents = (await WorkflowStore.GetEventsAsync(_selected.Id)).ToList();
+        _stepProgress = await WorkflowStepProgress.LoadAsync(Traces, _selected.Status, _selectedEvents);
+        _stepsDiagram = null;
         _artifactCount = await CountArtifactsAsync(_selected);
 
         if (IsPlanReview && _selectedPlan is not null)
@@ -337,6 +357,8 @@
                 _editableSteps.Add(new EditableStep { Intent = step.Intent, Expected = step.ExpectedOutcome, Tier = step.ModelTier.ToString() });
         }
     }
+
+    private Diagram StepsDiagram() => _stepsDiagram ??= WorkflowDiagram.Draw(_selectedPlan!.Steps, _stepProgress);
 
     private async Task<int> CountArtifactsAsync(Workflow workflow)
     {

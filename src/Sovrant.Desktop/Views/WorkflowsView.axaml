@@ -108,7 +108,19 @@
                                            Foreground="{DynamicResource TextMuted}"
                                            IsVisible="{Binding !Steps.Count}" />
 
-                                <ItemsControl ItemsSource="{Binding Steps}">
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,8" HorizontalAlignment="Right" IsVisible="{Binding !!Steps.Count}">
+                                    <Button Classes="gchip" Classes.on="{Binding !$parent[views:WorkflowsView].((vm:WorkflowsViewModel)DataContext).ShowsDiagram}" Content="List" Command="{Binding $parent[views:WorkflowsView].((vm:WorkflowsViewModel)DataContext).ShowStepsCommand}" CommandParameter="list" />
+                                    <Button Classes="gchip" Classes.on="{Binding $parent[views:WorkflowsView].((vm:WorkflowsViewModel)DataContext).ShowsDiagram}" Content="Diagram" Command="{Binding $parent[views:WorkflowsView].((vm:WorkflowsViewModel)DataContext).ShowStepsCommand}" CommandParameter="diagram" />
+                                </StackPanel>
+
+                                <Panel IsVisible="{Binding $parent[views:WorkflowsView].((vm:WorkflowsViewModel)DataContext).ShowsDiagram}">
+                                    <Border Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}" Background="{DynamicResource SurfaceCard}"
+                                            IsVisible="{Binding StepsDiagram, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                        <ctrl:DiagramImage Diagram="{Binding StepsDiagram}" HorizontalAlignment="Center" />
+                                    </Border>
+                                </Panel>
+
+                                <ItemsControl ItemsSource="{Binding Steps}" IsVisible="{Binding !$parent[views:WorkflowsView].((vm:WorkflowsViewModel)DataContext).ShowsDiagram}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="vm:PlanStepViewModel">
                                             <Border Margin="0,3" Padding="10,8" CornerRadius="6"
@@ -125,7 +137,7 @@
                                                         <TextBlock FontSize="13" FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource TextPrimary}"
                                                                    TextWrapping="Wrap">
-                                                            <Run Text="{Binding Index}" />
+                                                            <Run Text="{Binding Number, Mode=OneWay}" />
                                                             <Run Text=". " />
                                                             <Run Text="{Binding Intent}" />
                                                         </TextBlock>

@@ -295,6 +295,8 @@
 
     private bool _swarmEnabled;
 
+    private DotNetObjectReference<Chat>? _selfRef;
+
     private bool CanSend => !_isSending && !string.IsNullOrWhiteSpace(_inputText);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -303,6 +305,8 @@
         {
             try { await JS.InvokeVoidAsync("sovrantInterop.initTextareaAutoResize", _inputRef); }
             catch { }
+            _selfRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("sovrantDiagrams.register", _selfRef);
             await Sovrant.Web.Program.RuntimeReady.Task;
             await RefreshProjectIntroAsync();
             if (StarterPrompts.Enabled)
@@ -670,6 +674,14 @@
 
         await SendToRuntimeAsync(text);
     }
+
+    /// <summary><em>Ask for a fix</em> on a diagram that couldn't be drawn. What is typed in the message box stays there.</summary>
+    [JSInvokable]
+    public Task OnAskForDiagramFix(string request) => InvokeAsync(async () =>
+    {
+        if (_isSending || string.IsNullOrWhiteSpace(request) || !Session.IsAuthenticated) return;
+        await SendToRuntimeAsync(request);
+    });
 
     private async Task HandleSlashCommandAsync(string text)
     {
@@ -1209,6 +1221,7 @@
     public void Dispose()
     {
         _approvals?.Dispose();
+        _selfRef?.Dispose();
         ActiveContext.OnChanged -= OnContextChanged;
         ActiveContext.OnDataChanged -= OnProjectsMayHaveChanged;
         ActiveContext.OnSessionResume -= OnSessionResume;
