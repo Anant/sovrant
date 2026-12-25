@@ -162,7 +162,7 @@ public sealed class DocumentPackageTool : ITool
         _ => "unknown",
     };
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -183,5 +183,5 @@ public sealed class DocumentPackageTool : ITool
             },
             "required": ["package_id", "data", "run_id"]
         }
-        """).RootElement;
+        """);
 }

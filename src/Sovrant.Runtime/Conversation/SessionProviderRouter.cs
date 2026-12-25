@@ -92,7 +92,7 @@ public sealed class SessionProviderRouter : ISmartRouter, IAsyncDisposable
     }
 
     private static string EnsureTrailingSlash(string? url) =>
-        string.IsNullOrWhiteSpace(url) ? string.Empty : url.EndsWith('/') ? url : url + "/";
+        string.IsNullOrWhiteSpace(url) ? string.Empty : url.EndsWith('/', StringComparison.Ordinal) ? url : url + "/";
 
     public async ValueTask DisposeAsync()
     {

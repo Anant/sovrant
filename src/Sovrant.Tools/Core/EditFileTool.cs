@@ -85,7 +85,7 @@ public sealed class EditFileTool : ITool
         return count;
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -96,5 +96,5 @@ public sealed class EditFileTool : ITool
             },
             "required": ["file_path", "old_string", "new_string"]
         }
-        """).RootElement;
+        """);
 }

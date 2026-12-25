@@ -68,12 +68,12 @@ public sealed class ExitWorktreeTool : ITool
         return (sb.ToString().Trim(), proc.ExitCode);
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
                 "force": {"type": "boolean", "description": "Force removal even with uncommitted changes. Default false."}
             }
         }
-        """).RootElement;
+        """);
 }

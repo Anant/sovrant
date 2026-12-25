@@ -59,7 +59,7 @@ public sealed class PowerShellTool : ITool
         return "pwsh";
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -69,5 +69,5 @@ public sealed class PowerShellTool : ITool
             },
             "required": ["command"]
         }
-        """).RootElement;
+        """);
 }

@@ -95,7 +95,7 @@ public sealed class ReadMcpResourceTool : ITool
     }
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -104,5 +104,5 @@ public sealed class ReadMcpResourceTool : ITool
             },
             "required": ["uri"]
         }
-        """).RootElement;
+        """);
 }

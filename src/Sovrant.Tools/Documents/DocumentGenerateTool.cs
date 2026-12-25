@@ -142,7 +142,7 @@ public sealed class DocumentGenerateTool : ITool
         _ => "document.bin",
     };
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -178,5 +178,5 @@ public sealed class DocumentGenerateTool : ITool
             },
             "required": ["format", "body", "run_id"]
         }
-        """).RootElement;
+        """);
 }

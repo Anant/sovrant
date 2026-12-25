@@ -7,6 +7,7 @@
     "Blazicons.Lucide": { "license": "MIT", "copyright": "Copyright (c) 2024 Kyle Herzog" },
     "BlazorMonaco": { "copyright": "Copyright (c) 2020 serdarciplak" },
     "Lucide.Avalonia": { "copyright": "Copyright (c) 2024 Compunet" },
+    "SQLite": { "license": "Public domain", "copyright": "Copyright 2014-2026 SourceGear, LLC (native builds; SQLite itself is public domain)" },
     "Svg.Custom": { "license": "MS-PL", "copyright": "Copyright © Wiesław Šoltés 2026; based on SVG.NET by the svg-net contributors" }
   },
   "bundled": [
@@ -17,7 +18,6 @@
     { "name": "Lucide icons", "license": "ISC and MIT (Feather)", "copyright": "Copyright (c) Lucide Icons and Contributors; Copyright (c) 2013-present Cole Bemis", "usedIn": "Desktop, Web", "source": "https://github.com/lucide-icons/lucide", "inside": "Blazicons.Lucide/3.0.8, Lucide.Avalonia/0.2.25", "files": ["lucide.txt"] },
     { "name": "marked 14.0.0 (in Monaco Editor)", "license": "MIT", "copyright": "Copyright (c) 2018+ MarkedJS; Copyright (c) 2011-2018 Christopher Jeffrey", "usedIn": "Web", "source": "https://github.com/markedjs/marked", "inside": "BlazorMonaco/3.4.0", "files": ["marked.txt"] },
     { "name": "Monaco Editor 0.54.0", "license": "MIT", "copyright": "Copyright (c) 2016 - present Microsoft Corporation", "usedIn": "Web", "source": "https://github.com/microsoft/monaco-editor", "inside": "BlazorMonaco/3.4.0", "files": ["monaco-editor.txt", "monaco-editor-notices.txt"] },
-    { "name": "SQLite", "license": "Public domain", "copyright": "None claimed by its authors", "usedIn": "CLI, Desktop, Server, Web", "source": "https://sqlite.org/copyright.html" },
     { "name": "TextMate grammars (in TextMateSharp.Grammars)", "license": "MIT, Apache-2.0, BSD and TextMate Bundle License", "copyright": "Copyright (c) Microsoft Corporation and the grammar authors", "usedIn": "Desktop, Web", "source": "https://github.com/microsoft/vscode", "inside": "TextMateSharp.Grammars/3.0.2", "files": ["textmate-grammars.txt"] }
   ]
 }

@@ -91,7 +91,7 @@ public sealed class TeamPublishTool : ITool
     private static string? GetStringOrNull(JsonElement el, string prop) =>
         el.TryGetProperty(prop, out var v) ? v.GetString() : null;
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -116,5 +116,5 @@ public sealed class TeamPublishTool : ITool
             },
             "required": ["name"]
         }
-        """).RootElement;
+        """);
 }

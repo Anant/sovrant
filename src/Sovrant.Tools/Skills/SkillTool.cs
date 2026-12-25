@@ -48,7 +48,7 @@ public sealed class SkillTool : ITool
         return result;
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -57,5 +57,5 @@ public sealed class SkillTool : ITool
             },
             "required": ["name"]
         }
-        """).RootElement;
+        """);
 }

@@ -385,11 +385,9 @@ public sealed class SmartRouter : ISmartRouter, IAsyncDisposable, IDisposable
         await _shutdownCts.CancelAsync().ConfigureAwait(false);
         Task[] tasks;
         lock (_recheckTasks) { tasks = [.. _recheckTasks]; }
-        try
-        {
-            await Task.WhenAny(Task.WhenAll(tasks), Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) { /* expected during shutdown */ }
+        // Give the re-checks five seconds to finish; a timeout or cancellation is fine during shutdown.
+        await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(5))
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         _shutdownCts.Dispose();
     }
 

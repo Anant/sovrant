@@ -221,7 +221,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         InputText = string.Empty;
 
         // Try slash command dispatch first.
-        if (text.StartsWith('/'))
+        if (text.StartsWith('/', StringComparison.Ordinal))
         {
             await HandleSlashCommandAsync(text, ct);
             return;
@@ -803,7 +803,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
     {
         CommandSuggestions.Clear();
 
-        if (!input.StartsWith('/') || input.Contains(' ', StringComparison.Ordinal))
+        if (!input.StartsWith('/', StringComparison.Ordinal) || input.Contains(' ', StringComparison.Ordinal))
         {
             ShowCommandSuggestions = false;
             return;

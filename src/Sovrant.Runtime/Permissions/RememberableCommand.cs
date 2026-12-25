@@ -112,7 +112,7 @@ public static class RememberableCommand
         var arguments = words.Skip(1).ToList();
         if (string.Equals(program, "git", StringComparison.OrdinalIgnoreCase))
             return arguments.Count == 0 || SafeGit.Contains(arguments[0]) ? null : "Git commands that use the network or can lose work";
-        if (string.Equals(program, "yarn", StringComparison.OrdinalIgnoreCase) && arguments.TrueForAll(a => a.StartsWith('-')))
+        if (string.Equals(program, "yarn", StringComparison.OrdinalIgnoreCase) && arguments.TrueForAll(a => a.StartsWith('-', StringComparison.Ordinal)))
             return Packages; // "yarn" alone installs.
         if (Subcommands.TryGetValue(program, out var subcommands))
         {
@@ -121,7 +121,7 @@ public static class RememberableCommand
             {
                 if (subcommands.TryGetValue(arguments[i], out kind))
                     return kind;
-                if (!arguments[i].StartsWith('-') && (i == 0 || !arguments[i - 1].StartsWith('-')))
+                if (!arguments[i].StartsWith('-', StringComparison.Ordinal) && (i == 0 || !arguments[i - 1].StartsWith('-', StringComparison.Ordinal)))
                     break;
             }
         }

@@ -65,7 +65,7 @@ public sealed class ReplTool : ITool
         catch (System.ComponentModel.Win32Exception ex) { return $"Error starting {runtime.Exe}: {ex.Message}"; }
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -75,5 +75,5 @@ public sealed class ReplTool : ITool
             },
             "required": ["language", "code"]
         }
-        """).RootElement;
+        """);
 }

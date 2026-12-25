@@ -74,7 +74,7 @@ public sealed class McpProxyTool : ITool
         var toolInput = input.TryGetProperty("input", out var inputProp)
             && inputProp.ValueKind == JsonValueKind.Object
             ? inputProp
-            : JsonDocument.Parse("{}").RootElement;
+            : JsonElement.Parse("{}");
 
         var arguments = BuildArguments(toolInput);
 
@@ -163,7 +163,7 @@ public sealed class McpProxyTool : ITool
     }
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -183,5 +183,5 @@ public sealed class McpProxyTool : ITool
             },
             "required": ["tool"]
         }
-        """).RootElement;
+        """);
 }

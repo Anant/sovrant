@@ -140,7 +140,7 @@ public sealed class TaskCreateTool : ITool
 
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -150,5 +150,5 @@ public sealed class TaskCreateTool : ITool
             },
             "required": ["command"]
         }
-        """).RootElement;
+        """);
 }

@@ -84,12 +84,12 @@ public sealed class SwarmStatusTool : ITool
         return sb.ToString();
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
                 "swarm_id": {"type": "string", "description": "Optional swarm ID. Omit to see the most recent swarm."}
             }
         }
-        """).RootElement;
+        """);
 }

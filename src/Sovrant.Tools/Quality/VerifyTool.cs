@@ -172,7 +172,7 @@ public sealed class VerifyTool : ITool
             : new PhaseResult(VerificationPhase.DiffReview, false, findings);
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -187,5 +187,5 @@ public sealed class VerifyTool : ITool
                 }
             }
         }
-        """).RootElement;
+        """);
 }

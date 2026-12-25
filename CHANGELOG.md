@@ -29,6 +29,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Changed
 
+- **Sovrant runs on .NET 11.** Building and running it now needs .NET 11.0.1 or later (SDK 11.0.101 or later, set in `global.json`); .NET 10 is no longer enough. The Microsoft packages move to 11.0.1, which brings SQLite 3.53.4. Releases before 10.0.16 and 11.0.1 have known `System.Text.Json` denial of service holes.
 - **Desktop numbers a workflow's steps from 1**, as Web does.
 - **Plan mode ends only when you approve a plan (Phase 152).** The model could leave Plan mode on its own. Now it has to show its steps and you decide; if you work in Plan mode, it comes back after that reply. Where nobody can answer (the Server API, CI), Plan mode stays on, unless prompts are turned off there.
 - **Desktop shows more of a reply's formatting (Phase 152).** Bold, links and code inside tables, struck-out text, task lists, footnotes and lists that don't start at 1 now show as on Web. Only web and mail links open from the app; others show as plain text. On Web, the *Copy* button on code blocks works again.

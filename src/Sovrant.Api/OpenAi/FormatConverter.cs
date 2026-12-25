@@ -79,9 +79,9 @@ internal static class FormatConverter
         {
             foreach (var call in calls)
             {
-                var input = JsonDocument.Parse(
+                var input = JsonElement.Parse(
                     string.IsNullOrEmpty(call.Function.Arguments) ? "{}" : call.Function.Arguments
-                ).RootElement;
+                );
                 content.Add(new OutputContentBlock.ToolUseBlock(call.Id, call.Function.Name, input));
             }
         }
@@ -167,7 +167,7 @@ internal static class FormatConverter
     {
         // Normalize: strip provider prefix (e.g. "openai/o3-mini" → "o3-mini")
         var name = model;
-        var slash = model.LastIndexOf('/');
+        var slash = model.LastIndexOf('/', StringComparison.Ordinal);
         if (slash >= 0) name = model[(slash + 1)..];
 
         return name.StartsWith("o1", StringComparison.OrdinalIgnoreCase)

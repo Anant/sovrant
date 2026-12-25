@@ -162,7 +162,7 @@ internal sealed class FolderGate(IFolderService folders, IProjectService project
         if (FolderPath.Normalize(path) is not { } text || FolderPath.FollowLinks(text) is not { } target)
             return null;
         var full = target.Length == 0 ? "/" : target;
-        var folder = Directory.Exists(full) ? full : full[..Math.Max(full.LastIndexOf('/'), 0)];
+        var folder = Directory.Exists(full) ? full : full[..Math.Max(full.LastIndexOf('/', StringComparison.Ordinal), 0)];
         return folder.Length == 0 ? "/" : FolderPath.HasDrive(folder) ? folder.Replace('/', '\\') : folder;
     }
 }

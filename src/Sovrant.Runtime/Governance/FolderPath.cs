@@ -9,7 +9,7 @@ internal static class FolderPath
 
     /// <summary>Whether the path starts at a root, a drive or the home folder. Accepts paths of another operating system.</summary>
     internal static bool IsAbsolute(string path) =>
-        path.StartsWith('/') || path.StartsWith(@"\\", StringComparison.Ordinal) || HasDrive(path) || IsHome(path);
+        path.StartsWith('/', StringComparison.Ordinal) || path.StartsWith(@"\\", StringComparison.Ordinal) || HasDrive(path) || IsHome(path);
 
     /// <summary>
     /// The absolute path with forward slashes, no <c>..</c> and no trailing slash (the root is empty).

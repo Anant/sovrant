@@ -89,7 +89,7 @@ public sealed class ExitPlanModeTool : ITool
             ? steps.EnumerateArray().Where(s => s.ValueKind == JsonValueKind.String).Select(s => s.GetString() ?? string.Empty)
             : [];
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -106,5 +106,5 @@ public sealed class ExitPlanModeTool : ITool
             },
             "required": ["steps"]
         }
-        """).RootElement;
+        """);
 }

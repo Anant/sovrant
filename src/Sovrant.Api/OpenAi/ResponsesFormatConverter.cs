@@ -74,7 +74,7 @@ internal static class ResponsesFormatConverter
             else if (string.Equals(item.Type, "function_call", StringComparison.Ordinal) && item.Name is not null)
             {
                 var argsJson = string.IsNullOrEmpty(item.Arguments) ? "{}" : item.Arguments;
-                var inputEl = JsonDocument.Parse(argsJson).RootElement;
+                var inputEl = JsonElement.Parse(argsJson);
                 // Prefer CallId for Responses API; fall back to Id
                 var toolUseId = item.CallId ?? item.Id ?? string.Empty;
                 content.Add(new OutputContentBlock.ToolUseBlock(toolUseId, item.Name, inputEl));

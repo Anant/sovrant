@@ -107,7 +107,7 @@ public sealed partial class ModelOverrideLoader
         {
             // Find the last colon that separates model from key=value
             // Model IDs can contain colons (e.g. gemma4:27b), so we find key=value patterns
-            var kvSeparator = entry.LastIndexOf(':');
+            var kvSeparator = entry.LastIndexOf(':', StringComparison.Ordinal);
             if (kvSeparator <= 0) continue;
 
             var modelId = entry[..kvSeparator];

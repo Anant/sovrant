@@ -35,10 +35,10 @@ public sealed class EnterPlanModeTool : ITool
         return Task.FromResult($"Entered Plan mode (was: {previous}). Destructive tools are now blocked.");
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {}
         }
-        """).RootElement;
+        """);
 }

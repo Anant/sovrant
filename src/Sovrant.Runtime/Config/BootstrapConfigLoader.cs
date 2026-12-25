@@ -64,7 +64,7 @@ public static class BootstrapConfigLoader
             foreach (var raw in File.ReadLines(path))
             {
                 var line = raw.Trim();
-                if (line.Length == 0 || line.StartsWith('#'))
+                if (line.Length == 0 || line.StartsWith('#', StringComparison.Ordinal))
                     continue;
 
                 var eq = line.IndexOf('=', StringComparison.Ordinal);

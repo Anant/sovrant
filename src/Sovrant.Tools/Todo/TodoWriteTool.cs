@@ -62,7 +62,7 @@ public sealed class TodoWriteTool : ITool
         Enum.TryParse<TEnum>(value.Replace("_", string.Empty, StringComparison.Ordinal), ignoreCase: true, out var result)
             ? result : defaultValue;
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -84,5 +84,5 @@ public sealed class TodoWriteTool : ITool
             },
             "required": ["todos"]
         }
-        """).RootElement;
+        """);
 }

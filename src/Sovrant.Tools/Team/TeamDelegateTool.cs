@@ -119,7 +119,7 @@ public sealed class TeamDelegateTool : ITool
         public Task<AgentResult> HandleAsync(AgentTask task, CancellationToken ct = default) => create().HandleAsync(task, ct);
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -128,5 +128,5 @@ public sealed class TeamDelegateTool : ITool
             },
             "required": ["member_id", "prompt"]
         }
-        """).RootElement;
+        """);
 }

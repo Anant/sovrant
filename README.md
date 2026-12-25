@@ -4,9 +4,9 @@
 
 # Sovrant
 
-**A source-available command center for agents and agent activity — built on .NET 10.**
+**A source-available command center for agents and agent activity — built on .NET 11.**
 
-Sovrant is a clean-room C# reimplementation inspired by the architecture and feature set of [OpenClaude](https://github.com/Gitlawb/openclaude) (the community fork of Anthropic's Claude Code). **No Anthropic source code was copied, translated, or incorporated.** Every line of Sovrant is original C# / .NET 10 code written from scratch — the project uses OpenClaude only as a functional reference for what an agentic coding tool should be able to do, not as a source of code.
+Sovrant is a clean-room C# reimplementation inspired by the architecture and feature set of [OpenClaude](https://github.com/Gitlawb/openclaude) (the community fork of Anthropic's Claude Code). **No Anthropic source code was copied, translated, or incorporated.** Every line of Sovrant is original C# / .NET 11 code written from scratch — the project uses OpenClaude only as a functional reference for what an agentic coding tool should be able to do, not as a source of code.
 
 We build Sovrant guided by four tenets:
 
@@ -21,7 +21,7 @@ The engine runs as a **CLI agent**, an **OpenAI-compatible HTTP server**, a **de
 
 > **Architecture note:** The CLI, Server, Desktop, and Web are independent frontends. All consume the runtime layer (`Sovrant.Runtime`) directly — the server does **not** depend on the CLI, and the desktop/web apps run the runtime in-process. You can deploy any frontend independently.
 
-**Runtime:** .NET 10 / C# 14
+**Runtime:** .NET 11 / C# 15
 **License:** Business Source License 1.1 — source-available, converts to Apache 2.0 on 2029-05-15. See [LICENSE](LICENSE). Third-party components are credited in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 **Status:** 60 tools. 25 agent templates. 32 built-in skills. 161 HTTP endpoints + SignalR hub. Conversation folders. Command Center cockpit + User Dashboard (Web + Desktop). Per-record privacy toggles. Optional Supabase/PostgreSQL backend. Multi-user with login, registration, per-user API tokens, workspaces, projects, and ownership scoping. Team orchestration with per-team run profiles. Swarm orchestrator. Workflow engine with background scheduler. Inter-agent coordination. Cost tracking. Eval framework. MCP server mode. Desktop app. Web app (embedded + remote mode). Frontend SDK. 2,886 tests across 12 projects.
 
@@ -83,7 +83,7 @@ Your tool will read the docs, build the solution, and start both surfaces. On fi
 
 ### Prerequisites
 
-- [.NET 10 SDK or Runtime](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK or Runtime](https://dotnet.microsoft.com/download), version 11.0.1 or later
 - An API key from any supported LLM provider
 
 ### Clone & Build
@@ -1183,7 +1183,7 @@ dotnet publish src/Sovrant.Server/Sovrant.Server.csproj \
 ### Docker
 
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY . .
 
@@ -1197,7 +1197,7 @@ RUN dotnet publish src/Sovrant.Cli/Sovrant.Cli.csproj \
     -p:PublishAot=true -p:InvariantGlobalization=true -p:StripSymbols=true \
     -o /publish/cli
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 COPY --from=build /publish/server /app/server
 COPY --from=build /publish/cli /app/cli
 ENV PATH="/app/cli:${PATH}"

@@ -33,7 +33,7 @@ public sealed partial class ConversationRuntime
     private static int CapMaxTokens(string model, int configured)
     {
         var name = model;
-        var slash = model.LastIndexOf('/');
+        var slash = model.LastIndexOf('/', StringComparison.Ordinal);
         if (slash >= 0) name = model[(slash + 1)..];
 
         // gpt-4o / gpt-4o-mini — max output 16384
@@ -102,7 +102,7 @@ public sealed partial class ConversationRuntime
     {
         // Strip provider prefix from model for display (e.g. "google/gemma-4:free" → "gemma-4:free")
         var displayModel = model;
-        var slash = model.LastIndexOf('/');
+        var slash = model.LastIndexOf('/', StringComparison.Ordinal);
         if (slash >= 0) displayModel = model[(slash + 1)..];
 
         return $"[{providerName} · {displayModel}] {rawError}";
