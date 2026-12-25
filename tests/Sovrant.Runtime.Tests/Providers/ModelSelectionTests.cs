@@ -9,7 +9,7 @@ namespace Sovrant.Runtime.Tests.Providers;
 
 /// <summary>
 /// Phase 145 Part B — which admin-configured model a member's conversation uses: their own pick when
-/// it's allowed on the workspace, else the workspace default, else the first allowed profile.
+/// it's allowed on the workspace, else no model.
 /// Real SQLite stores.
 /// </summary>
 public sealed class ModelSelectionTests : IAsyncDisposable
@@ -58,27 +58,24 @@ public sealed class ModelSelectionTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_Pick_That_Is_Not_Allowed_Here_Falls_Back_To_The_Workspace_Default()
+    public async Task A_Pick_That_Is_Not_Allowed_Here_Gives_No_Model()
     {
         await _prefs.SetAsync("sam@example.com", UserPreferenceKeys.ActiveProviderProfileId, "openrouter"); // not enabled here
         await _prefs.SetAsync("sam@example.com", UserPreferenceKeys.Model, "openai/gpt-4o");
         await _ws.SetAsync(Ws, WorkspaceSettingsKeys.ActiveProviderProfileId, "anthropic");
 
-        Assert.Equal(new ModelPick("anthropic", "claude-sonnet"), await Resolve("sam@example.com"));
+        Assert.Null(await Resolve("sam@example.com"));
     }
 
     [Fact]
-    public async Task With_No_Pick_And_No_Workspace_Default_The_First_Allowed_Profile_Is_Used()
+    public async Task With_No_Pick_No_Model_Is_Chosen()
     {
-        var pick = await Resolve("new@example.com");
-        Assert.NotNull(pick);
-        Assert.Contains(pick!.ProfileId, new[] { "openai", "anthropic" });
-    }
+        Assert.Null(await Resolve("new@example.com"));
 
-    [Fact]
-    public async Task A_Workspace_That_Allows_Nothing_Uses_The_Install_Default()
-    {
-        Assert.Null(await Resolve("sam@example.com", ws: "ws-empty"));
+        // Work outside a chat still says whose it is, so a shared server refuses it instead of picking.
+        var context = await BackgroundModel.ContextForAsync("new@example.com", Ws, null, _prefs, _profiles, _ws);
+        Assert.Equal(("new@example.com", null, null, true),
+            (context!.OwnerUserId, context.ProviderProfileId, context.Model, context.MustPickModel));
     }
 
     // ── Work outside a chat uses its owner's pick, not the install default ──────────────────────

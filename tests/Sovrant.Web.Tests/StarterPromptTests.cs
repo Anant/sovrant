@@ -104,7 +104,8 @@ public sealed class StarterPromptTests(WebFixture web)
         string person, string starter, Func<IReadOnlyList<string>, JsonObject[]> script)
     {
         await web.EnsureUserAsync(person);
-        await using var model = new ScriptedModel(web.Services.GetRequiredService<MutableAuthProvider>(), starter, script);
+        await using var model = new ScriptedModel(web.Services.GetRequiredService<MutableAuthProvider>(),
+            web.Services.GetRequiredService<Sovrant.Runtime.Config.SovrantConfig>(), starter, script);
         var id = Guid.NewGuid().ToString("N");
         using var approvals = web.Services.GetRequiredService<BlazorConfirmationHandler>().Subscribe(person, () => id, r => r.Approve());
         var chat = await web.Services.GetRequiredService<IRuntimeSessionPool>().GetOrCreateAsync(id, ownerUserId: person);

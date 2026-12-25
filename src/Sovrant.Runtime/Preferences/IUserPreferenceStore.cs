@@ -2,7 +2,7 @@ namespace Sovrant.Runtime.Preferences;
 
 /// <summary>
 /// Per-user key/value store for surface-facing settings (model, base URL,
-/// max tokens, permission mode, intent routing, web search, active provider
+/// max tokens, permission mode, web search, active provider
 /// profile id, …) that previously lived in <c>~/.sovrant/settings.json</c>.
 /// API keys do <em>not</em> belong here — they go through
 /// <see cref="Sovrant.Runtime.Mcp.ICredentialStore"/>; this table only ever
@@ -80,9 +80,6 @@ public static class UserPreferenceKeys
 
     /// <summary>Permission mode (<c>Default</c>, <c>AcceptEdits</c>, <c>BypassPermissions</c>, <c>Plan</c>).</summary>
     public const string PermissionMode = "permissions.mode";
-
-    /// <summary>Whether semantic intent routing is enabled (<c>true</c> / <c>false</c>).</summary>
-    public const string IntentRouting = "intent.routing_enabled";
 
     /// <summary>Web search policy (<c>Off</c>, <c>Auto</c>, <c>Always</c>).</summary>
     public const string WebSearch = "web.search_mode";

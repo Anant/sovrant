@@ -566,13 +566,6 @@
                             <TextBlock Text="Streaming" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
                         </DockPanel>
                     </Border>
-                    <Border Padding="12,8" CornerRadius="8" Background="{DynamicResource SurfaceMuted}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1">
-                        <DockPanel>
-                            <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding WsIntentRouting}" OnContent="" OffContent="" />
-                            <TextBlock Text="Intent routing" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
-                        </DockPanel>
-                    </Border>
                     <StackPanel Spacing="6">
                         <TextBlock Text="Web search backend" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
                         <ComboBox ItemsSource="{Binding WebSearchBackends}" SelectedItem="{Binding WsWebSearchBackend}"
