@@ -15,6 +15,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Plain requests get tools.** The first message of a chat only got tools if it matched certain keywords, so "What is in notes.txt?" or "Make me a PDF invoice" could not be carried out. Tools are now offered for every message except a greeting or thanks.
 - **Web: New agent opens.** Agents > New agent ended the page's connection.
 - **`sovrant mcp-server` starts.** It was missing the agent services and read the database before creating it.
 
