@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:ui="using:Sovrant.Api.Ui"
+             x:Class="Sovrant.Desktop.Views.Shared.PlanQuestionView"
+             x:DataType="vm:PlanQuestionViewModel">
+    <!-- Phase 152: a plan before anything in it runs: approve it, change its steps, or refuse. -->
+    <Border Margin="0,8,0,12" MaxWidth="720" CornerRadius="11" BorderThickness="1" ClipToBounds="True"
+            BorderBrush="{DynamicResource SurfaceBorder}" Background="{DynamicResource SurfaceCard}">
+        <StackPanel>
+            <Border Padding="12,9" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Workflow}" Size="14" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Static vm:PlanQuestionViewModel.Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Steps}" Margin="0,5" IsVisible="{Binding !IsEditing}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <Grid ColumnDefinitions="16,*" Margin="14,6">
+                            <Ellipse Width="11" Height="11" Margin="0,3,0,0" VerticalAlignment="Top" StrokeThickness="1.5" Stroke="{DynamicResource TextMuted}" />
+                            <TextBlock Grid.Column="1" Margin="10,0" Text="{Binding}" FontSize="12.5" FontWeight="Medium" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Margin="12,10" Spacing="6" IsVisible="{Binding IsEditing}">
+                <ItemsControl ItemsSource="{Binding Edits}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:PlanStepEdit">
+                            <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="8" Margin="0,0,0,6">
+                                <TextBlock Text="{Binding Number}" FontSize="11.5" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" />
+                                <TextBox Grid.Column="1" Text="{Binding Text}" MaxLength="{x:Static vm:PlanStepEdit.MaxLength}" FontSize="12.5"
+                                         VerticalContentAlignment="Center" BorderBrush="{DynamicResource SurfaceBorder}" AutomationProperties.Name="{Binding Label}" />
+                                <Button Grid.Column="2" Classes="gghost" ToolTip.Tip="Remove this step" AutomationProperties.Name="{Binding RemoveLabel}" Command="{Binding RemoveCommand}">
+                                    <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Close}" Size="13" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="gghost" Margin="18,0,0,0" HorizontalAlignment="Left" Command="{Binding AddStepCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Add}" Size="13" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Static vm:PlanQuestionViewModel.AddStepText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <Border Padding="12,10,12,6" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}">
+                <WrapPanel>
+                    <Button Classes="gpri" Content="{x:Static vm:PlanQuestionViewModel.ApproveText}" Margin="0,0,8,4" Command="{Binding ApproveCommand}" />
+                    <Button Classes="gsec" Content="{Binding EditText}" Margin="0,0,8,4" Command="{Binding ToggleEditCommand}" />
+                    <Button Classes="gghost" Content="{x:Static vm:PlanQuestionViewModel.DeclineText}" Margin="0,0,8,4" Command="{Binding DeclineCommand}" />
+                    <TextBlock Text="{x:Static vm:PlanQuestionViewModel.Note}" FontSize="11.5" Margin="0,0,0,4" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" />
+                </WrapPanel>
+            </Border>
+        </StackPanel>
+    </Border>
+</UserControl>

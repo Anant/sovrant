@@ -69,6 +69,10 @@ public sealed class RuntimeEventDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PlanId { get; init; }
 
+    [JsonPropertyName("steps")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<PlanStep>? Steps { get; init; }
+
     [JsonPropertyName("formatted_plan")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? FormattedPlan { get; init; }
@@ -145,6 +149,7 @@ public sealed class RuntimeEventDto
         RuntimeEvent.PlanApproved e => new() { Type = "plan_approved", PlanId = e.PlanId },
         RuntimeEvent.PlanRejected e => new() { Type = "plan_rejected", PlanId = e.PlanId, Reason = e.Reason },
         RuntimeEvent.StepProgress e => new() { Type = "step_progress", Current = e.Current, Total = e.Total, Intent = e.Intent, Status = e.Status },
+        RuntimeEvent.PlanUpdated e => new() { Type = "plan_updated", Steps = e.Steps },
         RuntimeEvent.HistoryCompacted e => new() { Type = "history_compacted", Total = e.SummarisedMessages },
         _ => new() { Type = "unknown" },
     };
@@ -168,6 +173,7 @@ public sealed class RuntimeEventDto
         "plan_approved" => new RuntimeEvent.PlanApproved(PlanId ?? string.Empty),
         "plan_rejected" => new RuntimeEvent.PlanRejected(PlanId ?? string.Empty, Reason),
         "step_progress" => new RuntimeEvent.StepProgress(Current ?? 0, Total ?? 0, Intent ?? string.Empty, Status ?? string.Empty),
+        "plan_updated" => new RuntimeEvent.PlanUpdated(Steps ?? []),
         "history_compacted" => new RuntimeEvent.HistoryCompacted(Total ?? 0),
         _ => null,
     };

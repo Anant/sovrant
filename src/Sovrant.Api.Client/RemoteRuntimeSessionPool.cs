@@ -166,6 +166,11 @@ public sealed class RemoteConversationRuntime : IConversationRuntime
                 var chosen = await _person.RequestFolderAsync(folder, ct);
                 answer = new(chosen.Choice == FolderChoice.Decline ? ConfirmationDecision.Deny : ConfirmationDecision.AllowOnce, chosen);
             }
+            else if (question.Plan is { } plan)
+            {
+                var chosen = await _person.RequestPlanAsync(plan, ct) ?? PlanAnswer.Declined;
+                answer = new(chosen.Approved ? ConfirmationDecision.AllowOnce : ConfirmationDecision.Deny, Plan: chosen);
+            }
             else
             {
                 var input = question.Input ?? default;

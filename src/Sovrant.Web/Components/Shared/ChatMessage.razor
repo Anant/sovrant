@@ -35,9 +35,15 @@
             }
 
             @{
-                var pendingTools = Message.ToolUses.Where(t => t.IsPendingConfirmation).ToList();
+                var plans = Message.ToolUses.Where(t => t is { IsPendingConfirmation: true, PendingRequest.Plan: not null }).ToList();
+                var pendingTools = Message.ToolUses.Where(t => t.IsPendingConfirmation).Except(plans).ToList();
                 var stripTools = Message.ToolUses.Where(t => !t.IsPendingConfirmation).ToList();
                 var hasWork = pendingTools.Count > 0 || stripTools.Count > 0 || Message.IsExecutingTools;
+            }
+
+            @if (Message.Plan.Count > 0)
+            {
+                <div class="msg-indent"><PlanCard Steps="Message.Plan" Live="!Message.IsComplete" /></div>
             }
 
             @* Answer-first (Phase 126 #4): once the turn is complete, the answer renders
@@ -87,7 +93,7 @@
                 </div>
             }
 
-            @if (stripTools.Count > 0 || Message.IsExecutingTools)
+            @if (plans.Count == 0 && (stripTools.Count > 0 || Message.IsExecutingTools))
             {
                 <div class="msg-indent">
                     <WorkStrip ToolUses="stripTools"
@@ -128,6 +134,14 @@
             {
                 <div class="msg-indent">
                     <div class="message-markdown arriving">@ReplyBlocks()</div>
+                </div>
+            }
+
+            @* Below the text, which introduces the plan. *@
+            @foreach (var tool in plans)
+            {
+                <div class="msg-indent" @key="tool">
+                    <PlanRequestCard Request="tool.PendingRequest!.Plan!" OnAnswer="answer => OnPlanAnswer.InvokeAsync((tool, answer))" />
                 </div>
             }
 
@@ -202,6 +216,7 @@
     [Parameter] public EventCallback<ToolUseModel> OnDeny { get; set; }
     [Parameter] public EventCallback<(ToolUseModel Tool, Sovrant.Runtime.Permissions.ConfirmationDecision Decision)> OnCommandAnswer { get; set; }
     [Parameter] public EventCallback<(ToolUseModel Tool, Sovrant.Runtime.Folders.FolderAnswer Answer)> OnFolderAnswer { get; set; }
+    [Parameter] public EventCallback<(ToolUseModel Tool, Sovrant.Runtime.Permissions.PlanAnswer Answer)> OnPlanAnswer { get; set; }
 
     private string _copyLabel = "Copy";
 

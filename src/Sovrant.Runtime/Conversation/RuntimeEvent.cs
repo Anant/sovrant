@@ -120,6 +120,11 @@ public abstract partial record RuntimeEvent
         string Status) : RuntimeEvent;
 
     /// <summary>
+    /// Phase 152 — the plan this reply works through, whole, each time a step changes. Chats show it as one card.
+    /// </summary>
+    public sealed record PlanUpdated(IReadOnlyList<PlanStep> Steps) : RuntimeEvent;
+
+    /// <summary>
     /// Phase 148 — older messages were summarised so the conversation fits the model's context
     /// window. Chats show a short note; the full messages stay in the saved conversation.
     /// </summary>

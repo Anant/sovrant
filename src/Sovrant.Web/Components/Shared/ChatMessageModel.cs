@@ -105,23 +105,8 @@ public sealed class ChatMessageModel
     /// <summary>Phase 59a — clarification question from the intent gate.</summary>
     public string? ClarificationQuestion { get; set; }
 
-    /// <summary>Phase 59b — formatted plan text awaiting approval.</summary>
-    public string? PlanContent { get; set; }
-
-    /// <summary>Phase 59b — ID of the presented plan.</summary>
-    public string? PlanId { get; set; }
-
-    /// <summary>Phase 59b — whether the presented plan requires user approval.</summary>
-    public bool PlanRequiresApproval { get; set; }
-
-    /// <summary>Phase 59e — current step index (1-based).</summary>
-    public int CurrentStep { get; set; }
-
-    /// <summary>Phase 59e — total number of steps in the plan.</summary>
-    public int TotalSteps { get; set; }
-
-    /// <summary>Phase 59e — human-readable step progress summary.</summary>
-    public string? StepProgressText { get; set; }
+    /// <summary>Phase 152 — the plan this reply works through, or empty when it has none.</summary>
+    public IReadOnlyList<Sovrant.Runtime.Conversation.PlanStep> Plan { get; set; } = [];
 
     public void StartThinking(string? prompt = null)
     {
@@ -207,6 +192,9 @@ public sealed class ChatMessageModel
         "TeamRun" => "Run Team",
         "TeamDelegate" => "Delegate to Team",
         "Workflow" => "Workflow",
+        "EnterPlanMode" => "Start Planning",
+        "ExitPlanMode" => "Show Plan",
+        "TodoWrite" => "Update Plan",
         _ => toolName,
     };
 
@@ -228,6 +216,9 @@ public sealed class ChatMessageModel
         "TeamRun" => "Running team...",
         "TeamDelegate" => "Delegating task...",
         "Workflow" => "Running workflow...",
+        "EnterPlanMode" => "Planning...",
+        "ExitPlanMode" => "Showing you the plan...",
+        "TodoWrite" => "Updating the plan...",
         _ => $"Running {toolName}...",
     };
 
@@ -251,6 +242,7 @@ public sealed class ChatMessageModel
     public void CompleteStreaming(bool cutOff = false)
     {
         if (!IsComplete) IsCutOff = cutOff;
+        DropOpenPlan();
         IsThinking = false;
         IsStreaming = false;
         IsComplete = true;
@@ -260,13 +252,16 @@ public sealed class ChatMessageModel
         ActionSummary = BuildActionSummary();
     }
 
+    /// <summary>A plan nobody answered before the reply ended can't be answered any more.</summary>
+    private void DropOpenPlan() => ToolUses.RemoveAll(t => t is { IsPendingConfirmation: true, PendingRequest.Plan: not null });
+
     private string? BuildActionSummary()
     {
         if (ToolUses.Count == 0) return null;
         var parts = new List<string>();
         var groups = ToolUses
             .Where(t => !t.IsError)
-            .GroupBy(t => t.ToolName)
+            .GroupBy(t => FriendlyToolLabel(t.ToolName))
             .Select(g => (Label: g.Key, Count: g.Count()));
         foreach (var (label, count) in groups)
             parts.Add(count > 1 ? $"{label} ×{count}" : label);
@@ -280,6 +275,7 @@ public sealed class ChatMessageModel
         UpdateElapsed();
         IsStreaming = false;
         HasError = true;
+        DropOpenPlan();
         ErrorTitle = ReplyErrorText.Title(textArrived: !string.IsNullOrEmpty(Text));
         ErrorMessage = ReplyErrorText.Detail(FriendlyError(rawError), textArrived: !string.IsNullOrEmpty(Text));
         if (string.IsNullOrEmpty(Text)) return;

@@ -11,9 +11,10 @@ public sealed class TodoWriteTool : ITool
     private static readonly ToolDefinition s_definition = new("TodoWrite", CreateSchema())
     {
         Description =
-            "Creates or replaces the in-session structured task list. " +
-            "Pass an array of todo objects — each with id, content, status (pending/in_progress/completed), " +
-            "and priority (low/medium/high). The full list is replaced on each call.",
+            "Creates or replaces the in-session structured task list, which the person sees as a plan card. " +
+            "Use it for work with several steps, and call it again as each step starts and ends. " +
+            "Pass an array of todo objects — each with id, content, status (pending/in_progress/completed/failed), " +
+            "priority (low/medium/high) and optionally note. The full list is replaced on each call.",
     };
 
     private readonly TodoState _state;
@@ -47,6 +48,7 @@ public sealed class TodoWriteTool : ITool
             {
                 TodoStatus.Completed => "[x]",
                 TodoStatus.InProgress => "[~]",
+                TodoStatus.Failed => "[!]",
                 _ => "[ ]",
             };
             sb.AppendLine(CultureInfo.InvariantCulture, $"{icon} [{item.Priority}] {item.Content}");
@@ -72,8 +74,9 @@ public sealed class TodoWriteTool : ITool
                         "properties": {
                             "id":       {"type": "string"},
                             "content":  {"type": "string"},
-                            "status":   {"type": "string", "enum": ["pending","in_progress","completed"]},
-                            "priority": {"type": "string", "enum": ["low","medium","high"]}
+                            "status":   {"type": "string", "enum": ["pending","in_progress","completed","failed"]},
+                            "priority": {"type": "string", "enum": ["low","medium","high"]},
+                            "note":     {"type": "string", "description": "A few words about the outcome, such as '4 files'."}
                         },
                         "required": ["content", "status", "priority"]
                     }

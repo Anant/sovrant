@@ -609,6 +609,9 @@ Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (
 - Redraw at most about ten times a second, and only the last block. Scrolling up stops the page from following the reply.
 - **Plan card.** A plan is a card, not a code block. Each step has one state: waiting, running, done or failed, with an icon as well as a colour. While a reply runs, the card sits above the text and the plain step line goes away.
 - **Plan to approve.** *Approve and run*, *Edit steps*, *Don't run*. Approving a plan approves the plan only: commands and new folders still ask.
+  - *Edit steps* turns each step into a text box with a remove button, plus *Add a step*; the button becomes *Undo changes*. The agent gets the steps as they were left.
+  - While the plan waits, it sits below the text that introduces it and nothing is shown as running. *Don't run*, stopping the reply or a lost connection removes the card and nothing in it runs.
+  - In Plan mode this card is the only way out of it, and Plan mode returns when the reply ends.
 - **Reply cut off.** If the connection drops after words have arrived, they stay and a card offers *Try again*. A failure before the first word is retried silently, as today.
 - **Under a reply:** model and time, *Copy*, *Regenerate*, *Export*. Under your own message: *Edit*. They are always visible, so they work by touch and keyboard.
 
@@ -648,7 +651,7 @@ Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (
 - No other screen changes.
 
 - **Toggles:** two new groups on Chat, *Replies* and *Charts, forms and views*. *Streaming* became *Live reply*.
-- **Review links:** `web.html#stream`, `#reply`, `#cut`, `#planask`, `#diagram`, `#diagram&source`, `#diagramfail`, `#regen`, `#editmsg`, `#versions`, `#export`, `#chart`, `#chart&astable`, `#form`, `#formdone`, `#uifail`, `#appask`, `#appview`, `#appact`, `#wfdiagram`, `#governance`, `#settings`; same on `desktop.html`.
+- **Review links:** `web.html#stream`, `#reply`, `#cut`, `#planask`, `#planedit`, `#diagram`, `#diagram&source`, `#diagramfail`, `#regen`, `#editmsg`, `#versions`, `#export`, `#chart`, `#chart&astable`, `#form`, `#formdone`, `#uifail`, `#appask`, `#appview`, `#appact`, `#wfdiagram`, `#governance`, `#settings`; same on `desktop.html`.
 
 ### Phase 164 – Choice of agent engine (approved and built 2026-12-25)
 

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Permissions;
 
@@ -47,15 +48,19 @@ internal sealed class HubApprovals : IToolConfirmationHandler
             ? answer
             : FolderAnswer.Declined;
 
+    public async Task<PlanAnswer?> RequestPlanAsync(PlanRequest request, CancellationToken ct) =>
+        s_turn.Value is not { IsOpen: true } ? null
+        : (await AskAsync(PlanCardText.Title, null, null, null, ct, request).ConfigureAwait(false)).Plan ?? PlanAnswer.Declined;
+
     private async Task<ApprovalAnswer> AskAsync(
-        string toolName, JsonElement? input, CommandApprovalOptions? command, FolderRequest? folder, CancellationToken ct)
+        string toolName, JsonElement? input, CommandApprovalOptions? command, FolderRequest? folder, CancellationToken ct, PlanRequest? plan = null)
     {
         // A background agent can outlive the turn that started it. Then there is nobody left to ask.
         if (s_turn.Value is not { IsOpen: true } turn)
             return ApprovalAnswer.Denied;
 
         var question = new ApprovalQuestion(
-            Guid.NewGuid().ToString("N"), toolName, input is { ValueKind: not JsonValueKind.Undefined } ? input : null, command, folder);
+            Guid.NewGuid().ToString("N"), toolName, input is { ValueKind: not JsonValueKind.Undefined } ? input : null, command, folder, plan);
         var key = (turn.ConnectionId, question.QuestionId);
         var waiting = new TaskCompletionSource<ApprovalAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
         _open[key] = waiting;

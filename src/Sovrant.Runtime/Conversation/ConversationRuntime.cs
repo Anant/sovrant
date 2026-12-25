@@ -381,6 +381,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             : string.Empty;
 
         var turn = new TurnState(userMessage, requestMessage, folderNote, usage, turnSw, turnFlow, originalCt);
+        using var planMode = PlanModeForReply.Begin(SessionContext.Current);
         var loop = _engine is null ? RunOwnLoopAsync(turn, ct) : RunOnEngineAsync(_engine, turn, ct);
         await foreach (var ev in loop.ConfigureAwait(false))
             yield return ev;
@@ -790,6 +791,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         var toolOutput = _sanitizer?.SanitizeRawText(execResult.Output) ?? execResult.Output;
 
         yield return new RuntimeEvent.ToolResult(tu.Id, tu.Name, toolOutput, execResult.IsError);
+
+        if (!execResult.IsError && PlanSteps.After(tu.Name, tu.Input, toolOutput) is { } plan)
+            yield return new RuntimeEvent.PlanUpdated(plan);
 
         if (!execResult.Success && toolOutput.Contains("denied", StringComparison.OrdinalIgnoreCase))
             yield return new RuntimeEvent.PermissionDenied(tu.Name, toolOutput);

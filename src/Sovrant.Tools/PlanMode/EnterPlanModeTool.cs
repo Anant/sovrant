@@ -15,7 +15,7 @@ public sealed class EnterPlanModeTool : ITool
         Description =
             "Switches to Plan mode. In this mode only read operations are allowed; " +
             "write, edit, and shell tools are blocked. " +
-            "Use ExitPlanMode to return to the previous permission mode.",
+            "Once you know what to do, call ExitPlanMode with the steps so the person can approve them.",
     };
 
     private readonly IPermissionModeAccessor _accessor;

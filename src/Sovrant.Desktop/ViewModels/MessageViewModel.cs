@@ -49,7 +49,7 @@ public partial class MessageViewModel : ViewModelBase
 
     /// <summary>True when streaming is done and markdown should be rendered.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMetaLine))]
+    [NotifyPropertyChangedFor(nameof(HasMetaLine), nameof(PlanCard))]
     private bool _isComplete;
 
     /// <summary>Elapsed time string shown while thinking/streaming (e.g. "3s", "1m 12s").</summary>
@@ -96,33 +96,21 @@ public partial class MessageViewModel : ViewModelBase
     [ObservableProperty]
     private string? _clarificationQuestion;
 
-    /// <summary>Phase 59b — formatted plan text awaiting approval.</summary>
+    /// <summary>Phase 152 — the plan this reply works through, or empty when it has none.</summary>
     [ObservableProperty]
-    private string? _planContent;
+    [NotifyPropertyChangedFor(nameof(PlanCard))]
+    private IReadOnlyList<Sovrant.Runtime.Conversation.PlanStep> _plan = [];
 
-    /// <summary>Phase 59b — whether the presented plan requires user approval.</summary>
-    [ObservableProperty]
-    private bool _planRequiresApproval;
-
-    /// <summary>Phase 59b — ID of the presented plan.</summary>
-    [ObservableProperty]
-    private string? _planId;
-
-    /// <summary>Phase 59e — current step index (1-based).</summary>
-    [ObservableProperty]
-    private int _currentStep;
-
-    /// <summary>Phase 59e — total number of steps in the plan.</summary>
-    [ObservableProperty]
-    private int _totalSteps;
-
-    /// <summary>Phase 59e — human-readable step progress summary.</summary>
-    [ObservableProperty]
-    private string? _stepProgressText;
+    /// <summary>The card for <see cref="Plan"/>.</summary>
+    public PlanCardViewModel? PlanCard => Plan.Count > 0 ? new(Plan, live: !IsComplete) : null;
 
     /// <summary>Phase 59e — whether tools are actively executing (shows status bar).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowRunningTools))]
     private bool _isExecutingTools;
+
+    /// <summary>Whether to show the status bar: not while a plan waits, because then nothing runs.</summary>
+    public bool ShowRunningTools => IsExecutingTools && !ToolUses.Any(t => t.IsPendingPlan);
 
     /// <summary>Status text shown during tool execution (e.g. "Running Read...").</summary>
     [ObservableProperty]
@@ -232,6 +220,7 @@ public partial class MessageViewModel : ViewModelBase
     private void RaiseWorkStripChanged()
     {
         OnPropertyChanged(nameof(NonPendingToolCount));
+        OnPropertyChanged(nameof(ShowRunningTools));
         OnPropertyChanged(nameof(HasAnyToolUses));
         OnPropertyChanged(nameof(ShowWorkSeparator));
         OnPropertyChanged(nameof(ErrorToolCount));
@@ -347,6 +336,9 @@ public partial class MessageViewModel : ViewModelBase
         "TeamRun" => "Run Team",
         "TeamDelegate" => "Delegate to Team",
         "Workflow" => "Workflow",
+        "EnterPlanMode" => "Start Planning",
+        "ExitPlanMode" => "Show Plan",
+        "TodoWrite" => "Update Plan",
         _ => toolName,
     };
 
@@ -368,6 +360,9 @@ public partial class MessageViewModel : ViewModelBase
         "TeamRun" => "Running team...",
         "TeamDelegate" => "Delegating task...",
         "Workflow" => "Running workflow...",
+        "EnterPlanMode" => "Planning...",
+        "ExitPlanMode" => "Showing you the plan...",
+        "TodoWrite" => "Updating the plan...",
         _ => $"Running {toolName}...",
     };
 
@@ -384,6 +379,7 @@ public partial class MessageViewModel : ViewModelBase
     public void CompleteStreaming(bool cutOff = false)
     {
         if (!IsComplete) IsCutOff = cutOff;
+        DropOpenPlan();
         IsStreaming = false;
         IsComplete = true;
         IsExecutingTools = false;
@@ -423,6 +419,7 @@ public partial class MessageViewModel : ViewModelBase
     {
         StopThinking();
         StopElapsedTimer();
+        DropOpenPlan();
         IsStreaming = false;
         HasError = true;
         ErrorTitle = ReplyErrorText.Title(textArrived: !string.IsNullOrEmpty(Text));
@@ -430,6 +427,13 @@ public partial class MessageViewModel : ViewModelBase
         if (string.IsNullOrEmpty(Text)) return;
         IsCutOff = true;
         IsComplete = true;
+    }
+
+    /// <summary>A plan nobody answered before the reply ended can't be answered any more.</summary>
+    private void DropOpenPlan()
+    {
+        foreach (var tool in ToolUses.Where(t => t.IsPendingPlan).ToList())
+            ToolUses.Remove(tool);
     }
 
     private static string FriendlyError(string raw)
@@ -565,15 +569,18 @@ public partial class MessageViewModel : ViewModelBase
 
     public void AddConfirmation(ConfirmationRequest request)
     {
-        ToolUses.Add(new ToolUseViewModel
+        var tool = new ToolUseViewModel
         {
             ToolName = request.ToolName,
             ToolUseId = string.Empty,
             Status = "Awaiting approval...",
             IsPendingConfirmation = true,
             PendingRequest = request,
-            Result = request.Folder?.Path ?? request.Command?.Command ?? request.Input.ToString(),
-        });
+            Result = request.Folder?.Path ?? request.Command?.Command
+                ?? (request.Plan is { } plan ? string.Join('\n', plan.Steps) : request.Input.ToString()),
+        };
+        tool.PlanAnswered += t => ToolUses.Remove(t);
+        ToolUses.Add(tool);
     }
 
     public void UpdateToolResult(string toolUseId, string content, bool isError)
@@ -667,7 +674,14 @@ public partial class ToolUseViewModel : ViewModelBase
 
     private CommandQuestionViewModel? _commandQuestion;
 
-    public bool IsPendingTool => IsPendingConfirmation && PendingRequest is not ({ Folder: not null } or { Command: not null });
+    /// <summary>The card for a plan to approve (Phase 152), instead of the usual approval.</summary>
+    public PlanQuestionViewModel? PlanQuestion => _planQuestion ??=
+        PendingRequest?.Plan is { } plan ? new(plan, AnswerPlan) : null;
+
+    private PlanQuestionViewModel? _planQuestion;
+
+    public bool IsPendingTool => IsPendingConfirmation && PendingRequest is not ({ Folder: not null } or { Command: not null } or { Plan: not null });
+    public bool IsPendingPlan => IsPendingConfirmation && PendingRequest?.Plan is not null;
     public bool IsPendingCommand => IsPendingConfirmation && PendingRequest?.Command is not null;
     public bool IsPendingFolder => IsPendingConfirmation && PendingRequest?.Folder is not null;
 
@@ -676,6 +690,7 @@ public partial class ToolUseViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsPendingTool));
         OnPropertyChanged(nameof(IsPendingFolder));
         OnPropertyChanged(nameof(IsPendingCommand));
+        OnPropertyChanged(nameof(IsPendingPlan));
     }
 
     private void AnswerCommand(Sovrant.Runtime.Permissions.ConfirmationDecision decision)
@@ -685,6 +700,16 @@ public partial class ToolUseViewModel : ViewModelBase
         IsPendingConfirmation = false;
         Status = allowed ? "Approved" : "Denied";
         IsError = !allowed;
+    }
+
+    /// <summary>Raised once a plan is answered. The tool that asked has its own line with the answer, so this one goes.</summary>
+    internal event Action<ToolUseViewModel>? PlanAnswered;
+
+    private void AnswerPlan(Sovrant.Runtime.Permissions.PlanAnswer answer)
+    {
+        PlanAnswered?.Invoke(this);
+        PendingRequest?.AnswerPlan(answer);
+        IsPendingConfirmation = false;
     }
 
     private void AnswerFolder(FolderAnswer answer)

@@ -26,6 +26,13 @@ public sealed class SessionConfig
 
     /// <summary>The mode that was in force when Plan mode was entered by the model, if it was.</summary>
     public PermissionMode? ModeBeforePlan { get; set; }
+
+    /// <summary>
+    /// The person works in Plan mode and approved one plan. Approving covers that plan only, so the
+    /// conversation goes back to Plan mode when the reply ends.
+    /// </summary>
+    public bool LeftPlanModeForReply { get; set; }
+
     private IReadOnlyList<string>? _allowedMcpServers;
     private HashSet<string>? _allowedMcpServersSet;
 

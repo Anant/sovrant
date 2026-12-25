@@ -1,0 +1,35 @@
+@using Sovrant.Runtime.Conversation
+
+@* Phase 152 - the plan a reply works through, one card with the state of each step. *@
+
+<div class="plan-card" role="group" aria-label="@PlanCardText.Title">
+    <div class="plan-card-h">
+        <SovrantIcon Name="@IconNames.Workflow" /> @PlanCardText.Title
+        <span class="plan-card-sub" aria-live="polite">@PlanCardText.Progress(Steps, Live)</span>
+    </div>
+    <ol class="plan-steps">
+        @foreach (var step in Steps)
+        {
+            var state = PlanCardText.Shown(step, Live);
+            <li class="plan-step plan-step-@state.ToString().ToLowerInvariant()">
+                <span class="plan-step-ic" role="img" aria-label="@PlanCardText.Describe(state)" title="@PlanCardText.Describe(state)">
+                    @switch (state)
+                    {
+                        case PlanStepState.Done: <SovrantIcon Name="@IconNames.Done" Size="16" /> break;
+                        case PlanStepState.Failed: <SovrantIcon Name="@IconNames.Failed" Size="16" /> break;
+                        case PlanStepState.Running: <span class="plan-ring"></span> break;
+                        default: <span class="plan-dot"></span> break;
+                    }
+                </span>
+                <span class="plan-step-text">@step.Text</span>
+                @if (step.Note is not null) { <span class="plan-step-note">@step.Note</span> }
+            </li>
+        }
+    </ol>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PlanStep> Steps { get; set; } = [];
+    /// <summary>Whether the reply is still running.</summary>
+    [Parameter] public bool Live { get; set; }
+}

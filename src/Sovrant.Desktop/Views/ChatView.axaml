@@ -664,18 +664,8 @@
                                                            VerticalAlignment="Center" />
                                             </StackPanel>
 
-                                            <!-- Step progress bar — visible during plan execution -->
-                                            <Border Margin="0,4,0,0"
-                                                    Padding="10,6"
-                                                    CornerRadius="6"
-                                                    Background="{DynamicResource SurfaceCard}"
-                                                    BorderBrush="{DynamicResource SurfaceBorder}"
-                                                    BorderThickness="1"
-                                                    IsVisible="{Binding StepProgressText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                                <TextBlock Text="{Binding StepProgressText}"
-                                                           FontSize="12"
-                                                           Foreground="{DynamicResource TextSecondary}" />
-                                            </Border>
+                                            <shared:PlanCardView DataContext="{Binding PlanCard}"
+                                                                 IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
 
                                             <ctrl:SafeMarkdownPresenter Markdown="{Binding ShownText}"
                                                                         IsArriving="{Binding IsStreaming}"
@@ -860,6 +850,8 @@
                                                         <Panel>
                                                         <shared:FolderQuestionView DataContext="{Binding FolderQuestion}"
                                                                                    IsVisible="{Binding $parent[Panel].((vm:ToolUseViewModel)DataContext).IsPendingFolder, FallbackValue=False}" />
+                                                        <shared:PlanQuestionView DataContext="{Binding PlanQuestion}"
+                                                                                 IsVisible="{Binding $parent[Panel].((vm:ToolUseViewModel)DataContext).IsPendingPlan, FallbackValue=False}" />
                                                         <shared:CommandQuestionView DataContext="{Binding CommandQuestion}"
                                                                                     IsVisible="{Binding $parent[Panel].((vm:ToolUseViewModel)DataContext).IsPendingCommand, FallbackValue=False}" />
                                                         <Border Margin="0,4"
@@ -951,7 +943,7 @@
                                                         Background="{DynamicResource ToolUseBackground}"
                                                         BorderBrush="{DynamicResource BrandPrimary}"
                                                         BorderThickness="1"
-                                                        IsVisible="{Binding IsExecutingTools}">
+                                                        IsVisible="{Binding ShowRunningTools}">
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                                         <Border Width="8" Height="8" CornerRadius="4"
                                                                 Background="{DynamicResource BrandPrimary}">

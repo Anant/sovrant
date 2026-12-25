@@ -53,6 +53,12 @@ public interface IToolConfirmationHandler
     /// Hosts that have no such question decline, and the tool call is refused.
     /// </summary>
     Task<FolderAnswer> RequestFolderAsync(FolderRequest request, CancellationToken ct) => Task.FromResult(FolderAnswer.Declined);
+
+    /// <summary>
+    /// Shows a plan and asks whether to run it (Phase 152). Null when there is nobody to ask, which is not the same as
+    /// a person who refused.
+    /// </summary>
+    Task<PlanAnswer?> RequestPlanAsync(PlanRequest request, CancellationToken ct) => Task.FromResult<PlanAnswer?>(null);
 }
 
 /// <summary>

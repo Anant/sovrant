@@ -37,8 +37,9 @@ public sealed partial class ConversationRuntime
             sb.Append("\n\nYou are operating in PLAN MODE. ")
               .Append("You may only read files and gather information. ")
               .Append("You must not execute write, edit, delete, or shell operations. ")
-              .Append("Describe what you would do instead. ")
-              .Append("You MAY call ExitPlanMode to leave plan mode when instructed by the user.");
+              .Append("When you know what to do, call ExitPlanMode with the steps. ")
+              .Append("The user sees them as a plan and approves, edits or refuses it. ")
+              .Append("Only after approval may you make changes.");
         }
 
         // Artifacts guidance — use the Artifact tool for documents, plans, reports, etc.

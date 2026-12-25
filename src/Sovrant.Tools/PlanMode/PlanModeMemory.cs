@@ -21,4 +21,12 @@ internal static class PlanModeMemory
         SessionContext.Current is { } session
             ? session.ModeBeforePlan
             : s_outsideSessions.TryGetValue(accessor, out var box) ? box.Value : null;
+
+    public static void Forget(IPermissionModeAccessor accessor)
+    {
+        if (SessionContext.Current is { } session)
+            session.ModeBeforePlan = null;
+        else
+            s_outsideSessions.Remove(accessor);
+    }
 }

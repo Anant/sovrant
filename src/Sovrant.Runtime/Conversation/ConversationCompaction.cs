@@ -128,7 +128,7 @@ public static class ConversationCompaction
 
     /// <summary>
     /// Items kept word for word across compactions: the first request, the request being worked
-    /// on, the plan the person approved (the assistant text before ExitPlanMode) and the latest
+    /// on, the plan the person approved (its steps, or the assistant text before ExitPlanMode in older conversations) and the latest
     /// tool error. Values found in <paramref name="summarised"/> replace older ones. The request
     /// being worked on is pinned only when no request is among the <paramref name="kept"/> messages.
     /// </summary>
@@ -137,7 +137,7 @@ public static class ConversationCompaction
         string? first = previous.OriginalRequest, current = previous.CurrentRequest, plan = previous.ApprovedPlan;
         string? error = previous.LatestToolError, errorTool = previous.LatestToolErrorTool;
         var toolNames = new Dictionary<string, string>(StringComparer.Ordinal);
-        string? lastAssistantText = null;
+        string? lastAssistantText = null, textBeforePlan = null;
 
         foreach (var m in summarised)
         {
@@ -155,12 +155,20 @@ public static class ConversationCompaction
                 foreach (var u in m.Content.OfType<InputContentBlock.ToolUseBlock>())
                 {
                     toolNames[u.Id] = u.Name;
-                    if (u.Name == "ExitPlanMode" && lastAssistantText is not null)
-                        plan = Clip(lastAssistantText, MaxPinnedChars);
+                    if (u.Name == PlanSteps.ApprovalTool) textBeforePlan = lastAssistantText;
                 }
             }
             else
             {
+                foreach (var r in m.Content.OfType<InputContentBlock.ToolResultBlock>().Where(r => toolNames.GetValueOrDefault(r.ToolUseId) == PlanSteps.ApprovalTool))
+                {
+                    var result = ResultText(r);
+                    if (PlanSteps.Approved(result) is { Count: > 0 } steps)
+                        plan = Clip(PlanSteps.Describe(steps), MaxPinnedChars);
+                    else if (textBeforePlan is not null && result.StartsWith("Exited Plan mode", StringComparison.Ordinal))
+                        plan = Clip(textBeforePlan, MaxPinnedChars);
+                }
+
                 foreach (var r in m.Content.OfType<InputContentBlock.ToolResultBlock>().Where(r => r.IsError))
                 {
                     error = Clip(ResultText(r), MaxPinnedChars);

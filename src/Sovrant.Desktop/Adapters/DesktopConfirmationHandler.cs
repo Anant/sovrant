@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Permissions;
 
@@ -48,6 +49,16 @@ public sealed class DesktopConfirmationHandler : IToolConfirmationHandler
         return await AskAsync(question, ct) == ConfirmationDecision.Deny ? FolderAnswer.Declined : question.FolderAnswer;
     }
 
+    /// <summary>Shows a plan and asks whether to run it (Phase 152).</summary>
+    public async Task<PlanAnswer?> RequestPlanAsync(PlanRequest request, CancellationToken ct)
+    {
+        if (ConfirmationRequested is null)
+            return null;
+
+        var question = new ConfirmationRequest(PlanCardText.Title, default) { Plan = request };
+        return await AskAsync(question, ct) == ConfirmationDecision.Deny ? PlanAnswer.Declined : question.PlanAnswer;
+    }
+
     private async Task<ConfirmationDecision> AskAsync(ConfirmationRequest request, CancellationToken ct)
     {
         ConfirmationRequested?.Invoke(request);
@@ -74,6 +85,10 @@ public sealed class ConfirmationRequest
     /// <summary>The question about a folder on disk, when it is one.</summary>
     public FolderRequest? Folder { get; init; }
 
+    /// <summary>The plan to approve, when it is one.</summary>
+    public PlanRequest? Plan { get; init; }
+
+    internal PlanAnswer PlanAnswer { get; private set; } = PlanAnswer.Declined;
     internal FolderAnswer FolderAnswer { get; private set; } = FolderAnswer.Declined;
     public Task<ConfirmationDecision> Task => _tcs.Task;
 
@@ -90,6 +105,15 @@ public sealed class ConfirmationRequest
         FolderAnswer = answer;
         if (answer.Choice == FolderChoice.Decline) Deny();
         else Approve();
+    }
+
+    /// <summary>Answers a plan.</summary>
+    public void AnswerPlan(PlanAnswer answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        PlanAnswer = answer;
+        if (answer.Approved) Approve();
+        else Deny();
     }
 
     public void Answer(ConfirmationDecision decision) => _tcs.TrySetResult(decision);

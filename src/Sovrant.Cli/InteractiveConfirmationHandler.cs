@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Spectre.Console;
+using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Permissions;
 using Sovrant.Tools.Shell;
 
@@ -73,6 +74,33 @@ internal sealed class InteractiveConfirmationHandler : IToolConfirmationHandler
                 "Allow for the rest of this turn" => ConfirmationDecision.AllowForTurn,
                 _ => ConfirmationDecision.Deny,
             };
+        }
+        finally
+        {
+            s_gate.Release();
+        }
+    }
+
+    /// <summary>Shows a plan and asks whether to run it (Phase 152).</summary>
+    public async Task<PlanAnswer?> RequestPlanAsync(PlanRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (Console.IsInputRedirected)
+            return null;
+
+        await s_gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            AnsiConsole.WriteLine();
+            AnsiConsole.MarkupLine($"  [bold]{PlanCardText.Title}[/] [grey]{Markup.Escape(PlanCardText.NeedsApproval(request.Steps.Count))}[/]");
+            for (var i = 0; i < request.Steps.Count; i++)
+                AnsiConsole.MarkupLine($"    {i + 1}. {Markup.Escape(request.Steps[i])}");
+            AnsiConsole.MarkupLine($"  [grey]{PlanCardText.Note}[/]");
+
+            var choice = await AnsiConsole
+                .PromptAsync(new SelectionPrompt<string>().Title("  Run this plan?").AddChoices(PlanCardText.Approve, PlanCardText.Decline), ct)
+                .ConfigureAwait(false);
+            return choice == PlanCardText.Approve ? new PlanAnswer(true, request.Steps) : PlanAnswer.Declined;
         }
         finally
         {
