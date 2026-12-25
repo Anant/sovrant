@@ -428,7 +428,6 @@ public class AgentLoopTests
         public Action<int>? OnRequest { get; set; }
         public string Name => "fake";
         public Uri BaseUrl => new("http://localhost");
-        public bool IntentRoutingEnabled { get; set; }
 
         public async IAsyncEnumerable<StreamEvent> StreamAsync(MessagesRequest req, [EnumeratorCancellation] CancellationToken ct = default)
         {
@@ -444,7 +443,6 @@ public class AgentLoopTests
         public Task RecordResultAsync(string providerName, bool success, double durationMs, CancellationToken ct = default) => Task.CompletedTask;
         public IReadOnlyList<ProviderStatus> GetStatus() => [];
         public Task PinProviderAsync(string? providerName, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<RoutingDecision> RouteWithIntentAsync(MessagesRequest req, CancellationToken ct = default) => Task.FromResult(new RoutingDecision(this, null, null, null));
     }
 
     private sealed class RecordingTools : IToolExecutor

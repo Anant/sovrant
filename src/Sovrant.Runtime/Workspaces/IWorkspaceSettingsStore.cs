@@ -203,9 +203,6 @@ public static class WorkspaceSettingsKeys
     /// <summary>Whether response streaming is enabled workspace-wide (bool: true/false).</summary>
     public const string GeneralStreaming = "general.streaming";
 
-    /// <summary>Whether semantic intent routing is enabled workspace-wide (bool: true/false).</summary>
-    public const string GeneralIntentRouting = "general.intent_routing";
-
     /// <summary>Web search backend workspace-wide (string: Auto/Brave/Firecrawl/Native/Off).</summary>
     public const string GeneralWebSearchBackend = "general.web_search_backend";
 
