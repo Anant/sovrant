@@ -37,6 +37,11 @@
     <SolidColorBrush x:Key="InputBorder" Color="#D0D0D0" />
 
     <!-- Markdown -->
-    <SolidColorBrush x:Key="CodeBlockBackground" Color="#F5F5F5" />
+    <!-- Code colours, the same as the web app's (docs/design) -->
+    <SolidColorBrush x:Key="CodeKeyword" Color="#6D52C6" />
+    <SolidColorBrush x:Key="CodeText" Color="#23703A" />
+    <SolidColorBrush x:Key="CodeName" Color="#1F5C96" />
+    <SolidColorBrush x:Key="CodeNumber" Color="#9A5A00" />
+    <SolidColorBrush x:Key="CodeComment" Color="#5F5F5F" />
 
 </ResourceDictionary>

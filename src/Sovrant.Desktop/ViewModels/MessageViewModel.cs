@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using Sovrant.Runtime.Folders;
 using Sovrant.Api.Ui;
 using Sovrant.Desktop.Adapters;
+using Sovrant.Rendering;
 using Sovrant.Runtime.Knowledge;
 
 namespace Sovrant.Desktop.ViewModels;
@@ -30,6 +31,7 @@ public partial class MessageViewModel : ViewModelBase
     private string _role = "user";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownText))]
     private string _text = string.Empty;
 
     [ObservableProperty]
@@ -60,6 +62,17 @@ public partial class MessageViewModel : ViewModelBase
     /// <summary>User-friendly error message.</summary>
     [ObservableProperty]
     private string _errorMessage = string.Empty;
+
+    /// <summary>The reply ended before the model was done with it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownText))]
+    private bool _isCutOff;
+
+    /// <summary>The text to draw: a reply that was cut off can end in the middle of a mark.</summary>
+    public string ShownText => IsCutOff ? UnfinishedMarkdown.Tidy(Text) : Text;
+
+    [ObservableProperty]
+    private string _errorTitle = string.Empty;
 
     // ── Phase 59 properties ─────────────────────────────────────────────
 
@@ -156,9 +169,6 @@ public partial class MessageViewModel : ViewModelBase
 
     /// <summary>Count of completed tool calls in this message.</summary>
     private int _completedToolCount;
-
-    /// <summary>Raw text passed to the Markdig-based markdown presenter.</summary>
-    public string SafeMarkdown => Text;
 
     public ObservableCollection<ToolUseViewModel> ToolUses { get; } = [];
 
@@ -354,13 +364,17 @@ public partial class MessageViewModel : ViewModelBase
         IsComplete = false;
     }
 
-    public void CompleteStreaming()
+    /// <summary>
+    /// Marks the reply as finished. <paramref name="cutOff"/> is true when it did not get to its end, for example
+    /// after Stop; it has no effect on a reply that already finished.
+    /// </summary>
+    public void CompleteStreaming(bool cutOff = false)
     {
+        if (!IsComplete) IsCutOff = cutOff;
         IsStreaming = false;
         IsComplete = true;
         IsExecutingTools = false;
         StopElapsedTimer();
-        OnPropertyChanged(nameof(SafeMarkdown));
         ActionSummary = BuildActionSummary();
     }
 
@@ -398,13 +412,11 @@ public partial class MessageViewModel : ViewModelBase
         StopElapsedTimer();
         IsStreaming = false;
         HasError = true;
-        ErrorMessage = FriendlyError(rawError);
-        // If there was partial text, still mark complete so it renders.
-        if (!string.IsNullOrEmpty(Text))
-        {
-            IsComplete = true;
-            OnPropertyChanged(nameof(SafeMarkdown));
-        }
+        ErrorTitle = ReplyErrorText.Title(textArrived: !string.IsNullOrEmpty(Text));
+        ErrorMessage = ReplyErrorText.Detail(FriendlyError(rawError), textArrived: !string.IsNullOrEmpty(Text));
+        if (string.IsNullOrEmpty(Text)) return;
+        IsCutOff = true;
+        IsComplete = true;
     }
 
     private static string FriendlyError(string raw)

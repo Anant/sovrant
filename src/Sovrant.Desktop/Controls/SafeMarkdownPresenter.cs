@@ -1,35 +1,45 @@
 using System.Diagnostics;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Markdig;
+using Markdig.Extensions.Mathematics;
 using Markdig.Extensions.Tables;
+using Markdig.Extensions.TaskLists;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
-
 using Sovrant.Api.Ui;
+using Sovrant.Rendering;
+using Inline = Markdig.Syntax.Inlines.Inline;
 
 namespace Sovrant.Desktop.Controls;
 
 /// <summary>
-/// Renders markdown to native Avalonia controls using Markdig's AST.
-/// Handles headings, paragraphs, code blocks, inline code, lists, and bold/italic.
-/// Falls back to plain text if parsing fails.
+/// Draws markdown with native Avalonia controls. The text is read by <see cref="ReplyMarkdown"/>, as on the web.
+/// While a reply arrives (<see cref="IsArriving"/>) it is redrawn a few times a second, and blocks that did not
+/// change keep their controls. Falls back to plain text if reading fails.
 /// </summary>
 public class SafeMarkdownPresenter : ContentControl
 {
-    private int _renderVersion;
+    private static readonly FontFamily s_codeFont = new("Consolas,Menlo,DejaVu Sans Mono,Liberation Mono,monospace");
 
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions()
-        .Build();
+    private readonly DispatcherTimer _redrawTimer = new() { Interval = ReplyMarkdown.RedrawInterval };
+    private readonly StackPanel _panel = new() { Spacing = 6 };
+    private readonly List<string> _drawnBlocks = [];
+    private SelectableTextBlock? _lastText;
+    private bool _changedSinceDraw;
+    private bool _drawPlanned;
 
     public static readonly StyledProperty<string?> MarkdownProperty =
         AvaloniaProperty.Register<SafeMarkdownPresenter, string?>(nameof(Markdown));
+
+    public static readonly StyledProperty<bool> IsArrivingProperty =
+        AvaloniaProperty.Register<SafeMarkdownPresenter, bool>(nameof(IsArriving));
 
     public string? Markdown
     {
@@ -37,49 +47,126 @@ public class SafeMarkdownPresenter : ContentControl
         set => SetValue(MarkdownProperty, value);
     }
 
-    static SafeMarkdownPresenter()
+    /// <summary>True while more text is expected.</summary>
+    public bool IsArriving
     {
-        MarkdownProperty.Changed.AddClassHandler<SafeMarkdownPresenter>(
-            (presenter, _) => presenter.RenderMarkdownAsync());
+        get => GetValue(IsArrivingProperty);
+        set => SetValue(IsArrivingProperty, value);
     }
 
-    private void RenderMarkdownAsync()
+    static SafeMarkdownPresenter()
     {
+        MarkdownProperty.Changed.AddClassHandler<SafeMarkdownPresenter>((presenter, _) => presenter.OnTextChanged());
+        IsArrivingProperty.Changed.AddClassHandler<SafeMarkdownPresenter>((presenter, _) => presenter.PlanDraw());
+    }
+
+    public SafeMarkdownPresenter()
+    {
+        _redrawTimer.Tick += (_, _) =>
+        {
+            _redrawTimer.Stop();
+            if (_changedSinceDraw) PlanDraw();
+        };
+    }
+
+    private void OnTextChanged()
+    {
+        _changedSinceDraw = true;
+        if (!IsArriving || !_redrawTimer.IsEnabled) PlanDraw();
+    }
+
+    private void PlanDraw()
+    {
+        if (_drawPlanned) return;
+        _drawPlanned = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _drawPlanned = false;
+            Draw();
+        }, DispatcherPriority.Background);
+    }
+
+    private void Draw()
+    {
+        _changedSinceDraw = false;
+        _redrawTimer.Stop();
         var text = Markdown;
         if (string.IsNullOrEmpty(text))
         {
+            Clear();
             Content = null;
             return;
         }
 
-        var version = ++_renderVersion;
-
-        Dispatcher.UIThread.InvokeAsync(() =>
+        try
         {
-            if (version != _renderVersion) return;
+            DrawBlocks(text);
+            Content = _panel;
+        }
+        catch (Exception)
+        {
+            Clear();
+            Content = CreateFallback(text);
+        }
 
-            try
-            {
-                var doc = Markdig.Markdown.Parse(text, Pipeline);
-                var panel = new StackPanel { Spacing = 6 };
-
-                foreach (var block in doc)
-                {
-                    var control = RenderBlock(block);
-                    if (control is not null)
-                        panel.Children.Add(control);
-                }
-
-                if (version == _renderVersion)
-                    Content = panel;
-            }
-            catch
-            {
-                if (version == _renderVersion)
-                    Content = CreateFallback(text);
-            }
-        }, DispatcherPriority.Background);
+        if (IsArriving) _redrawTimer.Start();
     }
+
+    private void Clear()
+    {
+        _panel.Children.Clear();
+        _drawnBlocks.Clear();
+    }
+
+    private void DrawBlocks(string text)
+    {
+        var document = ReplyMarkdown.Parse(text, IsArriving, out var source);
+        // A link's address can be given further down, which changes blocks whose own text stays the same.
+        var addresses = document.OfType<LinkReferenceDefinitionGroup>().Sum(group => group.Count);
+        var index = 0;
+        foreach (var block in document)
+        {
+            var last = IsArriving && block == document[^1];
+            var start = Math.Clamp(block.Span.Start, 0, source.Length);
+            var end = Math.Clamp(block.Span.End + 1, start, source.Length);
+            var key = string.Create(CultureInfo.InvariantCulture, $"{block.GetType().Name} {addresses} {last} {source[start..end]}");
+            if (index < _drawnBlocks.Count && _drawnBlocks[index] == key)
+            {
+                index++;
+                continue;
+            }
+
+            _lastText = null;
+            if (RenderBlock(block) is not { } control) continue;
+            if (last) AddCaret(_lastText);
+
+            if (index < _drawnBlocks.Count)
+            {
+                _drawnBlocks[index] = key;
+                _panel.Children[index] = control;
+            }
+            else
+            {
+                _drawnBlocks.Add(key);
+                _panel.Children.Add(control);
+            }
+            index++;
+        }
+
+        _drawnBlocks.RemoveRange(index, _drawnBlocks.Count - index);
+        _panel.Children.RemoveRange(index, _panel.Children.Count - index);
+    }
+
+    /// <summary>The mark after the last word of a reply that is still arriving.</summary>
+    private void AddCaret(SelectableTextBlock? text) =>
+        text?.Inlines?.Add(new InlineUIContainer(new Border
+        {
+            Width = 7,
+            Height = 14,
+            Margin = new Thickness(2, 0, 0, 0),
+            CornerRadius = new CornerRadius(1),
+            Background = ThemeBrush("BrandPrimary", "#6D52C6"),
+        }) { BaselineAlignment = BaselineAlignment.Center });
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -87,17 +174,22 @@ public class SafeMarkdownPresenter : ContentControl
         ActualThemeVariantChanged -= OnThemeChanged;
         ActualThemeVariantChanged += OnThemeChanged;
         if (Content is null && !string.IsNullOrEmpty(Markdown))
-            RenderMarkdownAsync();
+            PlanDraw();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ActualThemeVariantChanged -= OnThemeChanged;
+        _redrawTimer.Stop();
         base.OnDetachedFromVisualTree(e);
     }
 
     // The brushes are looked up when the text is built, so a light/dark switch needs a rebuild.
-    private void OnThemeChanged(object? sender, EventArgs e) => RenderMarkdownAsync();
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        Clear();
+        PlanDraw();
+    }
 
     private IBrush ThemeBrush(string resourceKey, string fallbackHex)
     {
@@ -145,13 +237,8 @@ public class SafeMarkdownPresenter : ContentControl
                 SetInlines(paraTb, paragraph.Inline);
                 return paraTb;
 
-            case FencedCodeBlock fencedCode:
-                var codeText = GetCodeBlockText(fencedCode);
-                var langLabel = !string.IsNullOrEmpty(fencedCode.Info) ? fencedCode.Info : null;
-                return CreateCodeBlock(codeText, langLabel);
-
-            case CodeBlock codeBlock:
-                return CreateCodeBlock(GetCodeBlockText(codeBlock), null);
+            case CodeBlock code:
+                return CreateCodeBlock(code);
 
             case ListBlock list:
                 return RenderList(list);
@@ -183,90 +270,139 @@ public class SafeMarkdownPresenter : ContentControl
             case Table table:
                 return RenderTable(table);
 
+            case LinkReferenceDefinitionGroup:
+                return null;
+
+            // Kinds without a look of their own, such as footnotes: show what is in them.
+            case ContainerBlock container:
+                var parts = new StackPanel { Spacing = 4 };
+                foreach (var child in container)
+                    if (RenderBlock(child) is { } part) parts.Children.Add(part);
+                return parts;
+
+            case LeafBlock { Inline: not null } leaf:
+                var leafText = new SelectableTextBlock
+                {
+                    FontSize = 14,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = ThemeBrush("TextPrimary", "#E0E0E0"),
+                };
+                SetInlines(leafText, leaf.Inline);
+                return leafText;
+
             default:
                 return null;
         }
     }
 
-    private Border CreateCodeBlock(string code, string? language)
+    private Border CreateCodeBlock(CodeBlock block)
     {
-        var panel = new StackPanel();
+        var code = ReplyMarkdown.CodeOf(block);
+        var language = ReplyMarkdown.LanguageOf(block);
 
-        // Header row: language label + copy button
-        var headerRow = new DockPanel { Margin = new Thickness(12, 6, 8, 0) };
-
-        if (language is not null)
-        {
-            headerRow.Children.Add(new TextBlock
+        var header = new DockPanel { Margin = new Thickness(14, 4, 8, 4), MinHeight = 28 };
+        Control action = ReplyMarkdown.IsBeingWritten(block, IsArriving)
+            ? new TextBlock
             {
-                Text = language,
-                FontSize = 11,
-                Foreground = ThemeBrush("TextSecondary", "#999999"),
+                Text = "Writing…",
+                FontSize = 12,
+                Foreground = ThemeBrush("TextMuted", "#9E9E9E"),
                 VerticalAlignment = VerticalAlignment.Center,
-            });
-        }
-
-        var copyButton = new Button
-        {
-            Content = "Copy",
-            FontSize = 10,
-            Padding = new Thickness(8, 2),
-            Background = ThemeBrush("SurfaceHover", "#2A2A2A"),
-            Foreground = ThemeBrush("TextSecondary", "#AAAAAA"),
-            BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(4),
-            Cursor = new Cursor(StandardCursorType.Hand),
-            HorizontalAlignment = HorizontalAlignment.Right,
-        };
-        DockPanel.SetDock(copyButton, Dock.Right);
-        headerRow.Children.Insert(0, copyButton);
-
-        // Capture code text for the click handler
-        var codeText = code;
-        copyButton.Click += async (_, _) =>
-        {
-            var clipboard = TopLevel.GetTopLevel(copyButton)?.Clipboard;
-            if (clipboard is not null)
-            {
-                await clipboard.SetValueAsync(DataFormat.Text, codeText);
-                ((Button)copyButton).Content = "Copied!";
-                await Task.Delay(1500);
-                ((Button)copyButton).Content = "Copy";
+                Margin = new Thickness(0, 0, 6, 0),
             }
-        };
-
-        panel.Children.Add(headerRow);
-
-        panel.Children.Add(new SelectableTextBlock
+            : CreateCopyButton(code);
+        DockPanel.SetDock(action, Dock.Right);
+        header.Children.Add(action);
+        header.Children.Add(new TextBlock
         {
-            Text = code,
-            FontFamily = new FontFamily("Consolas,Menlo,monospace"),
+            Text = language,
+            FontFamily = s_codeFont,
             FontSize = 12,
+            Foreground = ThemeBrush("TextMuted", "#9E9E9E"),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        var codeText = new SelectableTextBlock
+        {
+            FontFamily = s_codeFont,
+            FontSize = 12,
+            LineHeight = 20,
             Foreground = ThemeBrush("TextPrimary", "#E0E0E0"),
             TextWrapping = TextWrapping.NoWrap,
-            Padding = new Thickness(12, 8),
+            Padding = new Thickness(14, 12),
+            Inlines = [],
+        };
+        foreach (var piece in CodeColors.Split(code, language))
+        {
+            var run = new Run(piece.Text);
+            if (CodeBrush(piece.Kind) is { } brush) run.Foreground = brush;
+            codeText.Inlines.Add(run);
+        }
+        _lastText = codeText;
+
+        var panel = new StackPanel();
+        panel.Children.Add(new Border
+        {
+            BorderBrush = ThemeBrush("SurfaceBorder", "#3A3A3A"),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = header,
+        });
+        panel.Children.Add(new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            Content = codeText,
         });
 
         return new Border
         {
-            Background = ThemeBrush("CodeBlockBackground", "#111111"),
+            Background = ThemeBrush("SurfaceCard", "#2A2A2A"),
             BorderBrush = ThemeBrush("SurfaceBorder", "#3A3A3A"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(11),
             Margin = new Thickness(0, 4),
-            Child = new ScrollViewer
-            {
-                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-                Content = panel,
-            },
+            Child = panel,
         };
+    }
+
+    private IBrush? CodeBrush(CodeKind kind) => kind switch
+    {
+        CodeKind.Keyword => ThemeBrush("CodeKeyword", "#B7A2F5"),
+        CodeKind.Text => ThemeBrush("CodeText", "#7CC58F"),
+        CodeKind.Name => ThemeBrush("CodeName", "#7FB4E6"),
+        CodeKind.Number => ThemeBrush("CodeNumber", "#E3B062"),
+        CodeKind.Comment => ThemeBrush("CodeComment", "#9E9E9E"),
+        _ => null,
+    };
+
+    private Button CreateCopyButton(string code)
+    {
+        var button = new Button
+        {
+            Content = "Copy",
+            FontSize = 12,
+            Padding = new Thickness(8, 4),
+            Background = Brushes.Transparent,
+            Foreground = ThemeBrush("TextSecondary", "#AAAAAA"),
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(7),
+            Cursor = new Cursor(StandardCursorType.Hand),
+        };
+        button.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(button)?.Clipboard is not { } clipboard) return;
+            await clipboard.SetValueAsync(DataFormat.Text, code);
+            button.Content = "Copied!";
+            await Task.Delay(1500);
+            button.Content = "Copy";
+        };
+        return button;
     }
 
     private Border RenderList(ListBlock list)
     {
         var panel = new StackPanel { Spacing = 2, Margin = new Thickness(0, 4) };
-        int index = 1;
+        var index = int.TryParse(list.OrderedStart, NumberStyles.None, CultureInfo.InvariantCulture, out var first) ? first : 1;
 
         foreach (var item in list)
         {
@@ -311,75 +447,81 @@ public class SafeMarkdownPresenter : ContentControl
 
     private void SetInlines(SelectableTextBlock tb, ContainerInline? inlines)
     {
-        if (inlines is null)
-        {
-            tb.Text = string.Empty;
-            return;
-        }
-
-        var avInlines = new Avalonia.Controls.Documents.InlineCollection();
-
-        foreach (var inline in inlines)
-        {
+        var avInlines = new InlineCollection();
+        foreach (var inline in inlines ?? Enumerable.Empty<Inline>())
             AddInline(avInlines, inline);
-        }
 
         tb.Inlines = avInlines;
+        _lastText = tb;
     }
 
-    private void AddInline(Avalonia.Controls.Documents.InlineCollection inlines, Inline inline)
+    private void AddInline(InlineCollection inlines, Inline inline)
     {
         switch (inline)
         {
             case LiteralInline literal:
-                inlines.Add(new Avalonia.Controls.Documents.Run(literal.Content.ToString()));
+                inlines.Add(new Run(literal.Content.ToString()));
                 break;
 
             case EmphasisInline emphasis:
-                foreach (var child in emphasis)
+                var span = new Span();
+                if (emphasis.DelimiterChar is '*' or '_')
                 {
-                    // Bold+italic or just one
-                    if (child is LiteralInline lit)
-                    {
-                        var run = new Avalonia.Controls.Documents.Run(lit.Content.ToString());
-                        if (emphasis.DelimiterCount >= 2)
-                            run.FontWeight = FontWeight.Bold;
-                        else
-                            run.FontStyle = FontStyle.Italic;
-                        inlines.Add(run);
-                    }
-                    else
-                    {
-                        AddInline(inlines, child);
-                    }
+                    if (emphasis.DelimiterCount >= 2) span.FontWeight = FontWeight.Bold;
+                    else span.FontStyle = FontStyle.Italic;
                 }
+                else if (emphasis is { DelimiterChar: '~', DelimiterCount: >= 2 })
+                {
+                    span.TextDecorations = TextDecorations.Strikethrough;
+                }
+                foreach (var child in emphasis)
+                    AddInline(span.Inlines, child);
+                inlines.Add(span);
+                break;
+
+            case HtmlEntityInline entity:
+                inlines.Add(new Run(entity.Transcoded.ToString()));
+                break;
+
+            case MathInline math:
+                inlines.Add(new Run(math.Content.ToString()));
+                break;
+
+            case TaskList task:
+                inlines.Add(new InlineUIContainer(new Border
+                {
+                    Width = 14,
+                    Height = 14,
+                    CornerRadius = new CornerRadius(3),
+                    BorderThickness = new Thickness(1),
+                    BorderBrush = ThemeBrush("TextMuted", "#9E9E9E"),
+                    Child = task.Checked ? new SovrantIcon { IconName = IconNames.Done, Size = 10 } : null,
+                }) { BaselineAlignment = BaselineAlignment.Center });
                 break;
 
             case CodeInline code:
-                var codeRun = new Avalonia.Controls.Documents.Run(code.Content)
+                var codeRun = new Run(code.Content)
                 {
-                    FontFamily = new FontFamily("Consolas,Menlo,monospace"),
+                    FontFamily = s_codeFont,
                     Background = ThemeBrush("SurfaceHover", "#2A2A2A"),
                     Foreground = ThemeBrush("TextPrimary", "#E0E0E0"),
                 };
                 inlines.Add(codeRun);
                 break;
 
-            case LineBreakInline:
-                inlines.Add(new Avalonia.Controls.Documents.LineBreak());
+            case LineBreakInline lineBreak:
+                inlines.Add(lineBreak.IsHard ? new LineBreak() : new Run(" "));
                 break;
 
             case LinkInline link:
             {
                 var url = link.Url ?? "";
-                var textSb = new System.Text.StringBuilder();
-                foreach (var child in link)
-                    if (child is LiteralInline lt) textSb.Append(lt.Content.ToString());
-                var displayText = textSb.Length > 0 ? textSb.ToString() : url;
+                var words = PlainText(link);
+                var displayText = words.Length > 0 ? words : url;
                 if (link.IsImage)
                 {
                     // Phase 136: an image icon instead of an emoji prefix.
-                    inlines.Add(new Avalonia.Controls.Documents.InlineUIContainer(
+                    inlines.Add(new InlineUIContainer(
                         new SovrantIcon { IconName = IconNames.Image, Size = 13, Margin = new Thickness(0, 0, 4, 0) })
                     { BaselineAlignment = BaselineAlignment.Center });
                 }
@@ -404,13 +546,8 @@ public class SafeMarkdownPresenter : ContentControl
 
     private Avalonia.Controls.Documents.Inline MakeLinkInline(string displayText, string url)
     {
-        if (string.IsNullOrEmpty(url))
-        {
-            return new Avalonia.Controls.Documents.Run(displayText)
-            {
-                Foreground = ThemeBrush("BrandPrimary", "#6D52C6"),
-            };
-        }
+        if (!SafeMarkdown.CanOpenOutsideBrowser(url))
+            return new Run(displayText);
 
         var btn = new Button
         {
@@ -424,29 +561,13 @@ public class SafeMarkdownPresenter : ContentControl
             VerticalAlignment = VerticalAlignment.Center,
         };
         btn.Click += (_, _) => OpenUrl(url);
-        return new Avalonia.Controls.Documents.InlineUIContainer { Child = btn };
+        return new InlineUIContainer { Child = btn, BaselineAlignment = BaselineAlignment.TextBottom };
     }
 
     private static void OpenUrl(string url)
     {
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { /* no browser to open it with */ }
-    }
-
-    private static string GetCodeBlockText(LeafBlock codeBlock)
-    {
-        var lines = codeBlock.Lines;
-        var sb = new System.Text.StringBuilder();
-        for (int i = 0; i < lines.Count; i++)
-        {
-            var line = lines.Lines[i];
-            if (i > 0) sb.AppendLine();
-            sb.Append(line.Slice.AsSpan());
-        }
-        // Trim trailing newline
-        while (sb.Length > 0 && sb[sb.Length - 1] is '\r' or '\n')
-            sb.Length--;
-        return sb.ToString();
     }
 
     private Control RenderTable(Table table)
@@ -457,7 +578,7 @@ public class SafeMarkdownPresenter : ContentControl
         var colCount = rows.Max(r => r.Count);
         if (colCount == 0) return new TextBlock { Text = string.Empty };
 
-        var grid = new Grid { Margin = new Thickness(0, 4) };
+        var grid = new Grid();
         for (var c = 0; c < colCount; c++)
             grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
 
@@ -468,8 +589,15 @@ public class SafeMarkdownPresenter : ContentControl
             for (var c = 0; c < row.Count; c++)
             {
                 var cell = (TableCell)row[c];
-                var cellText = GetCellText(cell);
                 var isHeader = row.IsHeader;
+                var cellText = new SelectableTextBlock
+                {
+                    FontSize = 13,
+                    FontWeight = isHeader ? FontWeight.SemiBold : FontWeight.Normal,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = ThemeBrush("TextPrimary", "#E0E0E0"),
+                };
+                SetInlines(cellText, cell.OfType<ParagraphBlock>().FirstOrDefault()?.Inline);
 
                 var cellBorder = new Border
                 {
@@ -479,14 +607,7 @@ public class SafeMarkdownPresenter : ContentControl
                     Background = isHeader
                         ? ThemeBrush("SurfaceHover", "#2A2A2A")
                         : Brushes.Transparent,
-                    Child = new SelectableTextBlock
-                    {
-                        Text = cellText,
-                        FontSize = 13,
-                        FontWeight = isHeader ? FontWeight.SemiBold : FontWeight.Normal,
-                        TextWrapping = TextWrapping.Wrap,
-                        Foreground = ThemeBrush("TextPrimary", "#E0E0E0"),
-                    },
+                    Child = cellText,
                 };
 
                 Grid.SetRow(cellBorder, r);
@@ -504,31 +625,14 @@ public class SafeMarkdownPresenter : ContentControl
         };
     }
 
-    private static string GetCellText(TableCell cell)
-    {
-        var sb = new System.Text.StringBuilder();
-        foreach (var block in cell)
+    private static string PlainText(ContainerInline container) =>
+        string.Concat(container.Descendants().Select(inline => inline switch
         {
-            if (block is not ParagraphBlock para || para.Inline is null) continue;
-            foreach (var inline in para.Inline)
-            {
-                switch (inline)
-                {
-                    case LiteralInline lit:
-                        sb.Append(lit.Content.ToString());
-                        break;
-                    case EmphasisInline emp:
-                        foreach (var child in emp)
-                            if (child is LiteralInline l) sb.Append(l.Content.ToString());
-                        break;
-                    case CodeInline code:
-                        sb.Append(code.Content);
-                        break;
-                }
-            }
-        }
-        return sb.ToString().Trim();
-    }
+            LiteralInline literal => literal.Content.ToString(),
+            CodeInline code => code.Content,
+            HtmlEntityInline entity => entity.Transcoded.ToString(),
+            _ => string.Empty,
+        }));
 
     private SelectableTextBlock CreateFallback(string text) => new()
     {

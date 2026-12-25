@@ -1,5 +1,5 @@
 using Markdig;
-using Sovrant.Web.Components.Shared;
+using Sovrant.Rendering;
 
 namespace Sovrant.Web.Tests;
 

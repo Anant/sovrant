@@ -384,8 +384,7 @@
                     _messages.RemoveAt(_messages.Count - 1);
                 var lastAssistant = new ChatMessageModel { Role = "assistant", ModelName = Config.Model };
                 _messages.Add(lastAssistant);
-                var (buffered, isRunning) = ActiveSessions.Attach(sessionId, evt =>
-                    InvokeAsync(() => { HandleEvent((RuntimeEvent)evt, lastAssistant); StateHasChanged(); return Task.CompletedTask; }));
+                var (buffered, isRunning) = ActiveSessions.Attach(sessionId, evt => InvokeAsync(() => ShowEvent((RuntimeEvent)evt, lastAssistant)));
                 if (!isRunning)
                 {
                     // It finished just now, between the check and attaching: load the saved conversation.
@@ -758,8 +757,7 @@
         var turnCts = new CancellationTokenSource();
         _isBackgroundSession = true;
         ActiveSessions.BeginTurn(sessionId, title, turnCts);
-        ActiveSessions.Attach(sessionId, evt =>
-            InvokeAsync(() => { HandleEvent((RuntimeEvent)evt, assistantMsg); StateHasChanged(); return Task.CompletedTask; }));
+        ActiveSessions.Attach(sessionId, evt => InvokeAsync(() => ShowEvent((RuntimeEvent)evt, assistantMsg)));
 
         _ = Task.Run(async () => await RunTurnCoreAsync(text, assistantMsg, sessionId, turnCts));
     }
@@ -932,11 +930,10 @@
                     _streamingMsg = null;
                     _isBackgroundSession = false;
                 }
-                assistantMsg.CompleteStreaming();
+                assistantMsg.CompleteStreaming(cutOff: true);
                 if (sources is not null)
                     foreach (var a in sources) assistantMsg.Sources.Add(a);
                 StateHasChanged();
-                await ScrollToBottom();
                 await FocusInput();
                 ActiveContext.NotifyDataChanged();
             });
@@ -950,9 +947,10 @@
 
         if (_streamingMsg is { } msg)
         {
-            if (string.IsNullOrEmpty(msg.Text)) msg.Text = "[Stopped]";
+            var cutOff = !string.IsNullOrEmpty(msg.Text);
+            if (!cutOff) msg.Text = "[Stopped]";
             msg.StopThinking();
-            msg.CompleteStreaming();
+            msg.CompleteStreaming(cutOff);
         }
         _streamingMsg = null;
         _isSending = false;
@@ -962,6 +960,22 @@
 
         _isBackgroundSession = false;
         return Task.CompletedTask;
+    }
+
+    private bool _redrawPlanned;
+
+    /// <summary>Words arrive faster than anyone reads, so text redraws the page a few times a second; the rest shows at once.</summary>
+    private async Task ShowEvent(RuntimeEvent ev, ChatMessageModel msg)
+    {
+        HandleEvent(ev, msg);
+        if (ev is RuntimeEvent.TextChunk)
+        {
+            if (_redrawPlanned) return;
+            _redrawPlanned = true;
+            await Task.Delay(ReplyMarkdown.RedrawInterval);
+            _redrawPlanned = false;
+        }
+        StateHasChanged();
     }
 
     private void HandleEvent(RuntimeEvent ev, ChatMessageModel msg)

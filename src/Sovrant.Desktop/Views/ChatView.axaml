@@ -677,18 +677,9 @@
                                                            Foreground="{DynamicResource TextSecondary}" />
                                             </Border>
 
-                                            <!-- Raw text while streaming (fast, no re-parsing) -->
-                                            <SelectableTextBlock Text="{Binding Text}"
-                                                                 TextWrapping="Wrap"
-                                                                 FontSize="14"
-                                                                 Foreground="{DynamicResource TextPrimary}"
-                                                                 Margin="0,0,0,0"
-                                                                 IsVisible="{Binding IsStreaming}" />
-
-                                            <!-- Markdown rendered after response completes -->
-                                            <ctrl:SafeMarkdownPresenter Markdown="{Binding SafeMarkdown}"
-                                                                        Margin="0,0,0,0"
-                                                                        IsVisible="{Binding IsComplete}" />
+                                            <ctrl:SafeMarkdownPresenter Markdown="{Binding ShownText}"
+                                                                        IsArriving="{Binding IsStreaming}"
+                                                                        IsVisible="{Binding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
                                             <!-- Phase 126 #4 — answer-first: thin divider between the completed
                                                  answer and the (now-subordinate) work strip / pending tools below. -->
@@ -803,34 +794,38 @@
                                             </StackPanel>
 
                                             <!-- Error banner with retry -->
-                                            <Border Margin="0,6,0,0"
-                                                    Padding="12,10"
-                                                    CornerRadius="8"
-                                                    Background="#2D1A1A"
-                                                    BorderBrush="{DynamicResource StatusFail}"
+                                            <Border Margin="0,6,0,0" Padding="12,10" CornerRadius="10" MaxWidth="520"
+                                                    HorizontalAlignment="Left"
                                                     BorderThickness="1"
                                                     IsVisible="{Binding HasError}">
+                                                <Border.Background>
+                                                    <SolidColorBrush Color="#F44336" Opacity="0.09" />
+                                                </Border.Background>
+                                                <Border.BorderBrush>
+                                                    <SolidColorBrush Color="#F44336" Opacity="0.45" />
+                                                </Border.BorderBrush>
                                                 <DockPanel>
-                                                    <Button DockPanel.Dock="Right"
-                                                            Content="Retry"
-                                                            Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).RetryLastCommand}"
-                                                            Padding="14,6"
-                                                            CornerRadius="6"
-                                                            Background="{DynamicResource BrandPrimary}"
-                                                            Foreground="White"
-                                                            FontWeight="SemiBold"
-                                                            FontSize="12"
-                                                            VerticalAlignment="Center"
-                                                            Margin="12,0,0,0" />
-                                                    <StackPanel Spacing="2">
-                                                        <TextBlock Text="Request failed"
+                                                    <ctrl:SovrantIcon DockPanel.Dock="Left" IconName="{x:Static ui:IconNames.Warning}" Size="16"
+                                                                      Foreground="{DynamicResource StatusFailText}"
+                                                                      VerticalAlignment="Top" Margin="0,1,10,0" />
+                                                    <StackPanel Spacing="4">
+                                                        <TextBlock Text="{Binding ErrorTitle}"
                                                                    FontWeight="SemiBold"
                                                                    FontSize="13"
-                                                                   Foreground="{DynamicResource StatusFailText}" />
+                                                                   Foreground="{DynamicResource TextPrimary}" />
                                                         <TextBlock Text="{Binding ErrorMessage}"
-                                                                   FontSize="12"
+                                                                   FontSize="12.5"
                                                                    Foreground="{DynamicResource TextSecondary}"
                                                                    TextWrapping="Wrap" />
+                                                        <Button Content="{x:Static ui:ReplyErrorText.TryAgain}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).RetryLastCommand}"
+                                                                Padding="12,5" Margin="0,5,0,0"
+                                                                CornerRadius="7"
+                                                                Background="Transparent"
+                                                                BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
+                                                                Foreground="{DynamicResource TextPrimary}"
+                                                                FontWeight="SemiBold"
+                                                                FontSize="12" />
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Border>

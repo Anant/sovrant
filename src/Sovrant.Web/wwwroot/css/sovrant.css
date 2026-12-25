@@ -18,6 +18,8 @@
     --status-pass-text: #6FD07A;
     --status-warn-text: #FFB74D;
     --status-fail-text: #FF8A80;
+    /* Code colours, the same in the desktop app: keyword, text, name, number, comment. */
+    --k-kw: #B7A2F5; --k-str: #7CC58F; --k-fn: #7FB4E6; --k-num: #E3B062; --k-com: #9E9E9E;
     --info-text: #6AA6DC; /* blue for the Planning icon: 4.7:1 on its tint */
     --user-message-bg: #6D52C6;
     --assistant-message-bg: #2A2A2A;
@@ -44,6 +46,7 @@
     --status-pass-text: #1B6B2A;
     --status-warn-text: #8A5A00;
     --status-fail-text: #B3261E;
+    --k-kw: #6D52C6; --k-str: #23703A; --k-fn: #1F5C96; --k-num: #9A5A00; --k-com: #5F5F5F;
     --info-text: #2563A0; /* 5.2:1 on its tint (the old #3B82C4 was 3.4:1) */
     --assistant-message-bg: #FFFFFF;
     --tool-use-bg: #F0F0FA;
@@ -1293,7 +1296,6 @@ select option, select optgroup {
 }
 
 .message-text { white-space: pre-wrap; word-break: break-word; }
-.message-text.streaming { font-family: inherit; }
 
 /* Workflows page — Plan/Journal tabs */
 .wf-tabs {
@@ -1330,57 +1332,57 @@ select option, select optgroup {
 .message-markdown p { margin: 6px 0; }
 
 .code-block-wrapper {
-    position: relative;
-    margin: 8px 0;
+    margin: 8px 0 12px;
+    border: 1px solid var(--surface-border);
+    border-radius: 11px;
+    background: var(--surface-card);
+    overflow: hidden;
 }
 
 .code-block-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 4px 12px;
-    background: #1a1a1a;
-    border-radius: 8px 8px 0 0;
-    border-bottom: 1px solid #2a2a2a;
+    min-height: 36px;
+    padding: 4px 8px 4px 14px;
+    border-bottom: 1px solid var(--surface-border);
+    font-size: 12px;
+    color: var(--text-muted);
 }
 
-.code-lang {
-    font-size: 11px;
-    color: #999;
-    font-family: inherit;
-}
+.code-lang { font-family: 'Consolas', 'Menlo', monospace; }
+.code-writing { padding-right: 6px; }
 
 .btn-copy {
-    font-size: 10px;
-    padding: 2px 8px;
-    background: #2a2a2a;
-    color: #aaa;
+    font-size: 12px;
+    padding: 4px 8px;
+    background: transparent;
+    color: var(--text-secondary);
     border: none;
-    border-radius: 4px;
+    border-radius: 7px;
     cursor: pointer;
 }
-.btn-copy:hover { color: #fff; background: #3a3a3a; }
-
-.code-block-wrapper pre {
-    margin: 0;
-    border-radius: 0 0 8px 8px;
-}
+.btn-copy:hover { color: var(--text-primary); background: var(--surface-hover); }
 
 .message-markdown pre {
-    background: #111;
-    color: #E0E0E0;
-    padding: 12px;
-    border-radius: 8px;
+    color: var(--text-primary);
+    padding: 12px 14px;
     overflow-x: auto;
     font-size: 12px;
-    margin: 8px 0;
+    line-height: 1.65;
 }
+
+.code-block-wrapper .k { color: var(--k-kw); }
+.code-block-wrapper .s { color: var(--k-str); }
+.code-block-wrapper .f { color: var(--k-fn); }
+.code-block-wrapper .n { color: var(--k-num); }
+.code-block-wrapper .c { color: var(--k-com); }
 
 .message-markdown code {
     font-family: 'Consolas', 'Menlo', monospace;
     font-size: 0.9em;
-    color: #E0E0E0;
 }
+.message-markdown pre code { font-size: inherit; }
 
 .message-markdown :not(pre) > code {
     background: var(--surface-hover);
@@ -1410,6 +1412,12 @@ select option, select optgroup {
 .message-markdown th { background: var(--surface-hover); font-weight: 600; }
 
 .message-markdown a { color: var(--brand-text); }
+
+.message-markdown blockquote {
+    border-left: 3px solid var(--brand-primary);
+    padding: 4px 0 4px 12px;
+    margin: 8px 0;
+}
 
 /* ===== Thinking indicator ===== */
 .thinking-indicator {
@@ -1781,31 +1789,32 @@ select option, select optgroup {
 /* ===== Error messages ===== */
 .message-error {
     margin-top: 8px;
-    padding: 12px 14px;
-    border-radius: 8px;
-    background: #2D1A1A;
-    border: 1px solid var(--status-fail);
+    max-width: 520px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--status-fail) 9%, transparent);
+    border: 1px solid color-mix(in srgb, var(--status-fail) 45%, transparent);
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
 }
 
+.error-icon { color: var(--status-fail-text); margin-top: 1px; }
 .error-content { flex: 1; min-width: 0; }
-.error-title { font-weight: 600; font-size: 13px; color: var(--status-fail-text); }
-.error-detail { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.error-title { font-weight: 600; font-size: 13px; color: var(--text-primary); }
+.error-detail { font-size: 12.5px; color: var(--text-secondary); margin-top: 4px; }
 
 .btn-retry {
-    background: var(--brand-primary);
-    color: white;
+    background: transparent;
+    color: var(--text-primary);
+    border: 1px solid var(--surface-border);
     font-weight: 600;
     font-size: 12px;
-    padding: 6px 14px;
-    border-radius: 6px;
-    flex-shrink: 0;
+    padding: 5px 12px;
+    margin-top: 9px;
+    border-radius: 7px;
 }
 
-.btn-retry:hover { opacity: 0.9; }
+.btn-retry:hover { background: var(--surface-hover); }
 
 /* ===== Chat connections selector ===== */
 .chat-connections-row {
@@ -4232,12 +4241,15 @@ svg.icon-brand { color: #FF9800; fill: currentColor; }
 .msg-meta { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11.5px; color: var(--text-muted); }
 .msg-meta-act { background: none; border: none; padding: 0; font: inherit; color: var(--text-secondary); cursor: pointer; }
 .msg-meta-act:hover { color: var(--text-primary); }
-.stream-caret {
-    display: inline-block; width: 7px; height: 15px; margin-left: 2px; vertical-align: -2px;
+/* The caret follows the last word of a reply that is still arriving. */
+.message-markdown.arriving > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+.message-markdown.arriving > :is(ul, ol):last-child li:last-child:not(:has(ul, ol, p, pre))::after,
+.message-markdown.arriving > .code-block-wrapper:last-child code::after {
+    content: ''; display: inline-block; width: 7px; height: 15px; margin-left: 2px; vertical-align: -2px;
     background: var(--brand-primary); border-radius: 1px; animation: stream-caret-blink 1s steps(1) infinite;
 }
 @keyframes stream-caret-blink { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .stream-caret { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .message-markdown.arriving *::after { animation: none; } }
 
 .composer-box {
     flex: 1;
