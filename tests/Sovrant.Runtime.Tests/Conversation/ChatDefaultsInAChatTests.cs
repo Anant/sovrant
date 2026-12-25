@@ -58,12 +58,21 @@ public sealed class ChatDefaultsInAChatTests
     }
 
     [Fact]
-    public async Task CheckWhatYouAskFor_On_AsksAndOffersNoTools()
+    public async Task CheckWhatYouAskFor_On_AsksWithoutCallingTheModel()
     {
-        var events = await SayAsync(Runtime(new UnclearGate()), "test", new ChatDefaults(null, null, IntentCheck: true));
+        var runtime = Runtime(new UnclearGate());
+        var events = await SayAsync(runtime, "test", new ChatDefaults(null, null, IntentCheck: true));
 
         Assert.Equal("Which test?", Assert.Single(events.OfType<RuntimeEvent.ClarificationNeeded>()).Question);
-        Assert.Empty(_provider.Last!.Tools ?? []);
+        Assert.Single(events.OfType<RuntimeEvent.TurnComplete>());
+        Assert.Empty(events.OfType<RuntimeEvent.TextChunk>());
+        Assert.Null(_provider.Last);
+
+        // The answer goes to the model, with the question before it, and isn't questioned again.
+        events = await SayAsync(runtime, "run", new ChatDefaults(null, null, IntentCheck: true));
+
+        Assert.Empty(events.OfType<RuntimeEvent.ClarificationNeeded>());
+        Assert.Equal(3, _provider.Last!.Messages.Count);
     }
 
     [Fact]
