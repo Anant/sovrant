@@ -213,15 +213,6 @@
                         <span class="slider"></span>
                     </label>
                 </div>
-                <div class="form-group toggle-row">
-                    <div>
-                        <div class="toggle-title">Intent Routing</div>
-                    </div>
-                    <label class="toggle-switch">
-                        <input type="checkbox" @bind="_wsIntentRouting" />
-                        <span class="slider"></span>
-                    </label>
-                </div>
                 <div class="form-group">
                     <label>Web Search Backend</label>
                     <select @bind="_wsWebSearchBackend">
@@ -342,7 +333,6 @@
     private Workspace? _configWorkspace;
     private int _wsMaxTokens = 32000;
     private bool _wsStreaming = true;
-    private bool _wsIntentRouting;
     private string _wsWebSearchBackend = "Auto";
     private string _newMemberEmail = string.Empty;
     private string _newMemberRole = "Member";
@@ -425,8 +415,6 @@
             System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : 32000;
         var streamRaw = await WsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralStreaming);
         _wsStreaming = !string.Equals(streamRaw, "false", StringComparison.OrdinalIgnoreCase);
-        var intentRaw = await WsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralIntentRouting);
-        _wsIntentRouting = string.Equals(intentRaw, "true", StringComparison.OrdinalIgnoreCase);
         var wsRaw = await WsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralWebSearchBackend);
         _wsWebSearchBackend = string.IsNullOrEmpty(wsRaw) ? "Auto" : wsRaw;
         _configMembers = await LoadMemberRowsAsync(ws.WorkspaceId);
@@ -450,7 +438,6 @@
         var wsId = _configWorkspace.WorkspaceId;
         await WsSettings.SetAsync(wsId, WorkspaceSettingsKeys.GeneralMaxTokens, _wsMaxTokens.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await WsSettings.SetAsync(wsId, WorkspaceSettingsKeys.GeneralStreaming, _wsStreaming ? "true" : "false");
-        await WsSettings.SetAsync(wsId, WorkspaceSettingsKeys.GeneralIntentRouting, _wsIntentRouting ? "true" : "false");
         await WsSettings.SetAsync(wsId, WorkspaceSettingsKeys.GeneralWebSearchBackend, _wsWebSearchBackend);
         _status = "General settings saved.";
     }

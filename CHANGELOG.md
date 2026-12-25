@@ -9,6 +9,10 @@ Versions correspond to tags on the `main` branch.
 
 ## [Unreleased]
 
+### Removed
+
+- **Automatic model switching.** Sovrant now uses only the provider and model you chose. Gone: intent-based model tiers, the free-models-only mode, the `SOVRANT_INTENT_ROUTING`, `SOVRANT_FREE_MODELS_ONLY`, `SOVRANT_ROUTING_*`, `SOVRANT_TIER_MODELS` settings, the `sovrant router` commands and the workspace **Intent routing** switch. Smart routing returns later as its own designed feature (roadmap Phase 168).
+
 ### Added
 
 - **Usage charts.** A **Usage** tab on **Home** (your own chats and runs) and, for admins, on **Command Center** (everyone, totals only): estimated cost, tokens, runs and how many succeeded, typical run time, and a table by model, over 7, 30 or 90 days, in Web and Desktop. Each chat turn's usage is now saved with its person, so tokens and cost count from this version on.

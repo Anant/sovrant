@@ -46,23 +46,12 @@ public sealed class SessionProviderRouter : ISmartRouter, IAsyncDisposable
             ? await scoped.RouteAsync(req, ct).ConfigureAwait(false)
             : await _inner.RouteAsync(req, ct).ConfigureAwait(false);
 
-    public async Task<RoutingDecision> RouteWithIntentAsync(MessagesRequest req, CancellationToken ct = default) =>
-        await SessionRouterAsync(ct).ConfigureAwait(false) is { } scoped
-            ? await scoped.RouteWithIntentAsync(req, ct).ConfigureAwait(false)
-            : await _inner.RouteWithIntentAsync(req, ct).ConfigureAwait(false);
-
     public Task RecordResultAsync(string providerName, bool success, double durationMs, CancellationToken ct = default) =>
         _inner.RecordResultAsync(providerName, success, durationMs, ct);
 
     public IReadOnlyList<ProviderStatus> GetStatus() => _inner.GetStatus();
 
     public Task PinProviderAsync(string? providerName, CancellationToken ct = default) => _inner.PinProviderAsync(providerName, ct);
-
-    public bool IntentRoutingEnabled
-    {
-        get => _inner.IntentRoutingEnabled;
-        set => _inner.IntentRoutingEnabled = value;
-    }
 
     /// <summary>
     /// The router for the current conversation's profile, or null to use the default. Rebuilt when the

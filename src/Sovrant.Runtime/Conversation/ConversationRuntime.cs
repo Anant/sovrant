@@ -635,17 +635,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         string? routingError = null;
         try
         {
-            if (_router.IntentRoutingEnabled)
-            {
-                var decision = await _router.RouteWithIntentAsync(request, ct).ConfigureAwait(false);
-                provider = decision.Provider;
-                if (decision.ResolvedModel is not null)
-                    request = request with { Model = decision.ResolvedModel };
-            }
-            else
-            {
-                provider = await _router.RouteAsync(request, ct).ConfigureAwait(false);
-            }
+            provider = await _router.RouteAsync(request, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { throw; }
         catch (InvalidOperationException ex) { routingError = ex.Message; }
@@ -667,8 +657,6 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         LogProviderSelected(_logger, resolvedProvider.Name);
 
         // Emit model/provider info immediately so UIs can show it before text streams.
-        // Use Model (the user's selected model) rather than request.Model
-        // which may have been overridden by intent routing to a different tier.
         if (turn.Round == 0)
             yield return new RuntimeEvent.ModelSelected(Model, FriendlyProviderName(resolvedProvider), _engine?.Name);
 

@@ -103,14 +103,11 @@ public sealed class PerSessionModelTests
     private sealed class SingleRouter(ILlmProvider provider) : ISmartRouter
     {
         public ILlmProvider Provider { get; } = provider;
-        public bool IntentRoutingEnabled { get; set; }
         public Task InitializeAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task<ILlmProvider> RouteAsync(MessagesRequest req, CancellationToken ct = default) => Task.FromResult(Provider);
         public Task RecordResultAsync(string providerName, bool success, double durationMs, CancellationToken ct = default) => Task.CompletedTask;
         public IReadOnlyList<ProviderStatus> GetStatus() => [];
         public Task PinProviderAsync(string? providerName, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<RoutingDecision> RouteWithIntentAsync(MessagesRequest req, CancellationToken ct = default) =>
-            Task.FromResult(new RoutingDecision(Provider, null, null, null));
     }
 
     private sealed class Profiles(params ProviderProfile[] all) : IProviderProfileStore

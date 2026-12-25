@@ -297,30 +297,9 @@ See [`docs/server.md`](docs/server.md) for the endpoint contract.
 
 Connect to **any OpenAI-compatible API** — OpenAI, OpenRouter, Google Gemini, DeepSeek, Groq, Mistral, Together AI, Ollama (local), LM Studio (local), Azure OpenAI, or any provider that speaks the OpenAI chat completions format. The `SmartRouter` pings all configured providers on startup, scores them by latency, cost, and error rate, and routes each request to the optimal one. Switch providers by changing an environment variable or from the desktop/web settings UI — no code changes.
 
-### Intent-Aware Model Routing
+### Your model, every time
 
-Automatically selects the best model for each turn based on what you're asking. A rule-based `IntentClassifier` categorizes every input into one of 10 intent classes (`SimpleQa`, `CodeGeneration`, `Refactor`, `Planning`, `Debugging`, etc.) with a complexity score (0.0–1.0), then routes to the appropriate model tier (`fast` / `standard` / `high`). The `ModelTierResolver` auto-assigns your discovered models into tiers from OpenRouter pricing data — no manual configuration needed.
-
-**Free models only mode** — set `SOVRANT_FREE_MODELS_ONLY=true` to restrict routing to zero-cost models. On OpenRouter this means only `:free` variants are eligible; local/self-hosted models (Ollama) are always included.
-
-**Tool-aware routing** — when the request includes tools, the resolver automatically filters to models that support native tool use, preventing 404 errors from providers that don't support `tool_calls`.
-
-Configure via the Settings UI (Web + Desktop, persists to the DB) or environment variables — `.sovrant/routing.json` is no longer read as of Phase 93; any pre-existing file is imported once on first boot via `LegacyConfigMigrator`:
-
-```bash
-# Use OpenRouter as the provider
-export LLM_BASE_URL="https://openrouter.ai/api/v1"
-export LLM_API_KEY="sk-or-v1-..."
-export OPENROUTER_API_KEY="sk-or-v1-..."  # enables live model discovery
-export SOVRANT_MODEL="google/gemma-4-31b-it:free"
-
-# Restrict to free models only (no charges)
-export SOVRANT_FREE_MODELS_ONLY=true
-
-# Inspect tier assignments
-sovrant router models
-sovrant router status
-```
+Sovrant sends every request to the provider and model you chose. It never swaps in another model to save money or because a message looks easy or hard. Smart routing is planned as a deliberately designed feature (see the roadmap).
 
 ### 60 Built-in Tools
 
@@ -328,7 +307,7 @@ Agents autonomously use tools for file operations, shell execution, web access, 
 
 ### 25 Specialized Agent Templates
 
-Define reusable agent roles as `.md` files with YAML frontmatter — each specifying a name, recommended model tier, system prompt, and allowed tools. 25 built-in templates ship with the engine. Drop custom templates into `.sovrant/agents/` to override built-ins or add your own.
+Define reusable agent roles as `.md` files with YAML frontmatter — each specifying a name, recommended level, system prompt, and allowed tools. 25 built-in templates ship with the engine. Drop custom templates into `.sovrant/agents/` to override built-ins or add your own.
 
 ### 32 Built-in Skills (Composable Workflow Packages)
 
@@ -436,8 +415,8 @@ Rolling file logs, JSON structured output for log aggregators, configurable log 
     │  ├── LM Studio     │  │  Verify  NotebookEdit            │
     │  └── Custom        │  │  MCP: List Read MCPTool McpAuth  │
     │                    │  │  LSP: 5 tools (18 languages)     │
-    │  IntentClassifier  │  └──────────┬───────────────────────┘
-    │  ModelTierResolver │             │
+    │                    │  └──────────┬───────────────────────┘
+    │                    │             │
     └───────────┬────────┘  ┌──────────▼───────────────────────┐
                 │           │  Sovrant.Agents                   │
                 │           │                                   │
@@ -480,7 +459,7 @@ Rolling file logs, JSON structured output for log aggregators, configurable log 
 | `Sovrant.Desktop` | Avalonia desktop app — full GUI with streaming chat, tool use, settings, and management pages. |
 | `Sovrant.Web` | Blazor Server web app — browser-based UI with embedded or remote runtime. Port 5100. Dual-mode: `SOVRANT_RUNTIME_MODE=embedded` (default) or `remote` (connects to Sovrant.Server via SignalR). |
 | `Sovrant.Runtime` | Core agentic loop, workflow engine, planner/executor, SQLite persistence (49 migrations V001–V049), permission system, tool executor, MCP client, cost tracking. |
-| `Sovrant.Api` | LLM provider abstraction: OpenAI-compat, Ollama, native messages API. SmartRouter with health/latency/cost scoring. Intent-aware model routing. |
+| `Sovrant.Api` | LLM provider abstraction: OpenAI-compat, Ollama, native messages API. SmartRouter with health/latency/cost scoring. |
 | `Sovrant.Tools` | All 60 tool implementations. 32 built-in skill `.md` files. |
 | `Sovrant.Storage.Postgres` | Optional PostgreSQL/Supabase backend — overrides `ISessionStore` and `ICredentialStore` with Npgsql implementations. Schema mirrors SQLite through V048 (V049 `web_sign_ins` is SQLite-only so far; see `db/postgres/PostgresSchema.sql` and `db/supabase/migrations/`). Activated at boot when `system.database_backend = "supabase"` is set via the Admin → System Integrations UI. |
 | `Sovrant.Commands` | Slash commands for the REPL (`/help`, `/clear`, `/session`, `/memory`, etc.). |
@@ -581,7 +560,7 @@ The `Agent` tool spawns a lightweight, stateless sub-agent for a single task. Th
 
 ### 25 Agent Templates
 
-Agent templates are `.md` files with YAML frontmatter — each defines a reusable agent persona with a name, recommended model tier (High/Standard/Fast), system prompt, and optional tool restrictions. Templates live in `src/Sovrant.Agents/agents/` (built-in) and can be overridden by dropping `.md` files into `.sovrant/agents/`.
+Agent templates are `.md` files with YAML frontmatter — each defines a reusable agent persona with a name, recommended level (High/Standard/Fast), system prompt, and optional tool restrictions. Templates live in `src/Sovrant.Agents/agents/` (built-in) and can be overridden by dropping `.md` files into `.sovrant/agents/`.
 
 | Category | Templates |
 |---|---|
@@ -598,7 +577,7 @@ Agent(template: "security-auditor", prompt: "Audit the auth module for OWASP Top
 TeamCreate(name: "reviewer", template: "reviewer")
 ```
 
-Each template specifies a `recommended_level` that maps to a model string via `ModelLevels` config — so a "Fast" agent can use a cheaper model while a "High" agent gets the most capable one, without hardcoding model names.
+Each template states a `recommended_level` to describe how demanding its work is. Agents always run on your chosen model.
 
 ### Persistent Teams
 
@@ -1095,14 +1074,6 @@ Every variable works from the shell, a container's environment, or a `.env` file
 | `ROUTER_STRATEGY` | No | `Balanced` (default), `Latency`, or `Cost` |
 | `AGENT_MODE` | No | `isolated` (default, process-per-agent) or `shared` (in-process) |
 | `SOVRANT_COMPACT_THRESHOLD` | No | Token count that triggers context auto-compaction (default: `80000`). `0` to disable. |
-| `SOVRANT_INTENT_ROUTING` | No | `true` to enable intent-aware tier selection (default: `false`) |
-| `SOVRANT_FREE_MODELS_ONLY` | No | `true` to restrict routing to free/zero-cost models only |
-| `SOVRANT_ROUTING_DEFAULT_TIER` | No | Default tier when no intent match: `fast`, `standard` (default), `high` |
-| `SOVRANT_ROUTING_AUTO_TIER` | No | `true` (default) to auto-assign models to tiers from pricing data |
-| `SOVRANT_ROUTING_ESCALATION` | No | `true` (default) to retry with higher tier on low-quality responses |
-| `SOVRANT_ROUTING_MAX_ESCALATIONS` | No | Max tier escalations per turn (default: `1`) |
-| `SOVRANT_TIER_MODELS` | No | JSON object mapping tier → model ID, e.g. `{"fast":"gpt-4o-mini","standard":"auto","high":"claude-opus-4-6"}` |
-| `SOVRANT_ROUTING_RULES` | No | JSON array of custom routing rules, e.g. `[{"pattern":"fix.*bug","tier":"high"}]` |
 | `SOVRANT_WEB_SEARCH` | No | Backend selector: `auto` (default), `brave`, `firecrawl`, `native`, `off`. See [docs/web-search.md](docs/web-search.md). |
 | `LLM_WEB_SEARCH` | No | Deprecated alias — `true` is treated as `SOVRANT_WEB_SEARCH=native` and emits a warning |
 | `BRAVE_API_KEY` | No | Enables WebSearch via Brave Search API — **(stored)** as `brave` |
