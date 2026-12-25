@@ -1,4 +1,5 @@
 using Sovrant.Api.Auth;
+using Sovrant.Runtime.Config;
 
 namespace Sovrant.Runtime.Mcp;
 
@@ -10,22 +11,35 @@ namespace Sovrant.Runtime.Mcp;
 /// The store value is read once and cached after the first successful read. Call
 /// <see cref="Invalidate"/> after writing a new key via the settings UI or CLI.
 /// </remarks>
-public sealed class CredentialStoreAuthProvider : IAuthProvider
+public sealed class CredentialStoreAuthProvider : IAuthProvider, IBaseUrlOverride
 {
     private readonly ICredentialStore _store;
     private readonly string _credentialKey;
     private readonly string _fallback;
+    private readonly SovrantConfig? _config;
     private string? _cachedStoreValue;
 
-    public CredentialStoreAuthProvider(ICredentialStore store, string credentialKey, string fallback)
+    public CredentialStoreAuthProvider(ICredentialStore store, string credentialKey, string fallback, SovrantConfig? config = null)
     {
+        _config = config;
         _store = store;
         _credentialKey = credentialKey;
         _fallback = fallback ?? string.Empty;
     }
 
+    /// <summary>
+    /// The address of the configured provider (the person's profile, or <c>LLM_BASE_URL</c>), or null when
+    /// none is configured.
+    /// </summary>
+    public Uri? BaseUrl => _config?.BaseUrl;
+
+    /// <inheritdoc/>
     public async ValueTask<string> GetAuthHeaderAsync(CancellationToken ct)
     {
+        // The configured provider's key goes with its address.
+        if (!string.IsNullOrEmpty(_config?.ApiKey))
+            return _config.ApiKey;
+
         if (_cachedStoreValue is null)
         {
             try

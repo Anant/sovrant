@@ -44,6 +44,10 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     private string Model => AgentModel is { Length: > 0 } own ? own
         : SessionContext.Current?.Model is { Length: > 0 } m ? m : _config.Model;
 
+    /// <summary>Shown when a turn starts and no model has been chosen.</summary>
+    internal const string NoModelReason =
+        "No model is set. Pick one in the model menu, or set SOVRANT_MODEL (command line: --model).";
+
     /// <summary>The model an agent was given; it wins over the model of the conversation that started the agent.</summary>
     internal string? AgentModel { get; init; }
 
@@ -639,23 +643,21 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             yield break;
         }
 
+        // Sovrant never picks a model for anyone: with none chosen, say so and send nothing.
+        if (string.IsNullOrWhiteSpace(request.Model))
+        {
+            yield return new RuntimeEvent.RuntimeError(NoModelReason);
+            turn.Ended = true;
+            yield break;
+        }
+
         // RouteAsync can throw if all providers are unhealthy.
         // Catch outside yield (yield-in-try/catch is not permitted in iterators).
         Sovrant.Api.Providers.ILlmProvider? provider = null;
         string? routingError = null;
         try
         {
-            if (_router.IntentRoutingEnabled)
-            {
-                var decision = await _router.RouteWithIntentAsync(request, ct).ConfigureAwait(false);
-                provider = decision.Provider;
-                if (decision.ResolvedModel is not null)
-                    request = request with { Model = decision.ResolvedModel };
-            }
-            else
-            {
-                provider = await _router.RouteAsync(request, ct).ConfigureAwait(false);
-            }
+            provider = await _router.RouteAsync(request, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { throw; }
         catch (InvalidOperationException ex) { routingError = ex.Message; }
@@ -677,8 +679,6 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         LogProviderSelected(_logger, resolvedProvider.Name);
 
         // Emit model/provider info immediately so UIs can show it before text streams.
-        // Use Model (the user's selected model) rather than request.Model
-        // which may have been overridden by intent routing to a different tier.
         if (turn.Round == 0)
             yield return new RuntimeEvent.ModelSelected(Model, FriendlyProviderName(resolvedProvider), _engine?.Name);
 

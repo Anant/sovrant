@@ -432,10 +432,12 @@ Sign-in moves from one per server to one per browser, so the UI needs to show ho
 
 Members have no providers, keys or models of their own: admins configure them, and a member picks any model allowed on the workspace they're in (the pick applies to them only). Admin → Workspaces is where "allowed" is set, identical on both mocks (`#workspaces`; toggle *Default set* / *Team workspace*, or `#teamws`):
 
-- **"All personal workspaces"** is the first row, badged *Default set*: the providers (and their models) every personal workspace gets, including new users', and its **Default model**. It's one admin setting, editable any time; an info note says what a change does (added models appear in everyone's picker; anyone on a removed model moves to the default on their next message, conversations kept).
-- **Team workspaces** show the same toggles and default model for that workspace only, with a note that members' personal workspaces use the default set instead.
+- **"All personal workspaces"** is the first row, badged *Default set*: the providers (and their models) every personal workspace gets, including new users'. It's one admin setting, editable any time; an info note says what a change does (added models appear in everyone's picker; anyone on a removed model is asked to pick another before their next message, conversations kept).
+- **Team workspaces** show the same toggles for that workspace only, with a note that members' personal workspaces use the default set instead.
 
 The member's model picker (top bar) is unchanged; it lists only what the current workspace allows.
+
+Changed 2026-12-25: there is no **Default model**. Sovrant never picks a model for anyone, so a member with no pick, or a pick the workspace doesn't allow, sees "No model" until they choose.
 
 **Verified:** rendered in headless Edge, both mocks, both toggles. The first render was blank (an extra bracket in the new detail function); fixed. Parity diff still 49 chrome-only lines.
 

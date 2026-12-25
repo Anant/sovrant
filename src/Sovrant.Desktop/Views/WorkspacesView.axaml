@@ -224,19 +224,6 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <!-- Phase 145 Part B: the default set's default model -->
-                                    <DockPanel IsVisible="{Binding IsDefaultSetSelected}" Margin="0,6,0,0">
-                                        <ComboBox DockPanel.Dock="Right" MinWidth="220"
-                                                  ItemsSource="{Binding DefaultModelOptions}"
-                                                  SelectedItem="{Binding SelectedDefaultModel}" />
-                                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                                            <TextBlock Text="Default model" FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextPrimary}" />
-                                            <TextBlock Text="Used until a member picks another, and when their pick isn't allowed here."
-                                                       FontSize="10" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </DockPanel>
-
                                     <Button Content="Save Providers"
                                             Command="{Binding SaveProviderSettingsCommand}"
                                             HorizontalAlignment="Left"

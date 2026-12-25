@@ -1,5 +1,7 @@
 # Sovrant Config Audit
 
+> Note (2026-12-25): the intent routing and model tier settings listed here (`ModelLevels`, `IntentRouting`, `FreeModelsOnly`, `TierModels` and the `SOVRANT_ROUTING_*` variables) were removed.
+
 **Date:** 2026-05-09
 **Branch:** `development`
 **Scope:** Every typed config class, settings.json key, and `SOVRANT_*` / `LLM_*` / `ROUTER_*` env var.

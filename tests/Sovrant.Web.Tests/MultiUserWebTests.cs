@@ -113,6 +113,28 @@ public sealed class MultiUserWebTests(WebFixture web)
     }
 
     [Fact]
+    public async Task The_Environments_Provider_Is_There_As_Soon_As_Sign_In_Returns()
+    {
+        await web.EnsureUserAsync("lee@example.com");
+        var profiles = web.Services.GetRequiredService<Sovrant.Runtime.Providers.IProviderProfileStore>();
+        const string shared = Sovrant.Runtime.Config.EnvCredentialSeeder.SharedProfileId;
+        Environment.SetEnvironmentVariable("LLM_API_KEY", "sk-test-not-a-key");
+        try
+        {
+            await web.SignedInAsync("lee@example.com");
+            Assert.NotNull(await profiles.GetAsync(shared));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LLM_API_KEY", null);
+            await profiles.DeleteAsync(shared);
+            await web.Services.GetRequiredService<Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore>().DeleteAsync(
+                Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GlobalWorkspaceId,
+                Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.PersonalDefaultProfileIds);
+        }
+    }
+
+    [Fact]
     public async Task Status_Checks_Do_Not_Renew_The_Sign_In_But_Activity_Pings_Do()
     {
         var max = await web.SignedInAsync("max@example.com");

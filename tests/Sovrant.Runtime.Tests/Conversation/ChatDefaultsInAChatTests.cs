@@ -133,13 +133,10 @@ public sealed class ChatDefaultsInAChatTests
 
     private sealed class Router(ILlmProvider provider) : ISmartRouter
     {
-        public bool IntentRoutingEnabled { get; set; }
         public Task InitializeAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task<ILlmProvider> RouteAsync(MessagesRequest req, CancellationToken ct = default) => Task.FromResult(provider);
         public Task RecordResultAsync(string providerName, bool success, double durationMs, CancellationToken ct = default) => Task.CompletedTask;
         public IReadOnlyList<ProviderStatus> GetStatus() => [];
         public Task PinProviderAsync(string? providerName, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<RoutingDecision> RouteWithIntentAsync(MessagesRequest req, CancellationToken ct = default) =>
-            Task.FromResult(new RoutingDecision(provider, null, null, null));
     }
 }

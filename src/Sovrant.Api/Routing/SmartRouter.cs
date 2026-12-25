@@ -19,9 +19,6 @@ public sealed class SmartRouter : ISmartRouter, IAsyncDisposable, IDisposable
     private readonly HttpClient _httpClient;
     private readonly ILogger<SmartRouter> _logger;
     private readonly IModelCapabilityRegistry? _capabilityRegistry;
-    private readonly IModelTierResolver? _tierResolver;
-    private readonly RoutingConfig _routingConfig;
-    private readonly List<(System.Text.RegularExpressions.Regex Regex, string Tier)> _compiledRoutingRules;
     private readonly CancellationTokenSource _shutdownCts = new();
     private readonly List<Task> _recheckTasks = [];
     private bool _initialized;
@@ -45,9 +42,6 @@ public sealed class SmartRouter : ISmartRouter, IAsyncDisposable, IDisposable
     private static readonly Action<ILogger, Exception?> _logAllUnhealthyFallback =
         LoggerMessage.Define(LogLevel.Warning, new EventId(6, "AllUnhealthyFallback"),
             "SmartRouter: all providers failed health check — routing to configured providers anyway. Check DNS/network if this persists.");
-    private static readonly Action<ILogger, string, string, string, Exception?> _logIntentRouting =
-        LoggerMessage.Define<string, string, string>(LogLevel.Debug, new EventId(7, "IntentRouting"),
-            "SmartRouter: intent={Intent}, tier={Tier}, model={Model}");
 
     /// <summary>Initializes a new instance of <see cref="SmartRouter"/>.</summary>
     /// <param name="providers">The list of providers to manage.</param>
@@ -69,9 +63,7 @@ public sealed class SmartRouter : ISmartRouter, IAsyncDisposable, IDisposable
         RouterOptions options,
         HttpClient httpClient,
         ILogger<SmartRouter> logger,
-        IModelCapabilityRegistry? capabilityRegistry = null,
-        IModelTierResolver? tierResolver = null,
-        RoutingConfig? routingConfig = null)
+        IModelCapabilityRegistry? capabilityRegistry = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
         ArgumentNullException.ThrowIfNull(options);
@@ -83,33 +75,6 @@ public sealed class SmartRouter : ISmartRouter, IAsyncDisposable, IDisposable
         _httpClient = httpClient;
         _logger = logger;
         _capabilityRegistry = capabilityRegistry;
-        _tierResolver = tierResolver;
-        _routingConfig = routingConfig ?? new RoutingConfig();
-        IntentRoutingEnabled = _routingConfig.IntentRouting;
-        _compiledRoutingRules = CompileRoutingRules(_routingConfig);
-    }
-
-    private static List<(System.Text.RegularExpressions.Regex Regex, string Tier)> CompileRoutingRules(RoutingConfig config)
-    {
-        if (config.CustomRules.Count == 0)
-            return [];
-        var compiled = new List<(System.Text.RegularExpressions.Regex Regex, string Tier)>(config.CustomRules.Count);
-        foreach (var rule in config.CustomRules)
-        {
-            if (string.IsNullOrEmpty(rule.Pattern))
-                continue;
-            try
-            {
-                var regex = new System.Text.RegularExpressions.Regex(
-                    rule.Pattern,
-                    System.Text.RegularExpressions.RegexOptions.Compiled
-                        | System.Text.RegularExpressions.RegexOptions.IgnoreCase,
-                    TimeSpan.FromMilliseconds(100));
-                compiled.Add((regex, rule.Tier));
-            }
-            catch (ArgumentException) { /* invalid regex in user config — skip */ }
-        }
-        return compiled;
     }
 
     /// <inheritdoc/>
@@ -154,96 +119,7 @@ public sealed class SmartRouter : ISmartRouter, IAsyncDisposable, IDisposable
         return Task.CompletedTask;
     }
 
-    /// <inheritdoc/>
-    public bool IntentRoutingEnabled { get; set; }
-
-    /// <inheritdoc/>
-    public Task<RoutingDecision> RouteWithIntentAsync(MessagesRequest req, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(req);
-
-        // Normalize model ID
-        if (_capabilityRegistry is not null && !string.IsNullOrEmpty(req.Model))
-        {
-            var normalized = _capabilityRegistry.Normalize(req.Model);
-            if (!string.Equals(normalized, req.Model, StringComparison.Ordinal))
-                req = req with { Model = normalized };
-        }
-
-        IntentClassification? classification = null;
-        string? resolvedModel = null;
-        string? tier = null;
-
-        // Intent classification + tier resolution (only when enabled and tier resolver is available)
-        if (IntentRoutingEnabled && _tierResolver is not null)
-        {
-            // Extract last user message text for classification
-            var lastUserText = ExtractLastUserText(req);
-
-            // Check custom rules first
-            var customTier = MatchCustomRule(lastUserText);
-            if (customTier is not null)
-            {
-                classification = new IntentClassification(IntentClass.CodeGeneration, 0.5f, customTier);
-                tier = customTier;
-            }
-            else
-            {
-                classification = IntentClassifier.Classify(lastUserText);
-                tier = classification.RecommendedTier;
-            }
-
-            // Resolve tier to a concrete model (require tool support when request includes tools)
-            var needsTools = req.Tools is { Count: > 0 };
-            resolvedModel = _tierResolver.Resolve(tier, classification.Intent, requireTools: needsTools);
-            if (resolvedModel is not null)
-            {
-                _logIntentRouting(_logger, classification.Intent.ToString(), tier, resolvedModel, null);
-                req = req with { Model = resolvedModel };
-            }
-        }
-
-        // Select provider using existing logic
-        var provider = SelectProvider(req);
-
-        return Task.FromResult(new RoutingDecision(provider, classification, resolvedModel, tier));
-    }
-
-    /// <summary>Extracts the text content of the last user message.</summary>
-    private static string? ExtractLastUserText(MessagesRequest req)
-    {
-        for (var i = req.Messages.Count - 1; i >= 0; i--)
-        {
-            if (!string.Equals(req.Messages[i].Role, "user", StringComparison.OrdinalIgnoreCase))
-                continue;
-            foreach (var block in req.Messages[i].Content)
-            {
-                if (block is Types.InputContentBlock.TextBlock tb)
-                    return tb.Text;
-            }
-        }
-        return null;
-    }
-
-    /// <summary>Checks user message against custom routing rules.</summary>
-    private string? MatchCustomRule(string? text)
-    {
-        if (text is null || _compiledRoutingRules.Count == 0)
-            return null;
-
-        foreach (var (regex, tier) in _compiledRoutingRules)
-        {
-            try
-            {
-                if (regex.IsMatch(text))
-                    return tier;
-            }
-            catch (System.Text.RegularExpressions.RegexMatchTimeoutException) { }
-        }
-        return null;
-    }
-
-    /// <summary>Core provider selection logic shared by RouteAsync and RouteWithIntentAsync.</summary>
+    /// <summary>Core provider selection logic.</summary>
     private ILlmProvider SelectProvider(MessagesRequest req)
     {
         // An explicit pin always wins, even when the pinned provider is currently

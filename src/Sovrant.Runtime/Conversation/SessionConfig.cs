@@ -21,6 +21,12 @@ public sealed class SessionConfig
     /// </summary>
     public string? ProviderProfileId { get; set; }
 
+    /// <summary>
+    /// The person has to have picked a model for this conversation. On a shared server, one with no pick then
+    /// fails instead of using the install's provider.
+    /// </summary>
+    public bool MustPickModel { get; set; }
+
     private volatile string? _model;
     private volatile int _permissionModeInt = -1; // -1 = use global default
 
