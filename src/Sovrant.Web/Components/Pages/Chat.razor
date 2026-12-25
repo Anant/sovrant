@@ -110,6 +110,7 @@
                              OnSendForm="SendFormAsync"
                              OnAsk="SendFormAsync"
                              OnShowView="ShowViewAsync"
+                             OnViewCall="CallViewToolAsync"
                              IsLatest="@(msg == _messages[^1])"
                              OnFollowUp="UseFollowUpAsync"
                              OnAnswerInWords="FocusMessageBoxAsync"
@@ -1182,6 +1183,18 @@
         if (choice.Always)
             await IntegrationViewChoices.AllowAlwaysAsync(Prefs, Me, choice.Offer.View.Server);
         await LoadViewAsync(choice.Offer);
+    }
+
+    // Run as this conversation, so its permission mode and rules apply to what the view asks for.
+    private async Task<string> CallViewToolAsync(string server, string toolName, string argumentsJson, Func<CancellationToken, Task<bool>> approve)
+    {
+        if (!Session.IsAuthenticated || _sessionId is not { } sessionId)
+            return IntegrationViewActions.Refusal("Sign in to do this.");
+        using var _asUser = Sovrant.Runtime.Auth.AmbientPrincipal.Push(Me, Session.Role);
+        var pooled = await SessionPool.GetOrCreateAsync(sessionId, ownerUserId: Me, agentSystemPrompt: _agentSystemPrompt, agentName: _agentName);
+        using var _scope = SessionContext.Push(pooled.Config);
+        return await Services.GetRequiredService<IntegrationViewActions>()
+            .CallAsync(server, toolName, argumentsJson, sessionId, approve);
     }
 
     private async Task LoadViewAsync(ViewOfferModel offer)

@@ -26,6 +26,19 @@
                     <TextBlock Text="{Binding Server}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
                 </DockPanel>
                 <Border x:Name="Frame" Height="{Binding Height}" />
+                <!-- Sovrant's own card, outside the web view, so a view can't imitate or press it. -->
+                <Border IsVisible="{Binding IsAskingToRun}" BorderBrush="{DynamicResource StatusWarnText}" BorderThickness="3,0,0,0" Margin="0,8,0,0">
+                    <StackPanel Margin="11,4,14,4" Spacing="8">
+                        <TextBlock Text="{Binding RunQuestion}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                        <ScrollViewer MaxHeight="120">
+                            <SelectableTextBlock Text="{Binding AskedArguments}" FontFamily="Consolas, monospace" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                        </ScrollViewer>
+                        <WrapPanel>
+                            <Button Classes="gpri" FontSize="12" Content="Allow once" Command="{Binding AllowRunCommand}" Margin="0,0,8,0" />
+                            <Button Classes="gsec" FontSize="12" Content="Deny" Command="{Binding DenyRunCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
                 <TextBlock Text="{Binding MadeBy}" Margin="14,8" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
             </StackPanel>
         </StackPanel>

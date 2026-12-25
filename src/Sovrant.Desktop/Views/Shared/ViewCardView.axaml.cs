@@ -72,6 +72,19 @@ public partial class ViewCardView : UserControl
             if (args.Request is { } to && to.Scheme is not ("about" or "data")) args.Cancel = true;
         };
         web.NewWindowRequested += (_, args) => args.Handled = true;
+        var card = _card;
+        web.WebMessageReceived += async (_, args) =>
+        {
+            try
+            {
+                if (await card.HandleAsync(args.Body) is { } reply && card.IsShown)
+                    await web.InvokeScript(reply);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError(ex.ToString());
+            }
+        };
         web.AdapterCreated += (_, _) => web.NavigateToString(page);
         // WebKitGTK drawing off screen is only told its size when that changes, and stays 1 by 1 until it is.
         if (OperatingSystem.IsLinux()) web.NavigationCompleted += async (_, _) => await ResizeAsync(web);

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -15,8 +16,24 @@ public partial class ViewCardViewModel(
     Func<IntegrationView, CancellationToken, Task<ViewDocument?>> load,
     IUserPreferenceStore? preferences,
     string userId,
-    string? unavailable) : ViewModelBase
+    string? unavailable,
+    ViewCallHandler? call = null) : ViewModelBase
 {
+    private TaskCompletionSource<bool>? _answer;
+    private bool _busy;
+
+    /// <summary>What the view is asking to run, while the person decides.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAskingToRun))]
+    [NotifyPropertyChangedFor(nameof(RunQuestion))]
+    private string? _askedTool;
+
+    [ObservableProperty]
+    private string? _askedArguments;
+
+    public bool IsAskingToRun => AskedTool is not null;
+    public string RunQuestion => $"The {Server} view wants to run {AskedTool}";
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAsking))]
     [NotifyPropertyChangedFor(nameof(IsShown))]
@@ -78,7 +95,7 @@ public partial class ViewCardViewModel(
                 State = ViewCardState.Failed;
                 return;
             }
-            Page = ViewHostPage.Build(document, view, Application.Current?.ActualThemeVariant != ThemeVariant.Light);
+            Page = ViewHostPage.Build(document, view, Application.Current?.ActualThemeVariant != ThemeVariant.Light, call is not null);
             State = ViewCardState.Shown;
         }
         catch (Exception)
@@ -98,6 +115,7 @@ public partial class ViewCardViewModel(
     [RelayCommand]
     private void TextOnly()
     {
+        _answer?.TrySetResult(false);
         IsLarge = false;
         Page = null;
         State = ViewCardState.TextOnly;
@@ -105,4 +123,61 @@ public partial class ViewCardViewModel(
 
     [RelayCommand]
     private void ToggleLarge() => IsLarge = !IsLarge;
+
+    [RelayCommand]
+    private void AllowRun() => _answer?.TrySetResult(true);
+
+    [RelayCommand]
+    private void DenyRun() => _answer?.TrySetResult(false);
+
+    /// <summary>
+    /// A message from the view's page. Anything in the page could have sent it, so it only ever starts a request the
+    /// person is asked about. Returns the script that answers it, or null when there is nothing to answer.
+    /// </summary>
+    public async Task<string?> HandleAsync(string? message)
+    {
+        if (call is null || State != ViewCardState.Shown || Read(message) is not { } request) return null;
+
+        // One at a time, so a view can't stack up requests.
+        if (_busy)
+            return ViewHostPage.Reply(request.Id, IntegrationViewActions.Refusal("Sovrant is still busy with this view's last request."));
+        _busy = true;
+        try
+        {
+            var result = await call(Server, request.Name, request.Arguments, async ct =>
+            {
+                var answer = _answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                using var stopped = ct.Register(() => answer.TrySetResult(false));
+                AskedArguments = request.Arguments;
+                AskedTool = request.Name;
+                var allowed = await answer.Task;
+                AskedTool = null;
+                return allowed;
+            });
+            return ViewHostPage.Reply(request.Id, result);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static (int Id, string Name, string Arguments)? Read(string? message)
+    {
+        if (message is not { Length: > 0 and < 40_000 }) return null;
+        try
+        {
+            using var json = JsonDocument.Parse(message);
+            var root = json.RootElement;
+            return root.GetProperty("call").TryGetInt32(out var id)
+                && root.GetProperty("name").GetString() is { } name
+                && root.GetProperty("arguments").GetString() is { } arguments
+                    ? (id, name, arguments)
+                    : null;
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
 }

@@ -10,7 +10,7 @@ using Sovrant.Runtime.Permissions;
 namespace Sovrant.Runtime.Tools;
 
 /// <summary>Executes tools after evaluating them against the active permission policy and governance rules.</summary>
-public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
+public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard, IViewToolExecutor
 {
     private readonly IToolRegistry _registry;
     private readonly IPermissionPolicy _policy;
@@ -180,19 +180,31 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
         WorkingFolder.Current is { } working ? ToolPaths.Anchor(toolName, input, working.Path) : input;
 
     /// <inheritdoc/>
-    public async Task<ToolExecutionResult> ExecuteAsync(
+    public Task<ToolExecutionResult> ExecuteAsync(
         string toolName,
         JsonElement input,
-        CancellationToken ct = default)
+        CancellationToken ct = default) => RunAsync(toolName, input, view: null, ct);
+
+    /// <inheritdoc/>
+    public Task<ToolExecutionResult> ExecuteForViewAsync(ViewToolCall call, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        return RunAsync(call.ToolName, call.Input, call, ct);
+    }
+
+    // One path for the model's calls and a view's, so neither can skip a check the other has.
+    private async Task<ToolExecutionResult> RunAsync(string toolName, JsonElement input, ViewToolCall? view, CancellationToken ct)
     {
         // Host policy first (shared Web servers): refused outright, before any approval prompt.
         if (GetHostBlock(toolName) is { } hostBlock)
             return hostBlock;
 
         // Before any check, so that what is approved is what runs.
-        input = InWorkingFolder(toolName, input);
+        if (view is null)
+            input = InWorkingFolder(toolName, input);
 
-        var isDestructive = ModeAwarePermissionPolicy.IsDestructive(toolName);
+        // What a view asks for is treated as a change: Sovrant can't know what the integration's tool does.
+        var isDestructive = view is not null || ModeAwarePermissionPolicy.IsDestructive(toolName);
         var decision = _policy.Evaluate(toolName, isDestructive);
         var approvedThisCall = false;
 
@@ -214,7 +226,7 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
 
         // Then the conversation's own folders. The person may allow one, or choose where a new file goes.
         FolderGateResult? folders = null;
-        if (_folderGate is not null)
+        if (_folderGate is not null && view is null)
         {
             folders = await _folderGate.CheckAsync(toolName, input, mayAsk: true, ct).ConfigureAwait(false);
             if (folders.Refusal is { } refusal)
@@ -229,7 +241,19 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
             }
         }
 
-        switch (decision)
+        // A view's request is always put to the person: no permission mode or remembered answer covers it.
+        if (view is not null)
+        {
+            LogConfirmationRequired(_logger, toolName);
+            if (!await view.Approve(ct).ConfigureAwait(false))
+            {
+                LogDenied(_logger, toolName);
+                return new ToolExecutionResult(false, $"Tool '{toolName}' was denied by the user.", IsError: true);
+            }
+            approvedThisCall = true;
+        }
+
+        switch (view is null ? decision : PolicyDecision.Allow)
         {
             case PolicyDecision.RequireConfirmation when !approvedThisCall:
                 var command = await CheckCommandAsync(toolName, input, preVerdict, ct).ConfigureAwait(false);
@@ -255,7 +279,8 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
                 break;
         }
 
-        if (!_registry.TryGetHandler(toolName, out var handler) || handler is null)
+        var handler = view?.Handler;
+        if (view is null && !_registry.TryGetHandler(toolName, out handler) || handler is null)
         {
             LogNotFound(_logger, toolName);
             return new ToolExecutionResult(false,
@@ -263,8 +288,9 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
         }
 
         // MCP trust gate — only fires for tools that belong to a connected MCP server.
+        var mcpServerName = view?.Server;
         if (_trustGate is not null &&
-            _mcpRegistry?.ToolToServer.TryGetValue(toolName, out var mcpServerName) == true)
+            (mcpServerName is not null || _mcpRegistry?.ToolToServer.TryGetValue(toolName, out mcpServerName) == true))
         {
             var trustVerdict = await _trustGate.EvaluateAsync(toolName, mcpServerName, ct).ConfigureAwait(false);
 
@@ -286,7 +312,7 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
             }
 
             if (trustVerdict.Action == McpTrustAction.RequireConfirmation &&
-                _approvalCache?.IsAllowed(toolName) != true)
+                view is null && _approvalCache?.IsAllowed(toolName) != true)
             {
                 LogTrustConfirmation(_logger, toolName, trustVerdict.MatchedPattern ?? "*");
                 var trustDecision = await AskAsync(toolName, input, command: null, ct).ConfigureAwait(false);
@@ -337,7 +363,7 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
                 output = $"[Governance warning — {postVerdict.Rule}: {postVerdict.Reason}]\n{output}";
 
             // Large results (> 50 KB) are offloaded to a temp file.
-            if (output.Length > 50 * 1024)
+            if (output.Length > 50 * 1024 && view is null)
                 output = await OffloadToTempFileAsync(toolName, output, ct).ConfigureAwait(false);
 
             // Pre-execution warning appended after output

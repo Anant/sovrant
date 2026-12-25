@@ -202,6 +202,8 @@ public static class ServiceCollectionExtensions
             sp.GetService<Tools.IHostToolPolicy>(),
             sp.GetRequiredService<Folders.FolderGate>(),
             sp.GetRequiredService<CommandApprovalGate>()));
+        services.AddSingleton<IViewToolExecutor>(sp => (Tools.DefaultToolExecutor)sp.GetRequiredService<IToolExecutor>());
+        services.AddSingleton<Mcp.Views.IntegrationViewActions>();
 
         // Session store — SQLite primary, optional JSONL dual-write.
         services.AddSingleton<ISessionStore>(sp =>
