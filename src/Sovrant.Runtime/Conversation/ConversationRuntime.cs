@@ -543,15 +543,25 @@ public sealed partial class ConversationRuntime : IConversationRuntime
 
                 // Phase 158: people can turn the question off; the message then goes to the model with the tools on offer.
                 var unclear = gateResult.NeedsClarification;
-                var askFirst = unclear && SessionContext.Current?.IntentCheck != false;
+                // Only for a conversation's first message: later, "yes" or "run" answers what came before.
+                var askFirst = unclear && _history.Count == 1 && SessionContext.Current?.IntentCheck != false;
                 if (askFirst)
-                    yield return new RuntimeEvent.ClarificationNeeded(
-                        gateResult.SuggestedClarification ?? "Could you clarify what you'd like me to do?");
+                {
+                    // The question is the whole reply; the model is called once they have answered.
+                    var question = gateResult.SuggestedClarification ?? "Could you clarify what you'd like me to do?";
+                    yield return new RuntimeEvent.ClarificationNeeded(question);
+                    _history.Add(InputMessage.AssistantText(question));
+                    await AppendSessionEntryAsync("assistant", question, ct).ConfigureAwait(false);
+                    turn.Usage.Answered = true;
+                    turn.Ended = true;
+                    yield return new RuntimeEvent.TurnComplete("end_turn", 0, 0, Model);
+                    yield break;
+                }
 
                 if (!unclear && gateResult.Narration is not null)
                     yield return new RuntimeEvent.IntentNarrated(gateResult.Narration);
 
-                tools = gateResult.RequiresTools || (unclear && !askFirst)
+                tools = gateResult.RequiresTools || unclear
                     ? FilterToolsForModel(allTools, turn.McpToolFilter)
                     : [];
             }
