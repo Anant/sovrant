@@ -63,7 +63,9 @@ public static class McpServerSetup
         {
             Prompts = new PromptsCapability(),
             Resources = new ResourcesCapability { Subscribe = true },
+#pragma warning disable MCP9005 // Logging is deprecated in the 2026-07-28 spec; older clients still use it.
             Logging = new LoggingCapability(),
+#pragma warning restore MCP9005
         };
     }
 
@@ -71,6 +73,7 @@ public static class McpServerSetup
     /// Registers all Sovrant MCP protocol handlers on a builder. Shared between
     /// stdio and HTTP transport paths.
     /// </summary>
+#pragma warning disable MCP9005 // Logging is deprecated in the 2026-07-28 spec; older clients still use it.
     public static IMcpServerBuilder AddSovrantMcpHandlers(this IMcpServerBuilder builder)
     {
         return builder
@@ -92,6 +95,7 @@ public static class McpServerSetup
             .WithSubscribeToResourcesHandler((context, _) => new ValueTask<EmptyResult>(SubscribeToResource(context.Params!)))
             .WithUnsubscribeFromResourcesHandler((context, _) => new ValueTask<EmptyResult>(UnsubscribeFromResource(context.Params!)));
     }
+#pragma warning restore MCP9005
 
     // ── Tools ────────────────────────────────────────────────────────────────
 
@@ -515,9 +519,11 @@ public static class McpServerSetup
 
     // ── Logging ──────────────────────────────────────────────────────────────
 
+#pragma warning disable MCP9005 // Logging is deprecated in the 2026-07-28 spec; older clients still use it.
     private static EmptyResult SetLoggingLevel(
         IServiceProvider services,
         SetLevelRequestParams requestParams)
+#pragma warning restore MCP9005
     {
         var level = requestParams.Level;
         var logger = services.GetService<ILoggerFactory>()?.CreateLogger("Sovrant.Mcp");
