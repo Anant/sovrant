@@ -3044,7 +3044,7 @@ function helpHTML(){
    Every state is one entry in CX; chatHTML hands over to cxHTML for them. ---- */
 const CX_DESK=true;
 let cxCode=false, cxVer=2, wfView='list', cxTable=false, cxTip=-1;
-const CX_STATES=[['stream','Live reply'],['reply','Finished reply'],['cut','Reply cut off'],['planask','Plan to approve'],['diagram','Diagram'],['diagramfail','Diagram fails'],['regen','Regenerate'],['editmsg','Edit message'],['versions','Versions'],['export','Export']];
+const CX_STATES=[['stream','Live reply'],['reply','Finished reply'],['cut','Reply cut off'],['planask','Plan to approve'],['planedit','Edit a plan'],['diagram','Diagram'],['diagramfail','Diagram fails'],['regen','Regenerate'],['editmsg','Edit message'],['versions','Versions'],['export','Export']];
 const CX_STATES2=[['chart','Chart'],['form','Form'],['formdone','Form sent'],['uifail','Shown as text'],['appask','Integration view: ask'],['appview','Integration view'],['appact','View asks to act']];
 /* Phase 164 (approved 2026-12-25): an admin picks the engine that runs new chats. */
 const CX_STATES3=[['engreply','Microsoft engine'],['engfail','Engine did not start']];
@@ -3131,7 +3131,10 @@ const CX={
   cut:()=>cxUser(cxQ)+cxBot(`<div class="bub"><h4>Price calculation</h4><p>Each tier charges only for the units that fall <b>inside it</b>, so crossing a limit never raises</p></div><div class="fx-deny">${sv(ICONS.warning,2)}<div><b>The reply stopped early.</b><p>The connection to OpenRouter dropped. What arrived is kept above.</p><div style="display:flex;gap:8px;margin-top:9px"><button class="btn sm" onclick="setChatState('stream')">Try again</button></div></div></div>`),
   planask:()=>cxUser('Move the billing module to usage-based pricing.')+cxBot(`<div class="bub"><p>Here is how I would do it. Nothing has run yet.</p></div>`
     +cxPlan([['','Find the code that uses today’s prices'],['','Write the new calculation and a backfill script'],['','Run the backfill as a dry run and write a report']],'3 steps · needs your approval',
-      `<button class="btn pri" onclick="setChatState('stream')">Approve and run</button><button class="btn">Edit steps</button><button class="btn ghost">Don't run</button><span class="fine">Commands and new folders still ask as they come up.</span>`)),
+      `<button class="btn pri" onclick="setChatState('stream')">Approve and run</button><button class="btn" onclick="setChatState('planedit')">Edit steps</button><button class="btn ghost">Don't run</button><span class="fine">Commands and new folders still ask as they come up.</span>`)),
+  planedit:()=>cxUser('Move the billing module to usage-based pricing.')+cxBot(`<div class="bub"><p>Here is how I would do it. Nothing has run yet.</p></div>`
+    +cxCard(ICONS.workflow,'Plan','3 steps · needs your approval','',`<div class="cx-b" style="display:flex;flex-direction:column;gap:6px">${['Find the code that uses today’s prices','Write the new calculation only','Run the tests'].map((t,i)=>`<div style="display:flex;align-items:center;gap:8px"><span style="width:18px;text-align:right;color:var(--t3)">${i+1}</span><input class="inpb" style="flex:1;min-width:0;height:34px" value="${t}" aria-label="Step ${i+1}"><button class="btn ghost" aria-label="Remove step ${i+1}">✕</button></div>`).join('')}<button class="btn ghost" style="align-self:flex-start;margin-left:18px">+ Add a step</button></div>`,
+      `<button class="btn pri" onclick="setChatState('stream')">Approve and run</button><button class="btn" onclick="setChatState('planask')">Undo changes</button><button class="btn ghost">Don't run</button><span class="fine">Commands and new folders still ask as they come up.</span>`)),
   diagram:()=>cxUser('Show me how the pieces fit together.')+cxBot(`<div class="bub"><p>The price engine writes two things, and Finance sees both before anything is billed.</p></div>`+cxDiagramCard()+cxMeta({t:'3.1s'})),
   diagramfail:()=>cxUser('Show me how the pieces fit together.')+cxBot(`<div class="bub"><p>The price engine writes two things, and Finance sees both before anything is billed.</p></div>`
     +cxCard(ICONS.workflow,'Diagram','',cxAct('Copy'),`<pre>${CX_MMD.replace('[Finance]','[Finance').replace(/>/g,'&gt;')}</pre>`,`<span class="fine" style="flex:1">This diagram has a mistake on line 5, so its source is shown instead.</span><button class="btn sm">Ask for a fix</button>`)+cxMeta({t:'3.1s'})),
@@ -3158,7 +3161,7 @@ CX.export=()=>CX.reply();
 /* The same approval card as Phase 161; a view never acts on its own. */
 const cxApproval=()=>`<div class="fx-appr"><div class="ah">${sv(ICONS.warning,2)}The github view wants to close an issue</div><span class="cmd mono">github · close_issue · #214 Billing survey</span><div class="bt"><button class="btn pri" onclick="setChatState('appview')">Allow once</button><button class="btn" onclick="setChatState('appview')">Decline</button></div></div>`;
 function cxHTML(){
-  const busy=chatState==='stream'||chatState==='formdone', wait=chatState==='planask';
+  const busy=chatState==='stream'||chatState==='formdone', wait=chatState==='planask'||chatState==='planedit';
   return `<div class="convo" style="position:relative">${chatHeadHTML()}<div class="msgs">${CX[chatState]()}</div>${chatState==='appact'?cxApproval():''}
     <div class="composer"><div class="cbox${busy?' busy':''}"><div class="ta">${busy?'Generating a reply…':wait?'Approve the plan, or say what to change…':'Type a message or / for commands…'}</div>
       <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span>${busy?`<button class="send stop" title="Stop generating (Esc)" aria-label="Stop generating">${sv(ICONS.stop,2.6)}</button>`:`<button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button>`}</div></div></div></div>`;
