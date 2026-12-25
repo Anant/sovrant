@@ -35,6 +35,17 @@ window.sovrantInterop = {
         }
     },
 
+    // Keeps the newest text in view while a reply streams in, unless the person has scrolled up to read.
+    followBottom: function (elementId) {
+        const el = document.getElementById(elementId);
+        if (!el || el.followsBottom) return;
+        el.followsBottom = true;
+        let atBottom = true;
+        el.addEventListener('scroll', () => { atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 20; }, { passive: true });
+        new MutationObserver(() => { if (atBottom) el.scrollTop = el.scrollHeight; })
+            .observe(el, { childList: true, subtree: true, characterData: true });
+    },
+
     // "system" follows the computer's light or dark setting, also when it changes while the page is open.
     applyTheme: function () {
         const saved = this.getTheme();

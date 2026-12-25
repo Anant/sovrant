@@ -326,11 +326,11 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         var bgCts = new CancellationTokenSource();
 #pragma warning restore CA2000
         _isBackgroundSession = true;
-        _activeSessions.BeginTurn(SessionId, title ?? SessionId, bgCts);
+        _activeSessions.BeginTurn(SessionId, title, bgCts);
         _activeSessions.Attach(SessionId, evt =>
             Dispatcher.UIThread.Post(() => HandleEvent((RuntimeEvent)evt, assistantMsg)));
 
-        _ = Task.Run(async () => await RunTurnAsync(text, assistantMsg, bgMode: true, bgCts.Token), CancellationToken.None);
+        _ = Task.Run(async () => await RunTurnAsync(text, assistantMsg, bgCts), CancellationToken.None);
     }
 
     /// <summary>
@@ -349,14 +349,16 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         session.WebSearch = defaults.WebSearchSetByAdmin ? defaults.WebSearch : null;
     }
 
-    private async Task RunTurnAsync(string text, MessageViewModel assistantMsg, bool bgMode, CancellationToken token)
+    private async Task RunTurnAsync(string text, MessageViewModel assistantMsg, CancellationTokenSource turn)
     {
-        _sessionPool.BeginTurn(SessionId, App.SovrantUserId);
+        var token = turn.Token;
+        var sessionId = SessionId; // "New chat" can change it while this runs
+        _sessionPool.BeginTurn(sessionId, App.SovrantUserId);
         try
         {
             await App.RuntimeReady.Task.WaitAsync(token).ConfigureAwait(false);
 
-            var pooled = await _sessionPool.GetOrCreateAsync(SessionId,
+            var pooled = await _sessionPool.GetOrCreateAsync(sessionId,
                 agentSystemPrompt: _agentSystemPrompt,
                 agentName: AgentName,
                 ct: token).ConfigureAwait(false);
@@ -364,12 +366,12 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             // Sync privacy — session row may have just been created with default
             // is_private = true; persist any pre-message toggle the user made.
             if (!IsSessionPrivate)
-                await _sessionStore.UpdatePrivacyAsync(SessionId, App.SovrantUserId, false, token).ConfigureAwait(false);
+                await _sessionStore.UpdatePrivacyAsync(sessionId, App.SovrantUserId, false, token).ConfigureAwait(false);
 
             // Apply the session-level MCP selection from ActiveContextViewModel (opt-in).
             var activeMcps = _activeContext.ActiveMcpServers;
             pooled.Config.AllowedMcpServers = activeMcps.Count > 0 ? activeMcps : null;
-            await _sessionStore.SetMcpConnectionsAsync(SessionId, pooled.Config.AllowedMcpServers, ownerUserId: App.SovrantUserId, ct: token)
+            await _sessionStore.SetMcpConnectionsAsync(sessionId, pooled.Config.AllowedMcpServers, ownerUserId: App.SovrantUserId, ct: token)
                 .ConfigureAwait(false);
 
             await ApplyChatDefaultsAsync(pooled.Config, token).ConfigureAwait(false);
@@ -377,26 +379,22 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             using var _scope = SessionContext.Push(pooled.Config);
             await foreach (var ev in pooled.Runtime.RunTurnAsync(text, token))
             {
-                if (bgMode)
-                    _activeSessions.PushEvent(SessionId, ev);
-                else
-                    await Dispatcher.UIThread.InvokeAsync(() => HandleEvent(ev, assistantMsg));
+                _activeSessions.PushEvent(sessionId, ev, turn);
             }
 
-            if (bgMode) _activeSessions.Complete(SessionId);
+            _activeSessions.Complete(sessionId, turn);
         }
         catch (OperationCanceledException)
         {
-            if (bgMode) _activeSessions.Fail(SessionId, "Cancelled");
+            _activeSessions.Fail(sessionId, "Cancelled", turn);
         }
         catch (Exception ex)
         {
-            if (bgMode) _activeSessions.Fail(SessionId, ex.Message);
-            else await Dispatcher.UIThread.InvokeAsync(() => assistantMsg.SetError(ex.Message));
+            _activeSessions.Fail(sessionId, ex.Message, turn);
         }
         finally
         {
-            _sessionPool.EndTurn(SessionId, App.SovrantUserId);
+            _sessionPool.EndTurn(sessionId, App.SovrantUserId);
             await FileInSelectedProjectAsync().ConfigureAwait(false);
 
             // Phase 116 H — load attributions off the UI thread before the UI update.
@@ -406,7 +404,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             {
                 if (_attributionStore is not null)
                 {
-                    var all = await _attributionStore.GetBySessionAsync(SessionId, CancellationToken.None);
+                    var all = await _attributionStore.GetBySessionAsync(sessionId, CancellationToken.None);
                     sources = all.Where(a => a.TurnIndex == assistantMsg.TurnIndex).ToList();
                 }
             }
@@ -415,7 +413,9 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                IsSending = false;
+                // After Stop the next reply may be running already: leave its Stop button alone.
+                if (!_activeSessions.IsRunning(SessionId))
+                    IsSending = false;
                 assistantMsg.CompleteStreaming();
                 if (sources is not null)
                 {

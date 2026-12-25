@@ -26,36 +26,17 @@ public sealed partial class ActiveSessionsViewModel : ObservableObject, IDisposa
 
     // ── Registration ──────────────────────────────────────────────────────────
 
-    public bool TryRegister(string sessionId, string title, CancellationTokenSource cts)
-    {
-        lock (_lock)
-        {
-            if (_sessions.ContainsKey(sessionId)) return false;
-            var entry = new ActiveSessionEntry(sessionId, title, cts, DateTime.UtcNow);
-            _sessions[sessionId] = entry;
-        }
-        RefreshObservable();
-        return true;
-    }
-
     /// <summary>
-    /// Called at the start of every turn. If the session is new, registers it.
-    /// If it already exists (multi-turn), refreshes the CTS and resets status to Running
-    /// so Cancel is wired to the current turn and the button shows correctly.
+    /// Starts a turn. Each one gets its own entry, so Stop reaches the reply that is running now and coming back
+    /// to the chat replays only that reply. The turn passes <paramref name="cts"/> along with what it reports:
+    /// a stopped turn that is still winding down is then not mistaken for the one after it.
     /// </summary>
-    public void BeginTurn(string sessionId, string title, CancellationTokenSource cts)
+    public void BeginTurn(string sessionId, string? title, CancellationTokenSource cts)
     {
         lock (_lock)
         {
-            if (_sessions.TryGetValue(sessionId, out var existing))
-            {
-                existing.ReplaceCts(cts);
-                existing.Status = ActiveSessionStatus.Running;
-            }
-            else
-            {
-                _sessions[sessionId] = new ActiveSessionEntry(sessionId, title, cts, DateTime.UtcNow);
-            }
+            var name = title ?? (_sessions.TryGetValue(sessionId, out var previous) ? previous.Title : sessionId);
+            _sessions[sessionId] = new ActiveSessionEntry(sessionId, name, cts, DateTime.UtcNow);
         }
         RefreshObservable();
     }
@@ -63,6 +44,13 @@ public sealed partial class ActiveSessionsViewModel : ObservableObject, IDisposa
     public bool HasSession(string sessionId)
     {
         lock (_lock) return _sessions.ContainsKey(sessionId);
+    }
+
+    /// <summary>True while this conversation's reply is still running (not finished, failed or cancelled).</summary>
+    public bool IsRunning(string sessionId)
+    {
+        lock (_lock)
+            return _sessions.TryGetValue(sessionId, out var entry) && entry.Status == ActiveSessionStatus.Running;
     }
 
     public int RunningCount()
@@ -94,12 +82,12 @@ public sealed partial class ActiveSessionsViewModel : ObservableObject, IDisposa
 
     // ── Event pipeline ────────────────────────────────────────────────────────
 
-    public void PushEvent(string sessionId, object evt)
+    public void PushEvent(string sessionId, object evt, CancellationTokenSource? turn = null)
     {
         Action<object>? handler;
         lock (_lock)
         {
-            if (!_sessions.TryGetValue(sessionId, out var entry)) return;
+            if (Find(sessionId, turn) is not { } entry) return;
             // Merges text chunks so a long reply replays in full (it used to stop at 500 events).
             Sovrant.Runtime.Conversation.RuntimeEventBuffer.Add(entry.Buffer, evt);
             handler = entry.LiveHandler;
@@ -107,30 +95,30 @@ public sealed partial class ActiveSessionsViewModel : ObservableObject, IDisposa
         handler?.Invoke(evt);
     }
 
-    public void Complete(string sessionId)
+    public void Complete(string sessionId, CancellationTokenSource? turn = null)
     {
         lock (_lock)
         {
-            if (_sessions.TryGetValue(sessionId, out var entry))
+            if (Find(sessionId, turn) is { } entry)
             {
                 entry.Status = ActiveSessionStatus.Completed;
                 entry.EndedAt = DateTime.UtcNow;
-                ScheduleAutoCleanup(sessionId);
+                ScheduleAutoCleanup(entry);
             }
         }
         RefreshObservable();
     }
 
-    public void Fail(string sessionId, string error)
+    public void Fail(string sessionId, string error, CancellationTokenSource? turn = null)
     {
         lock (_lock)
         {
-            if (_sessions.TryGetValue(sessionId, out var entry))
+            if (Find(sessionId, turn) is { } entry)
             {
                 entry.Status = ActiveSessionStatus.Failed;
                 entry.Error = error;
                 entry.EndedAt = DateTime.UtcNow;
-                ScheduleAutoCleanup(sessionId);
+                ScheduleAutoCleanup(entry);
             }
         }
         RefreshObservable();
@@ -146,7 +134,7 @@ public sealed partial class ActiveSessionsViewModel : ObservableObject, IDisposa
             entry.Status = ActiveSessionStatus.Failed;
             entry.Error = "Cancelled";
             entry.EndedAt = DateTime.UtcNow;
-            ScheduleAutoCleanup(sessionId);
+            ScheduleAutoCleanup(entry);
         }
         try { cts?.Cancel(); } catch (Exception ex) when (ex is ObjectDisposedException or AggregateException) { /* already finished */ }
         RefreshObservable();
@@ -198,13 +186,22 @@ public sealed partial class ActiveSessionsViewModel : ObservableObject, IDisposa
         });
     }
 
+    /// <summary>The chat's entry, unless <paramref name="turn"/> names a turn that a newer one has replaced. Call under the lock.</summary>
+    private ActiveSessionEntry? Find(string sessionId, CancellationTokenSource? turn) =>
+        _sessions.TryGetValue(sessionId, out var entry) && (turn is null || ReferenceEquals(entry.Cts, turn)) ? entry : null;
+
     // ── Cleanup ───────────────────────────────────────────────────────────────
 
-    private void ScheduleAutoCleanup(string sessionId)
+    private void ScheduleAutoCleanup(ActiveSessionEntry entry)
     {
         _ = Task.Delay(TimeSpan.FromMinutes(30)).ContinueWith(_ =>
         {
-            lock (_lock) _sessions.Remove(sessionId);
+            lock (_lock)
+            {
+                // Only what was finished then: the chat may have a newer reply by now.
+                if (_sessions.TryGetValue(entry.SessionId, out var current) && ReferenceEquals(current, entry))
+                    _sessions.Remove(entry.SessionId);
+            }
             RefreshObservable();
         }, TaskScheduler.Default);
     }
@@ -225,9 +222,7 @@ public sealed partial class ActiveSessionsViewModel : ObservableObject, IDisposa
     {
         public string SessionId { get; } = sessionId;
         public string Title { get; } = title;
-        private CancellationTokenSource? _cts = cts;
-        public CancellationTokenSource? Cts => _cts;
-        public void ReplaceCts(CancellationTokenSource newCts) => _cts = newCts;
+        public CancellationTokenSource? Cts { get; } = cts;
         public DateTime StartedAt { get; } = startedAt;
         public DateTime? EndedAt { get; set; }
         public ActiveSessionStatus Status { get; set; } = ActiveSessionStatus.Running;

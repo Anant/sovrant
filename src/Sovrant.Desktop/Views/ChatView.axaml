@@ -563,6 +563,7 @@
 
             <!-- Messages area -->
             <ScrollViewer x:Name="MessageScroller"
+                          ScrollChanged="OnMessagesScrolled"
                           IsVisible="{Binding HasMessages}"
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">

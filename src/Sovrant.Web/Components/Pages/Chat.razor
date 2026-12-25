@@ -377,15 +377,13 @@
             if (ActiveSessions.IsRunning(sessionId))
             {
                 await LoadSessionAsync(sessionId);
-                // The running reply isn't saved yet, so the saved history ends with your message:
-                // give the reply its own bubble. (FindLast picked the previous answer, so the rest of
-                // the running reply was glued onto it.)
-                var lastAssistant = _messages.LastOrDefault() is { Role: "assistant" } tail ? tail : null;
-                if (lastAssistant is null)
-                {
-                    lastAssistant = new ChatMessageModel { Role = "assistant", ModelName = Config.Model };
-                    _messages.Add(lastAssistant);
-                }
+                // What is saved after your message is the start of the running reply (text before a tool
+                // call is saved right away). The buffered events hold all of it, so replay them into a
+                // fresh bubble instead of adding the same text twice.
+                while (_messages.LastOrDefault() is { Role: "assistant" })
+                    _messages.RemoveAt(_messages.Count - 1);
+                var lastAssistant = new ChatMessageModel { Role = "assistant", ModelName = Config.Model };
+                _messages.Add(lastAssistant);
                 var (buffered, isRunning) = ActiveSessions.Attach(sessionId, evt =>
                     InvokeAsync(() => { HandleEvent((RuntimeEvent)evt, lastAssistant); StateHasChanged(); return Task.CompletedTask; }));
                 if (!isRunning)
@@ -759,11 +757,11 @@
         var sessionId = _sessionId;
         var turnCts = new CancellationTokenSource();
         _isBackgroundSession = true;
-        ActiveSessions.TryRegister(sessionId, title ?? sessionId, turnCts);
+        ActiveSessions.BeginTurn(sessionId, title, turnCts);
         ActiveSessions.Attach(sessionId, evt =>
             InvokeAsync(() => { HandleEvent((RuntimeEvent)evt, assistantMsg); StateHasChanged(); return Task.CompletedTask; }));
 
-        _ = Task.Run(async () => await RunTurnCoreAsync(text, assistantMsg, sessionId, turnCts.Token));
+        _ = Task.Run(async () => await RunTurnCoreAsync(text, assistantMsg, sessionId, turnCts));
     }
 
     // ── Phase 149: first-project explainer ───────────────────────────────────
@@ -841,8 +839,9 @@
         }
     }
 
-    private async Task RunTurnCoreAsync(string text, ChatMessageModel assistantMsg, string sessionId, CancellationToken ct)
+    private async Task RunTurnCoreAsync(string text, ChatMessageModel assistantMsg, string sessionId, CancellationTokenSource turn)
     {
+        var ct = turn.Token;
         // Phase 145: the turn runs as this tab's user, so tool policies and background work see who it is.
         using var _asUser = string.IsNullOrEmpty(Me) ? null : Sovrant.Runtime.Auth.AmbientPrincipal.Push(Me, Session.Role);
         SessionPool.BeginTurn(sessionId, Me);
@@ -896,18 +895,18 @@
             using var _scope = SessionContext.Push(pooled.Config);
             await foreach (var ev in pooled.Runtime.RunTurnAsync(text, ct))
             {
-                ActiveSessions.PushEvent(sessionId, ev);
+                ActiveSessions.PushEvent(sessionId, ev, turn);
             }
 
-            ActiveSessions.Complete(sessionId);
+            ActiveSessions.Complete(sessionId, turn);
         }
         catch (OperationCanceledException)
         {
-            ActiveSessions.Fail(sessionId, "Cancelled");
+            ActiveSessions.Fail(sessionId, "Cancelled", turn);
         }
         catch (Exception ex)
         {
-            ActiveSessions.Fail(sessionId, ex.Message);
+            ActiveSessions.Fail(sessionId, ex.Message, turn);
         }
         finally
         {
@@ -926,9 +925,13 @@
 
             await InvokeAsync(async () =>
             {
-                _isSending = false;
-                _streamingMsg = null;
-                _isBackgroundSession = false;
+                // After Stop the next reply may be running already: leave its state alone.
+                if (!ActiveSessions.IsRunning(_sessionId))
+                {
+                    _isSending = false;
+                    _streamingMsg = null;
+                    _isBackgroundSession = false;
+                }
                 assistantMsg.CompleteStreaming();
                 if (sources is not null)
                     foreach (var a in sources) assistantMsg.Sources.Add(a);
@@ -1110,7 +1113,11 @@
 
     private async Task ScrollToBottom()
     {
-        try { await JS.InvokeVoidAsync("sovrantInterop.scrollToBottom", "chat-messages"); }
+        try
+        {
+            await JS.InvokeVoidAsync("sovrantInterop.followBottom", "chat-messages");
+            await JS.InvokeVoidAsync("sovrantInterop.scrollToBottom", "chat-messages");
+        }
         catch { /* circuit may not be ready */ }
     }
 

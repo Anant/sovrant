@@ -114,6 +114,16 @@ public partial class ChatView : UserControl
         ScrollToBottom();
     }
 
+    /// <summary>Keeps the newest text in view while a reply streams in, unless the person has scrolled up to read.</summary>
+    private void OnMessagesScrolled(object? sender, ScrollChangedEventArgs e)
+    {
+        if (e.ExtentDelta.Y <= 0 || sender is not ScrollViewer scroller) return;
+        var bottomBefore = scroller.Extent.Height - e.ExtentDelta.Y;
+        var seenBefore = scroller.Offset.Y - e.OffsetDelta.Y + scroller.Viewport.Height - e.ViewportDelta.Y;
+        if (bottomBefore - seenBefore < 20)
+            scroller.ScrollToEnd();
+    }
+
     private void ScrollToBottom()
     {
         if (MessageScroller is not null)
