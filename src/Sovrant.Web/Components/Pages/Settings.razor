@@ -41,11 +41,17 @@
                 {
                     <SettingRow Name="Workspaces" Help="Your role in each one, and what its admins set for chats there.">
                         <ul class="set-list">
-                            @foreach (var line in _workspaceRoles)
+                            @foreach (var line in _allWorkspaces ? _workspaceRoles : _workspaceRoles.Take(WorkspaceRoleLine.ShownAtFirst))
                             {
                                 <li>@line.ToString()</li>
                             }
                         </ul>
+                        @if (_workspaceRoles.Count > WorkspaceRoleLine.ShownAtFirst)
+                        {
+                            <button type="button" class="set-more" aria-expanded="@(_allWorkspaces ? "true" : "false")" @onclick="() => _allWorkspaces = !_allWorkspaces">
+                                @(_allWorkspaces ? "Show fewer" : $"Show all {_workspaceRoles.Count}")
+                            </button>
+                        }
                     </SettingRow>
                 }
             </section>
@@ -216,6 +222,7 @@
     private WebSearchBackend _webSearch;
     private PermissionMode _permissionMode;
     private IReadOnlyList<WorkspaceRoleLine> _workspaceRoles = [];
+    private bool _allWorkspaces;
 
     private static bool Connected => Program.IsRemoteMode;
     private string Me => Session.UserId ?? string.Empty;

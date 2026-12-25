@@ -491,7 +491,7 @@ Everything a person can set for themselves, on one page of sections: Profile, Ap
 
 - **The password is the one exception.** It has its own dialog, because a half-typed password must never be stored. It says up front that every sign-in ends, and errors stay in the dialog. Afterwards the person signs in again with the new password.
 - **Display name** is shown wherever the person's name appears. Teammates see it with the email beside it, because anyone can pick any name.
-- **Roles:** the account role, then the person's role in each workspace, because it differs from one to the next. Not shown when connected to a server. You keep one set of settings; in a workspace's chats, max tokens and web search saved by its admin win (decided 2026-12-24), and the row says so.
+- **Roles:** the account role, then the person's role in each workspace, because it differs from one to the next. The first three workspaces show; "Show all" opens the rest (decided 2026-12-25). Not shown when connected to a server. You keep one set of settings; in a workspace's chats, max tokens and web search saved by its admin win (decided 2026-12-24), and the row says so.
 - **Model** is the same picker as in the chat, so the last pick anywhere is the default for new chats.
 - **Check what you ask for** (decided 2026-12-24): on, an unclear message such as a bare "test" gets a question back and no tools yet; off, it goes straight to the model.
 - **Set by your admin:** max tokens and web search are shown but cannot be changed when an admin set them for the whole install.

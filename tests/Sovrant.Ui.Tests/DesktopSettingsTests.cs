@@ -167,6 +167,23 @@ public sealed class DesktopSettingsTests
     }
 
     [AvaloniaFact]
+    public async Task ManyWorkspaces_ShowThreeUntilShowAll()
+    {
+        var vm = await OpenAsync(new MemoryPrefs());
+        vm.SetWorkspaces([new("One", "Owner"), new("Two", "Member"), new("Three", "Member")]);
+        Assert.False(vm.HasMoreWorkspaces);
+
+        vm.SetWorkspaces([new("One", "Owner"), new("Two", "Member"), new("Three", "Member"), new("Four", "Viewer"), new("Five", "Member")]);
+        Assert.True(vm.HasMoreWorkspaces);
+        Assert.Equal("Show all 5", vm.WorkspaceToggleText);
+        Assert.DoesNotContain("Four", vm.WorkspaceRoles);
+
+        vm.ToggleWorkspacesCommand.Execute(null);
+        Assert.Contains("Five: Member", vm.WorkspaceRoles);
+        Assert.Equal("Show fewer", vm.WorkspaceToggleText);
+    }
+
+    [AvaloniaFact]
     public void ReduceMotion_TurnsTheAnimatedStylesOff()
     {
         var window = new Window();
