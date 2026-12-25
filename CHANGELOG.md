@@ -13,6 +13,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- Redaction no longer replaces digits inside a generated id (such as a team id) with a phone, social security or card placeholder, which left the id finding nothing.
 - **Web: after sending with Enter, the Send button could send the same message again.** The box looked empty but still held the words.
 - **Word and PowerPoint files keep their tables, nested lists and links.** A table came out as the text `Markdig.Extensions.Tables.Table`, items under a list item were dropped, and link addresses were lost. PDFs keep nested lists too.
 - **Code search finds files in subfolders.** `Grep` with a filter such as `*.cs` only looked at the top folder. `Grep` and `Glob` now skip version control, package and .NET build output folders unless the path or pattern names them.

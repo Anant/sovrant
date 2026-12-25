@@ -68,6 +68,18 @@ public sealed class PiiDetectorTests
         Assert.Empty(_detector.Detect("Fix the authentication bug in the login flow"));
     }
 
+    [Theory]
+    [InlineData("""{"team_id":"team-182f9947efa5551234567bcd0e1f2a3b"}""")]
+    [InlineData("run 3f2a9c1d-4111-1111-1111-1111a0b1c2d3 finished")]
+    [InlineData("run 0b1c2d3e-aaaa-bbbb-cccc-d5551234567a finished")]
+    public void DigitsInsideAGeneratedId_AreLeftAlone(string text) => Assert.Empty(_detector.Detect(text));
+
+    [Theory]
+    [InlineData("ref:5551234567")]
+    [InlineData("call 555-123-4567 about team-182f9947efa5551234567bcd0e1f2a3b")]
+    public void ANumberBesideAnId_IsStillFound(string text) =>
+        Assert.Single(_detector.Detect(text), d => d.Category == "PHONE");
+
     [Fact]
     public void DetectionsAreSortedByPosition()
     {
