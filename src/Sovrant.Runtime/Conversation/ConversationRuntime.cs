@@ -791,9 +791,14 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         var toolSw = Stopwatch.StartNew();
 
         ToolExecutionResult? execResult = null;
+        Mcp.Views.IntegrationViews.Capture? offered = null;
         try
         {
-            execResult = await RunInFlow(turn.Flow, () => _toolExecutor.ExecuteAsync(tu.Name, toolInput, ct)).ConfigureAwait(false);
+            execResult = await RunInFlow(turn.Flow, () =>
+            {
+                if (SessionContext.Current?.ReplyViews == true) offered = Mcp.Views.IntegrationViews.Listen();
+                return _toolExecutor.ExecuteAsync(tu.Name, toolInput, ct);
+            }).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!turn.OriginalCt.IsCancellationRequested)
         {
@@ -813,6 +818,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         var toolOutput = _sanitizer?.SanitizeRawText(execResult.Output) ?? execResult.Output;
 
         yield return new RuntimeEvent.ToolResult(tu.Id, tu.Name, toolOutput, execResult.IsError);
+
+        if (!execResult.IsError && offered?.View is { } view)
+            yield return new RuntimeEvent.ViewOffered(tu.Id, view);
 
         if (!execResult.IsError && PlanSteps.After(tu.Name, tu.Input, toolOutput) is { } plan)
             yield return new RuntimeEvent.PlanUpdated(plan);

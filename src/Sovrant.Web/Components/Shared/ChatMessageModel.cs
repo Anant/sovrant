@@ -30,6 +30,9 @@ public sealed class ChatMessageModel
     /// <summary>Phase 152: what happened after this message that editing it does not undo.</summary>
     public string? LaterChanged { get; set; }
     public string Text { get; set; } = string.Empty;
+
+    /// <summary>Phase 102: the views integrations offered in this reply.</summary>
+    public List<ViewOfferModel> Views { get; } = [];
     public bool IsUser => Role == "user";
     public bool IsThinking { get; set; }
     public string ThinkingText { get; set; } = string.Empty;

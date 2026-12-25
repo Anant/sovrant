@@ -134,6 +134,13 @@
                 </div>
             }
 
+            @foreach (var offer in Message.Views)
+            {
+                <div class="msg-indent" @key="offer">
+                    <ViewCard Offer="offer" OnShow="OnShowView" />
+                </div>
+            }
+
             @if (Message.StandaloneArtifacts.Count > 0)
             {
                 <div class="msg-indent doc-artifact-list">
@@ -319,6 +326,7 @@
     [Parameter] public EventCallback<(ChatMessageModel Question, string Text)> OnEdit { get; set; }
     [Parameter] public EventCallback<string> OnShowVersion { get; set; }
     [Parameter] public EventCallback OnExport { get; set; }
+    [Parameter] public EventCallback<(ViewOfferModel Offer, bool Always)> OnShowView { get; set; }
 
     private bool _editing;
     private bool _focusEdit;
