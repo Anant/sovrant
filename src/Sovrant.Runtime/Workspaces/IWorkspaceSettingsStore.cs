@@ -183,9 +183,6 @@ public static class WorkspaceSettingsKeys
     /// <summary>Phase 145 A8.1 — the longest any run may take, in minutes (global; default 120).</summary>
     public const string RunMaxMinutes = "runs.max_minutes";
 
-    /// <summary>Phase 145 Part B (global row): the default profile for personal workspaces (its default model is used).</summary>
-    public const string PersonalDefaultProfileId = "provider.personal_default_profile_id";
-
     /// <summary>
     /// Comma-separated list of MCP server IDs (McpServerEntry.Id) enabled for this workspace.
     /// When empty or absent, no MCP servers are available to workspace members — admin must explicitly opt in.

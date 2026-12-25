@@ -8,7 +8,7 @@ namespace Sovrant.Runtime.Config;
 public sealed class SovrantConfig
 {
     /// <summary>The model identifier to use for LLM requests.</summary>
-    public string Model { get; set; } = "gpt-4o-mini";
+    public string Model { get; set; } = string.Empty;
 
     /// <summary>The maximum number of output tokens per request.</summary>
     public int MaxTokens { get; set; } = 8192;

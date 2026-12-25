@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Sovrant.Runtime.Config;
 using Sovrant.Web.Adapters;
 
 namespace Sovrant.Web.Tests;
@@ -21,10 +22,12 @@ internal sealed class ScriptedModel : IAsyncDisposable
     private readonly MutableAuthProvider _auth;
     private readonly (Uri? Url, string Key) _before;
     private readonly string _starter;
+    private readonly SovrantConfig _config;
+    private readonly string _model;
     private readonly Func<IReadOnlyList<string>, JsonObject[]> _script;
     private readonly Task _serving;
 
-    public ScriptedModel(MutableAuthProvider auth, string starter, Func<IReadOnlyList<string>, JsonObject[]> script)
+    public ScriptedModel(MutableAuthProvider auth, SovrantConfig config, string starter, Func<IReadOnlyList<string>, JsonObject[]> script)
     {
         (_auth, _starter, _script) = (auth, starter, script);
         _before = (auth.BaseUrl, auth.ApiKey);
@@ -34,6 +37,8 @@ internal sealed class ScriptedModel : IAsyncDisposable
             auth.BaseUrl = new Uri($"http://127.0.0.1:{((IPEndPoint)probe.LocalEndpoint).Port}/v1/");
         }
         auth.ApiKey = "scripted";
+        (_config, _model) = (config, config.Model);
+        config.Model = "scripted";
         _listener.Prefixes.Add(auth.BaseUrl.GetLeftPart(UriPartial.Authority) + "/");
         _listener.Start();
         _serving = Task.Run(ServeAsync);
@@ -98,5 +103,6 @@ internal sealed class ScriptedModel : IAsyncDisposable
         _listener.Close();
         await _serving;
         (_auth.BaseUrl, _auth.ApiKey) = _before;
+        _config.Model = _model;
     }
 }

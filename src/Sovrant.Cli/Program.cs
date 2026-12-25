@@ -74,6 +74,7 @@ statusCmd.Add(statusJsonOpt);
 statusCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
     await using var sp = BuildServices(pr);
+    await InitAsync(sp, pr, ct).ConfigureAwait(false); // load the configured provider before pinging it
     var router = sp.GetRequiredService<ISmartRouter>();
     await router.InitializeAsync(ct).ConfigureAwait(false);
     var statuses = router.GetStatus();
@@ -1408,6 +1409,13 @@ async Task InitAsync(ServiceProvider sp, ParseResult pr, CancellationToken ct)
         return;
     }
 
+    // Load the configured provider and connect MCP servers first, so the ping goes to that provider.
+    await sp.InitializeRuntimeAsync(ct).ConfigureAwait(false);
+
+    // --model wins over the saved and environment defaults that loading just applied.
+    if (pr.GetValue(modelOpt) is { } chosenModel)
+        sp.GetRequiredService<SovrantConfig>().Model = chosenModel;
+
     // Local mode: ping all providers, populate health and latency data.
     var router = sp.GetRequiredService<ISmartRouter>();
     await router.InitializeAsync(ct).ConfigureAwait(false);
@@ -1416,7 +1424,4 @@ async Task InitAsync(ServiceProvider sp, ParseResult pr, CancellationToken ct)
     var providerName = pr.GetValue(providerOpt);
     if (providerName is not null)
         await router.PinProviderAsync(providerName, ct).ConfigureAwait(false);
-
-    // Connect to MCP servers and register their tools.
-    await sp.InitializeRuntimeAsync(ct).ConfigureAwait(false);
 }

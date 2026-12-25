@@ -1061,7 +1061,7 @@ Every variable works from the shell, a container's environment, or a `.env` file
 |---|---|---|
 | `LLM_API_KEY` | Yes (or the setup screen / `auth set llm`) | API key for the primary provider — **(stored)** as `llm`. Becomes one shared provider in the default model set for personal workspaces. Alias: `OPENAI_API_KEY` |
 | `LLM_BASE_URL` | No | Provider base URL. Default: inferred from the key (`sk-or-` → OpenRouter, `sk-ant-` → Anthropic), else `https://api.openai.com/v1` |
-| `SOVRANT_MODEL` | No | Default model when a user hasn't picked one |
+| `SOVRANT_MODEL` | No | The model for the command line, the Desktop app and the API server. Web members each pick from their workspace. With no model, Sovrant says none is set and never chooses one. |
 | `SOVRANT_ENV_OVERRIDE` | No | How env relates to the app, for keys and settings. Default: env values seed the app once and the app's values win after that. `true`: env values are final — used on every start, and shown disabled in the app with a note. (`SOVRANT_ENV_KEYS_OVERRIDE` still accepted.) |
 | `OPENROUTER_API_KEY` | No | Live model metadata and pricing from OpenRouter — **(stored)** as `openrouter` |
 | `SOVRANT_PORT` | No | Server HTTP port (default: `5200`) — Server only |

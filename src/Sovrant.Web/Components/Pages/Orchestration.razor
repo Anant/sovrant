@@ -7,6 +7,9 @@
 @using Sovrant.Web.Services
 @using Sovrant.Web.Components.Shared
 @using Sovrant.Api.Ui
+@inject Sovrant.Runtime.Preferences.IUserPreferenceStore Preferences
+@inject Sovrant.Runtime.Providers.IProviderProfileStore ProviderProfiles
+@inject Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore WorkspaceSettings
 @inject Sovrant.Web.Services.WebSessionService Session
 
 <Gallery TItem="TeamItem" @ref="_gallery"
@@ -494,6 +497,11 @@
                 UserId = Me,
                 Permissions = "ask",
             };
+
+            // Run on the person's own provider and model, as their chats do.
+            var mine = await Sovrant.Runtime.Providers.BackgroundModel.ContextForAsync(
+                Me, ActiveContext.WorkspaceId, sessionId: null, Preferences, ProviderProfiles, WorkspaceSettings);
+            using var onMyModel = mine is null ? null : Sovrant.Runtime.Conversation.SessionContext.Push(mine);
 
             var result = await Orchestrator.RunAsync(request).ConfigureAwait(false);
             var sr = result.SwarmResult;
