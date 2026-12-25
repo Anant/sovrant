@@ -61,7 +61,6 @@ public sealed class ToolCountCapTests
     internal sealed class FakeRouter : ISmartRouter
     {
         public CapturingProvider Provider { get; } = new();
-        public bool IntentRoutingEnabled { get; set; }
 
         public Task InitializeAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task<ILlmProvider> RouteAsync(MessagesRequest req, CancellationToken ct = default)
@@ -70,8 +69,6 @@ public sealed class ToolCountCapTests
             => Task.CompletedTask;
         public IReadOnlyList<ProviderStatus> GetStatus() => [];
         public Task PinProviderAsync(string? providerName, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<RoutingDecision> RouteWithIntentAsync(MessagesRequest req, CancellationToken ct = default)
-            => Task.FromResult(new RoutingDecision(Provider, null, null, null));
     }
 
     internal sealed class StubToolExecutor : IToolExecutor

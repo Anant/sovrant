@@ -43,13 +43,33 @@ public sealed class SemanticIntentGateTests
     [InlineData("hello")]
     [InlineData("thanks")]
     [InlineData("how are you?")]
-    [InlineData("what is a monad?")]
+    [InlineData("Hi there!")]
+    [InlineData("ok, thanks so much")]
     public async Task Conversational_NoTools(string input)
     {
         var result = await _gate.ClassifyAsync(input, conversationDepth: 0);
 
         Assert.False(result.RequiresTools);
         Assert.False(result.NeedsClarification);
+    }
+
+    [Theory]
+    [InlineData("List the files here")]
+    [InlineData("What files are in this folder?")]
+    [InlineData("Run ls in my folder")]
+    [InlineData("Please run this shell command in the terminal")]
+    [InlineData("What is in notes.txt?")]
+    [InlineData("Read the README")]
+    [InlineData("Add a line to notes.txt")]
+    [InlineData("Make me a PDF invoice")]
+    [InlineData("Put the results in a spreadsheet")]
+    [InlineData("thanks, now delete it")]
+    [InlineData("what is a monad?")]
+    public async Task EverythingButSmallTalk_GetsTheTools(string input)
+    {
+        var result = await _gate.ClassifyAsync(input, conversationDepth: 0);
+
+        Assert.True(result.RequiresTools);
     }
 
     [Theory]

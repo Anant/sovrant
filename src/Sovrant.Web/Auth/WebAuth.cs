@@ -131,22 +131,20 @@ public static class WebAuth
 
         // The user's row and personal workspace. Their preferences are NOT copied into the global
         // config any more (Phase 145 Part B): each conversation applies its owner's pick itself.
-        _ = Task.Run(async () =>
+        // Awaited: these use the request's services, and the next page needs what they create.
+        try
         {
-            try
-            {
-                await Program.SeedUserAndWorkspaceAsync(services, userId).ConfigureAwait(false);
-                // LLM_API_KEY's shared profile appears once the first admin exists (Phase 145 Part B).
-                await Sovrant.Runtime.Config.EnvCredentialSeeder.EnsureSharedProfileAsync(services, Environment.GetEnvironmentVariable).ConfigureAwait(false);
-            }
+            await Program.SeedUserAndWorkspaceAsync(services, userId).ConfigureAwait(false);
+            // LLM_API_KEY's shared profile appears once the first admin exists (Phase 145 Part B).
+            await Sovrant.Runtime.Config.EnvCredentialSeeder.EnsureSharedProfileAsync(services, Environment.GetEnvironmentVariable).ConfigureAwait(false);
+        }
 #pragma warning disable CA1031 // best-effort; sign-in already succeeded
-            catch (Exception ex)
-            {
-                services.GetService<ILoggerFactory>()?.CreateLogger("Sovrant.Web.Auth")
-                    .LogWarning(ex, "Post-sign-in setup failed for {UserId}", userId);
-            }
+        catch (Exception ex)
+        {
+            services.GetService<ILoggerFactory>()?.CreateLogger("Sovrant.Web.Auth")
+                .LogWarning(ex, "Post-sign-in setup failed for {UserId}", userId);
+        }
 #pragma warning restore CA1031
-        });
         // Phase 141: every sign-in lands on Home.
         return Results.Redirect("/dashboard");
     }

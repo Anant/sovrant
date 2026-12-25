@@ -74,14 +74,13 @@ public sealed class SharedModelAccessTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_Removed_Pick_Falls_Back_To_The_Default_Sets_Default()
+    public async Task A_Removed_Pick_Gives_No_Model()
     {
         await _ws.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.PersonalDefaultProfileIds, "openai,ollama");
-        await _ws.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.PersonalDefaultProfileId, "ollama");
         await _prefs.SetAsync(Sam, UserPreferenceKeys.ActiveProviderProfileId, "openrouter"); // no longer in the set
         await _prefs.SetAsync(Sam, UserPreferenceKeys.Model, "openai/gpt-4o");
 
         var pick = await ModelSelection.ResolveAsync(Sam, SamPersonal, _prefs, _profiles, _ws);
-        Assert.Equal(new ModelPick("ollama", "llama3.1:8b"), pick);
+        Assert.Null(pick);
     }
 }

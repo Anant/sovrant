@@ -1,3 +1,4 @@
+using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Mcp;
 
 namespace Sovrant.Runtime.Tests.Mcp;
@@ -123,6 +124,24 @@ public sealed class CredentialStoreAuthProviderTests : IDisposable
         var token = await provider.GetAuthHeaderAsync(CancellationToken.None);
 
         Assert.Equal("from-fallback", token);
+    }
+
+    [Fact]
+    public async Task ConfiguredProvider_SuppliesAddressAndKeyTogether()
+    {
+        var store = new InMemoryCredentialStore();
+        await store.StoreAsync(CredKey, "from-store");
+        var config = new SovrantConfig();
+        var provider = new CredentialStoreAuthProvider(store, CredKey, fallback: "from-fallback", config);
+        Assert.Null(provider.BaseUrl);
+        Assert.Equal("from-store", await provider.GetAuthHeaderAsync(CancellationToken.None));
+
+        // The config is filled in after the provider is built (profiles load during start-up).
+        config.BaseUrl = new Uri("https://models.example.test/v1");
+        config.ApiKey = "from-profile";
+
+        Assert.Equal(config.BaseUrl, provider.BaseUrl);
+        Assert.Equal("from-profile", await provider.GetAuthHeaderAsync(CancellationToken.None));
     }
 
     private sealed class InMemoryCredentialStore : ICredentialStore

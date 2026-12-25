@@ -13,9 +13,9 @@ public sealed class ChatCompletionRequest
     [JsonPropertyName("messages")]
     public IReadOnlyList<ChatMessage> Messages { get; init; } = [];
 
-    /// <summary>Whether to stream the response as SSE chunks.</summary>
+    /// <summary>Whether to stream the response as SSE chunks. Off when left out, as in the OpenAI API.</summary>
     [JsonPropertyName("stream")]
-    public bool Stream { get; init; } = true;
+    public bool Stream { get; init; }
 
     /// <summary>Maximum tokens to generate.</summary>
     [JsonPropertyName("max_tokens")]

@@ -7,7 +7,7 @@ namespace Sovrant.Runtime.Governance;
 /// Phase 59a — default <see cref="IIntentGate"/> implementation. Wraps the
 /// existing <see cref="IntentClassifier"/> from Sovrant.Api and adds:
 /// <list type="bullet">
-///   <item>RequiresTools logic based on intent class.</item>
+///   <item>Tools on offer for every message except small talk.</item>
 ///   <item>Clarification flow for ambiguous short inputs (the "test" fix).</item>
 /// </list>
 /// No LLM call — purely rule-based for speed.
@@ -28,38 +28,9 @@ public sealed partial class SemanticIntentGate : IIntentGate
         "done", "next", "again", "more", "show", "open",
     };
 
-    /// <summary>
-    /// Intent classes that generally require tool access.
-    /// </summary>
-    private static readonly HashSet<IntentClass> ToolRequiringIntents =
-    [
-        // Code tasks
-        IntentClass.CodeGeneration,
-        IntentClass.CodeEdit,
-        IntentClass.CodeReview,
-        IntentClass.Refactor,
-        IntentClass.Debugging,
-        IntentClass.TestGeneration,
-        // Document tasks
-        IntentClass.DocGeneration,
-        IntentClass.SpecDrafting,
-        IntentClass.ReportGeneration,
-        // File operations
-        IntentClass.FileRead,
-        IntentClass.FileSearch,
-        IntentClass.FileManage,
-        // System operations
-        IntentClass.ShellExec,
-        IntentClass.EnvConfig,
-        IntentClass.GitOps,
-    ];
-
-    [GeneratedRegex(@"\b(create|write|generate|draft|build|make)\b.{0,30}\b(document|file|artifact|plan|report|spec|markdown|readme|template)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
-    private static partial Regex CreationRequestPattern();
-
-    /// <summary>Asking for a team, swarm, workflow or pipeline is asking for the tools that make one (Phase 159).</summary>
-    [GeneratedRegex(@"\b(create|build|design|make|set\s*up|start|launch|run|assemble|orchestrate)\b.{0,40}\b(teams?|swarms?|workflows?|pipelines?)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled)]
-    private static partial Regex OrchestrationRequestPattern();
+    /// <summary>A greeting, thanks or acknowledgement and nothing else: the one case where tools are left out.</summary>
+    [GeneratedRegex(@"^(?:(?:hi|hello|hey|hiya|howdy|thanks|thank you|thx|cheers|great|cool|nice|awesome|perfect|ok|okay|got it|bye|goodbye|see you|good (?:morning|afternoon|evening|night|job|work)|how are you(?: doing)?(?: today)?|there|so much|very much|sovrant)(?![\w])[\s,.!?:)-]*)+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SmallTalkPattern();
 
     [GeneratedRegex(@"[\\/][\w.]+\.\w{1,5}\b", RegexOptions.Compiled)]
     private static partial Regex FilePathPattern();
@@ -104,9 +75,9 @@ public sealed partial class SemanticIntentGate : IIntentGate
                 SuggestedClarification: clarification));
         }
 
-        // ── RequiresTools decision ─────────────────────────────────────
-        var requiresTools = DetermineRequiresTools(
-            classification.Intent, classification.Complexity, message);
+        // Offer tools for everything except small talk. Guessing from keywords which requests
+        // need them left plain ones ("What is in notes.txt?") with no way to do the work.
+        var requiresTools = !SmallTalkPattern().IsMatch(trimmed);
 
         return Task.FromResult(new IntentGateResult(
             Intent: classification.Intent,
@@ -174,60 +145,6 @@ public sealed partial class SemanticIntentGate : IIntentGate
         // very low complexity might be ambiguous.
         if (classification.Complexity < 0.15f && isSingleWord)
             return true;
-
-        return false;
-    }
-
-    /// <summary>
-    /// Determines whether the message requires tool exposure.
-    /// </summary>
-    private static bool DetermineRequiresTools(
-        IntentClass intent, float complexity, string message)
-    {
-        // Messages with file paths are likely tool requests regardless of intent.
-        if (FilePathPattern().IsMatch(message))
-            return true;
-
-        // Messages that explicitly ask to create/write/generate a document or artifact
-        // always need tools, regardless of intent classification or complexity.
-        if (CreationRequestPattern().IsMatch(message))
-            return true;
-
-        if (OrchestrationRequestPattern().IsMatch(message))
-            return true;
-
-        // Conversational never needs tools.
-        if (intent == IntentClass.Conversation)
-            return false;
-
-        // Explain and Compare are knowledge tasks — no tools unless complex.
-        if (intent is IntentClass.Explain or IntentClass.Compare && complexity < 0.3f)
-            return false;
-
-        // Planning at low complexity is just discussion.
-        if (intent == IntentClass.Planning && complexity < 0.3f)
-            return false;
-
-        // Research at low complexity is just Q&A.
-        if (intent == IntentClass.Research && complexity < 0.3f)
-            return false;
-
-        // All tool-requiring intents (code, docs, files, system ops).
-        if (ToolRequiringIntents.Contains(intent))
-            return true;
-
-        // Planning, Research, Explain, Compare at higher complexity need tools.
-        if (intent is IntentClass.Planning or IntentClass.Research
-            or IntentClass.Explain or IntentClass.Compare)
-            return true;
-
-        // Legacy intents — map to tools.
-#pragma warning disable CS0618
-        if (intent is IntentClass.Creative or IntentClass.Analysis or IntentClass.ToolHeavy)
-            return true;
-        if (intent == IntentClass.SimpleQa)
-            return false;
-#pragma warning restore CS0618
 
         return false;
     }
