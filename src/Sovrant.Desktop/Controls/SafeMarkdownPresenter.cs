@@ -19,6 +19,7 @@ using Sovrant.Desktop.ViewModels;
 using Sovrant.Desktop.Views.Shared;
 using Sovrant.Rendering;
 using Sovrant.Rendering.Charts;
+using Sovrant.Rendering.FollowUps;
 using Sovrant.Rendering.Forms;
 using Inline = Markdig.Syntax.Inlines.Inline;
 
@@ -279,6 +280,13 @@ public class SafeMarkdownPresenter : ContentControl
                     DataContext = new DiagramCardViewModel(ReplyMarkdown.CodeOf(code)),
                     [!DiagramCardView.AskForFixCommandProperty] = this[!AskForFixCommandProperty],
                 };
+
+            // Suggestions are buttons under the reply, not part of its text.
+            case CodeBlock { Parent: MarkdownDocument } code when ChartReader.IsChart(ReplyMarkdown.LanguageOf(code))
+                    && (ReplyMarkdown.IsBeingWritten(code, IsArriving)
+                        ? FollowUpReader.MayBeFollowUps(ReplyMarkdown.CodeOf(code))
+                        : FollowUpReader.LooksLikeFollowUps(ReplyMarkdown.CodeOf(code))):
+                return null;
 
             case CodeBlock code when ChartReader.IsChart(ReplyMarkdown.LanguageOf(code)) && ReplyMarkdown.IsBeingWritten(code, IsArriving):
                 return CreatePlaceholder(FormReader.LooksLikeForm(ReplyMarkdown.CodeOf(code)) ? FormText.Writing : "Chart · Writing…");

@@ -6,6 +6,7 @@ using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Sovrant.Rendering;
 using Sovrant.Rendering.Charts;
+using Sovrant.Rendering.FollowUps;
 using Sovrant.Rendering.Forms;
 
 namespace Sovrant.Web.Components.Shared;
@@ -87,6 +88,12 @@ public sealed class ReplyHtml
             var language = ReplyMarkdown.LanguageOf(obj);
             var beingWritten = ReplyMarkdown.IsBeingWritten(obj, arriving);
             renderer.EnsureLine();
+            // Suggestions are buttons under the reply, not part of its text.
+            if (obj.Parent is MarkdownDocument && ChartReader.IsChart(language)
+                && (beingWritten ? FollowUpReader.MayBeFollowUps(ReplyMarkdown.CodeOf(obj)) : FollowUpReader.LooksLikeFollowUps(ReplyMarkdown.CodeOf(obj))))
+            {
+                return;
+            }
             if (DiagramDrawer.IsDiagram(language) && !beingWritten)
             {
                 renderer.WriteLine(reply.Remember(ReplyMarkdown.CodeOf(obj), "\0diagram", static (source, _) => DiagramHtml.Card(source)));

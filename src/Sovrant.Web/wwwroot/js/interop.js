@@ -369,3 +369,11 @@ document.addEventListener('click', function (e) {
     table.hidden = !plot.hidden;
     button.textContent = plot.hidden ? 'Show chart' : 'Show table';
 });
+
+// Enter sends the message, so it must not also add a line: the line would come back to the page after the box was
+// cleared, leaving the sent words waiting to be sent again. Shift+Enter still adds one.
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target && e.target.matches && e.target.matches('.composer-box textarea')) {
+        e.preventDefault();
+    }
+}, true);

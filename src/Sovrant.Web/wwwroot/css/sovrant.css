@@ -5228,3 +5228,8 @@ button.sf-crumb-link { padding: 0; font: inherit; background: transparent; curso
 .fm-answers { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; margin: 0; padding: 12px 14px; font-size: 12.5px; border-top: 1px solid var(--surface-border); }
 .fm-answers dt { color: var(--text-muted); font-weight: 400; }
 .fm-answers dd { margin: 0; color: var(--text-primary); overflow-wrap: anywhere; }
+
+/* Phase 150 — what to ask next, under the latest reply. */
+.follow-ups { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; margin-bottom: 6px; }
+.follow-ups button { border: 1px solid var(--surface-border); background: transparent; color: var(--text-primary); font: inherit; font-size: 12.5px; border-radius: 999px; min-height: 32px; padding: 4px 13px; cursor: pointer; text-align: left; }
+.follow-ups button:hover, .follow-ups button:focus-visible { border-color: var(--brand-primary); background: var(--brand-soft); }

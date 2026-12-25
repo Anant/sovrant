@@ -197,7 +197,7 @@
                                                  Help="When a message is unclear, Sovrant asks what you mean and uses no tools yet. Safety checks stay on either way.">
                                     <ToggleSwitch IsChecked="{Binding IntentCheck}" OnContent="" OffContent="" AutomationProperties.Name="Check what you ask for" />
                                 </ctrl:SettingRow>
-                                <ctrl:SettingRow Label="Charts and forms in replies" Help="Sovrant may answer with a chart or a short form. Off: words and plain tables only.">
+                                <ctrl:SettingRow Label="Charts and forms in replies" Help="Sovrant may answer with a chart or a short form, or suggest what to ask next. Off: words and plain tables only.">
                                     <ToggleSwitch IsChecked="{Binding ReplyCharts}" OnContent="" OffContent="" AutomationProperties.Name="Charts and forms in replies" />
                                 </ctrl:SettingRow>
                                 <ctrl:SettingRow Label="Web search" Help="{Binding WebSearchHelp}">
