@@ -74,7 +74,8 @@
     {
         try
         {
-            var entries = await SessionStore.LoadAsync(_sessionId!, _owner);
+            var saved = await SessionStore.LoadAsync(_sessionId!, _owner);
+            var entries = saved.Select(e => e with { Content = Sovrant.Rendering.FollowUps.FollowUpReader.Strip(e.Content) }).ToList();
             var sanitizer = Services.GetService<IPromptSanitizer>();
             var file = ConversationExport.Write(_title, entries, _format, _includeWork,
                 sanitizer is null ? null : sanitizer.SanitizeRawText);

@@ -106,6 +106,8 @@
                              Answer="@(msg.IsUser ? null : answers.GetValueOrDefault(msg))"
                              Conversation="@_sessionId"
                              OnSendForm="SendFormAsync"
+                             IsLatest="@(msg == _messages[^1])"
+                             OnFollowUp="UseFollowUpAsync"
                              OnAnswerInWords="FocusMessageBoxAsync"
                              CurrentModel="@(msg.ModelName ?? Config.Model)"
                              ModelChoices="ModelChoicesAsync"
@@ -715,6 +717,13 @@
         var at = _messages.IndexOf(message);
         return at > 0 && !_messages[at - 1].IsUser
             && Sovrant.Rendering.Forms.FormReader.IsAnswerTo(_messages[at - 1].ShownText, message.Text);
+    }
+
+    // Only fills the box: the person reads it and sends it, or not.
+    private async Task UseFollowUpAsync(string suggestion)
+    {
+        _inputText = string.IsNullOrWhiteSpace(_inputText) ? suggestion : $"{_inputText.TrimEnd()} {suggestion}";
+        await FocusMessageBoxAsync();
     }
 
     /// <summary>A form's answers are sent as the person's message. What is typed in the message box stays there.</summary>

@@ -13,6 +13,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Web: after sending with Enter, the Send button could send the same message again.** The box looked empty but still held the words.
 - **Word and PowerPoint files keep their tables, nested lists and links.** A table came out as the text `Markdig.Extensions.Tables.Table`, items under a list item were dropped, and link addresses were lost. PDFs keep nested lists too.
 - **Code search finds files in subfolders.** `Grep` with a filter such as `*.cs` only looked at the top folder. `Grep` and `Glob` now skip version control, package and .NET build output folders unless the path or pattern names them.
 - **Reading a file starts at the line asked for**, instead of the one after it.
@@ -21,6 +22,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Added
 
+- **Follow-up buttons (Web and Desktop, Phase 150).** The latest reply can offer up to three things to ask next. Clicking one puts it in the message box, so nothing is sent until you send it. They are left out of copied and exported replies, and the **Charts and forms in replies** setting turns them off.
 - **Forms in replies (Web and Desktop, Phase 150).** When a reply needs several details, it can show a short form: text, email, number, date, list and tick box fields. The answers go back as an ordinary message, so a form runs nothing and skips no approval. **Answer in words instead** is always there, a half-filled form is kept while you visit other pages, and a sent form becomes a summary with **Change**, which makes a new version. Forms that ask for passwords or keys are not shown. The same **Charts and forms in replies** setting turns them off.
 - **Charts in replies (Web and Desktop, Phase 150).** When numbers are easier to compare as a picture, a reply can show them as a card: headline figures on top, then a column or line chart with a legend and values on hover, **Show table** and **Copy data**. More than three series, too many points or numbers that don't line up are shown as a table that says why. **Settings > Chat defaults > Charts and forms in replies** turns it off per person. Charts are read with OpenUI.Lang.Core and drawn with OxyPlot (both MIT). Desktop connected to a server and the command line don't ask for charts or forms yet.
 - **Regenerate, edit and export (Web and Desktop, Phase 152).** Under a reply, **Regenerate** offers **Try again** or **Try with another model**; under your own message, **Edit** reopens it in place. Nothing is overwritten: each makes a **version**, `‹ 2 of 2 ›` moves between them, and the model sees only the one on screen. Commands and files are not undone, and both say so when a reply changed something. **Export** saves the version on screen as Markdown or JSON, with passwords and keys Sovrant recognises removed and a warning that the file is no longer protected. Server: `GET` and `POST /v1/sessions/{id}/versions`, and `GET /v1/sessions/{id}?work=true`. **V054** adds `session_entries.parent_uid` and `sessions.head_uid` (additive; an existing Postgres database needs the updated schema applied, or versions are unavailable).

@@ -137,6 +137,8 @@ public static class HelpContent
                     How("See numbers as a chart", ["Ask for a comparison or a trend, with the numbers or where to find them.", "Point at the chart to read its values, or click Show table."], "Copy data puts the numbers on the clipboard for a spreadsheet. Turn charts off in Settings, Chat defaults.", HelpTarget.Settings),
                     How("Answer a form in a reply", ["Fill in the fields and click Send answers, or click Answer in words instead.", "To correct an answer, click Change and send again."],
                         "Sending a form runs nothing by itself. Never type passwords or keys into a chat.", HelpTarget.Settings),
+                    How("Ask a suggested question", ["Click a button under the latest reply. It goes into the message box.", "Change it if you like, then send."],
+                        "Suggestions follow the Charts and forms in replies setting.", HelpTarget.Settings),
                     How("Save a conversation as a file", ["Click Export under a reply.", web ? "Choose Markdown or JSON, then Download." : "Choose Markdown or JSON, then Save as…."],
                         "The file is not protected by Sovrant."),
                     How("Attach files, or pick an agent, skill or document", ["These will be in the + menu under the message box."], soon: true),

@@ -110,7 +110,8 @@ public partial class ChatViewModel
         var title = await _sessionStore.GetTitleAsync(sessionId) ?? "Conversation";
         return (title, async (format, includeWork) =>
         {
-            var entries = await _sessionStore.LoadAsync(sessionId, ownerUserId: App.SovrantUserId);
+            var saved = await _sessionStore.LoadAsync(sessionId, ownerUserId: App.SovrantUserId);
+            var entries = saved.Select(e => e with { Content = Sovrant.Rendering.FollowUps.FollowUpReader.Strip(e.Content) }).ToList();
             var sanitizer = App.Services?.GetService(typeof(IPromptSanitizer)) as IPromptSanitizer;
             return ConversationExport.Write(title, entries, format, includeWork, sanitizer is null ? null : sanitizer.SanitizeRawText);
         });

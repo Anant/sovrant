@@ -1,3 +1,4 @@
+using Sovrant.Rendering.FollowUps;
 using System.Collections.Specialized;
 using System.Text.RegularExpressions;
 using Avalonia;
@@ -107,7 +108,12 @@ public partial class ChatView : UserControl
                     ScrollToBottom();
             };
             vm.TurnCompleted += () => InputBox?.Focus();
-            vm.MessageBoxWanted += () => InputBox?.Focus();
+            vm.MessageBoxWanted += () =>
+            {
+                if (InputBox is not { } box) return;
+                box.Focus();
+                box.CaretIndex = box.Text?.Length ?? 0;
+            };
         }
     }
 
@@ -167,7 +173,7 @@ public partial class ChatView : UserControl
         if (sender is MenuItem { DataContext: MessageViewModel msg } &&
             TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
         {
-            await clipboard.SetValueAsync(DataFormat.Text,msg.Text);
+            await clipboard.SetValueAsync(DataFormat.Text, FollowUpReader.Strip(msg.Text));
         }
     }
 
@@ -176,7 +182,7 @@ public partial class ChatView : UserControl
         if (sender is Button { DataContext: MessageViewModel msg } &&
             TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
         {
-            await clipboard.SetValueAsync(DataFormat.Text,msg.Text);
+            await clipboard.SetValueAsync(DataFormat.Text, FollowUpReader.Strip(msg.Text));
         }
     }
 
