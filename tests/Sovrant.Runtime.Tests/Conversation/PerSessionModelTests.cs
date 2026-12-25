@@ -63,7 +63,7 @@ public sealed class PerSessionModelTests
         }
 
         using (SessionContext.Push(new SessionConfig { ProviderProfileId = "deleted-profile" }))
-            Assert.Same(fallback.Provider, await router.RouteAsync(req)); // gone: the default
+            await Assert.ThrowsAsync<InvalidOperationException>(() => router.RouteAsync(req)); // gone: never someone else
     }
 
     private static ConversationRuntime Runtime(ISmartRouter router, string model) => new(

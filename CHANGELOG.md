@@ -15,6 +15,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Your chosen provider and model are used everywhere.** The command line now talks to the configured provider instead of the built-in default address, and `--model` is no longer replaced by the saved default. In Web, **Run now** on an agent and team runs use your own provider and model, as chats do. A conversation whose provider has been removed now says so instead of going to another one.
 - **Web: New agent opens.** Agents > New agent ended the page's connection.
 - **`sovrant mcp-server` starts.** It was missing the agent services and read the database before creating it.
 
