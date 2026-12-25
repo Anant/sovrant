@@ -1,7 +1,7 @@
 # Sovrant — Roadmap
 
 **Branch:** `development`
-**Last updated:** 2026-12-24. What shipped and when is in the [CHANGELOG](../CHANGELOG.md). Completed phases are written up in [roadmap-archive.md](roadmap-archive.md); [roadmap-deprecated.md](roadmap-deprecated.md) is the unsplit copy from before they were moved.
+**Last updated:** 2026-12-25. What shipped and when is in the [CHANGELOG](../CHANGELOG.md). Completed phases are written up in [roadmap-archive.md](roadmap-archive.md); [roadmap-deprecated.md](roadmap-deprecated.md) is the unsplit copy from before they were moved.
 
 This document tracks planned features, architectural decisions, and the reasoning behind them.
 
@@ -13,48 +13,13 @@ What we are actively working on and shipping next, in priority order.
 
 | Wave | Phase | What |
 |---|---|---|
-| **v1.0 — done** | Phase 92 | Active Sessions — up to 5 concurrent live tasks, return-anytime results ✅ |
-| **v1.0 — done** | Phase 86 | Background session continuation across navigation and session switches ✅ |
-| **v1.0 — done** | Phase 87 | Artifacts-by-default — finish workspace identity unification (auto-save partial ✅) ✅ |
-| **v1.1 — done** | Phase 79 | Agents page — in-app create/edit of agent definitions + Launch chat button ✅ |
-| **v1.1 — done** | Phase 94 | Orchestration Studio — compose and run teams from the UI without chat commands ✅ |
-| **v1.1 — done** | Phase 95 | Integrations Gallery — catalog-first MCP onramp, encrypted credentials, Web + Desktop parity ✅ |
-| **v1.1 — done** | Phase 50 | OpenClaw federation — `SwarmFederationMode`, bus client, manager-led + siloed routing, V029 migration ✅ |
-| **v1.1 — done** | Phase 73 | Code scaffolding — 21 templates, multi-component generation, manifest validation, 235 tests ✅ |
-| **v1.1 — done** | Phase 40C | Supabase backend (optional, admin-configured) — PostgreSQL stores for sessions + credentials; admin System Integrations UI; idempotent schema init; SQLite → Postgres migrator; boot-time DI switch; Web + Desktop parity ✅ |
-| **v1.2 — done** | Phase 98 | User Dashboard — cross-workspace activity view; own public (Shared) + own private + teammates' public; V030 `is_private`; Web + Desktop rail nav; pagination, timestamps, 30s poll, guide panels, page-preserve on refresh ✅ |
-| **v1.2 — done** | Phase 99 | Private sessions and agent runs — per-record privacy toggle on sessions, agent runs, and workflows (then called missions); masked in Command Center, excluded from User Dashboard; server-side enforcement via V030 `is_private` ✅ |
-| **v1.2 — done** | Phase 96 | MCP runtime variables — inline env var editor on Web + Desktop; KEY=VALUE textarea in stdio add form; JSON paste auto-populates env vars; master key moved into DB (V039 `keystore` table); AES-256-GCM encrypted at rest ✅ |
 | **v1.3 — done** | Phase 105 | MCP server permissions — workspace-level gating via V040 stable MCP IDs; `GetEnabledEntriesAsync` workspace filter; admin toggle UI on Web + Desktop; memory-gate guards at selection point ✅ (project-level deferred) |
-| **v1.3 — done** | Phase 123 | Memory System — workspace memory with public/private scoping; "+Remember" button in Chat (Web + Desktop); Workspace tab on Memory page; V041/V042 migrations; per-user injection in multi-user deployments ✅ |
 | **v1.3 — done** | Phase 91 *(partial)* | Knowledge Authoring — admin edit/revert on Skills and Document Templates pages; Monaco editor for prompt + JSON editing; Knowledge sub-nav sorted alphabetically (Web + Desktop); Avalonia 11 → 12 desktop migration ✅ (AvaloniaEdit Desktop fixes deferred) |
-| **v1.4 — done** | V043 | Email-as-user-id — V043 migration replaces all `usr_{hex}` PKs with email across every FK and soft-reference column; `username` column dropped; `IUserService` API updated; personal workspace IDs updated in tandem ✅ |
-| **v1.4 — done** | Bug fixes | Ollama provider label/routing fixed (FriendlyProviderName checks provider name before URL); FK error 19 on project creation fixed (PersonalWorkspaceId reads `App.SovrantUserId` at call time) ✅ |
-| **v1.5 — done** | Phase 114 | Enrich built-in skill definitions — 2-3 sentence descriptions, agent list wiring, `verification-loop` tools fix; V044 migration; immediate quality lift for every LLM via the IKnowledgeRouter harness ✅ |
-| **v1.5 — done** | Phase 74 | DB-backed document templates — 42 of 44 built-in templates in `knowledge_pages` via V037; Scriban rendering; admin Edit/Revert on Documents page (Web + Desktop); copy-on-write overlay; `sovrant document lint` CLI; authoring guide ✅ |
-| **v1.5 — done** | Phase 128 | Code generation quality gates — artifact security hardening (content-security headers, API zip endpoint, RemoteArtifactStore fix, Artifacts.razor abstraction); `.sln` + `Directory.Build.props` + CI for all 21 templates (every project immediately runnable); `CodeValidateTool` (structural checks via `IArtifactStore.ListAsync`, no compiler in PATH); `CodeCreate` `next_steps` + `build_command` + LLM instruction update; `ArtifactManifest` code metadata; V045/V046 migrations ✅ |
-| **v1.5 — done** | Bug fixes | Swarm file locking — `SwarmToolExecutor` now locks under the real `Write`/`Edit` tool names (was `WriteFile`/`EditFile`, so concurrent swarm workers could overwrite each other's files) and respects `FileLocksEnabled`; governance tiers — `GraduatedToolTiers` gains the 13 tools that had no entry (`LS`, `MCPTool`, code scaffolding, document, `CoordinationStatus`), guarded by `GraduatedToolTiersCoverageTests`; no permission decisions change (2026-10-02) ✅ |
-| **v1.5 — done** | Phase 133 | Conversation folders — per-user folder tree (up to 5 levels, all workspaces) for every conversation type on Web + Desktop: tree, ⋯ menus, Move dialog, chat-header breadcrumb, search across folders, drag and drop with refusals while dragging; labels derived from live links; V048; 5 endpoints + SDK (2026-10-02) ✅ |
-| **v1.5 — done** | Phase 135 | App sidebar — collapsible nav groups (one open at a time, pages inline), Conversations always visible on every page, keyboard-accessible flyouts on the collapsed rail (Web + Desktop) ✅ |
-| **v1.5 — done** | Phase 136 | Lucide icons everywhere — one shared icon vocabulary (`IconNames`) on Web and Desktop; no emoji left in the chrome; brands use category icons ✅ |
-| **v1.5 — done** | Phase 137 | Chat bubbles + icon Send/Stop — right-aligned user bubbles with avatars, 760px thread/composer column, one brand Send that becomes Stop (Esc stops) ✅ |
-| **v1.5 — done** | Phase 138 | Ollama only when active on your workspace — no more calls to `localhost:11434` unless an enabled Ollama provider exists; `OLLAMA_BASE_URL` only pre-fills its address ✅ |
-| **v1.5 — done** | Phase 140 | Welcome & first-run onboarding — first-run admin sign-up, a role-aware full-window Welcome page (admin-only areas described, never linked, for members), bigger chat welcome; Desktop now refuses admin pages for non-admins ✅ |
-| **v1.5 — done** | Bug fixes | Prompts needing to be sent twice — OpenRouter in-stream errors and empty replies are now detected and retried by the existing backoff ✅ |
-| **v1.5 — done** | PR #31 | Rahul Singh's contributions reviewed piece by piece and closed: fork PR #8 fixes (`c60f722`), Lucide icons (Phase 136), chat bubbles (Phase 137), login onboarding (#27) + bigger welcome (#28) (Phase 140). Skipped: date grouping and "+ New Chat" (superseded by conversation folders), screenshot docs (old UI) ✅ |
-| **v1.5 — done** | Phase 139 | Friendly MCP connection errors — plain-language failure reasons, "Unavailable" badge + Retry, background retry for network failures (10 s / 1 min / 5 min, never for bad keys), one console line instead of stack traces ✅ |
-| **v1.5 — done** | Phase 141 | Home — the Welcome page merged into the Dashboard: greeting + Get started pill, your activity, then the Get started checklist ("All set" + Dismiss when done) and "What Sovrant can do"; Dashboard renamed Home; the full-window Welcome retired ✅ |
-| **v1.5 — done** | Phase 142 | Home tabs — **Overview** (default: greeting, at a glance, Get started beside What Sovrant can do, laid out like the chat welcome; fits a laptop screen) and **Activity** (the stats and activity table); admin checklist reads "Set up Sovrant for your team"; time-neutral greeting; header wrapping fixed ✅ |
 | **Part A done (2.0) — Part B open** | Phase 143 | SDK & API parity — Part A done for 2.0 (workflow plan / edit / cancel routes, MCP status + retry over HTTP, SDK privacy setters, snake_case create fix); Part B planned (the SDK's older gaps, safe retries, SDK checks in CI) |
-| **2.0 — done** | Phase 144 | Environment configuration that works everywhere — every `.env.example` variable honoured from shell, container env or `.env`; provider keys from env (seed on first boot, `SOVRANT_ENV_KEYS_OVERRIDE`); Web port, forwarded headers, `/health` + `/ready` (GitHub #33, #34, #35) ✅ |
 | **Partly done** | Phase 134 | Postgres / Supabase — every known Postgres and Supabase issue in one phase: privacy flag missing from Postgres conversation lists (admins see private titles in Command Center), migrator copies only conversations + credentials, no Postgres test run, split SQLite/Postgres backend, Supabase RLS (was Phase 127) |
-| **2.1.0 — done** | Stopgaps | Web: no automatic sign-in after a restart; Web and Server: file and shell tools off for members by default (admins can turn them on); README warns that Web is single-user until Phase 145 |
-| **2.1.0 — done** | Phase 145 | Multi-user Web — teams of 10–1000 on one Web server: per-browser sign-in (cookie), per-tab state, each member picks from the workspace's admin-configured models, headless mode signs each user in to Server, safe tools on a shared server (GitHub #32) |
-| **2.1.0 — done** | Phase 148 | Technical debt and improvements — flaky tests, stuck workflow status, settings precedence, compaction, port mismatch, dead code, stale debt table, README numbers, no personal data in tests/mocks/docs |
 | **Next** | Phase 146 | Web in front of Server for enterprise — each Web user signs in to Server as themselves (per-browser cookie on Web, their own Server token, one SignalR connection per tab); end-to-end tests of the headless setup; audit and fix what it finds (was Phase 145 Part C) |
 | **Later** | Phase 147 | Sandboxed code execution for hosted Web — when hosted users need Bash or file tools, they run in an isolated container per workspace or conversation (never on the server), like Claude Code's cloud sandboxes and claude.ai's code execution |
-| **Done** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), a workspace picker instead of dropdowns, a real project page, fewer nav groups; OvertChat-inspired ideas, reviewed 2026-12-11 |
-| **Approved — not built** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers in Web and Desktop, charts by OxyPlot in both |
+| **In progress (charts, forms and follow-ups built)** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers in Web and Desktop, charts by OxyPlot in both |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
 | **Built — real model check open** | Phase 164 | Choice of agent engine - an admin can run new chats on Microsoft Agent Framework instead of Sovrant's own engine, which stays the default |
 | **Proposed** | Phase 165 | Work from the folder and check code changes - commands, searches and git use the chat's folder, AGENTS.md or CLAUDE.md is followed, code changes are built and tested before a reply says done, and longer work can finish |
@@ -72,18 +37,17 @@ What we are actively working on and shipping next, in priority order.
 | **Built — pending UAT** | Phase 158 | Settings: a page worth opening - profile, appearance, chat defaults, permissions, security and About on one page; Web and Desktop (2026-12-24) |
 | **Partly done** | Phase 159 | Starter prompts - the six starter cards are hidden until each is proven; gap check written up, scripted and real-model runs still open |
 | **Built — pending UAT** | Phase 160 | Help - a nav item below Knowledge with search, common tasks and short step-by-step topics for everything a person can do; admin topics shown to admins only; Web and Desktop |
-| **Done — not yet released** | Phase 161 | Safe commands and files - people choose where Sovrant may go on disk (admin limit, project folders, personal folders, allow-at-the-moment-of-need; absorbs Phase 124), the chat header tells Sovrant folders from disk locations, structured command rules (replaces the substring check) and remembered approvals; Web and Desktop |
 | **Planned — unscheduled** | Chat composer picker | Pick skills, agents and Knowledge items for a chat from the message box (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Privacy toggle in the top bar | Once privacy covers documents, agent runs and orchestrations (see "Planned — unscheduled" at the end) |
 | **Planned — unscheduled** | Viewing generated documents | Preview PDFs, Word and PowerPoint files in the app instead of downloading or opening folders (see "Planned — unscheduled" at the end) |
 | **Built — pending UAT** | Phase 126 | Chat conversation UX — collapsed work strips replace per-tool boxes; two-level expand (strip → tool list → full detail); live "doing X" in-progress indicator; agent answer prominent, tool work subordinate; Web + Desktop parity — implemented, awaiting live UAT pass ✅(code) |
 | **Partly done** | Phase 129 | Missions → Workflows — full-stack rename (DB/API/CLI/tool/UI/SDK, clean cutover, no alias) ✅; `WorkflowSchedulerService` autonomous background execution ✅; dedicated Workflows page (Web + Desktop) ✅; chat-session status message on terminal/AwaitingHuman transitions ✅; plan generation (LLM decomposition) + human review/edit before running, with a fix so `RunAsync` reuses a reviewed plan instead of silently re-planning over edits ✅ (2026-09-05); real per-step output text + artifact count surfaced in the journal (previously only lifecycle labels, so a Completed workflow gave no signal whether real work happened), plus a concurrency fix for a live-reproduced bug where a stale UI click could race two full runs on the same workflow ✅ (2026-09-09); live auto-refresh on the detail view (4s polling while Planning/Running) ✅; Plan/Journal split into tabs, every workflow now gets a real chat session by default, Journal tab links straight to it instead of reproducing a chat UI ✅ (2026-09-09); still unplanned: positioning callout (AI workflows vs n8n/Zapier automation), team-picker/run-mode launch form, dual-path execution (Claude Agent SDK dynamic orchestration when a qualifying Claude tier is active, else Sovrant's own workflow engine — model/tier gate TBD), and originating a workflow directly from an in-progress chat (design not finalized — open question is how user input is handled while a linked workflow runs) |
 
-> Items below v1.0 are planned but not yet scheduled. See [Still pending](#still-pending) for the full gap list.
+> The table lists open work only. See [Still pending](#still-pending) for the full gap list.
 >
 > **Reused numbers:** 94, 95, 98, 99, 100, 101 and 103 each name two phases. In the tables they mean the feature listed there; the sections further down with the same number are separate, older plans and are still open unless their status says otherwise.
 >
-> **Last reviewed against the code:** 2026-12-24 (commit `a6d7265`).
+> **Last reviewed against the code:** 2026-12-24 (commit `a6d7265`). Finished items were moved to [roadmap-archive.md](roadmap-archive.md) on 2026-12-25.
 
 ---
 
@@ -140,71 +104,6 @@ The engine is fully functional across five delivery modes with enterprise multi-
 | Unified orchestration | ✅ Complete | `AgentOrchestrator` unifies teams + swarm. `agent_runs` ledger tracks all executions. Three modes: pre-existing team, composed teams, engine decomposition. |
 | Workflow engine (formerly "mission engine") | ✅ Complete | `IWorkflowStore` + `LlmWorkflowPlanner` + `ParallelWorkflowExecutor` (renamed Phase 129, formerly `IMissionStore`/`LlmMissionPlanner`/`ParallelMissionExecutor`). Durable goals with re-planning, acceptance gates, event journal. |
 
-### Completed phases (1–56)
-
-| Phase | Summary |
-|---|---|
-| 1 | Tool parity — 9 new tools (EnterPlanMode, ExitPlanMode, EnterWorktree, ExitWorktree, TaskUpdate, Skill, ToolSearch, ListMcpResources, ReadMcpResource) |
-| 2 | Agent memory files, token count fix, context auto-compaction |
-| 3 | OpenAI Responses API (`LLM_WEB_SEARCH=true`) |
-| 4–6 | Security hardening, reliability, robustness |
-| 7 | Structured async logging |
-| 8 | Multi-tenant per-request credentials |
-| 9 | Session lifecycle (TTL eviction, LRU cap, turn serialization) |
-| 10 | Small team hardening (session-scoped config, rate limiting, usage tracking) |
-| 11 | LSP integration (5 tools, 18 language extensions) |
-| 12 | CI/CD pipeline integration |
-| 13 | Slack / webhook integration |
-| 14 | Frontend SDK, diff view, session export |
-| 15 | MCP server mode |
-| 16 | Dynamic MCP tool proxy (`MCPTool`) |
-| 17 | MCP OAuth authentication (`McpAuthTool`) |
-| 18 | Dual agent architecture scaffolding |
-| 19+20 | Orchestration backend + team tools (58 tests) |
-| 21 | Hook lifecycle system |
-| 22 | Specialized agent definitions (role templates + model routing) |
-| 23 | Template externalisation (built-ins as markdown files) |
-| 24 | Verification loop & quality gates |
-| 25 | Governance, security monitoring & audit |
-| 26 | Skills system (composable workflow packages) |
-| 27 | Multi-layered memory system |
-| 28 | Eval-driven development framework (3 graders, pass@k metrics, 62 tests) |
-| 29 | Swarm orchestrator (auto-decomposition, DAG execution, file locking, quality gate, 62 tests) |
-| 30 | Registry discovery API (tools, skills, agent templates — 11 tests) |
-| 31 | Server response caching & cache infrastructure (in-memory, ETag, TTL — 32 tests) |
-| 32 | SQLite persistence layer — 5 migrations, 26+ tables, 7 SQLite stores, dual-write decorators (31 tests) |
-| 33 | CLI quick wins |
-| 34 | CLI visual polish |
-| 35 | Workspaces — CRUD, members, invites, config, memory, usage aggregation |
-| 36 | Projects — workspace-scoped CRUD, archive, members, 3-tier config inheritance |
-| 37 | User management API — server-generated IDs, soft-delete, profiles, derived stats |
-| 37.5 | Swarm sessions into SQLite (`swarm_events` table, legacy JSONL import) |
-| 38 | Per-user token auth & database hardening (V009 backfill, checksum drift enforcement) |
-| 41 | Agent artifact tools — `Artifact` tool (write/read/list), isolated produce-and-deposit pattern, 100K char read cap, 14 tests |
-| 42.5 | Database lifecycle — `sovrant db` CLI (status, version, migrate, backup, inspect), `/health` DB block |
-| 43 | Windows PowerShell native integration (cwd persistence, version detection, elevation hints) |
-| 44 | Desktop application — Avalonia, 15 pages, streaming chat, tool use, setup wizard, dark/light theme |
-| 48 | Intent-aware model routing — IntentClassifier (10 classes), ModelTierResolver, free-models-only mode |
-| 51 | Engine layer (IPlanner/IExecutor/IStepRunner with crash-safe traces) + mission engine (store, planner, executor, journal, API) — renamed to "workflow engine" in Phase 129 |
-| 52 | Unified agent orchestration — SqliteTeamRegistry, AgentOrchestrator, agent_runs ledger, TeamRun/TeamPublish, /v1/teams + /v1/runs API |
-| 53 | Scoped artifact storage — IArtifactStore, workspace-first layout, /v1/artifacts API, /artifacts CLI |
-| 54 | Model capability registry — layered resolution (user > bundled > live > default), Gemma 4 support |
-| 55 | Cost tracking & budgets — OpenRouter pricing, `ICostModel`, `BudgetEnforcer`, JSONL metrics log, `/cost` CLI command, `GET /v1/cost` API, cost display in Desktop + Web, `RuntimeEvent.TurnCost` |
-| 56 | Web application — Blazor Server, 15 pages, streaming chat, embedded runtime, port 5100 (remote mode split to Phase 61) |
-| 58 | Sovrant Trust Boundary — sanitization, ethical harness, intent verification as unified trust pipeline |
-| 59 | Agentic loop hardening — intent classification, plan approval, execution governance, progress visibility |
-| 57 | Inter-agent communication — PM agents, GroupMailbox, PMCoordinator, CoordinationStatus tool, V013 migration (30 tests) |
-| 61 | Remote server mode — SignalR ChatHub, `RuntimeEventDto`, `AddSovrantClient()`, 8 remote service implementations, bearer auth query string for WebSocket, dual embedded/remote mode (20 tests) |
-| 63 | DI audit & pluggability hardening — MCP v1.2.0 protocol additions |
-| 40A | Workspace member management UI — Web inline member panel, Desktop detail pane, CLI `workspace list/members`; server-side role enforcement was already complete |
-| 85 | Identity & login parity — per-user `svt_` tokens, Argon2id password hashing, admin pages (Web + Desktop), CLI login/logout/whoami, first-user admin bootstrap |
-| 93 | Configuration boundary audit — `sovrant.config` removed entirely; `.env` + env vars only; `routing.json` → env vars; `swarm.json` → `workspace_settings` DB table; `config-audit.md` policy doc complete |
-| 79 | Agents page — in-app create/edit of agent definitions (silent copy-on-write for built-ins), Launch chat, Run one-shot, prompt stored on agent_runs (V028), prompt as title in Recent Runs with agent badge on Web + Desktop |
-| 94 | Orchestration Studio — compose and run teams from the UI; team + member create forms; Run button with task prompt on Web + Desktop |
-| 95 | Integrations Gallery — catalog-first MCP onramp; 14 integrations (Automation: Composio, n8n, Zapier, Make; Platform: GitHub, Slack, Notion, Linear, Stripe, PostgreSQL, Supabase, Filesystem; Search: Brave, Exa, Tavily); encrypted credential keystore; model switcher upgrade with unconfigured-provider deep-link; Web + Desktop parity |
-| 50 | OpenClaw integration & federated swarms — `SwarmFederationMode` (Silo/Federated/ManagerLed), `OpenClawBusClient`, `RouteResolver`, V029 migration (`parent_swarm_id`), `ListChildrenAsync`, `/v1/swarm/manager` + `/v1/swarm/openclaw/routes` + `/v1/swarm/{id}/children` REST endpoints, swarm-manager agent template |
-| 73 | Code scaffolding — 21 project templates (Node/TS, .NET, Python, Go, Rust, Java, Kotlin, Ruby, Swift, Lua, Zig, C++), `CodeCreateTool`, `CodeCreateMultiTool` (multi-component), `CodeListTemplatesTool`, `ScaffoldManifestValidator`, 235 golden-path + manifest tests; session-level MCP opt-in lifted to context bar on Web + Desktop |
-
 ### Still pending
 
 > **Last audited:** 2026-09-10. Shipped since prior audit (2026-06-29): Phase 96 MCP runtime variables ✅ (inline env var editor Web + Desktop, V039 keystore). Phase 105 MCP server permissions ✅ (partial — workspace-level gating via V040 stable MCP IDs, admin toggle UI on Web + Desktop; project-level restrictions remain deferred). Phase 123 Memory System ✅ (workspace memory with public/private scoping, "+Remember" button in Chat on Web + Desktop, dedicated Workspace tab on Memory page, V041/V042 migrations, per-user injection in multi-user deployments). V043 email-as-user-id migration ✅ (replaces opaque `usr_{hex}` PKs across all FK columns). Phase 40C Supabase backend ✅ (PostgreSQL stores, admin UI, SQLite→Postgres migrator, boot-time DI switch; schema split to `db/postgres/PostgresSchema.sql` + `db/supabase/migrations/`). Phase 91 Knowledge Authoring partial ✅ (Guidelines + Documents pages complete with single Edit + silent copy-on-write; Skills page Duplicate button removal + AvaloniaEdit Desktop fixes remain).
@@ -214,7 +113,6 @@ The engine is fully functional across five delivery modes with enterprise multi-
 | Gap | Phase | Priority |
 |---|---|---|
 | Enterprise auth & external identity (OAuth/OIDC, SAML, SSO) | Phase 40B | Deferred |
-| Supabase backend ✅ — optional Postgres backend shipped (sessions + credentials, admin UI, schema init, SQLite→Postgres migrator, boot-time DI switch, Web + Desktop parity); SSO (Supabase Auth, OAuth/OIDC, SAML) remains deferred | Phase 40C | ✅ Done — SSO deferred |
 | Granular feature permissions — workspace members can be granted or denied access to specific features (Chat, Agents, Teams, Swarms, Workflows, MCP, Knowledge, Artifacts, Settings); current model is all-or-nothing per workspace role; Phase 40D adds a permission matrix admins configure per user or role | Phase 40D | Deferred |
 | Request access — members ask their admin for things only admins can turn on today (a model provider, an integration / MCP server, an agent or knowledge item for the workspace); admins see pending requests and approve or decline, and approved items appear for that member. Today admins set everything up for users (Phase 141/142 keep admin-only setup off members' Get started list); this would give members a self-service "request" path and could later feed an approved list per workspace. Raised 2026-10-06 during the Phase 142 review | Unscheduled | Deferred |
 | DuckDB database provider — `IStorageProvider` implementation backed by DuckDB; columnar analytics for agent runs, session history, token usage, cost aggregations, and audit queries; embedded like SQLite, analytical like a data warehouse; ideal for self-hosted deployments that need fast cross-session reporting without standing up Supabase | Phase 104 | Deferred |
@@ -224,109 +122,32 @@ The engine is fully functional across five delivery modes with enterprise multi-
 | n8n automation integration (1,000+ third-party connectors via headless n8n) | Phase 46 | Medium |
 | Workspace backup, import & export | Phase 47 | Medium |
 | SearXNG web search backend (self-hosted, key-free) | Phase 49 | Low–Medium |
-| OpenClaw integration & federated swarms over a routed bus (manager-led + siloed modes) | Phase 50 | ✅ Done |
 | Hermes Agent integration via MCP — alternative claw/federation bus provider with self-improving skills | Phase 60 | Medium |
 | Cloud storage backends & workspace isolation (Google Docs, Box, Amazon S3) | Phase 64 | Medium |
 | Video generation — fal.ai, Kling AI, and pluggable provider support for text-to-video, image-to-video | Phase 65 | Medium |
 | Autonomous agent modes (swarm autonomy & alternate claws) | Phase 67 | Medium |
-| Code creation: project scaffolding & app generation | Phase 73 | ✅ Done |
-| DB-backed document templates | Phase 74 | ✅ Done |
 | In-app document viewing | Phase 76 | Medium |
 | Project isolation with full feature parity | Phase 77 | Medium |
 | Composio MCP integration — first-class platform awareness for Composio's MCP catalog (250+ apps), in-app browse/enable, managed OAuth via Composio connections, per-user/workspace credential scoping, still routed through Sovrant's `MCPTool` proxy and permission model | Phase 80 | Medium |
 | OpenTelemetry observability — emit traces/metrics/logs for runs, turns, tool calls, router decisions, and provider HTTP via OTLP so operators can ship to any OTel-compatible backend (Honeycomb, Tempo, Jaeger, Datadog, etc.) | Phase 82.5 | Deferred |
 | Pluggable memory backends — abstract `IMemoryStore` so the SQLite implementation can be swapped for distributed/remote stores (mem0, Pinecone-style vector DBs, Redis, Postgres+pgvector); enables shared/team memory across nodes | Phase 83 | Medium |
 | Prompt library: reusable, parameterised prompt templates across CLI / Web / Desktop | Phase 84 | Medium |
-| Local / remote mode selection — CLI + Desktop can run embedded (local DB) or connect to a shared `Sovrant.Server`; setup wizard mode picker; `sovrant connect <url>` | Phase 85.5 | ✅ Done |
-| Background session continuation across navigation & session switches | Phase 86 | ✅ Done |
-| Artifacts-by-default for code & documents (with workspace identity unification) | Phase 87 | ✅ Done |
 | Knowledge Authoring Revisit — Guidelines and Documents pages complete (single Edit, silent copy-on-write, no "Duplicate" intermediate); Skills page Duplicate button removal + AvaloniaEdit Desktop fixes remain | Phase 91 | Built — pending a Desktop check |
-| Active Sessions: up to 5 concurrent live tasks with return-anytime results; Settings UI on Web + Desktop, DB-backed; future admin console fallback | Phase 92 | ✅ Done |
-| Agents page — in-app create/edit, Launch chat, Run one-shot, prompt titles in ledger | Phase 79 | ✅ Done |
-| Orchestration Studio — compose and run teams from the UI; Run button with task prompt | Phase 94 | ✅ Done |
-| Integrations Gallery — 14 integrations across Automation/Platform/Search tiers, encrypted credential keystore, Web + Desktop parity | Phase 95 | ✅ Done (Hermes pending details) |
-| MCP runtime variables — per-server variable store (name, value, secret flag) injected as env vars when the MCP server process is launched; variable editor in the Integrations UI lets users add/edit/remove variables at any time without reconfiguring the connection; covers servers like Sitecore MCP that require 10–20 env vars passed at runtime; encrypted at rest via existing keystore; Web + Desktop parity | Phase 96 | ✅ Done |
-| User Dashboard — personal cross-workspace activity view: own public + own private + teammates' public records in shared workspaces; other users' private records excluded entirely (no masked rows); Command Center remains unchanged as the admin-only view; V030 migration adds `is_private` to missions (now `workflows`)/agent_runs/sessions; new `UserDashboardAggregator`, `/v1/user-dashboard/state` endpoint; Web `/dashboard` + Desktop view both reached via 👤 rail nav for all signed-in users; server-side workspace gating via `IWorkspaceService.ListForUserAsync`; 8 aggregator unit tests covering own/public/private/non-member/team-run visibility; "Shared" stat redefined as own public items (not others' activity); both Command Center and Dashboard: paginated grid, header timestamp, 30s auto-refresh, page-preserve on refresh/navigation, guide panels | Phase 98 | ✅ Done |
-| Private sessions and agent runs — users can mark any session or agent run as private via a toggle in the chat header and Agents UI; private records appear in the Command Center as masked rows (title and content hidden, existence acknowledged for accountability) but are completely excluded from the User Dashboard; only the owning user can see the full title, prompt, content, and run history of their private records; server-side enforcement ensures private content is never returned in any query for any other user regardless of role; audit log records the privacy toggle event | Phase 99 | ✅ Done |
 | Accurate cost reporting — replace the current placeholder cost display in the Command Center with real per-session cost calculated from token counts × model pricing; pull and cache OpenRouter's public `/api/v1/models` pricing data (prompt $/1k + completion $/1k per model) on a daily schedule; apply the correct rate for the model used in each turn; surface per-session cost, per-run cost, and a workspace total in the Command Center and activity detail views; cost shown as $0.00 for free-tier and local models; cached pricing refreshed automatically so rates stay current without manual updates | Phase 100 | Medium |
-| OAuth 2.1 + PKCE for MCP connections — replace API-key-only auth with a full OAuth 2.1 + PKCE flow for MCP servers that require it (Sitecore Marketer, Adobe AEM, and others); desktop uses authorization code + PKCE with loopback redirect `http://127.0.0.1:{port}/callback` via an ephemeral in-process HTTP listener; web uses ASP.NET Core OIDC middleware with an absolute redirect URI; RFC 8707 Resource Indicators bind each token to its specific MCP server so credentials cannot be replayed cross-server; tokens stored in the existing encrypted keystore (Windows Credential Manager on Desktop, encrypted DB on Web); automatic silent refresh with rotation before expiry; user-triggered revocation per server in the Integrations UI; no API keys exposed or pasted by the user — auth is entirely browser-driven on first connect | Phase 101 | ✅ Done |
-| MCP quality and trust gates — add a policy layer between agents and connected MCP tools so destructive or high-impact actions require explicit approval before execution; company- or workspace-level rules define which tool call patterns are permitted, require confirmation, or are blocked outright (e.g. delete operations on more than N items, writes to production systems, bulk mutations); agents that violate a rule get a structured refusal with the policy reason so they can surface it to the user; quality gates optionally route tool call results through a validation step (schema check, output size cap, content policy) before returning to the agent; admins configure rules in the Integrations UI per MCP server; rule enforcement is server-side so no client-side bypass is possible; audit log records every gate decision (permitted, confirmed, blocked) per session | Phase 103 | ✅ Done |
-| Agent identity in chat — agent name persisted to `sessions.agent_name` (V031 migration); restored on session resume; agent badge shown in chat hero state and top context bar on both Web and Desktop; `ActiveContextService` (Web) and `ActiveContextViewModel` (Desktop) carry `ActiveAgentName` so all surfaces stay in sync; context cleared on new session, restored on resume | Phase 106 | ✅ Done |
-| Integration connection audit — 19 entries audited; Composio header fixed, Zapier URL replaced, GitHub env var corrected, Linear switched to remote HTTP endpoint (npm package did not exist), Snowflake package name fixed + 6-var requirement documented, Optimizely removed (no npm package); OAuth badge added to connect forms for 5 OAuth-gated entries; connection matrix at `docs/integration-connection-matrix.md` | Phase 107 | ✅ Done |
-| Code template language management — surface the supported language and framework templates from Phase 73 scaffolding as editable knowledge pages; each language (TypeScript, Python, C#, Go, etc.) gets a template guideline page in the Knowledge section that defines coding conventions, preferred patterns, dependency standards, and generation hints used by the scaffolding engine; workspace admins can update guidelines to match company standards (e.g. internal package registries, required linting rules, banned dependencies); built-in guidelines are read-only with silent copy-on-write to user tier following the standard knowledge editing model; the scaffolding engine reads active guidelines at generation time so updates take effect immediately without rebuilding; Web + Desktop parity | Phase 108 | ✅ Done |
 | Multi-agent session scoping — allow a user to scope more than one agent onto a single chat session; each scoped agent contributes its system prompt and tool set for the duration of the session; the chat header and top context bar show all active agents (expanding the single-agent badge from Phase 106); agents can be added or removed mid-session without clearing history; `sessions.agent_name` (V031 scalar) replaced or extended to support a list of agent IDs stored as a relation or JSON column (new migration required); `ActiveContextService` and `ActiveContextViewModel` updated to carry a collection; Web + Desktop parity | Phase 109 | Medium |
 | CLI first-run experience — improve the experience for users launching `sovrant` for the first time; guided setup that detects missing configuration (no provider, no API key) and walks the user through provider selection and key entry interactively; `sovrant init` command as a standalone setup entrypoint; `sovrant doctor` command that checks health of all configuration and connectivity (provider reachable, model list accessible, DB migrations current, tool count); friendly error messages when the runtime fails to start rather than raw stack traces; color-coded status output; `--help` improvements with grouped command categories and examples; Web + Desktop parity not required — CLI-only surface | Phase 110 | High |
-| Navigation overhaul — replace the current top-bar and rail navigation with a collapsible left-side panel following the modern sidebar pattern (VS Code, Linear, Notion, Slack); primary sections (Chat, Sessions, Agents, Teams, Workflows, Knowledge, Artifacts, Settings, Command Center, Dashboard) listed in the sidebar with icons and labels; sidebar collapses to icon-only mode with tooltip labels; user-resizable panel width; active section highlighted; nested expansion for sections with sub-pages (e.g. Settings → Providers / Users / Workspace / System; Knowledge → Skills / Documents / Tools); keyboard shortcut to toggle sidebar; Web and Desktop parity; Desktop uses a single `SidebarView` Avalonia control replacing the current `RailNav`; Web replaces the current `<NavMenu>` component with a new `<Sidebar>` component; breadcrumb header remains on all pages; mobile breakpoint collapses sidebar to overlay drawer | Phase 111 | ✅ Done in substance (Phases 135 and 149) |
-| Migrate built-in markdown knowledge into the DB — move all on-disk built-in markdown (32 skills, 25 agents) plus the 44 code-defined document templates out of the filesystem/C# and into the `knowledge_pages` table so users manage every template (base + their own) in the DB without code changes; copy-on-write overlay model (immutable base rows, user edits become `global`/project overlays that win, revert = delete overlay); built-ins seeded via SQL migration; registries flipped to read DB; document rendering becomes data-driven via a sandboxed templating engine; `.md` files and disk scans deleted once verified; SQLite-only (knowledge store is local even on Postgres backend) | Phase 112 | Done ✅ |
-| Caching: DB read cache + Phase 31 invalidation fix — `CachedKnowledgeStore` decorator wraps `IKnowledgeStore` with TTL-based in-process caching for rarely-changing content (skills, agents, document templates, tool/doc guides) and fires a `KnowledgePageChanged` event on every write; repairs Phase 31's `CacheInvalidator` whose file-watcher triggers were deleted by Phase 112, restoring HTTP-cache invalidation for `skills:list`, `templates:list`, and `knowledge:*` keys; opt-out via `SOVRANT_KNOWLEDGE_CACHE_TTL=0` | Phase 113 | ✅ Done |
-| Intelligent Knowledge Harness — on-demand per-turn knowledge loading via `IKnowledgeRouter` (keyword/trigger/intent scoring, no LLM call); dynamic per-turn addendum preserves stable system-prompt cache; full-round-trip PII sanitization for knowledge bodies and tool results; `knowledge_attributions` table; MCP tool relevance filtering per turn; provenance Sources section in Web + Desktop chat | Phase 116 | ✅ Done |
-| Enrich built-in skill definitions — 2-3 sentence descriptions, agent list wiring, `verification-loop` tools fix; V044 additive migration updates all 32 BuiltIn base rows; user overlays unaffected | Phase 114 | ✅ Done |
 | API endpoint integration — connect REST and GraphQL APIs as first-class platform integrations alongside MCP servers; harness auto-discovers endpoints via OpenAPI/Swagger spec import or GraphQL introspection, or admin can manually describe specific endpoints; discovered endpoints exposed as typed tools through the same `MCPTool` proxy layer (trust rules, session picker, `FilteredToolRegistry`); admin configures per workspace; credentials stored in encrypted keystore; Web + Desktop parity | Phase 117 | Planned |
 | Bootstrap configuration — declarative YAML file (`sovrant.bootstrap.yaml`) that pre-configures a Sovrant installation before or at first run; covers providers, MCP servers, knowledge/skills, agent templates, workspace setup, admin users, permission defaults, and branding; Sovrant installs and starts normally then applies the bootstrap idempotently; enables sales-assisted and partner-delivered custom installs without code changes | Phase 118 | Planned |
 | Orchestration improvements — enhanced workflow run-mode for teams and swarms; workflows get a named run-mode (autonomous, supervised, step-through) set at launch rather than inherited from global permission; Claws sourced from configured platform integrations can be added as team members if the integration is connected, giving orchestrations access to external agents alongside local ones | Phase 119 | Planned |
-| Multi-user web support — `Sovrant.Web` is currently single-user: `WebSessionService`, `ActiveContextService`, `SovrantConfig`, `MutableAuthProvider`, `IPermissionPolicy`, and `IToolConfirmationHandler` are all `AddSingleton`, meaning all browser circuits share one authenticated identity and one active workspace/model/MCP state; to support concurrent users each of these must become `AddScoped` (one instance per Blazor Server circuit); `WebSessionService` is the root dependency — real per-circuit identity (cookie/JWT per connection) must land first before workspace context and config can be safely isolated; `ActiveSessionsService` and `ChatSeedService` are already scoped, showing the intent; the remote mode (`Sovrant.Server` backend) is the closer path since the server already has multi-user auth — the web frontend just needs per-circuit context; workspace MCP/provider guards added in the meantime are already circuit-local and will remain correct after the scoped refactor | Phase 120 | Superseded by Phase 145 |
-| Recent chats time grouping — organize the session list in the sidebar into labeled time buckets rather than a flat chronological list; groups: **Today**, **Previous 7 days**, **Previous 30 days**, then one collapsible group per calendar month (e.g. "May 2026", "April 2026"); group headers are sticky/pinned as the user scrolls; empty groups are hidden; the active session is highlighted within its group; Web (`Sidebar.razor`) and Desktop (`SidebarViewModel` + `SidebarView.axaml`) parity; no new API endpoint needed — `created_at` is already returned in session list queries | Phase 121 | ✅ Done (Phase 149; an "Older" group instead of one per month) |
 | Image generation and inline display — allow models that support image output (e.g. `dall-e-3`, `gpt-image-1`, `flux`, `stable-diffusion` via OpenRouter, or any provider that returns `image_url` / base64 in the response) to generate images mid-conversation; generated images are stored as chat artifacts (`Artifact` with `Kind = "image"`) and rendered inline in the chat transcript for both Web and Desktop; the message bubble shows the image directly below the assistant text that prompted it, with a "Save" button to download the full-resolution file; clicking the image opens a lightbox (Web) or a full-size viewer window (Desktop); admin configures which providers and models are image-capable; no new conversation format needed — the existing artifact pipeline handles the binary payload | Phase 122 | Medium |
-| Memory system — workspace memory as a first-class user feature with public/private scoping: users can add memory notes directly from the chat "＋ Remember" button (web and desktop) or from a dedicated Workspace tab on the Memory page; notes are injected into every future chat session; private notes are only injected for their owner, public notes are injected for all workspace members; V041 migration adds `owner_user_id` and `is_private` to `workspace_memory`; `ConversationRuntime` auto-resolves the session owner's personal workspace so injection is per-user in multi-user deployments rather than relying on a global env var | Phase 123 | Done |
-| File system access controls — admin-configurable directory allowlist and blocklist so Sovrant agents can only operate within declared paths; enforced at the tool level before Read/Write/Edit/Glob/Grep/Bash execute; denied accesses logged as `directory_access_denied` governance audit events; Governance page gains a "File System Access" section (Web + Desktop); V044 migration stores rules in `server_settings`; path traversal and symlink escapes are normalised before evaluation | Phase 124 | Absorbed into Phase 161 |
 | Chat conversation UX — collapsed work strips replace per-tool boxes; two-level expand (strip → tool list → full detail); live "doing X" in-progress indicator while agent works; clean visual hierarchy where the agent's answer is prominent and tool work is subordinate; consistent Web + Desktop parity | Phase 126 | Built — pending UAT |
 | Web search via integrations — move web search out of the hard-coded `WebSearchBackend` enum and into the Integration Gallery; add `IntegrationKind.HttpApi` for direct REST adapters (no MCP process); define `IWebSearchProvider` interface; ship DuckDuckGo (built-in free default), Brave, FireCrawl, Exa, Tavily as `HttpApi` catalog entries; add Crawl4AI as a scraper/fetcher integration; admin picks active search provider from Integrations page; remove `WebSearchBackend` enum; existing MCP search entries remain as alternatives; unit test coverage for WebFetchTool, search providers, and dispatch | Phase 125 | Planned |
-| Supabase Row Level Security — enable RLS on all privacy-sensitive tables in the Supabase migration and write policies for the `owner_user_id` model; service-role key retains full unrestricted access (Supabase bypasses RLS for service role by design); anon/authenticated JWT callers are scoped to their own data at the database layer; complements the existing application-layer query filters | Phase 127 → 134 | Merged into Phase 134 |
-| Code generation quality gates — artifact security hardening; `.sln` + `Directory.Build.props` + CI for all 21 templates (every scaffold immediately runnable); `CodeValidateTool` (structural checks, no compiler in PATH); `CodeCreate` `next_steps` + `build_command` + LLM instruction update; `ArtifactManifest` code metadata | Phase 128 | ✅ Done |
 | Missions → Workflows rename and UX review — full-stack rename (DB/API/CLI/tool/UI/SDK, clean cutover) ✅; dedicated Workflows page with plan review, Plan/Journal tabs, step output + artifact count, and linked chat session ✅; `WorkflowSchedulerService` background execution ✅; goal-first launch form (team picker, run-mode) still open; positioning callout distinguishing AI-driven workflows from trigger-automation (n8n/Zapier/Make); Phase 119 run-modes surfaced in the launch form; plus dual-path execution — Claude Agent SDK dynamic workflow orchestration when a qualifying Claude tier is active, otherwise Sovrant's own workflow engine as the base version (model/tier gate TBD) | Phase 129 | Partly done — see the Phase 129 section |
 | OpenRouter account registration & key issuance in-app — "Get an OpenRouter key" button on the Providers setup flow (Web + Desktop) drives OpenRouter's OAuth PKCE flow (`openrouter.ai/auth`) so a user can register a new OpenRouter account or sign into an existing one and receive a working API key without ever leaving Sovrant or hand-copying a key; reuses the PKCE code-challenge/verifier plumbing and loopback callback listener built for Phase 101's MCP OAuth; issued key is written straight into the encrypted keystore and activated as a provider profile like a manually-entered key | Phase 130 | Planned |
 | Skill import from git repo / URL — Skills page gains an import action that fetches `.md` skill files from a git repo URL (optional subpath/ref) or a single raw file URL, validates each against the skill frontmatter schema, previews the batch with per-file pass/fail reasons and slug-collision handling, and writes accepted items as `User`-tier `knowledge_pages` overlay rows (never mutating `BuiltIn` rows); records source URL for a later "check for updates" re-import; private repos take an optional token in the encrypted keystore; one-directional ingestion only, no marketplace browsing, no scheduled auto-sync | Phase 131 | Planned |
 | Durable streams for agent-to-agent communication — evolve Phase 57's `coordination_events` mailbox from a single-row-per-message, single-target queue into an append-only, sequence-numbered stream per channel with per-consumer offset tracking so a crashed or restarted agent resumes exactly where it left off instead of losing or re-processing messages; adds multi-subscriber fan-out (more than one agent can tail the same channel independently), optional live push over the existing SignalR hub for in-process consumers alongside the current poll-on-turn-start path, bounded retry with dead-lettering after N failed acknowledgements, and configurable retention; extends to claw-to-claw coordination over the Phase 50 federation bus, where network drops make resumable offsets especially valuable | Phase 132 | Planned |
-| Conversation folders — per-user folder tree (up to 5 levels, across all workspaces) for every conversation type; adjacency-list `session_folders` table + `sessions.folder_id` (V048, additive); no stored conversation type — sidebar labels derived from live links (agent, workflow, swarm/team runs via new `agent_runs.session_id`, webhook); work not started in chat gets a linked conversation (option A); deleting a folder never deletes conversations; Web + Desktop rail tree, ⋯ menus, Move dialog, chat-header breadcrumb | Phase 133 | ✅ Built — Postgres check moved to Phase 134 |
 | Postgres / Supabase — the single home for every Postgres and Supabase issue: privacy and missing columns in Postgres conversation lists, migrator completeness, real Postgres test target, store-by-store parity, schema diff V001–V048, split-backend audit, Supabase RLS (was Phase 127); closes Phase 133's open Postgres criterion | Phase 134 | Partly done |
-| App sidebar — collapsible nav groups (one open at a time, sub-pages inline) + always-visible Conversations section pinned below the nav on every page; collapsed rail uses keyboard-accessible flyouts for sub-pages | Phase 135 | Built |
-| Lucide icons everywhere — one shared icon vocabulary (`SovrantIcon` name → Lucide icon) on Web (`Blazicons.Lucide`) and Desktop (`Lucide.Avalonia`); replace the remaining emoji and move every hand-copied SVG/geometry icon onto the same map; render test guards the Avalonia 11-built Desktop package | Phase 136 | Built |
-| Chat bubbles + icon Send/Stop — user messages as right-aligned brand bubbles with initials avatar, assistant messages flat beside a neutral avatar tile, thread + composer centred at 760px; one composer box with a 32px brand Send that becomes Stop (same spot) while streaming, Esc stops (Web + Desktop) | Phase 137 | Built |
-| Ollama only when active on your workspace — an admin-added Ollama provider enabled for the active workspace is the only way Sovrant contacts Ollama (`OLLAMA_BASE_URL`, documented in `.env.example`, only sets its default address); no default `localhost:11434`, no pings/cost-pick/fallback otherwise; pin by the profile's provider kind instead of "base URL is localhost" (fixes LM Studio and other local endpoints being sent to Ollama's port) | Phase 138 | Built |
-| Friendly MCP connection errors — classify failures (DNS, refused/timeout, 401/403 credentials, TLS) into one plain sentence with what to do; "Unavailable" badge + Retry in Integrations and a warning in the top-bar Integrations menu; one-line log entries instead of stack traces; automatic background retry (≈10 s, 1 min, 5 min) for network failures, none for credential errors | Phase 139 | Built |
-| Welcome & first-run onboarding — first-run admin sign-up on the login screen; a full-window, role-aware "Welcome to Sovrant" page on every user's first sign-in (what Sovrant is, info bubbles for each area, a get-started checklist ticked from real state); a bigger chat welcome that uses the whole main area (Web + Desktop) | Phase 140 | Built |
-| Home — one page to see what's going on and how Sovrant can help: greeting + "Get started" pill, the current dashboard stats and activity, then the role-aware Get started checklist (collapses to "All set" and can be dismissed) and the "What Sovrant can do" cards; Dashboard → Home in the nav (URL unchanged); retires Phase 140's full-window Welcome (Web + Desktop) | Phase 141 | Built |
-| Home tabs — Overview (guide first, centred like the chat welcome, fits a laptop screen) and Activity (today's stats + activity table); always opens on Overview; header text wraps at any width (Web + Desktop) | Phase 142 | Built |
 | SDK & API parity — every app feature reachable over HTTP and the JS SDK. Part A (2.0, built): workflow plan / edit / cancel, MCP status + retry, privacy setters. Part B (planned): ~14 older server routes the SDK never wrapped, idempotent-only SDK retries, workflow left behind when planning fails, SDK type check + tests in CI | Phase 143 | Part A Built · Part B Planned |
-| Environment configuration that works everywhere — every documented env variable works from the shell, container env or `.env` on every app it applies to; provider API keys from env (seed on first boot, `SOVRANT_ENV_KEYS_OVERRIDE=true` to re-apply every start); Web hosting parity (`SOVRANT_WEB_PORT`, forwarded headers, `/health` + `/ready`); docs match the code | Phase 144 | Built |
-| Multi-user Web — per-browser sign-in (HttpOnly cookie, 1 h idle + 12 h absolute + 30-day "Remember me", all env-settable), per-tab services instead of process-wide singletons, per-member choice of the workspace's admin-configured models (no personal providers or keys), headless mode with per-user Server sign-in, per-conversation Bash and a path to safe file/shell tools for members (with Phase 124), multi-user tests + load test (GitHub #32) | Phase 145 | ✅ Done (2.1.0); Web in front of Server is Phase 146 |
-
-### v1.0 release polish ✅
-
-A focused subset of Phase 69 / Phase 70 acceptance work that must land
-before the public release. Tracked here rather than reopening the parent
-phases — the rest of those phases stays deferred to v1.1.
-
-- [x] **Activity pages — wire to real data** (Desktop + Web). Replaced the
-  "Coming soon" placeholders in `ActivityView.axaml` and `Activity.razor`
-  with a session-history list backed by `IMemoryStore.LoadSummariesAsync`
-  (outcome, duration, turns, tokens, tools, files). Includes
-  loading / empty / error states.
-- [x] **Standardize Desktop markdown rendering on `SafeMarkdownPresenter`**.
-  Swapped 7 views (Agents, Artifacts, Integrations, Projects, Skills, Tools,
-  Workspaces) from `MarkdownScrollViewer` to `SafeMarkdownPresenter` and
-  removed the `SanitizeForMarkdown` workaround that stripped code fences
-  and backticks. Code blocks now render properly across the whole app.
-- [x] **Web Chat error handling**. Stream/SSE errors already routed to
-  `ChatMessageModel.SetError` (catch in `SendToRuntimeAsync` + `RuntimeError`
-  event); added a top-level `.chat-error-banner` for page-level failures
-  not tied to a single message (session load failure, runtime warmup,
-  slash-command catalog load) and wrapped `LoadSessionAsync` in a
-  try/catch that surfaces through it.
-- [x] **Phase 69 subset — empty/loading/error states on async list pages**:
-  added `_isLoading` + `_loadError` + `.page-error-banner` (with Retry)
-  pattern to Web `Memory.razor`, `Workspaces.razor`, `Projects.razor`,
-  `Artifacts.razor`. Sync in-memory pages (Agents, Skills, Tools,
-  Documents) skipped — they render instantly. New `.page-error-banner`
-  CSS class in `sovrant.css` for reuse.
-- [x] **Phase 70 subset — CLI polish**: `NO_COLOR` env var honored at
-  startup (also new global `--no-color` flag), `--json` flag added to
-  `sovrant status` (existing `sovrant document` subcommands already had
-  `--json`; `sovrant prompt --ci` already emits JSON for automation).
-  Streaming chat-output markdown rendering deferred — raw streaming
-  text remains acceptable for v1.0.
-
----
 
 ## Roadmap
 
@@ -3319,70 +3140,6 @@ Integration members participate in orchestration the same way local Claws do —
 
 ---
 
-## Phase 124 — File System Access Controls
-
-**Status:** Absorbed into [Phase 161](#phase-161--safe-commands-and-files) (2026-12-17). Nothing was built under this number; the plan below is kept as the starting point.
-
-### Why
-
-Sovrant has full file system access by default — Read, Write, Edit, Glob, Grep, and Bash all operate on arbitrary paths. Users naturally assume this works, and it does, but there is currently no way for an admin to declare which directories Sovrant may or may not touch. The Governance page today only surfaces protected file globs (individual files that cannot be modified), not directory-level access boundaries.
-
-In practice this creates two problems:
-
-1. **Agents working in the wrong places.** An agent scaffolding a Node project can read or write anywhere on disk — including outside the intended workspace root — and there is no guard to stop it.
-2. **No admin visibility or control.** An admin deploying Sovrant in a shared environment has no way to say "agents may only operate under `C:\Projects`" or "agents must never touch `C:\Users\*\AppData`". The current protected-files list is too granular to solve this; you can't enumerate every sensitive path.
-
-### What ships
-
-**Directory access rules (new governance primitive)**
-
-Two complementary controls, configurable per deployment from the Governance page:
-
-| Control | Behaviour |
-|---|---|
-| **Allowed directories** | Explicit allowlist — Sovrant file tools may only operate under these paths. Supports glob patterns (`C:\Projects\**`, `/home/**`). Empty = unrestricted (current behaviour preserved for existing deployments). |
-| **Blocked directories** | Explicit blocklist — Sovrant file tools are always denied for these paths, even if an allowed-directory pattern would otherwise permit them. Useful for carving out sensitive subdirectories. |
-
-Rules are evaluated before any file-accessing tool call (Read, Write, Edit, Glob, Grep, and shell commands containing file paths). A denied access returns a `GovernanceVerdict.Block` — the tool call is rejected, a `governance` audit event is logged with `reason: directory_access_denied`, and the agent sees the denial as a tool error so it can surface it to the user rather than silently failing.
-
-**Governance page — File System Access section**
-
-The Governance admin page (Web + Desktop) gains a new "File System Access" section alongside the existing Protected Files panel:
-
-- **Allowed Directories** — textarea of one path pattern per line; empty means unrestricted
-- **Blocked Directories** — textarea of one path pattern per line
-- Save button persists both lists to DB (new `fs_access_rules` columns on the `audit_governance` settings table or a dedicated key in `server_settings`)
-- Live preview: as the admin types, a read-only panel shows how example paths would resolve (Allowed / Blocked / Unrestricted)
-
-**Path normalisation**
-
-All paths are normalised to absolute before matching so that relative paths (`../secret`) can't escape the declared boundaries. On Windows, drive-letter casing is folded. Symlinks are resolved before the check so a symlink pointing outside an allowed directory is also blocked.
-
-**Migration**
-
-Next free migration version (V048 as of 2026-10-02 — this entry originally said V044, which has since shipped as the Phase 114 skill-enrichment seed) — add `fs_allowed_dirs` and `fs_blocked_dirs` columns (`TEXT`, default `''`) to `server_settings`. Existing deployments get empty strings (unrestricted), preserving current behaviour.
-
-**Existing partial guard to fold in (noted 2026-10-02)**
-
-`SwarmToolExecutor` (`src/Sovrant.Agents/Swarm/`) already carries an ad-hoc working-directory guard: a swarm worker's write is blocked if its resolved path falls outside the process's `Environment.CurrentDirectory`. In practice it only ever applied to `NotebookEdit` — it was meant to cover `Write`/`Edit` too, but keyed on the wrong tool names. When the swarm file-lock fix (2026-10-02) corrected those names, the guard was deliberately left off `Write`/`Edit` (`RestrictToWorkingDirectory = false`), because the process's cwd isn't a meaningful boundary on Desktop/Web/Server, and swarms routinely write to project folders elsewhere. This phase should replace that guard with the admin-configured allow/block rules above, applied uniformly across file tools and the swarm path, rather than adding a second, independent boundary.
-
-### What stays out of scope
-
-- Per-user or per-workspace directory rules (admin-global only in this phase)
-- Network path restrictions (`\\server\share`) — covered separately by MCP trust rules
-- Audit of paths accessed by MCP tools — those are proxied through the trust layer already
-
-### Acceptance criteria
-
-- Admin sets `fs_allowed_dirs` to `/home/projects/**`; a Read call to `/etc/passwd` is blocked and logged as `directory_access_denied`; a Read call to `/home/projects/myapp/main.go` succeeds
-- Admin sets `fs_blocked_dirs` to `/home/projects/secrets/**`; a Write to `/home/projects/secrets/key.pem` is blocked even though the parent path is in the allowlist
-- Empty allowed-dirs list = unrestricted (no change to current behaviour); no existing tests break
-- Governance page shows the new section on both Web and Desktop; changes persist across restart
-- Denied accesses appear in the governance audit log visible on the Governance page
-- Path traversal attempts (`../../etc`) are normalised and evaluated correctly
-
----
-
 ## Phase 125 — Web Search via Integrations (Integration Gallery HTTP API Support)
 
 **Status:** Planned
@@ -4158,120 +3915,6 @@ The 2.0.0 release review compared every server route with every JS SDK call. Fea
 
 ---
 
-## Phase 145 — Multi-user Web (teams of 10–1000)
-
-**Status:** Done for a single Web server, shipped in 2.1.0 (2026-10-21); GitHub #32 is closed. Web in front of Server moved to Phase 146 (reviewed 2026-12-24).
-- **Built — Part A, identity per browser (embedded mode):** V049 `web_sign_ins` + `IWebSignInService` (1 h idle, 12 h absolute, 30-day remember, env-settable); cookie scheme + `/auth/login`, `/auth/register`, `/auth/logout` (this browser / all), `/auth/ping`; Login is a real form post with "Keep me signed in" and Timed out / Revoked notices; `WebSessionService`, `IPrincipalAccessor` and `ActiveContextService` are per circuit; the static `Program.SovrantUserId` is gone (22 call sites now use the tab's user); chat turns run as their owner (pool keyed by owner, `AmbientPrincipal` per turn and per request). Verified live: two browsers signed in as different users at once, remember-me cookie, wrong password, CSRF rejected, sign out one / all, admin revoke → "An administrator signed you out".
-- **Built — A4, approvals and permission mode per person:** `SessionConfig` carries `SessionId`/`OwnerUserId` (set by the pool); `BlazorConfirmationHandler` routes each request to the owner's tab showing that conversation, else another of their tabs, else denies — never another user (`WebApprovalRoutingTests`); `SessionAwarePermissionPolicy` judges each call by its conversation's mode, set per chat turn from the owner's saved mode (re-applied only when the preference changes, so EnterPlanMode/ExitPlanMode stick); Settings saves the mode as the user's preference instead of the global config.
-- **Built — A5:** `sovrantSignIn` script pings `/auth/ping` on real activity (≤ once a minute) and polls `/auth/status` (passive: doesn't renew) every minute → Sign in with the reason; `MainLayout` also re-checks the sign-in server-side every minute (`CheckByIdAsync`) and `MarkSignedOut` stops the circuit acting as the user (Chat refuses to send); account menu from the rail footer (lifetime, browsers, Settings, Sign out, Sign out of all browsers — Settings added because the footer was its entry point); Admin → Users "signed in on N browsers" + per-browser table with Revoke + Sign out everywhere (Web: in the user card, since that page is a card list rather than the mock's split view; Desktop: a "Signed in on Web" list under the users). One `ListAllActiveAsync` query for the admin page.
-- **Built — A6, multi-user tests:** new `Sovrant.Web.Tests` runs the real Web app in-process (`WebApplicationFactory`) on a throwaway database, one cookie jar per simulated browser: two users at once, sign out one browser vs all, admin revoke → "revoked", antiforgery required, Keep me signed in = persistent HttpOnly cookie, `/auth/status` doesn't renew but `/auth/ping` does, idle sign-in refused as "timedout". **Part A is complete.**
-- **Built — Part B, steps 1–2 (2026-10-07):** the runtime takes the model from the conversation (`SessionContext`) instead of the global config — which also fixes Server's per-session model, which was saved but ignored; `SessionProviderRouter` sends a conversation with a `ProviderProfileId` to that shared profile's address and key (cached, rebuilt when the admin changes either), else to the default router; `ModelSelection.ResolveAsync` picks the member's saved profile+model if allowed on the workspace, else the workspace default, else the first allowed profile; Chat applies it per turn; the Web picker saves the pick as the member's preference and no longer rewrites the global config or the install's default key (remote mode unchanged until Part C); sign-in no longer applies preferences globally. **Found:** members only see their own profiles plus workspace-scoped ones (`ListUserAndWorkspaceAsync`), and per-workspace enablement only filters the member's own profiles — step 3 (the personal default set) has to add the admin's default-set profiles to personal workspaces explicitly.
-- **Built — Part B, step 3 (2026-10-07):** `PersonalDefaultProfileIds` / `PersonalDefaultProfileId` (global settings); `ListUserAndWorkspaceAsync` now gives members the admin-configured profiles enabled for the workspace (or, for personal workspaces, the default set when one is saved — otherwise their own list, so upgrades don't change anything) plus workspace-scoped profiles; `ModelSelection` falls back to the default set's default in personal workspaces; Admin → Workspaces "All personal workspaces" on Web (card + panel) and Desktop (list entry, toggles, default-model dropdown); `EnvCredentialSeeder.EnsureSharedProfileAsync`: `LLM_API_KEY` → one shared `env-llm` profile owned by the first admin, made the default set only if none is chosen (runs at start-up and on the first admin's sign-in). **Part B is complete.**
-
-### Why
-
-Sovrant.Web is meant to host teams of 10–1000 people, either on its own ("monolithic" embedded mode) or as the front end to Sovrant.Server ("headless" remote mode). Today it holds **one signed-in user for the whole process**, so every browser acts as whoever signed in last and sees their data as if it were theirs. Verified in code (2026-10-06):
-
-| Shared across all users today | Effect |
-|---|---|
-| `WebSessionService` (singleton) + static `Program.SovrantUserId` (26 call sites) | Everyone acts as the last user to sign in |
-| One stored Web sign-in token, restored at startup | After a restart, any visitor is signed in as the last user with no password (**fixed as a 2.1.0 stopgap**) |
-| `ActiveContextService` (singleton) | Shared workspace, project, model, MCP servers, current chat |
-| `BlazorConfirmationHandler` (singleton) | A tool approval can appear, and be approved, in another user's browser |
-| Permission mode (singleton policy) | One user's mode applies to everyone |
-| `SovrantConfig` + `MutableAuthProvider` (singletons) | One model, provider and API key for the whole process |
-| Remote mode: one `SOVRANT_API_TOKEN` | Every Web user is the same Server user |
-| `ShellSessionState` (singleton) | Shared Bash working directory |
-| File and shell tools run as the server's OS account with no path limits (Phase 124 not built) | On a shared server, any user's agent can read other users' files, or the database |
-
-Sovrant.Server already authenticates every request (`HttpContextPrincipalAccessor`), but its `SovrantConfig` is also process-wide; it's audited here too. Desktop is single-user and is unaffected.
-
-### Decisions (confirmed 2026-10-06)
-
-| Question | Decision |
-|---|---|
-| Stopgap before this phase | Fix the automatic sign-in after a restart now (2.1.0), and say plainly in the README, CHANGELOG and PR/tag messages that Web is single-user until Phase 145. We're pre-release, so no other mitigation. |
-| File and shell tools for members | **Short term (2.1.0):** off for non-admins on Web by default; an admin can turn them on. **Long term:** the path in Part D. |
-| Sign-in lifetime | **Revised 2026-10-06:** signed out after **1 hour idle** (renewed by activity) and after **12 hours** regardless; optional **30-day "Keep me signed in"**. All env-settable: `SOVRANT_WEB_IDLE_MINUTES` (60), `SOVRANT_WEB_MAX_SESSION_HOURS` (12), `SOVRANT_WEB_REMEMBER_DAYS` (30; `0` hides the checkbox). The first draft said 8 hours sliding (too long for something that runs tools on a server), then 30 minutes; **1 hour until long-running work is reliable across a sign-out** (see Open questions). |
-| SSO | Later, through Supabase Auth (Phase 40C). The cookie design leaves room for it. |
-| Headless mode | Each user signs in to Server with their own account; `SOVRANT_API_TOKEN` becomes optional (service use only) |
-| Models, providers and keys (2026-10-07) | **Admins configure them; members only use what's configured.** No personal providers, API keys or models. A member may pick **any model the admin has allowed on the workspace they're in**, and that pick applies to them only — today a pick in the top bar rewrites the global config, so one person switching changes everyone's model. |
-| Models in personal workspaces (2026-10-07) | **A default model set for every personal workspace, plus per-workspace enablement for team workspaces** — LibreChat's "base config for everyone, overrides per group" pattern mapped onto workspaces. The default set is **one admin setting** (Admin → Workspaces or Providers), not a per-workspace list, and the admin can **change it at any time**: every personal workspace gets the current set, including new users'. Team workspaces keep today's strict per-workspace enablement. Bring-your-own keys (LibreChat's `user_provided`) are out for now. |
-
-### What ships
-
-**Part A — Identity per browser (security core)**
-1. ASP.NET Core cookie authentication: HttpOnly, Secure (when HTTPS), SameSite=Lax; 1-hour idle expiry renewed by activity, a 12-hour absolute limit, and 30 days with "Keep me signed in" (all three from env, see Decisions). **Renewal over SignalR:** after the first page load Blazor Server talks over a WebSocket, so clicks don't refresh a cookie on their own. A light activity ping (at most once a minute, only after real keyboard/mouse activity) renews the cookie and the server-side token's last-used time, and each circuit checks expiry and sends an expired tab to Sign in ("Timed out"). Document the three env variables in `.env.example` when they're read (the guard test requires it). Blazor can't set cookies over its SignalR circuit, so sign-in and sign-out are small form posts (`/auth/login`, `/auth/logout`). The cookie carries a revocable server-side token (existing `ITokenService`); sign-out and admin "revoke" invalidate it.
-2. The circuit's user comes from `AuthenticationStateProvider` / `HttpContext.User` at circuit start; pages use `[Authorize]` and a cascading auth state instead of checking a global.
-3. Per-circuit (`AddScoped`) instead of singleton: `WebSessionService`, `ActiveContextService`, `BlazorConfirmationHandler`, `IUserInputProvider`, permission mode.
-4. Remove the static `Program.SovrantUserId` and `SetUserId`; every call site asks the circuit's principal.
-5. Admin can see and revoke a user's active sign-ins (Admin → Users).
-
-**Part B — Shared, admin-configured models; each member picks their own (revised 2026-10-07)**
-6. Providers, API keys and the model list stay admin-configured and shared (workspace-scoped provider profiles + per-workspace enablement, as today). No personal providers or keys.
-7. A member's model pick (top bar) is saved as **their** preference and applied to **their** conversations only: each conversation runs on the picked profile's provider and key (a per-session router built from the shared profile — the pool already supports a per-session router override) instead of rewriting the global `SovrantConfig` / `MutableAuthProvider`. Signing in no longer copies anyone's choice into the global config; the global config is only the install default for work outside a conversation.
-8. The picker offers only models allowed on the member's current workspace; switching workspace re-checks the pick (falls back to the workspace default if the old one isn't allowed there). Personal workspaces allow the admin's **default model set**: one admin setting, editable at any time, applied to every personal workspace. Adding a model makes it available in every personal workspace the next time the picker opens; removing one moves members who had picked it to the workspace default on their next message (conversations are kept). Team workspaces use their own enablement and aren't affected.
-9. Phase 144 env seeding becomes one shared, admin-owned profile for `LLM_API_KEY`, placed in the default set, instead of a provider profile per user.
-10. Background work (workflows, swarms, teams, scheduler) runs on its owner's pick for that workspace.
-
-**Part C — Headless mode (Web in front of Server) → moved to Phase 146 (2026-10-07)**
-9–10. Moved to **Phase 146 — Web in front of Server for enterprise**, which also tests that setup end to end and fixes what it finds. Order here is now D, then E: embedded Web is what we use internally, so it's made solid and measured first.
-
-**Part D — Tools on a shared server (revised 2026-10-07)**
-Bash and the file tools run **on the server itself**, as its OS account. On a hosted, multi-user server that's the riskiest thing Sovrant does: any agent could reach other people's files, the database, or the server's config. Hosted services don't do this — Claude Code runs these tools on your own machine or in an isolated cloud sandbox per session, and claude.ai runs code in a sandboxed container. So:
-11. **Off on hosted Web and Server for everyone, admins included, by default.** A master switch, "Allow file and shell tools on this server" (Governance; `SOVRANT_GOVERNANCE_HOST_FILE_TOOLS`), turns them back on for a single trusted team that accepts the risk; members additionally need "Let members use file and shell tools" (the 2.1.0 stopgap). Blocked tools are also left out of the tool list the model sees, so it doesn't try them. Desktop and the CLI run on your own machine and are unaffected.
-12. **Stopgap (2.1.0, built):** member file/shell tools off by default with an admin switch — now the second level under item 11.
-13. ~~Per-conversation Bash working directory; per-workspace folders confined by Phase 124~~ — replaced by **Phase 147 (sandboxed code execution)**: if hosted users need to run code, it runs in an isolated sandbox per workspace or conversation, never on the host.
-
-**Part E — Proof**
-14. Multi-user tests: two or more simulated users at once; identity, active context, approvals, preferences and data never cross.
-15. Load test: several hundred concurrent circuits on one Web server; record memory per circuit and SignalR limits; publish sizing guidance for admins.
-16. Multi-instance (several Web servers behind a load balancer) needs shared Data Protection keys, sticky sessions and everything on Postgres (Phase 134 Part B). Documented as the next step, not built here.
-
-### Long-running work and sign-in (decided 2026-10-07 → A8)
-The open question on long-running work vs. sign-in expiry is decided:
-- **A run time limit, 2 hours by default** — admins change it in the Sign-in section (Users → Registration & sign-in). It caps wasted compute, energy and spend for work nobody is watching; the USD budgets (`BudgetEnforcer`) stay the money cap.
-- **Work outlives the sign-in** — signing out or timing out doesn't stop your work; it runs as you until it finishes or hits the limit, and the result is in the conversation when you're back.
-- **A running reply doesn't keep you signed in** — sign-in ends on its normal schedule.
-- **Approvals wait** for you (up to the run limit) instead of being refused when no tab of yours is open.
-- **Security sign-outs stop work** — "Sign out everywhere", an admin revoke or a disabled account stop that person's running work.
-- **Shorter idle sign-out (30 minutes): later**, once A8 is in use.
-
-### Non-goals
-- SSO (Supabase Auth, later).
-- Multi-instance hosting (see item 16).
-- Desktop changes (single-user).
-
-### Acceptance criteria
-- [x] 2.1.0 stopgaps built (2026-10-06, on `development`): no automatic sign-in after restart (`WebSignInGuardTests`); member file/shell tools off by default on Web and Server (`MemberHostToolPolicy`; Server reads `AmbientPrincipal`, set per request and per scheduled workflow; Governance toggle on Web + Desktop; `SOVRANT_GOVERNANCE_MEMBER_FILE_TOOLS`); README + CHANGELOG warning
-- [x] Two browsers signed in as different users each see only their own identity, context, chats and approvals (`MultiUserWebTests`, `WebApprovalRoutingTests`) — model: Part B
-- [x] No process-wide user state left in Web (`Program.SovrantUserId` gone; per-user services are scoped) — except the model/provider choice, Part B
-- [x] Sign-in cookie: HttpOnly, Secure on HTTPS; 1 h idle (renewed by activity, also across the SignalR circuit), 12 h absolute, 30-day "Keep me signed in"; all three env-settable and documented; sign-out and admin revoke work
-- [x] A member's model pick (from the workspace's admin-configured models) applies only to their own chats; picking never changes anyone else's model; no personal providers or keys (`PerSessionModelTests`, `ModelSelectionTests`, `SharedModelAccessTests`) — background work outside a chat runs on the install default until it carries its owner's pick
-- [x] Admin default model set applies to every personal workspace (including new users'); changing it takes effect for everyone without a restart (removed models fall back to the workspace default); env `LLM_API_KEY` seeds one shared profile in it
-- Moved to Phase 146: headless mode, where each Web user is their own Server user and no shared token is needed
-- [x] File and shell tools off on hosted Web and Server for everyone by default (master switch + member switch); blocked tools hidden from the model (per-conversation Bash folder dropped — Phase 147) — built 2026-10-07; audit also blocked `TaskCreate` (runs shell commands) and dropped the server's memory files and git status from hosted prompts. Follow-ups done 2026-10-07: eval runs admin-only (route and `/eval`), plus other shared-impact slash commands admin-only on Web; `WebFetch` checks every connection's address (hostnames, redirects, rebinding)
-- [x] Multi-user tests and a load test of several hundred circuits; sizing guidance published — built 2026-10-07: `tools/Sovrant.LoadTest` (real sign-ins and Blazor circuits), 1,000 people on 4 cores within a 2 GB limit with no errors; `ConcurrentUsersTests`; [docs/web-sizing.md](web-sizing.md). Found and fixed: concurrent Argon2id checks used 64 MB each with no limit (sign-in rush peaked at 3 GB) — now one per core, up to 8. Not covered: chat replies under load (provider-bound) and multi-instance (item 16)
-- [x] Design mock for the small UI changes on both mocks (2026-10-06): "Keep me signed in for 30 days" + Timed out / Revoked notices on Login; account menu from the rail footer (lifetime, Sign out, Sign out of all browsers); Admin → Users "Signed in on" with Revoke and Sign out everywhere. Logged in `docs/design/README.md`
-- [x] **A7 — Sign-in policy for admins (built 2026-10-07):** Users → "Registration & sign-in" tab (Web; Desktop under the registration switches) gets a **Sign-in** section: Allow "Keep me signed in" (on/off — off hides the checkbox), Keep signed in for (7 / 14 / 30 / 90 days), Sign out after inactivity (15 min / 30 min / 1 h / 2 h / 8 h), Sign out after at most (8 / 12 / 24 h). Stored as global settings; the `SOVRANT_WEB_*` variables become the starting values. Default "Keep me signed in" drops from 30 to **14 days** (common business default; regulated sites can turn it off — some places won't want teams signed in that long). Changes apply to existing sign-ins at their next check (within about a minute): a remembered sign-in can't outlast the current length, turning it off makes remembered sign-ins follow the normal idle/maximum limits, and raising a limit never extends an existing sign-in. The Sign in checkbox text reflects the current settings
-- [x] **A8 — Long-running work (built 2026-10-07; Server's approvals over SignalR still refuse when no client is connected — Phase 146; a revoke made from Desktop can't stop work running in a separate Web process):**
-  - **A8.1 Run time limit:** one limit for any run — chat reply, workflow run, swarm, scheduled job — **2 hours by default**, set by admins in the Sign-in section of Users → Registration & sign-in (15 min / 30 min / 1 h / 2 h / 4 h / 8 h; `SOVRANT_MAX_RUN_MINUTES` starting value). At the limit the run stops cleanly, keeps what it finished, and the conversation/run says "Stopped after 2 hours — the limit set by your admin". Time spent waiting for an approval counts toward it. The per-reply turn timeout (`SOVRANT_TURN_TIMEOUT_SECONDS`, 5 min) stays inside it but no longer counts time spent waiting for an approval.
-  - **A8.2 Approvals wait:** when a run needs an approval and none of the person's tabs is open, the request waits (until answered, the run limit, or the run is stopped) instead of being refused. It's shown when they next open a tab — the conversation and Command Center say "Waiting for your approval".
-  - **A8.3 Security sign-outs stop work:** "Sign out everywhere", an admin revoke and disabling an account cancel that person's running work (chat replies, workflow runs, swarms) — work shouldn't continue as someone who was just locked out. Ordinary sign-out and idle timeout don't.
-  - Tests: run limit stops a long run and records why; approval waits while no tab is open and is answered after one opens; revoke-all cancels running work; ordinary sign-out doesn't.
-  - Later (not A8): idle sign-out default 1 h → 30 min.
-- [x] Background work outside a chat (scheduled workflows, webhooks, swarms started without a conversation) uses its owner's model pick — built 2026-10-07 (`BackgroundModel`; workflows from a chat keep that conversation's model)
-- [ ] UAT on `development` before 2.1.0: sign-in (timeouts, Keep me signed in, account menu, sign out everywhere), Admin "Signed in on Web" and revoke, per-person model and the personal default model set, Governance file/shell tool switches, admin-only slash commands — on Web and Desktop — 2.1.0 shipped without a recorded pass
-- [x] GitHub #32 closed with a reply
-
-### Relationship to other phases
-- **Phase 124** (file system access controls) — still useful for Desktop/CLI and trusted single-team servers; hosted code execution moves to **Phase 147** (sandboxes).
-- **Phase 134** (Postgres / Supabase) — Part B there is needed for multi-instance hosting.
-- **Phase 40C** (Supabase) — SSO comes from Supabase Auth later.
-- **Phase 143 Part B** (SDK & API) — headless mode leans on Server's auth endpoints.
-
----
-
 ## Phase 146 — Web in front of Server for enterprise
 
 **Status:** Planned (2026-10-07). Split out of Phase 145 (its Part C). Long term, enterprises should run **Sovrant.Web as the front end to Sovrant.Server**; embedded Web (Phase 145) is what we use internally and is made solid first.
@@ -4373,187 +4016,6 @@ Agents generate documents (DocumentGenerate, templates, packages) as PDFs, Word 
 - **Approval:** where a document needs sign-off (e.g. produced by a workflow), the preview is where it's approved or sent back — tie in with plan review and workflow acceptance (Phase 129).
 - **Constraints:** no host file access on hosted servers (Phase 145 Part D); renditions must not need tools installed on the server unless an admin opts in.
 - **Decided 2026-10-07:** Web shows no "Open folder" (it can't open a folder on the server for you; Download .zip is the Web way). Desktop keeps "Open folder", standard for desktop apps.
-
-### Edit provider (Web and Desktop)
-
-**Status:** Built (2026-12-13) on Web and Desktop; shared logic in `ProviderEditing` (Runtime, 12 tests).
-
-Admins could add and remove providers but not change one. Clicking a provider card opens a drawer with an edit form: Name, Address (base URL) and "Available in" per workspace, with **Save**, **Cancel**, **Test** and **Delete** in the footer. The API key is never shown; "Replace key" reveals an empty field that is stored only on Save. No data change is needed (`IProviderProfileStore.UpdateAsync` exists). To confirm when building: turning a workspace off stops new chats there from using the provider and keeps existing conversations.
-
-### Detail window width standard
-
-**Status:** Built 2026-12-13 for the drawers on Web and Desktop. Standard: 720px to view, 880px to edit or for tabbed drawers (Web rich drawers stay at 1040px), always capped at 94% of the window so nothing clips. Platform Integrations' detail pane now fills its width too.
-
-Detail drawers and windows should use the width available instead of squeezing fields into a narrow column. Interim step in the mocks: the standard drawer is 720px (was 560px) and side-by-side fields use two columns; rich items keep the 1040px tabbed panel. To settle: when a window goes wide or full width, how fields reflow at narrower sizes, and an audit of every Desktop and Web drawer against the rule.
-
----
-
-## Phase 148 — 2.1.0 technical debt and improvements
-
-**Status:** Done; 2.1.0 was tagged and released to `main` on 2026-10-21 (reviewed 2026-12-24). Approved 2026-10-07. 2.1.0 is a technical-debt and improvements release on top of Phase 145; no record of the planned final UAT was found.
-
-### What ships
-1. **Flaky tests** — make reliable: Agents `OrchestrationCoordinatorTests` cancellation, MCP `McpToolRegistrarRetryTests`, `GroupMailboxTests`. Release test runs must be clean.
-2. **A workflow stopped by hand can stay "Running"** — only the CLI and the swarm driver record a cancel; cancelling a run's token otherwise leaves its status Running (the A8 run limit and security sign-outs already record theirs). Every stop records Cancelled with the reason.
-3. **Admin settings silently ignored when an env variable is set** — `WorkspaceSettingsResolver` reads env before the database, so changing governance switches, trust-boundary options etc. in the app does nothing if the variable is set. **Decided 2026-10-07 — extend Phase 144's key rule to settings, with one switch:**
-   - **`SOVRANT_ENV_OVERRIDE`** (one switch for keys and settings; `SOVRANT_ENV_KEYS_OVERRIDE` still accepted as the older name).
-   - **Off (default) — env seeds the database:** at startup, each `SOVRANT_*` setting variable whose setting isn't stored yet is written once; after that the stored value wins and admins change it in the app. (Keys already work this way.)
-   - **On — env is final:** the environment value is used, and in the app the control is **disabled with a note**: "Set by the server's environment (`SOVRANT_…`). To change it here, turn off `SOVRANT_ENV_OVERRIDE`." Saving it from the app is refused. Applies to settings (Governance, Trust Boundary, Users → Registration & sign-in, and any other page that edits an env-backed setting) **and to provider keys set from the environment**.
-   - Covers the 28 resolver-backed settings plus the A7 sign-in and A8 run-limit settings, so everything follows one rule.
-4. **Conversation compaction (tactical fix)** — planned and approved 2026-10-08:
-   - **Trigger relative to the model:** compact at **75%** of the active model's context window (model metadata `MaxContext`); `SOVRANT_COMPACT_THRESHOLD` stays as an optional fixed override and the fallback when the window is unknown. Checked **before sending** too, so an oversized history (e.g. after a reload) is compacted instead of failing. 75% is a constant for now; can become a setting later.
-   - **Keep what matters:** keep recent turns by size, not "last 4"; **never split a tool call from its result** (an orphaned tool result is rejected by providers — a real failure today); always keep the **original request**, the **latest tool error** and an **approved plan**.
-   - **Cheaper summaries:** the `fast` tier model when it's on the same provider and allowed for that person, else the conversation's own model — never a model they couldn't use. *Built with the conversation's own model for now:* the runtime can't yet tell which models a person is allowed to use (the tier list covers every known model, including paid ones), so a cheaper model stays a later step — needs a per-person "allowed models" check first.
-   - **Durable:** the summary is saved in the conversation; reloads rebuild from summary + later messages (no re-summarising, no oversized first request). Originals stay in the stored transcript, so the chat still shows everything; the chat marks where earlier messages were summarised.
-   - Later (Phase 51): the model re-reading specific original messages after compaction.
-5. **Port mismatch** — Server's `launchSettings.json` says 5091; Kestrel uses 5200 (`SOVRANT_PORT`). Align them so quick restarts and parallel test runs don't collide.
-6. **Dead code** — `SystemPromptBuilder` is unused (the prompt is built in `ConversationRuntime`); remove it and its tests, or fold anything still useful into the runtime.
-7. **Stale debt table** — close entries already fixed after a check: per-turn timeout (turn timeout + A8 run limit), CORS (`SOVRANT_CORS_ORIGINS`), selected model not saved on reload (both apps save it).
-8. **README numbers** — tools, endpoints, tests and similar counts refreshed for the release.
-9. **No personal data in tests, mocks or docs** — replace the maintainer's name and email in `AvatarTextTests`, `AvatarText` comments, both design mocks and the roadmap with a neutral example person (Alex Morgan, alex@example.com). Keep the repository URL (`github.com/ramseur/sovrant`) and the company security contact. Also correct the old repository name (`ramseur/sovrant-engine`) in `sdk/js/package.json` and the model-metadata request header.
-
-10. **Personal workspaces flood Workspaces and Providers** (reported 2026-10-07) — every member's personal workspace is listed as another "Personal" row on Admin → Workspaces and as another checkbox when adding a provider, though personal workspaces get their models from the default set. Fix (Web and Desktop):
-    - **Workspaces:** list team workspaces plus one **"Personal workspaces — N people"** row (the default-set panel, as the mock already shows); inside it, a **grid by person** — email, name, created — with Manage, for the rare case of one person's workspace.
-    - **Add provider:** workspace choices are the team workspaces plus one **"Personal workspaces (default set)"** option that adds the provider to the default set; **unticked by default** (an admin chooses who gets a new provider — it can cost money). Individual personal workspaces aren't listed.
-
-11. **Default set of MCP servers for personal workspaces** (decided 2026-10-07) — Integrations listed every personal workspace because MCP servers had no default set. Like models, but **additive**: each personal workspace gets **the default set plus anything enabled just for that person** (Workspaces → Personal workspaces → Manage), so one person can still get an extra server.
-    - Global setting `mcp.personal_default_server_ids`; resolved in `McpServerStoreExtensions.GetEnabledEntriesAsync`.
-    - Workspaces → Personal workspaces panel gets an **Integrations (MCP servers)** section beside the models.
-    - Integrations → enabling a server offers the team workspaces plus one **"Personal workspaces (default set)"** option, unticked; individual personal workspaces aren't listed.
-    - Later, for the user to decide: make the **model** default set additive the same way (today it replaces each personal workspace's own list, so Manage can't add a model for one person).
-
-### Acceptance criteria
-- [x] Full test suite clean on several consecutive runs — done 2026-10-07: 5 clean full runs in a row after fixing temp-file cleanup (51 classes), MCP retry waits, coordinator timer races, the Server test host's background scheduler, and a real Web page-load bug the repeats exposed
-- [x] Every way of stopping a workflow leaves it Cancelled (or Failed) with the reason — done 2026-10-07: cancel stops the run (`WorkflowRuns`), the store keeps cancelled cancelled, `/workflow cancel` uses the shared cancel
-- [x] One switch (`SOVRANT_ENV_OVERRIDE`): off — env seeds settings and keys once, the app's values win; on — env wins and the app disables those controls with a note (settings and keys) — done 2026-10-07 (`EnvOverride`, `EnvBackedSettings`, `EnvLockedSettingsStore`, `EnvLock`; Web Governance/Trust Boundary/Users, Desktop the same plus the API key field)
-- [x] Compaction: window-relative trigger, pinned essentials, originals kept — done 2026-10-08 (`ConversationCompaction`): 75% of the model's window (`SOVRANT_COMPACT_THRESHOLD` wins with `SOVRANT_ENV_OVERRIDE` on; the configured value is the fallback), checked before sending and after each reply; newest messages kept by size, tool calls never separated from their results; first request, request being worked on, approved plan and latest tool error pinned; summary saved as JSON in the `compaction` entry and used on reload; "Earlier messages were summarised" note in Web and Desktop chats and both mocks. Fast-tier summary deferred (see item 4)
-- [x] Server launch profile and runtime port agree — done 2026-10-08
-- [x] `SystemPromptBuilder` gone (or merged) — done 2026-10-08: removed; its Phase 43 shell hint (PowerShell vs bash syntax) never reached the model because the class was unused — now in `ConversationRuntime`, when shell tools are available. Its content-creation section was already covered by the runtime's Output and Artifact Rules
-- [x] Debt table up to date — done 2026-10-08 (timeout, CORS and saved-model entries closed; compaction closed with item 4; AskUserQuestion on Server and team-tool smoke test remain)
-- [x] README numbers current — done 2026-10-08: 60 tools, 25 agent templates, 32 skills (unchanged, verified); 138 HTTP endpoints across 30 route groups (was "146", counted differently — now counted as `.Map{Get,Post,Put,Delete,Patch}(` calls in Sovrant.Server); 2,619 tests across 12 projects
-- [x] No personal name or email in tests, mocks or docs (repository URL and company contact excepted) — done 2026-10-07
-- [x] Workspaces and Add provider list team workspaces plus one "Personal workspaces" entry (grid by person; default-set option unticked) — done 2026-10-07 on Web and Desktop (Integrations followed in item 11)
-- [x] MCP servers have a default set for personal workspaces (additive), set from Workspaces and Integrations on Web and Desktop — done 2026-10-08
-- [x] 2.1.0 release (2026-10-21)
-- [ ] Final UAT on `development` — no record of it was found in the repository
-
----
-
-## Phase 149 — Projects, folders and navigation consolidation
-
-**Status:** Done on Web and Desktop, slices 1 to 6 (2026-12-11; reviewed 2026-12-24). Left out: project instructions and a default model per project, and artifacts and memory in global search; Postgres support is Phase 134. Proposed and mocked 2026-12-11. Prompted by a review of the Web UI. **OvertChat** (https://github.com/yoloyash/overtchat, MIT; a self-hosted chat app) was named as the inspiration; its README screenshots were reviewed on 2026-12-11 (see "Reference review" below).
-
-### Why
-
-Three overlapping "containers" exist today and they don't line up:
-
-- **Workspace** and **Project** are two dropdowns in `TopContextBar.razor`.
-- **Conversation folders** (Phase 133) are a separate tree in `Sidebar.razor`.
-- `Projects.razor` is a flat list (name, slug, date; Archive and Delete) with no view of what's inside a project. Projects is its own nav group, and workspaces appear on three pages (`Workspaces.razor`, `WorkspacesAdmin.razor`, the top-bar dropdown).
-
-### What exists today (checked 2026-12-11)
-
-- `projects` (V001) belong to one workspace and already have members (`project_members`), config, memory (`workspace_memory.project_id`, V007), usage, and sessions (`sessions.project_id`, V002/V007). Artifacts carry `project_id` in their manifest; workflows carry `ProjectId`.
-- `projects` has no visibility setting: "no explicit members" means every workspace member can open it. Project roles are Lead, Contributor and Viewer (`ProjectRole`); workspace roles are Owner, Admin, Member and Viewer (`WorkspaceRole`).
-- `session_folders` (V048) are per user (`owner_user_id`), nested, and have **no workspace or project link**.
-- Web's sidebar lists a person's conversations from `SessionSidebarService` regardless of the selected project; the selected project is only a dropdown value in `ActiveContext`.
-
-### Reference review — OvertChat (2026-12-11, from README screenshots and text)
-
-What the screenshots show (web, desktop and Android):
-- **Sidebar:** product wordmark and a collapse button; a **Chat | Agents** toggle at the top; actions *New chat*, *Search chats*, *Library*, *Activity*; a **Projects** section (one level, collapsible; each project lists its conversations; a "+" on each project starts a chat in it; a "New project" row at the end); then **date-grouped recents** (Today, …); the signed-in person with a settings menu at the bottom. No folders, no workspace switcher, no separate "Projects" page in the navigation.
-- **Projects** group chats with files, instructions and a default model (README); search covers all chats; conversations can be pinned; a read-only share link sits in the chat header.
-- **Agents tab:** its own session list grouped by status (e.g. Done), "New agent" and "History"; a session shows the agent, its folder, a plan card with checked steps and a summary of changed files.
-- **Chat:** composer with attach, model picker (model and backend), mic/voice and a "/ for commands" hint; model answers rendered as OpenUI cards (summary figures, a line chart, follow-up questions as "Related Queries").
-- **Mobile:** the same structure in a navigation drawer.
-
-What we take from it (ideas only — no layout or branding copied):
-- Projects as the primary sidebar section with conversations under each, **no standalone Projects page in the nav** (matches decisions below).
-- A **"+" on each project** to start a conversation inside it, and an inline **"New project"** row.
-- **Date-grouped recents** for conversations that are in no project.
-- A top-level **Chat | Agents** switch (Sovrant's Agents group could become this; decide in design).
-- The signed-in person and settings at the bottom of the sidebar.
-
-Where Sovrant deliberately differs: Team/Private projects and workspaces (OvertChat is single-household), and per-person folders inside projects. **Decided 2026-12-11: keep folders inside projects** (OvertChat gets by without them, but Sovrant already ships per-person folders from Phase 133 and people use them). Keep the folder UI light: folders are optional, collapsed by default inside a project, and a project with no folders looks like OvertChat's flat list.
-
-### Decisions (2026-12-11, items 2–5)
-
-- **Folders live inside a project.** Each project has its own conversation list; a person's private folders are optional grouping inside it. Conversations with no project sit in a built-in "No project" bucket. One additive migration adds `project_id` to `session_folders` (existing folders stay as top-level "No project" folders; nothing is rewritten).
-- **Team and private projects.** A project is either **Team** (every member of the workspace can open it — today's behaviour) or **Private** (only its members, plus workspace admins). The choice is made on the project itself — in the create dialog and the project page's settings tab — not on folders. Needs **one additive `visibility` column on `projects`** and **no owner column**: the person who creates a project is added as its **Lead**; workspace admins manage project membership, including appointing a Lead (existing projects have none, so an admin appoints one before visibility can be changed). Existing projects migrate as Team.
-- **Switching Team ↔ Private — only a project's Lead can do it, for now** (decided 2026-12-11; admins are not special-cased here, revisit later). A confirm step lists who will lose access and lets the Lead pick who stays; nobody is added silently; switching back to Team is always allowed.
-- **Conversations are private per person and shared with the project the way Sovrant already does it** (confirmed in code 2026-12-11): a conversation belongs to the person who started it; `sessions.is_private` (Phase 98/99) defaults to not private, so teammates in a shared project see its public conversations, and a conversation marked **Private** is visible only to its author. The project page's Conversations tab shows the person's own plus teammates' non-private ones; folder names stay owner-only (Phase 133). Changing a project's visibility never changes any conversation's own Private flag; it changes who can open the project's shared items (artifacts, documents, memory) and who sees its public conversations.
-- **Chat | Agents toggle — adopted** (2026-12-11): the top of the sidebar gets a Chat | Agents switch like the reference. Agents mode keeps Sovrant's agent library and its existing New, Edit, Clone and Delete (built-ins stay copy-on-write; Web currently shows the editor to admins only, so *member-defined personal agents* is a backlog item, not part of this phase) and adds agent sessions grouped by status. The Orchestration and Workflows pages stay reachable from Agents mode.
-- **Owner role** is not part of this phase: removing "Owner" in favour of Admin is its own phase (Phase 151). Phase 149 only uses admins and project Leads.
-- **No project switcher** (revised 2026-12-11 at mock review): the sidebar's project list is how a project is picked, with "All conversations" as its first row. The top-bar dropdowns go; the only top control is a **workspace picker**, shown only to people in more than one workspace. The top bar keeps the model picker.
-- **No standalone Projects nav group.** Projects are the sidebar's main section; the project page opens from it. Knowledge, Agents and Admin stay as they are.
-- **Web and Desktop together.** All of the above (project-scoped sidebar, Team/Private, the project page, the workspace picker, the removed nav group) ship on both frontends in the same release; the shared logic (visibility rules, project-scoped listing, folder migration) lives in `Sovrant.Runtime` so neither frontend has its own copy, and the Server API and SDK expose it for remote mode.
-
-### What ships (to be designed)
-
-1. **Verify the reference** — done 2026-12-11 for OvertChat from its README screenshots (see "Reference review"); re-check against a running copy if the design needs finer detail (spacing, empty states, mobile gestures).
-2. **One container model** — a Project holds its conversations, artifacts, documents, memory and instructions, with optional project defaults (model, agents), and is **Team or Private**. Folders become optional per-person sub-grouping *inside* a project (migration above) instead of a parallel tree. Sidebar conversation lists filter by the selected project.
-3. **A real project page** — tabs for conversations, artifacts, documents, memory and settings (members and Team/Private live under settings); counts, last activity, pin/archive filters, rename; destructive actions behind a menu. Built on the existing project service (members, config, usage, memory) rather than new storage.
-4. **Workspace picker, no project switcher** — the two top-bar dropdowns (`TopContextBar.razor`) are removed; a workspace picker at the top of the sidebar appears only for people in more than one workspace, and projects are chosen from the sidebar list ("All conversations" is its first row). Desktop's sidebar and top bar change the same way.
-5. **Fewer nav groups** — drop the standalone Projects group; projects become the primary sidebar section, with "all conversations" as a filter. Merge the three workspace pages into one (admin controls as a tab).
-6. **Same gestures everywhere** — "Move to project" in the existing move dialog and drag-and-drop; bulk select for move/delete; pinned/favourite conversations and projects; command-palette entries for every container.
-7. **Both frontends** — Web and Desktop move together; the CLI and API keep working with the existing session/folder routes.
-8. **First-project onboarding** — an empty state for a person with no projects: a short explanation of Team versus Private and a one-step "Create your first project", plus a sensible default ("No project" conversations keep working without one).
-9. **Keyboard shortcuts for containers** — switch project, new conversation in the current project, move conversation, focus the sidebar search; listed in the command palette and a shortcuts help sheet. Web already has `Ctrl+Shift+C` (copy last code block); new keys must not collide with it or with browser defaults.
-10. **Chat | Agents sidebar toggle** — Chat mode shows projects, folders and recents; Agents mode shows the agent library (create, edit, clone, delete as today), agent sessions grouped by status (running, needs you, done), and links to Orchestration and Workflows. Web and Desktop.
-
-### Implementation plan (2026-12-11, after mock approval)
-
-Built bottom-up in six slices; each ends with its tests green and the CHANGELOG/docs touched, and nothing is pushed without asking. The mock in `docs/design` is the source of truth for every screen.
-
-**Defaults taken (change before slice 1 merges if wrong):**
-- **Migration keeps today's access.** A project with explicit members migrates as **Private**; one with none migrates as **Team**. (Today "any explicit member" already restricts the project, so migrating it as Team would silently widen access. This refines the "existing projects migrate as Team" line above.)
-- **No Lead on existing projects.** An admin appoints one before visibility can change.
-- **Delete project** removes what the warning lists: the project's folders, config, members, memory, artifacts and documents; its conversations move to "No project". Today's delete does not remove artifacts or documents, so this is new behaviour, covered by tests.
-- **Postgres/Supabase parity** stays in Phase 134.
-
-**Slice 1 — Runtime foundation (`Sovrant.Runtime`).**
-- **V050** (additive; never edits V0XX): `projects.visibility TEXT NOT NULL DEFAULT 'team'` (+ the member-based backfill above), `session_folders.project_id TEXT REFERENCES projects(project_id)`, a replacement sibling-name unique index that includes `project_id` (names are unique per owner, project and parent), and an `(owner_user_id, project_id)` index.
-- `ProjectVisibility` and `Project.Visibility`; `SqliteProjectStore` reads and writes it; `CreateAsync` adds the creator as **Lead**.
-- `ProjectAccessRules` (pure, like `SessionFolderRules`): who can open a project (Team = every workspace member; Private = explicit members plus workspace admins), **Lead-only** visibility changes, who loses access on Team → Private, and `AssessMove` (whether a conversation move widens its audience, so the UI can ask first).
-- `IProjectService.SetVisibilityAsync(projectId, actingUserId, visibility, keepUserIds)`; `HasAccessAsync` follows the new rules; `DeleteAsync` does what the warning says.
-- Folders become project-scoped: `SessionFolder.ProjectId`; tree rules (depth, cycle, duplicate name) apply within one project; a folder can't move across projects. New `MoveConversationAsync(owner, sessionId, projectId, folderId)` sets `sessions.project_id` and `folder_id` together and never changes `is_private`.
-- Tests: rules (pure), SQLite store (visibility, Lead, access, delete), folder store per project, move rules, V050 on a fresh DB and on an old DB, and the schema-head assertions (49 → 50).
-
-**Slice 2 — Server API and SDK (`Sovrant.Server`, `sdk/js`).** Routes for project visibility, project-scoped folders, move-conversation (with the widening check returning a confirm token), and a sidebar listing by project; existing session-folder routes keep working (deprecated, not removed). SDK types and tests; README endpoint and tool counts re-verified. **Done 2026-12-11:** Runtime listing and delete impact; project routes (visibility, preview, Lead, delete impact, Lead can manage members, Private projects hidden from lists and artifact routes); folder and move routes (`project_id`, `PUT /v1/sessions/{id}/project`, `move-impact`); `RemoteSessionFolderStore` and `RemoteProjectConversationMover` for remote mode; SDK types, methods and tests; `docs/server.md`, README counts (144 endpoints) and CHANGELOG. Deleting a project now also removes its artifacts and generated documents (a generated document is an artifact, so "documents" is the subset with an office/PDF extension).
-
-**Slice 3 — Web shell.** `MainLayout`, `RailNav`, `AppNav`, `Sidebar`: Chat | Agents toggle, New chat row under Home, project tree with per-person folders, "All conversations", recents, project menu, bulk select, drag onto a project or folder; top bar becomes the workspace picker (multi-workspace only) plus global search; model and MCP chips move into the chat composer and run panels; `TopContextBar.razor` retired; Projects nav group removed. New `compose` icon is already in the registries. **Done 2026-12-11:** `ProjectSidebarTree` and the project-aware `SessionSidebarService` (pins, visible projects) in Runtime with tests; `SessionListItem.ProjectId` end to end; `TopBar` (workspace picker + global search), `ChatContextChips` (model and integrations at chat/agent level), the Chat | Agents `AppNav`, project-based `Sidebar`, `AgentsSidebar`, `RailLists`, the project-and-folder `SessionMoveDialog` with the widening confirm, `ProjectCreateDialog`; `TopContextBar.razor` retired; new chats filed in the selected project. Checked in a running Web app (first-run, create project, folders, move, Agents mode). **Left for slice 4:** project page (name click opens it), bulk select, full-pane first-project explainer, `G` shortcuts, artifacts/memory in search.
-
-**Slice 4 — Web pages.** Project page (tabs, settings, members, Team/Private with the Lead-only confirm, delete warning), merged Workspaces page (two tabs), first-project onboarding, New project and Move dialogs (with the widening confirm), command-palette entries, shortcuts sheet. **Done 2026-12-11:** `/projects/{id}` (conversations, artifacts, documents, memory, settings with the Lead-only Team ↔ Private confirm, members, archive, delete warning from `GetDeleteImpactAsync` + `ProjectArtifacts`), the `/projects` list, one Workspaces page with two tabs (`WorkspaceMembersPanel`), the first-project explainer on the empty chat, project entries in the `Ctrl K` palette, the `?` shortcuts sheet; shared `ProjectArtifacts` in Runtime (also used by the server delete route). Checked in a running Web app. **Deviations from the mock:** the Conversations/Artifacts/Documents/Memory tabs are tables, not list + detail panes; teammates' Shared conversations are listed but only their author can open them; project instructions and default model/agent are not in Settings yet (no consumer for them in the runtime); the Move dialog is the picker built in slice 3. **Left:** bulk select and the `G` sequences (slice 6).
-
-**Slice 5 - Desktop. Done 2026-12-11.** The Desktop app now matches Web: project-based sidebar (All conversations, projects with lock for private, folders, dated Recent, ⋯ menu with Open project page / Pin), Chat | Agents toggle with the New chat / New agent row (Ctrl N), top bar = workspace picker (more than one workspace) + search that opens the palette, model and integrations chips in the chat composer and agent/team Run panels, project and folder Move picker with the widening confirm and drag onto projects, New project dialog, project page (Conversations, Artifacts, Documents, Memory, Settings with the Lead-only Team/Private confirm, members, archive, delete warning), Projects list with Archived, Workspaces as two tabs under Admin, palette "Go to" entries, shortcuts sheet, first-project explainer on the empty chat; new chats and folders go into the selected project. Covered by headless render and view-model tests in `DesktopProjectSidebarTests`. **Not checked in a running Desktop app** (no UI automation here); do that in the final UAT. Deviations: the sidebar has no bulk select yet (slice 6).
-
-**Slice 5 — Desktop.** The same sidebar, top bar, project page and dialogs in Avalonia (`SidebarViewModel`, `AppNavViewModel`, `MainWindow.axaml`, `ProjectsViewModel`, `WorkspacesViewModel`, `CommandPaletteViewModel`), sharing the Runtime logic.
-
-**Slice 6 — Polish and docs.** Keyboard sequences (`G P`, `G M`, `G A`, `G H`, `/`, `?`), Agents-mode sessions grouped by status, README counts, CHANGELOG, design README "shipped" note, final UAT on `development`. **Done 2026-12-11:** `G` sequences on Web (`G P` palette, `G M` move the open conversation, `G A` Chat ↔ Agents, `G H` Home; only when not typing; listed in the `?` sheet), bulk select in the Web sidebar (Select, then Move to a project / No project or Delete; a move that would widen who can read a conversation is skipped and counted, to be moved one at a time with the confirm), Agents-mode sessions by status on Desktop (Web already had them), README test count (2,745). Checked live in Web: `G A` switches the rail, `G P` opens the palette, Select shows. Desktop was checked only through headless tests, not a running window. **Phase 149 complete** apart from: project instructions and default model in Settings (no runtime consumer), artifacts and memory in global search, Postgres/remote storage for the new folder and move members (Phase 134).
-
-**Order and risk.** Slices 1–2 carry the data risk (migration, access rules) and are the only ones that can lose data, so they get the most tests; slices 3–5 are UI over those services. Web ships before Desktop within the release, but the phase isn't done until both match the mock.
-
-### Cautions to attend to
-
-- **Data migration:** existing folders must map into projects without loss. Migrations are additive and backwards-compatible (never edit existing V0XX files); noted in CHANGELOG. Postgres parity is tracked under Phase 134.
-- **Privacy and permissions:** per-record privacy (Phase 98/123), workspace membership and admin-only items must carry over; moving a conversation into a shared project must not widen who can read it — require an explicit confirm.
-- **API and SDK:** session-folder routes and SDK types are public; keep them working (deprecate, don't remove) and update the SDK counts and docs.
-- **Reference risk:** do not copy another product's layout or branding; take ideas only, after step 1.
-
-### Acceptance criteria
-- [x] Reference (OvertChat) reviewed and decisions recorded — 2026-12-11; folders stay inside projects
-- [x] One container model documented; existing folders migrate with no data loss
-- [x] Project page, workspace picker and reduced nav shipped on Web and Desktop
-- [x] Moving a conversation never changes its privacy without confirmation
-- [x] Empty-state onboarding for a first project, and keyboard shortcuts for switching and moving, on Web and Desktop
-- [x] Chat | Agents toggle on Web and Desktop with the agent library intact; only a Lead can switch Team/Private; conversations stay private per person under the existing Private flag
-- [x] Tests for migration, move rules and permissions; docs, CHANGELOG, mocks updated
-
-### Relationship to other phases
-- **Phase 133** (conversation folders), **Phase 145** (multi-user Web), **Phase 89** (Command Center), **Phase 134** (Postgres parity), **Phase 124** (file access controls).
-- Chat composer picker (planned, unscheduled) belongs with this work's chat changes.
-
----
 
 ## Phase 150 — Generative UI on OpenUI (charts, tables, forms, conversation surfaces)
 
@@ -4958,71 +4420,6 @@ Nothing in the app explains what a person can do with it. Explanations belong in
 - [ ] Members do not see admin topics
 - [ ] Every how-to checked in a running Web app and Desktop window
 - [ ] Tests, docs and CHANGELOG updated
-
----
-
-## Phase 161 — Safe commands and files
-
-**Status:** Done, not yet released. Proposed 2026-12-17. Mocked in `docs/design/web.html` and `desktop.html` (see "Phase 161" in `docs/design/README.md`); design approved 2026-12-24. Built so far: the matching in part B (`ShellCommandParser`, used by `DangerousCommandDetector`), and blocking at the default Standard level, including commands that delete system folders (asked for 2026-12-24); then the rest of part B: command rules in Governance on Web and Desktop, with built-in switches, admin rules, ask each time and **Test a command**. Then the admin limit from part A, with system folders refused for saving. Then the rest of part A: project and personal folders, asking at the moment of need, Save here, and the chat header with the Folders chip. Then part C: remembered approvals. Last, the same lists, chip and cards in Web and Desktop while they are connected to a Sovrant Server. **Done 2026-12-24**, checked in running Web and Desktop on Linux; Windows and macOS still need a try before release. Absorbs Phase 124. Ideas from a study of an open-source agent desktop app (RustCode): remembered approvals, a structured command policy, and plain wording about what is not isolated.
-
-### Why
-- The file and shell tools run as the server's or desktop user's OS account and can read and write anywhere. Nobody, admin or user, can say where Sovrant may go on disk (the old Phase 124 only gave admins a global list).
-- People need to control this themselves, the way other agent tools do: pick the folders a piece of work may use. An admin-only setting is the wrong place for an everyday choice.
-- The chat header shows `Project › Folder › Subfolder`. Those are Sovrant's own conversation folders, but they read like folders on disk, so people cannot tell a place in Sovrant from a place on their computer.
-- `DangerousCommandDetector` is a case-insensitive substring check against about 20 patterns. `rm  -rf /` (two spaces) or `sh -c "rm -rf /"` can get past it.
-- Every confirmation is asked afresh. There is no "allow this for the chat", so people either click through or switch the permission mode off.
-
-### Words used (everywhere in the app and Help)
-- **Folder** = a Sovrant folder: how conversations are filed (rail, Move, the chat header). Not on disk.
-- **Location** or **folder on disk** = a place on the computer's disk that Sovrant's file and shell tools may use.
-- The chat header is one breadcrumb for the Sovrant folders (lock on a private project) plus a separate **Folders:** chip for disk, the Shared/Private toggle, and a ⋯ menu for Move, Open project and the agent.
-
-### What ships
-**A. Three layers of disk access, each narrowing the one above**
-1. **Admin limit (Governance).** Optional outer fence: **Allowed locations** and **Blocked locations**, one glob per line. Block wins over allow. Empty = no limit, so nothing changes until an admin sets one. Matters most on a shared server, where no one can grant access to other people's files or the database. On Desktop people manage their own folders, so the limit is presented there as an option for managed computers, after everything else and off by default (asked for 2026-12-24).
-2. **Your folders.** Each project has **Folders on disk** (project Settings tab, edited by its Lead): chats in the project may only use those. Each person has **Folders Sovrant may use** (Settings) for chats outside a project. Both sit inside the admin limit and can never widen it.
-3. **At the moment of need.** When a tool tries to use a folder that is not allowed, the chat shows what was blocked and the approval card offers **Allow for this chat**, **Allow for this project** (Lead) or **Decline**. Outside the admin limit the card says so and offers only Decline.
-4. **When nothing is set:** existing installs and projects behave as today (no limit). New projects start as **Ask before using a folder**. An admin can set a limit at any time.
-5. Paths are made absolute, `..` is resolved and symlinks are followed before matching; Windows drive-letter case is folded. Checked before Read, Write, Edit, Glob, Grep, and before a shell command that names a path (best effort: shell parsing is not exact). A denial is a governance Block, logged as `directory_access_denied`, and the agent sees a tool error that names the fix.
-6. **Save here.** One of a project's folders (or of a person's folders) is marked **Save here**: new files Sovrant creates go there unless the person names another place. It must be one of the allowed folders (and inside the admin limit); changing it is a click in the folder list or **Change** in the chat's Folders popover. With nothing set, Sovrant asks where to save the first new file ("Choose a folder...", or use a suggested folder), with a tick to keep the choice as the project's **Save here** folder (Leads only; others get it for that chat). The agent's instructions name the Save here folder so it stops writing wherever it likes.
-7. **System folders are refused (asked for 2026-12-24).** Wherever a folder is chosen, or asked for at the moment of need, a folder the operating system needs (the `SystemFolders` list) or a whole drive is turned down, even with no admin limit set. The person is told why and offered a folder in Documents that is inside the admin limit. Only an admin can allow one, under **System folders** in Governance. An exception never unblocks deleting it.
-8. Storage: admin rules in `server_settings`; project folders on the project; personal folders in user preferences. Additive migration, empty by default. The `SwarmToolExecutor` working-directory guard noted under Phase 124 is folded in.
-
-**B. Command rules replacing the substring check.** A rule has a program, optional subcommand and flags, an action (**deny**, or **ask each time**) and a message the agent sees. Matching looks inside quotes, `&&` and `;` chains, `VAR=x` prefixes and wrappers (`sh -c`, `env`, `timeout`, `nice`). Today's patterns become built-in rules (nothing gets weaker); admins add rules or switch built-ins off. Governance has a **Test a command** box.
-
-**C. Remembered approvals.** The command card offers **Allow once**, **Allow for this chat**, **Allow for 1 hour**; admins also get **Always allow commands starting with ...** (admin-only in this version). A deny rule always beats an allow. Never rememberable: chained or dynamic shell, package installs or publishes, network commands, deploys and known destructive commands. Remembered choices are listed and can be revoked.
-
-**Where it appears:** Governance (admin limit, command rules, always-allowed commands), project Settings tab, Settings, the chat header chip and its popover, the blocked-write message, and the approval cards. Web and Desktop. On hosted Web the file and shell tools stay off by default as today; when an admin turns them on, the same layers apply to the server's disk.
-
-**Honest wording.** Governance and Help say these rules are guardrails, not an operating-system sandbox. A project or personal setting can never loosen an admin rule.
-
-### Out of scope
-- Per-workspace rules (the layers are admin, project, person).
-- A real OS sandbox or container isolation for hosted Web (Phase 147).
-- Members creating their own always-allow command prefixes (later, once admin-only has been used).
-- Network path restrictions (MCP trust rules cover those).
-
-### Cautions
-- Existing installs must behave the same until someone sets a folder: no limit, built-in command rules equal to today's patterns.
-- Migrations additive only; never edit an existing V0XX file; note it in the CHANGELOG.
-- Help needs a "Folders versus locations on disk" how-to, and the Projects topic must say Sovrant folders are not folders on the computer.
-- Confirm where tool confirmations are raised in the engine before building the approval cards.
-
-### Acceptance criteria
-- [x] With allowed locations `/home/projects/**`, a Read of `/etc/passwd` is blocked and logged as `directory_access_denied`; a Read under `/home/projects/` works
-- [x] A blocked location inside an allowed one still blocks Write
-- [x] A project's folders narrow what its chats can use; a person's folders narrow chats outside projects; neither can widen the admin limit
-- [x] The approval card's "Allow for this chat / this project" adds the folder and the retry succeeds; outside the admin limit only Decline is offered
-- [x] `../`, symlink and drive-letter-case escapes are evaluated correctly
-- [x] Nothing set changes nothing; all existing tests pass
-- [x] `rm  -rf /`, `sh -c "rm -rf /"`, `FOO=1 git push --force main` and `timeout 5 git reset --hard` are caught; every old pattern is still caught
-- [x] "Allow for this chat" and "for 1 hour" skip the next matching command confirmation, expire correctly and can be revoked; a deny rule beats any remembered allow; the never-rememberable commands always ask
-- [x] New files go to the **Save here** folder; with none set, Sovrant asks where to save and can keep the answer; it can never be outside the allowed folders
-- [x] A system folder is refused in project settings, personal settings, the Folders popover, *Where to save* and the approval card, with a safe folder offered; an admin exception in Governance allows it
-- [x] The chat header shows one breadcrumb for Sovrant folders and a separate "Folders:" chip for disk, with Move and the agent in a ⋯ menu
-- [x] Every screen above exists on Web and Desktop and is checked in running apps
-- [x] The folder lists, the chip and the approval cards also work while Web or Desktop is connected to a Sovrant Server
-- [x] Wording says "guardrails, not an OS sandbox"; tests, docs and CHANGELOG updated
 
 ---
 
