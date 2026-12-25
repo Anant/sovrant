@@ -46,6 +46,14 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Replies appear as they are written (Web, Desktop, CLI and Server; Phase 152, slice 1).** Each response used to arrive in one go. A passing provider error is retried silently only before the first word; after that the text stays and the break is reported. Both apps keep the newest text in view unless you scroll up.
+- **The agent finishes its work.** Three rounds with the same tool ended the turn with no answer, even when each call was different. Now it stops only when the same call keeps giving the same result, or after 20 rounds, and then still answers with what it has.
+- **Unfinished replies say so.** A reply cut off at the length limit, or whose connection dropped, looked complete. Finished work is kept when a turn fails or is stopped, so you can say "continue".
+- **Stop works on every reply (Web).** It only stopped the first reply of a chat; later ones kept running and could write into the next answer. A new message now waits until the stopped reply has ended (Web and Desktop).
+- **Tokens and cost cover the whole turn.** Only the last request was counted, and a failed turn not at all.
+- **Provider quirks.** Several tool calls in one reply no longer merge into one with some OpenAI-compatible servers, and errors that arrive part-way through a reply are shown with the provider's own message.
+- **A chat with a chosen agent works like any other chat.** It was built separately and lacked several services; sub-agents, teams and swarms now share the same construction.
+- **Teams and swarms do what they report.** Every member of a team works (a team without task splitting used to run one generic agent), blocked tasks wait and run, a run counts as completed only when all its tasks did, unfinished tasks are listed with the reason, cancelled runs are recorded, and tokens and cost are the real ones. A team run can use more of your model than before, because all members now work.
 - **The CLI starts again.** It crashed on launch while closing its first database connection, and then refused to chat even with a key saved by `sovrant auth set llm`.
 - **Knowledge templates on Postgres.** Loading skills and templates before the tables exist no longer throws.
 
