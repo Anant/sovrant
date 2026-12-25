@@ -5,6 +5,14 @@ using Sovrant.Tools.Skills;
 
 namespace Sovrant.Tools.Tests.Skills;
 
+/// <summary>
+/// For tests that change the current folder. The whole test process shares it, so they must not run beside tests that
+/// start programs: those then start in a folder that is about to be deleted.
+/// </summary>
+[CollectionDefinition(nameof(ChangesCurrentDirectory), DisableParallelization = true)]
+public sealed class ChangesCurrentDirectory;
+
+[Collection(nameof(ChangesCurrentDirectory))]
 public sealed class SkillCreateToolTests : IDisposable
 {
     private readonly string _tempDir = Path.Combine(Path.GetTempPath(), $"sovrant-skillcreate-{Guid.NewGuid():N}");
