@@ -19,174 +19,180 @@
    only the password has a dialog. The Desktop page has the same sections. *@
 
 <SettingsPage Title="Settings" Subtitle="Your own settings. Every change saves as you make it." Status="@_status">
-    <section class="scard">
-        <h2>Profile</h2>
-        @if (Connected)
-        {
-            <SettingRow Name="Display name" Help="Not available while connected to a server.">@PersonName.FromLabel(Email)</SettingRow>
-        }
-        else
-        {
-            <SettingRow Name="Display name" Help="Shown on your sessions and to teammates.">
-                <input class="set-input" type="text" aria-label="Display name" maxlength="@PersonName.MaxLength" placeholder="@PersonName.FromLabel(Email)"
-                       @bind="_name" @bind:after="SaveNameAsync" />
-            </SettingRow>
-        }
-        <SettingRow Name="Email" Help="Your sign-in. Ask an admin to change it.">@Email</SettingRow>
-        <SettingRow Name="Role" Help="Across this Sovrant. Set by your admins.">@(Session.IsAdmin ? "Admin" : "Member")</SettingRow>
-        @if (_workspaceRoles.Count > 0)
-        {
-            <SettingRow Name="Workspaces" Help="Your role in each one, and what its admins set for chats there.">
-                <ul class="set-list">
-                    @foreach (var line in _workspaceRoles)
-                    {
-                        <li>@line.ToString()</li>
-                    }
-                </ul>
-            </SettingRow>
-        }
-    </section>
-
-    <section class="scard">
-        <h2>Appearance</h2>
-        <SettingRow Name="Theme" Help="Follow the system, or pick one. Kept in this browser.">
-            <select class="set-input" aria-label="Theme" @bind="_theme" @bind:after="SaveThemeAsync">
-                <option value="system">System</option>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-            </select>
-        </SettingRow>
-        <SettingRow Name="Reduce motion" Help="Minimise animation. Kept in this browser.">
-            <label class="switch">
-                <input type="checkbox" aria-label="Reduce motion" @bind="_reduceMotion" @bind:after="SaveMotionAsync" />
-                <span class="slider"></span>
-            </label>
-        </SettingRow>
-    </section>
-
-    <section class="scard">
-        <h2>Chat defaults</h2>
-        @if (Connected)
-        {
-            <p class="set-help">The server picks the model and tools.</p>
-        }
-        else
-        {
-            <SettingRow Name="Model" Help="Used by new chats. You can still switch in a chat, and your last pick becomes the default.">
-                <ChatContextChips ModelOnly="true" />
-            </SettingRow>
-            <SettingRow Name="Max tokens" Help="@(_defaults.MaxTokensSetByAdmin ? "Set by your admin." : "Ceiling for a single response.")">
-                <input class="set-input set-number" type="number" aria-label="Max tokens" min="@ChatDefaults.MinTokens" max="@ChatDefaults.MaxTokensLimit" step="1"
-                       disabled="@_defaults.MaxTokensSetByAdmin" @bind="_maxTokens" @bind:after="SaveMaxTokensAsync" />
-            </SettingRow>
-            <SettingRow Name="Check what you ask for" Help="When a message is unclear, Sovrant asks what you mean and uses no tools yet. Safety checks stay on either way.">
-                <label class="switch">
-                    <input type="checkbox" aria-label="Check what you ask for" @bind="_intentCheck" @bind:after="SaveIntentCheckAsync" />
-                    <span class="slider"></span>
-                </label>
-            </SettingRow>
-            <SettingRow Name="Charts and forms in replies" Help="Sovrant may answer with a chart or a short form, or suggest what to ask next. Off: words and plain tables only.">
-                <label class="switch">
-                    <input type="checkbox" aria-label="Charts and forms in replies" @bind="_replyCharts" @bind:after="SaveReplyChartsAsync" />
-                    <span class="slider"></span>
-                </label>
-            </SettingRow>
-            <SettingRow Name="Web search" Help="@(_defaults.WebSearchSetByAdmin ? "Set by your admin." : "Which search a chat may use.")">
-                <select class="set-input" aria-label="Web search" disabled="@_defaults.WebSearchSetByAdmin" @bind="_webSearch" @bind:after="SaveWebSearchAsync">
-                    @foreach (var choice in ChatDefaults.WebSearchChoices)
-                    {
-                        <option value="@choice">@ChatDefaults.Describe(choice)</option>
-                    }
-                </select>
-            </SettingRow>
-        }
-    </section>
-
-    <section class="scard">
-        <h2>Code</h2>
-        @if (Connected)
-        {
-            <p class="set-help">The server follows a folder's instructions and checks code changes.</p>
-        }
-        else
-        {
-            <SettingRow Name="Follow a folder's instructions" Help="Reads AGENTS.md, or CLAUDE.md, at the top of the code folder a chat works in.">
-                <label class="switch">
-                    <input type="checkbox" aria-label="Follow a folder's instructions" @bind="_followInstructions" @bind:after="SaveFollowInstructionsAsync" />
-                    <span class="slider"></span>
-                </label>
-            </SettingRow>
-            <SettingRow Name="Check code changes" Help="After a reply changes code, Sovrant builds and tests it and shows what happened.">
-                <label class="switch">
-                    <input type="checkbox" aria-label="Check code changes" @bind="_checkCode" @bind:after="SaveCheckCodeAsync" />
-                    <span class="slider"></span>
-                </label>
-            </SettingRow>
-        }
-    </section>
-
-    <section class="scard">
-        <h2>Permissions</h2>
-        <SettingRow Name="Permission mode" Help="Whether the tools ask first. Ask each time is the safest.">
-            <select class="set-input" aria-label="Permission mode" @bind="_permissionMode" @bind:after="SavePermissionModeAsync">
-                @foreach (var mode in PermissionModeText.Choices(Session.IsAdmin))
+    @* Two columns that stack on their own, so a short card never stretches to match the one beside it. *@
+    <div class="scols sfull">
+        <div class="scol">
+            <section class="scard">
+                <h2>Profile</h2>
+                @if (Connected)
                 {
-                    <option value="@mode">@PermissionModeText.Describe(mode)</option>
+                    <SettingRow Name="Display name" Help="Not available while connected to a server.">@PersonName.FromLabel(Email)</SettingRow>
                 }
-            </select>
-        </SettingRow>
-    </section>
-
-    <section class="scard">
-        <h2>Security</h2>
-        <SettingRow Name="Password" Help="Change the password you sign in with.">
-            <button type="button" class="btn-outline" @onclick="() => _password.Open()">Change password</button>
-        </SettingRow>
-        <SettingRow Name="Sign out" Help="@(Connected ? "End this session." : "End this session, or every session you have open.")">
-            @if (Connected)
-            {
-                <button type="button" class="btn-outline" @onclick='() => SignOutConnected("/login")'>Sign out</button>
-            }
-            else
-            {
-                <form class="signout-form" method="post" action="/auth/logout">
-                    <AntiforgeryToken />
-                    <button class="btn-outline" type="submit">Sign out</button>
-                    <button class="btn-outline" type="submit" name="scope" value="all">All browsers</button>
-                </form>
-            }
-        </SettingRow>
-    </section>
-
-    <section class="scard">
-        <h2>About</h2>
-        <SettingRow Name="Version" Help="The Sovrant you are using.">@InstallInfo.Version</SettingRow>
-        <SettingRow Name="Your data" Help="Where this install keeps its database and files.">
-            @if (Connected)
-            {
-                <span>On the connected server</span>
-            }
-            else if (Session.IsAdmin)
-            {
-                @foreach (var folder in InstallInfo.DataFolders(Bootstrap))
+                else
                 {
-                    <div class="set-path">@folder</div>
+                    <SettingRow Name="Display name" Help="Shown on your sessions and to teammates.">
+                        <input class="set-input" type="text" aria-label="Display name" maxlength="@PersonName.MaxLength" placeholder="@PersonName.FromLabel(Email)"
+                               @bind="_name" @bind:after="SaveNameAsync" />
+                    </SettingRow>
                 }
-            }
-            else
-            {
-                <span>On the Sovrant server</span>
-            }
-        </SettingRow>
-    </section>
+                <SettingRow Name="Email" Help="Your sign-in. Ask an admin to change it.">@Email</SettingRow>
+                <SettingRow Name="Role" Help="Across this Sovrant. Set by your admins.">@(Session.IsAdmin ? "Admin" : "Member")</SettingRow>
+                @if (_workspaceRoles.Count > 0)
+                {
+                    <SettingRow Name="Workspaces" Help="Your role in each one, and what its admins set for chats there.">
+                        <ul class="set-list">
+                            @foreach (var line in _workspaceRoles)
+                            {
+                                <li>@line.ToString()</li>
+                            }
+                        </ul>
+                    </SettingRow>
+                }
+            </section>
+
+            <section class="scard">
+                <h2>Appearance</h2>
+                <SettingRow Name="Theme" Help="Follow the system, or pick one. Kept in this browser.">
+                    <select class="set-input" aria-label="Theme" @bind="_theme" @bind:after="SaveThemeAsync">
+                        <option value="system">System</option>
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                    </select>
+                </SettingRow>
+                <SettingRow Name="Reduce motion" Help="Minimise animation. Kept in this browser.">
+                    <label class="switch">
+                        <input type="checkbox" aria-label="Reduce motion" @bind="_reduceMotion" @bind:after="SaveMotionAsync" />
+                        <span class="slider"></span>
+                    </label>
+                </SettingRow>
+            </section>
+
+            <section class="scard">
+                <h2>Permissions</h2>
+                <SettingRow Name="Permission mode" Help="Whether the tools ask first. Ask each time is the safest.">
+                    <select class="set-input" aria-label="Permission mode" @bind="_permissionMode" @bind:after="SavePermissionModeAsync">
+                        @foreach (var mode in PermissionModeText.Choices(Session.IsAdmin))
+                        {
+                            <option value="@mode">@PermissionModeText.Describe(mode)</option>
+                        }
+                    </select>
+                </SettingRow>
+            </section>
+
+            <section class="scard">
+                <h2>Security</h2>
+                <SettingRow Name="Password" Help="Change the password you sign in with.">
+                    <button type="button" class="btn-outline" @onclick="() => _password.Open()">Change password</button>
+                </SettingRow>
+                <SettingRow Name="Sign out" Help="@(Connected ? "End this session." : "End this session, or every session you have open.")">
+                    @if (Connected)
+                    {
+                        <button type="button" class="btn-outline" @onclick='() => SignOutConnected("/login")'>Sign out</button>
+                    }
+                    else
+                    {
+                        <form class="signout-form" method="post" action="/auth/logout">
+                            <AntiforgeryToken />
+                            <button class="btn-outline" type="submit">Sign out</button>
+                            <button class="btn-outline" type="submit" name="scope" value="all">All browsers</button>
+                        </form>
+                    }
+                </SettingRow>
+            </section>
+        </div>
+        <div class="scol">
+            <section class="scard">
+                <h2>Chat defaults</h2>
+                @if (Connected)
+                {
+                    <p class="set-help">The server picks the model and tools.</p>
+                }
+                else
+                {
+                    <SettingRow Name="Model" Help="Used by new chats. You can still switch in a chat, and your last pick becomes the default.">
+                        <ChatContextChips ModelOnly="true" />
+                    </SettingRow>
+                    <SettingRow Name="Max tokens" Help="@(_defaults.MaxTokensSetByAdmin ? "Set by your admin." : "Ceiling for a single response.")">
+                        <input class="set-input set-number" type="number" aria-label="Max tokens" min="@ChatDefaults.MinTokens" max="@ChatDefaults.MaxTokensLimit" step="1"
+                               disabled="@_defaults.MaxTokensSetByAdmin" @bind="_maxTokens" @bind:after="SaveMaxTokensAsync" />
+                    </SettingRow>
+                    <SettingRow Name="Check what you ask for" Help="When a message is unclear, Sovrant asks what you mean and uses no tools yet. Safety checks stay on either way.">
+                        <label class="switch">
+                            <input type="checkbox" aria-label="Check what you ask for" @bind="_intentCheck" @bind:after="SaveIntentCheckAsync" />
+                            <span class="slider"></span>
+                        </label>
+                    </SettingRow>
+                    <SettingRow Name="Charts and forms in replies" Help="Sovrant may answer with a chart or a short form, or suggest what to ask next. Off: words and plain tables only.">
+                        <label class="switch">
+                            <input type="checkbox" aria-label="Charts and forms in replies" @bind="_replyCharts" @bind:after="SaveReplyChartsAsync" />
+                            <span class="slider"></span>
+                        </label>
+                    </SettingRow>
+                    <SettingRow Name="Web search" Help="@(_defaults.WebSearchSetByAdmin ? "Set by your admin." : "Which search a chat may use.")">
+                        <select class="set-input" aria-label="Web search" disabled="@_defaults.WebSearchSetByAdmin" @bind="_webSearch" @bind:after="SaveWebSearchAsync">
+                            @foreach (var choice in ChatDefaults.WebSearchChoices)
+                            {
+                                <option value="@choice">@ChatDefaults.Describe(choice)</option>
+                            }
+                        </select>
+                    </SettingRow>
+                }
+            </section>
+
+            <section class="scard">
+                <h2>Code</h2>
+                @if (Connected)
+                {
+                    <p class="set-help">The server follows a folder's instructions and checks code changes.</p>
+                }
+                else
+                {
+                    <SettingRow Name="Follow a folder's instructions" Help="Reads AGENTS.md, or CLAUDE.md, at the top of the code folder a chat works in.">
+                        <label class="switch">
+                            <input type="checkbox" aria-label="Follow a folder's instructions" @bind="_followInstructions" @bind:after="SaveFollowInstructionsAsync" />
+                            <span class="slider"></span>
+                        </label>
+                    </SettingRow>
+                    <SettingRow Name="Check code changes" Help="After a reply changes code, Sovrant builds and tests it and shows what happened.">
+                        <label class="switch">
+                            <input type="checkbox" aria-label="Check code changes" @bind="_checkCode" @bind:after="SaveCheckCodeAsync" />
+                            <span class="slider"></span>
+                        </label>
+                    </SettingRow>
+                }
+            </section>
+
+            <section class="scard">
+                <h2>About</h2>
+                <SettingRow Name="Version" Help="The Sovrant you are using.">@InstallInfo.Version</SettingRow>
+                <SettingRow Name="Your data" Help="Where this install keeps its database and files.">
+                    @if (Connected)
+                    {
+                        <span>On the connected server</span>
+                    }
+                    else if (Session.IsAdmin)
+                    {
+                        @foreach (var folder in InstallInfo.DataFolders(Bootstrap))
+                        {
+                            <div class="set-path">@folder</div>
+                        }
+                    }
+                    else
+                    {
+                        <span>On the Sovrant server</span>
+                    }
+                </SettingRow>
+            </section>
+        </div>
+    </div>
 
     @if (!string.IsNullOrEmpty(Session.UserId))
     {
-        <section class="scard">
+        <section class="scard sfull">
             <h2>Code folders</h2>
             <FolderListEditor Owner="Sovrant.Runtime.Folders.FolderOwner.Person" OwnerId="@Session.UserId" />
         </section>
-        <section class="scard">
+        <section class="scard sfull">
             <h2>Remembered approvals</h2>
             <RememberedApprovals UserId="@Session.UserId" />
         </section>

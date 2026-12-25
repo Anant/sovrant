@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Sovrant.Api.Config;
 using Sovrant.Desktop;
 using Sovrant.Desktop.Adapters;
+using Sovrant.Desktop.Controls;
 using Sovrant.Desktop.ViewModels;
 using Sovrant.Desktop.Views;
 using Sovrant.Runtime.Auth;
@@ -148,9 +149,19 @@ public sealed class DesktopSettingsTests
             var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Content is StackPanel);
             scroller.ScrollToEnd();
             await SettleAsync();
-            var last = window.GetVisualDescendants().OfType<Border>().Last(b => b.Classes.Contains("gsection") && b.IsEffectivelyVisible);
-            var bottom = last.TranslatePoint(new Point(0, last.Bounds.Height), window)!.Value.Y;
+            var cards = window.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("gsection") && b.IsEffectivelyVisible).ToList();
+            var bottom = cards.Max(b => b.TranslatePoint(new Point(0, b.Bounds.Height), window)!.Value.Y);
             Assert.True(bottom <= window.Height, $"The last section ends at {bottom}, below the window ({window.Height}); extent {scroller.Extent}, viewport {scroller.Viewport}, offset {scroller.Offset}");
+
+            // Each column stacks on its own: no card is stretched or pushed down to line up with the one beside it.
+            var columns = cards.Select(b => b.Parent).OfType<StackPanel>().Where(p => p.Parent is AutoGridPanel).Distinct().ToList();
+            Assert.Equal(2, columns.Count);
+            foreach (var column in columns)
+            {
+                var stack = column.Children.Where(c => c.IsVisible).ToList();
+                Assert.All(stack, card => Assert.Equal(card.DesiredSize.Height, card.Bounds.Height, 1.0));
+                Assert.All(stack.Zip(stack.Skip(1)), pair => Assert.Equal(16, pair.Second.Bounds.Top - pair.First.Bounds.Bottom, 1.0));
+            }
         }
         finally { window.Close(); }
     }
