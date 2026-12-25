@@ -180,14 +180,15 @@
                 // Projects-only: lists the default project's artifacts. Enumerating every
                 // real project's artifacts is deferred until multi-user web and
                 // project-level artifact display are built.
-                var scope = new ArtifactScope
-                {
-                    WorkspaceId = ws.WorkspaceId,
-                    WorkspaceName = ws.Name,
-                };
+                // A run's folder is named with the bare workspace id or with the id and name, depending on what
+                // saved it, so both are listed (as the project page does).
+                var bare = new ArtifactScope { WorkspaceId = ws.WorkspaceId };
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+                foreach (var scope in new[] { bare, bare with { WorkspaceName = ws.Name } })
                 await foreach (var entry in ArtifactStore.ListAsync(scope))
                 {
+                    if (!seen.Add(entry.RelativePath)) continue;
                     var runId = entry.RunId ?? string.Empty;
                     if (string.IsNullOrEmpty(runId)) continue;
 
@@ -210,7 +211,7 @@
                     items.Add(new ArtifactItem
                     {
                         WorkspaceId = ws.WorkspaceId,
-                        WorkspaceName = ws.Name,
+                        WorkspaceName = scope.WorkspaceName,
                         RunId = runId,
                         FileName = fileName,
                         Extension = ext,
@@ -366,7 +367,7 @@
     private sealed class ArtifactItem
     {
         public string WorkspaceId { get; init; } = string.Empty;
-        public string WorkspaceName { get; init; } = string.Empty;
+        public string? WorkspaceName { get; init; }
         public string RunId { get; init; } = string.Empty;
         public string FileName { get; init; } = string.Empty;
         public string Extension { get; init; } = string.Empty;

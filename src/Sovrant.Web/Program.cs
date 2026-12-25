@@ -402,14 +402,19 @@ public static class Program
             await workspaceService.CreatePersonalWorkspaceAsync(userId).ConfigureAwait(false);
     }
 
+    /// <summary>The address the Artifacts page links to.</summary>
+    public const string ArtifactRoute = "/artifacts/{workspaceId}/{projectId}/{runId}/{*relPath}";
+
+    /// <summary>The address the artifact store hands out for a saved file (chat cards and tool results).</summary>
+    public const string ArtifactStoreRoute = "/artifacts/{workspaceId}/projects/{projectId}/artifacts/{runId}/{*relPath}";
+
     // Serves artifact files by workspace/project/run from the LocalArtifactStore
     // root. Needed so the chat DocumentArtifactCard iframe can embed PDFs
     // (browsers block file:/// in iframes on non-file origins).
     private static void MapArtifactsEndpoint(WebApplication app)
     {
         // Single-file endpoint.
-        app.MapGet("/artifacts/{workspaceId}/{projectId}/{runId}/{*relPath}",
-            async (string workspaceId, string projectId, string runId, string relPath,
+        var serveFile = async (string workspaceId, string projectId, string runId, string relPath,
              HttpContext ctx,
              Sovrant.Runtime.Artifacts.IArtifactStore store,
              Sovrant.Runtime.Workspaces.IWorkspaceService wsSvc,
@@ -472,7 +477,9 @@ public static class Program
                 return Results.File(fullPath, contentType, fileDownloadName: Path.GetFileName(fullPath));
 
             return Results.File(fullPath, contentType, enableRangeProcessing: true);
-        });
+        };
+        app.MapGet(ArtifactRoute, serveFile);
+        app.MapGet(ArtifactStoreRoute, serveFile);
 
         // Streams a zip of every file under {ws}/{proj}/{run}. Lets the user grab
         // an entire run as one download from the Artifacts page.
