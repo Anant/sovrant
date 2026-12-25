@@ -15,6 +15,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **A new Web install shows its provider straight away.** With `LLM_API_KEY` set, the first admin saw no providers until the server was restarted.
 - **Web: New agent opens.** Agents > New agent ended the page's connection.
 - **`sovrant mcp-server` starts.** It was missing the agent services and read the database before creating it.
 
