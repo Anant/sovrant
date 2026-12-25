@@ -32,7 +32,7 @@ What we are actively working on and shipping next, in priority order.
 | **Proposed** | Phase 157 | One place for Sovrant's folders - a single `SovrantPaths` (home, data, database, artifacts, logs, settings) replacing about 20 separate `~/.sovrant` derivations, with a safe result when `HOME` is unset (Docker, systemd, service accounts), and Diagnostics reading the real log setting |
 | **Proposed** | Phase 156 | Governance and Diagnostics gaps - an audit log viewer (the log is written but cannot be read), admin-set execution budget and default permission mode, and richer Diagnostics (MCP health, migration version, recent errors) |
 | **Approved — not built** | Phase 163 | AG-UI endpoint on Sovrant Server - front ends built with the open AG-UI standard can chat with Sovrant; off by default |
-| **In progress (views shown; no actions yet)** | Phase 102 (part 2) | Views from integrations (MCP Apps) shown inside a chat, in a closed box, on Web and Desktop |
+| **Built (stand-in integration only)** | Phase 102 (part 2) | Views from integrations (MCP Apps) shown inside a chat, in a closed box, on Web and Desktop |
 | **Built — pending UAT** | Phase 162 | Workflows never run an unreviewed plan - confirmed: the Server's scheduler ran workflows whose plan had failed, was cancelled or was still being written. A workflow created for review now waits for a person; Web, Desktop and API |
 | **Built — pending UAT** | Phase 158 | Settings: a page worth opening - profile, appearance, chat defaults, permissions, security and About on one page; Web and Desktop (2026-12-24) |
 | **Partly done** | Phase 159 | Starter prompts - the six starter cards are hidden until each is proven; gap check written up, scripted and real-model runs still open |
@@ -2660,7 +2660,7 @@ Allow users to browse, search, and install MCP servers from public registries wi
 
 ### Sub-area 2 — MCP Apps (SEP-1865) Host Support
 
-**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`). Asking and showing a view is built on Web and Desktop (2026-12-25, checked with a stand-in integration, Desktop on Linux only); actions from a view are not. No SDK upgrade was needed. The table below is the original idea; where it differs, these points win:
+**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`). Asking, showing a view and acting from it with approval are built on Web and Desktop (2026-12-25, checked with a stand-in integration, Desktop on Linux only). No SDK upgrade was needed. The table below is the original idea; where it differs, these points win:
 - The spec delivers an HTML page from a `ui://` resource, not React components. Support is negotiated through the standard MCP extension, not a `sovrant/…` capability name.
 - The official C# SDK documents only the server side (checked 2026-12-25), so the host is ours: fetch the resource, show it, pass messages, and send every action through the normal approval path.
 - **Web:** an iframe on a separate origin, because the app's Content-Security-Policy blocks inline scripts and must stay as it is. **Desktop:** `Avalonia.Controls.WebView` (MIT, Avalonia 12); on Linux it needs WPE or WebKitGTK, otherwise the text answer is used.
