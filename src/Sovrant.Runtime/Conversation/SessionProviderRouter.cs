@@ -73,7 +73,11 @@ public sealed class SessionProviderRouter : ISmartRouter, IAsyncDisposable
     {
         var profileId = SessionContext.Current?.ProviderProfileId;
         if (string.IsNullOrEmpty(profileId))
+        {
+            if (SessionContext.Current is { MustPickModel: true })
+                throw new InvalidOperationException("No model is set. Pick one in the model menu.");
             return null;
+        }
         var profile = await _profiles.GetAsync(profileId, ct).ConfigureAwait(false);
         if (profile is null || !Uri.TryCreate(EnsureTrailingSlash(profile.BaseUrl), UriKind.Absolute, out var baseUri))
         {

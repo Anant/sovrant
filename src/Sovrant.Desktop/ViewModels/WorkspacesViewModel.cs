@@ -80,12 +80,6 @@ public partial class WorkspacesViewModel : ViewModelBase
     /// <summary>True when "All personal workspaces" is selected.</summary>
     public bool IsDefaultSetSelected => SelectedWorkspace?.IsDefaultSet == true;
 
-    /// <summary>Choices for the default set's default model ("" = first allowed provider).</summary>
-    public ObservableCollection<DefaultModelOption> DefaultModelOptions { get; } = [];
-
-    [ObservableProperty]
-    private DefaultModelOption? _selectedDefaultModel;
-
     [RelayCommand]
     private async Task CreateWorkspaceAsync()
     {
@@ -177,11 +171,6 @@ public partial class WorkspacesViewModel : ViewModelBase
         {
             var global = WorkspaceSettingsKeys.GlobalWorkspaceId;
             await _wsSettings.SetAsync(global, WorkspaceSettingsKeys.PersonalDefaultProfileIds, string.Join(',', enabled));
-            var chosen = SelectedDefaultModel?.ProfileId;
-            if (string.IsNullOrEmpty(chosen) || !enabled.Contains(chosen))
-                await _wsSettings.DeleteAsync(global, WorkspaceSettingsKeys.PersonalDefaultProfileId);
-            else
-                await _wsSettings.SetAsync(global, WorkspaceSettingsKeys.PersonalDefaultProfileId, chosen);
             StatusMessage = $"Default set saved: {enabled.Count} {(enabled.Count == 1 ? "provider" : "providers")} for every personal workspace.";
             return;
         }
@@ -199,9 +188,6 @@ public partial class WorkspacesViewModel : ViewModelBase
             var enabledRaw = workspace.IsDefaultSet
                 ? await _wsSettings.GetGlobalAsync(WorkspaceSettingsKeys.PersonalDefaultProfileIds)
                 : await _wsSettings.GetAsync(workspace.Id, WorkspaceSettingsKeys.EnabledProviderProfileIds);
-            var defaultId = workspace.IsDefaultSet
-                ? await _wsSettings.GetGlobalAsync(WorkspaceSettingsKeys.PersonalDefaultProfileId)
-                : null;
             var enabledIds = string.IsNullOrEmpty(enabledRaw)
                 ? []
                 : new HashSet<string>(enabledRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
@@ -217,12 +203,6 @@ public partial class WorkspacesViewModel : ViewModelBase
                         ProviderKind = string.IsNullOrEmpty(p.DefaultModel) ? p.ProviderKind : $"{p.ProviderKind} · {p.DefaultModel}",
                         IsEnabled = enabledIds.Contains(p.ProfileId),
                     });
-                DefaultModelOptions.Clear();
-                DefaultModelOptions.Add(new DefaultModelOption(string.Empty, "First allowed provider"));
-                foreach (var p in allProfiles)
-                    DefaultModelOptions.Add(new DefaultModelOption(p.ProfileId,
-                        string.IsNullOrEmpty(p.DefaultModel) ? p.Name : $"{p.Name} · {p.DefaultModel}"));
-                SelectedDefaultModel = DefaultModelOptions.FirstOrDefault(o => o.ProfileId == (defaultId ?? string.Empty)) ?? DefaultModelOptions[0];
             });
         }
         catch (Exception ex) { StatusMessage = $"Could not load providers: {ex.Message}"; }
@@ -433,10 +413,4 @@ public partial class WorkspaceToggleItem : ViewModelBase
     [ObservableProperty] private string _workspaceId = string.Empty;
     [ObservableProperty] private string _name = string.Empty;
     [ObservableProperty] private bool _isSelected;
-}
-
-/// <summary>Phase 145 Part B — a choice for the default set's default model.</summary>
-public sealed record DefaultModelOption(string ProfileId, string Label)
-{
-    public override string ToString() => Label;
 }

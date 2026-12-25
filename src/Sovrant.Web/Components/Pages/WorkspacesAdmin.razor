@@ -101,19 +101,6 @@
                             </label>
                         </div>
                     }
-                    <div class="form-group toggle-row">
-                        <div>
-                            <div class="toggle-title">Default model</div>
-                            <div class="text-sm text-muted">Used until a member picks another, and when their pick isn't allowed here.</div>
-                        </div>
-                        <select class="login-input" style="width:auto" @bind="_defaultSetDefault">
-                            <option value="">First allowed provider</option>
-                            @foreach (var p in _allProfiles.Where(p => _defaultSetIds.Contains(p.ProfileId)))
-                            {
-                                <option value="@p.ProfileId">@p.Name@(string.IsNullOrEmpty(p.DefaultModel) ? "" : " · " + p.DefaultModel)</option>
-                            }
-                        </select>
-                    </div>
                     <button class="btn-primary btn-sm" style="margin-top:8px" @onclick="SaveDefaultSetAsync">Save default set</button>
                 }
 
@@ -497,7 +484,6 @@
     // ── Phase 145 Part B: the default model set for personal workspaces ───────────────
     private bool _defaultSetOpen;
     private HashSet<string> _defaultSetIds = new(StringComparer.Ordinal);
-    private string _defaultSetDefault = string.Empty;
 
     private async Task ToggleDefaultSetAsync()
     {
@@ -507,7 +493,6 @@
         _allProfiles = (await ProfileStore.ListAsync(Session.UserId!)).ToList();
         var raw = await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.PersonalDefaultProfileIds);
         _defaultSetIds = new HashSet<string>((raw ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.Ordinal);
-        _defaultSetDefault = await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.PersonalDefaultProfileId) ?? string.Empty;
         _allMcpEntries = (await McpServerStore.GetAllEntriesAsync()).OrderBy(e => e.Name, StringComparer.Ordinal).ToList();
         var mcpRaw = await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.PersonalDefaultMcpServerIds);
         _defaultMcpIds = new HashSet<string>((mcpRaw ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.Ordinal);
@@ -524,21 +509,13 @@
     private void ToggleDefaultSet(string profileId, bool enabled)
     {
         if (enabled) _defaultSetIds.Add(profileId);
-        else
-        {
-            _defaultSetIds.Remove(profileId);
-            if (_defaultSetDefault == profileId) _defaultSetDefault = string.Empty;
-        }
+        else _defaultSetIds.Remove(profileId);
     }
 
     private async Task SaveDefaultSetAsync()
     {
         var ws = WorkspaceSettingsKeys.GlobalWorkspaceId;
         await WsSettings.SetAsync(ws, WorkspaceSettingsKeys.PersonalDefaultProfileIds, string.Join(',', _defaultSetIds));
-        if (string.IsNullOrEmpty(_defaultSetDefault) || !_defaultSetIds.Contains(_defaultSetDefault))
-            await WsSettings.DeleteAsync(ws, WorkspaceSettingsKeys.PersonalDefaultProfileId);
-        else
-            await WsSettings.SetAsync(ws, WorkspaceSettingsKeys.PersonalDefaultProfileId, _defaultSetDefault);
         _status = $"Default set saved: {_defaultSetIds.Count} {(_defaultSetIds.Count == 1 ? "provider" : "providers")} for every personal workspace.";
     }
 
