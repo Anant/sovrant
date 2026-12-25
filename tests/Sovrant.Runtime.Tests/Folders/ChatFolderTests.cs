@@ -40,7 +40,7 @@ public sealed class ChatFolderTests : IAsyncLifetime
         Directory.CreateDirectory(In("other"));
     }
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _provider.InitializeAsync();
         foreach (var user in new[] { Lead, Member })
@@ -50,7 +50,7 @@ public sealed class ChatFolderTests : IAsyncLifetime
         await workspaces.AddMemberAsync(_workspaceId, Member, WorkspaceRole.Member);
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await _provider.DisposeAsync();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

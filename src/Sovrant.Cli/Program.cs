@@ -371,6 +371,7 @@ mcpCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
             services.AddSovrantRuntime(config, bootstrap);
             services.AddSovrantTools();
             services.AddSingleton<Sovrant.Runtime.Folders.CommandLineWorkingDirectory>();
+            services.AddOrchestrationSystem(); // the team, swarm and agent tools need it
             services.AddMicrosoftAgentEngine();
             services.AddSingleton<IPermissionPolicy>(new CiPermissionPolicy());
             services.AddSingleton<IUserInputProvider, CiUserInputProvider>();
@@ -379,6 +380,8 @@ mcpCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         .Build();
 
     // Seed tools and initialize runtime (MCP clients, router) before accepting connections.
+    // Some tools read the database as they are built, so it has to exist first (as in the Server).
+    await host.Services.GetRequiredService<IStorageProvider>().InitializeAsync(ct).ConfigureAwait(false);
     host.Services.GetRequiredService<ToolRegistrar>().RegisterAll();
     await host.Services.InitializeRuntimeAsync(ct).ConfigureAwait(false);
 

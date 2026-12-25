@@ -19,8 +19,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup",
-    "build:dev": "tsup --no-minify --sourcemap",
+    "build": "tsup && tsc --emitDeclarationOnly",
+    "build:dev": "tsup --no-minify --sourcemap && tsc --emitDeclarationOnly",
     "type-check": "tsc --noEmit",
     "clean": "rm -rf dist",
     "test": "vitest run",
@@ -37,9 +37,9 @@
   "devDependencies": {
     "@types/react": "^19.0.0",
     "react": "^19.0.0",
-    "tsup": "^8.0.0",
-    "typescript": "^5.8.0",
-    "vitest": "^4.1.0"
+    "tsup": "^9.0.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "license": "MIT",
   "repository": {

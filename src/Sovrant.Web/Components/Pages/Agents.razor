@@ -60,8 +60,8 @@
         {
             <div class="agent-editor">
             <div class="editor-header">
-                <h2>@(_editItem!.IsBuiltIn ? $"Editing copy of '{_editItem.Name}'" : (_isNew ? "New Agent" : $"Editing '{_editItem.Name}'"))</h2>
-                @if (_editItem.IsBuiltIn)
+                <h2>@(_editItem is { IsBuiltIn: true } ? $"Editing copy of '{_editItem.Name}'" : _isNew ? "New Agent" : $"Editing '{_editItem?.Name}'")</h2>
+                @if (_editItem is { IsBuiltIn: true })
                 {
                     <span class="info-badge">Saves as your copy · original unchanged</span>
                 }
