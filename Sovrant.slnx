@@ -12,6 +12,7 @@
     <Project Path="src/Sovrant.Tools/Sovrant.Tools.csproj" />
     <Project Path="src/Sovrant.Mcp/Sovrant.Mcp.csproj" />
     <Project Path="src/Sovrant.Agents/Sovrant.Agents.csproj" />
+    <Project Path="src/Sovrant.Rendering/Sovrant.Rendering.csproj" />
     <Project Path="src/Sovrant.Desktop/Sovrant.Desktop.csproj" />
     <Project Path="src/Sovrant.Engine.Microsoft/Sovrant.Engine.Microsoft.csproj" />
     <Project Path="src/Sovrant.Web/Sovrant.Web.csproj" />

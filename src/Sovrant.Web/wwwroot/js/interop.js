@@ -71,17 +71,6 @@ window.sovrantInterop = {
         return localStorage.getItem('sovrant-theme') || 'dark';
     },
 
-    copyCode: function (button) {
-        const wrapper = button.closest('.code-block-wrapper');
-        if (!wrapper) return;
-        const codeEl = wrapper.querySelector('pre code');
-        if (!codeEl) return;
-        navigator.clipboard.writeText(codeEl.textContent).then(function () {
-            button.textContent = 'Copied!';
-            setTimeout(function () { button.textContent = 'Copy'; }, 1500);
-        });
-    },
-
     // Phase 149 — "?" (when you aren't typing) opens the keyboard shortcuts sheet.
     registerShortcutHelp: function (dotNetRef) {
         if (window.__sovrantShortcutHelp) return;
@@ -261,3 +250,15 @@ document.addEventListener('submit', e => {
 document.addEventListener('click', e => {
     e.target.closest('[data-closes-menu]')?.closest('details')?.removeAttribute('open');
 }, true);
+
+// Copy buttons on code cards. One listener for the page: replies are plain HTML, and the content security policy
+// does not run handlers written in it.
+document.addEventListener('click', function (e) {
+    const button = e.target instanceof Element ? e.target.closest('[data-copy-code]') : null;
+    const code = button?.closest('.code-block-wrapper')?.querySelector('pre code');
+    if (!code) return;
+    navigator.clipboard.writeText(code.textContent).then(function () {
+        button.textContent = 'Copied!';
+        setTimeout(function () { button.textContent = 'Copy'; }, 1500);
+    });
+});

@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
+using Sovrant.Api.Ui;
+using Sovrant.Rendering;
 using Sovrant.Runtime.Knowledge;
 using Sovrant.Web.Adapters;
 
@@ -22,6 +24,13 @@ public sealed class ChatMessageModel
     public bool IsStreaming { get; set; }
     public bool IsComplete { get; set; }
     public bool HasError { get; set; }
+    /// <summary>The reply ended before the model was done with it.</summary>
+    public bool IsCutOff { get; private set; }
+
+    /// <summary>The text to draw: a reply that was cut off can end in the middle of a mark.</summary>
+    public string ShownText => IsCutOff ? UnfinishedMarkdown.Tidy(Text) : Text;
+
+    public string ErrorTitle { get; private set; } = "";
     public string ErrorMessage { get; set; } = string.Empty;
     public bool IsExecutingTools { get; set; }
     public string ExecutionStatusText { get; set; } = string.Empty;
@@ -235,8 +244,13 @@ public sealed class ChatMessageModel
         }
     }
 
-    public void CompleteStreaming()
+    /// <summary>
+    /// Marks the reply as finished. <paramref name="cutOff"/> is true when it did not get to its end, for example
+    /// after Stop; it has no effect on a reply that already finished.
+    /// </summary>
+    public void CompleteStreaming(bool cutOff = false)
     {
+        if (!IsComplete) IsCutOff = cutOff;
         IsThinking = false;
         IsStreaming = false;
         IsComplete = true;
@@ -266,8 +280,11 @@ public sealed class ChatMessageModel
         UpdateElapsed();
         IsStreaming = false;
         HasError = true;
-        ErrorMessage = FriendlyError(rawError);
-        if (!string.IsNullOrEmpty(Text)) IsComplete = true;
+        ErrorTitle = ReplyErrorText.Title(textArrived: !string.IsNullOrEmpty(Text));
+        ErrorMessage = ReplyErrorText.Detail(FriendlyError(rawError), textArrived: !string.IsNullOrEmpty(Text));
+        if (string.IsNullOrEmpty(Text)) return;
+        IsCutOff = true;
+        IsComplete = true;
     }
 
     private static string FriendlyError(string raw)

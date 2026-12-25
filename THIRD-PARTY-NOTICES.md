@@ -36,6 +36,7 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | DOMPurify 3.1.7 (in Monaco Editor) | Apache-2.0 | Copyright Dr.-Ing. Mario Heiderich, Cure53 | Web | <https://github.com/cure53/DOMPurify> |
 | ExcelNumberFormat 1.1.0 | MIT | Copyright (c) ExcelNumberFormat developers | CLI, Desktop, Server, Web | <https://github.com/andersnm/ExcelNumberFormat> |
 | Google.Protobuf 3.30.2 | BSD-3-Clause | Copyright 2015, Google Inc. | CLI, Desktop, Server, Web | <https://github.com/protocolbuffers/protobuf> |
+| GregsEx 0.7.2 | MIT | Copyright (c) Sébastien Ros | Desktop, Web | <https://github.com/sebastienros/gregsex> |
 | HarfBuzzSharp 8.3.1.3 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
 | HarfBuzzSharp.NativeAssets.Linux 8.3.1.3 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
 | HarfBuzzSharp.NativeAssets.macOS 8.3.1.3 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
@@ -126,6 +127,9 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | System.Security.Cryptography.Pkcs 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/> |
 | System.Text.Encodings.Web 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/> |
 | System.Text.Json 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/> |
+| TextMate grammars (in TextMateSharp.Grammars) | MIT, Apache-2.0, BSD and TextMate Bundle License | Copyright (c) Microsoft Corporation and the grammar authors | Desktop, Web | <https://github.com/microsoft/vscode> |
+| TextMateSharp 3.0.2 | MIT | Copyright (c) Daniel Peñalba | Desktop, Web | <https://github.com/danipen/TextMateSharp> |
+| TextMateSharp.Grammars 3.0.2 | MIT | Copyright (c) Daniel Peñalba | Desktop, Web | <https://github.com/danipen/TextMateSharp> |
 | Tmds.DBus.Protocol 0.92.0 | MIT | Copyright (c) Tom Deseyn | Desktop | <https://www.nuget.org/packages/Tmds.DBus.Protocol/0.92.0> |
 
 ## Licence texts
@@ -1456,6 +1460,469 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 END OF vscode-swift NOTICES AND INFORMATION
 ~~~~
 
+### TextMate grammars (in TextMateSharp.Grammars): textmate-grammars.txt
+
+~~~~text
+TextMateSharp.Grammars contains language grammars from Visual Studio Code
+(Copyright (c) Microsoft Corporation, MIT) and from these projects, as listed in
+the cgmanifest.json files inside the package:
+
+- AnsonYeung/vscode-pascal-language-basics (MIT) https://github.com/AnsonYeung/vscode-pascal-language-basics
+- atom/language-clojure (MIT) https://github.com/atom/language-clojure
+- atom/language-coffee-script (MIT) https://github.com/atom/language-coffee-script
+- atom/language-java (MIT) https://github.com/atom/language-java
+- atom/language-sass (MIT) https://github.com/atom/language-sass
+- atom/language-shellscript (MIT) https://github.com/atom/language-shellscript
+- atom/language-xml (MIT) https://github.com/atom/language-xml
+- better-go-syntax (MIT) https://github.com/jeff-hykin/better-go-syntax/
+- daaain/Handlebars (MIT) https://github.com/daaain/Handlebars
+- dart-lang/dart-syntax-highlight (BSD) https://github.com/dart-lang/dart-syntax-highlight
+- davidrios/pug-tmbundle (MIT) https://github.com/davidrios/pug-tmbundle
+- demyte/language-cshtml (MIT) https://github.com/demyte/language-cshtml
+- dotnet/csharp-tmLanguage (MIT) https://github.com/dotnet/csharp-tmLanguage
+- fadeevab/make.tmbundle (TextMate Bundle License) https://github.com/fadeevab/make.tmbundle
+- freebroccolo/atom-language-swift (MIT) https://github.com/freebroccolo/atom-language-swift
+- Ikuyadeu/vscode-R (MIT) https://github.com/Ikuyadeu/vscode-R
+- ionide/ionide-fsgrammar (MIT) https://github.com/ionide/ionide-fsgrammar
+- James-Yu/LaTeX-Workshop (MIT) https://github.com/James-Yu/LaTeX-Workshop
+- jeff-hykin/better-c-syntax (MIT) https://github.com/jeff-hykin/better-c-syntax
+- jeff-hykin/better-cpp-syntax (MIT) https://github.com/jeff-hykin/better-cpp-syntax
+- jeff-hykin/cpp-textmate-grammar (MIT) https://github.com/jeff-hykin/cpp-textmate-grammar
+- jlelong/vscode-latex-basics (MIT) https://github.com/jlelong/vscode-latex-basics
+- JuliaEditorSupport/atom-language-julia (MIT) https://github.com/JuliaEditorSupport/atom-language-julia
+- language-docker (Apache2) https://github.com/moby/moby
+- language-less (MIT) https://github.com/atom/language-less
+- language-php (MIT) https://github.com/atom/language-php
+- MagicStack/MagicPython (MIT) https://github.com/MagicStack/MagicPython
+- mattneub/AsciiDoc-TextMate-2.tmbundle (MIT) https://github.com/mattneub/AsciiDoc-TextMate-2.tmbundle
+- microsoft/TypeScript-TmLanguage (MIT) https://github.com/microsoft/TypeScript-TmLanguage
+- microsoft/vscode-css (MIT License) https://github.com/microsoft/vscode-css
+- microsoft/vscode-JSON.tmLanguage (MIT) https://github.com/microsoft/vscode-JSON.tmLanguage
+- microsoft/vscode-markdown-tm-grammar (MIT) https://github.com/microsoft/vscode-markdown-tm-grammar
+- microsoft/vscode-mssql (MIT) https://github.com/microsoft/vscode-mssql
+- mmims/language-batchfile (MIT) https://github.com/mmims/language-batchfile
+- Myriad-Dreamin/tinymist (Apache-2.0) https://github.com/Myriad-Dreamin/tinymist
+- NVIDIA/cuda-cpp-grammar (MIT) https://github.com/NVIDIA/cuda-cpp-grammar
+- PowerShell/EditorSyntax (MIT) https://github.com/PowerShell/EditorSyntax
+- rust-syntax (MIT) https://github.com/dustypomerleau/rust-syntax
+- shaders-tmLanguage (MIT) https://github.com/tgjones/shaders-tmLanguage
+- sumneko/lua.tmbundle (TextMate Bundle License) https://github.com/sumneko/lua.tmbundle
+- textmate/asp.vb.net.tmbundle (TextMate Bundle License) https://github.com/textmate/asp.vb.net.tmbundle
+- textmate/c.tmbundle (TextMate Bundle License) https://github.com/textmate/c.tmbundle
+- textmate/diff.tmbundle (TextMate Bundle License) https://github.com/textmate/diff.tmbundle
+- textmate/git.tmbundle (MIT) https://github.com/textmate/git.tmbundle
+- textmate/groovy.tmbundle (TextMate Bundle License) https://github.com/textmate/groovy.tmbundle
+- textmate/html.tmbundle (TextMate Bundle License) https://github.com/textmate/html.tmbundle
+- textmate/ini.tmbundle (TextMate Bundle License) https://github.com/textmate/ini.tmbundle
+- textmate/javascript.tmbundle (TextMate Bundle License) https://github.com/textmate/javascript.tmbundle
+- textmate/markdown.tmbundle (TextMate Bundle License) https://github.com/textmate/markdown.tmbundle
+- textmate/perl.tmbundle (TextMate Bundle License) https://github.com/textmate/perl.tmbundle
+- textmate/ruby.tmbundle (TextMate Bundle License) https://github.com/textmate/ruby.tmbundle
+- textmate/yaml.tmbundle (TextMate Bundle License) https://github.com/textmate/yaml.tmbundle
+- TypeScript-TmLanguage (MIT) https://github.com/microsoft/TypeScript-TmLanguage
+- Universal-Assembly-Syntax-Highlighting (MIT) https://github.com/haxo-games/Universal-Assembly-Syntax-Highlighting
+- vscode-logfile-highlighter (MIT) https://github.com/emilast/vscode-logfile-highlighter
+- vscode-swift (MIT) https://github.com/owensd/vscode-swift
+
+daaain/Handlebars
+-----------------
+-- Credits
+
+Adapted from the great sublime-text-handlebars package by Nicholas Westlake.
+
+Thanks a lot to all the generous contributors (in alphabetical order): @bittersweetryan, @bradcliffe, @calumbrodie, @duncanbeevers, @hlvnst, @jonschlinkert, @Krutius, @samselikoff, @utkarshkukreti, @zeppelin
+
+-- License
+
+(The MIT License)
+
+Copyright (c) daaain/Handlebars project authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the 'Software'), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+dart-lang/dart-syntax-highlight
+-------------------------------
+Copyright 2020, the Dart project authors.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+    copyright notice, this list of conditions and the following
+    disclaimer in the documentation and/or other materials provided
+    with the distribution.
+    * Neither the name of Google LLC nor the names of its
+    contributors may be used to endorse or promote products derived
+    from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+fadeevab/make.tmbundle
+----------------------
+Copyright (c) textmate-make.tmbundle project authors
+
+If not otherwise specified (see below), files in this repository fall under the following license:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+An exception is made for files in readable text which contain their own license information,
+or files where an accompanying file exists (in the same directory) with a "-license" suffix added
+to the base-name name of the original file, and an extension of txt, html, or similar. For example
+"tidy" is accompanied by "tidy-license.txt".
+
+freebroccolo/atom-language-swift
+--------------------------------
+The MIT License (MIT)
+
+Copyright (c) 2014 Darin Morrison
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+jlelong/vscode-latex-basics
+---------------------------
+Copyright (c) vscode-latex-basics authors
+
+If not otherwise specified (see below), files in this repository fall under the MIT License
+
+
+The file syntaxes/LaTeX.tmLanguage.json is based on https://github.com/textmate/latex.tmbundle/blob/master/Syntaxes/LaTeX.plist
+but has been largely modified. The original file falls under the following license
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+The file syntaxes/markdown-latex-combined.tmLanguage.json is generated from the Markdown grammar
+included in VSCode and falls under the license described in markdown-latex-combined-license.txt.
+
+The file syntaxes/cpp-grammar-bailout.tmLanguage.json is generated from https://github.com/jeff-hykin/better-cpp-syntax
+and falls under the license described in cpp-bailout-license.txt.
+
+mattneub/AsciiDoc-TextMate-2.tmbundle
+-------------------------------------
+Copyright (c) Matt Neuburg
+
+Probably MIT (http://choosealicense.com/licenses/mit/).
+This seems closest to the Markdown bundle license which is what I would want to imitate.
+Do what you want with it, don't pretend you wrote it if you didn't, and good luck to you.
+https://github.com/mattneub/AsciiDoc-TextMate-2.tmbundle/issues/2#issuecomment-72376749
+
+microsoft/vscode-css
+--------------------
+MIT License
+
+Copyright (c) Microsoft Corporation.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------
+
+This package was derived from a TextMate bundle located at
+https://github.com/textmate/css.tmbundle and distributed under the following
+license, located in `README.mdown`:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+sumneko/lua.tmbundle
+--------------------
+Copyright (c) sumneko-lua.tmbundle project authors
+
+If not otherwise specified (see below), files in this repository fall under the following license:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+An exception is made for files in readable text which contain their own license information,
+or files where an accompanying file exists (in the same directory) with a "-license" suffix added
+to the base-name name of the original file, and an extension of txt, html, or similar. For example
+"tidy" is accompanied by "tidy-license.txt".
+
+textmate/asp.vb.net.tmbundle
+----------------------------
+Copyright (c) textmate-asp.vb.net.tmbundle project authors
+
+If not otherwise specified (see below), files in this folder fall under the following license:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+An exception is made for files in readable text which contain their own license information,
+or files where an accompanying file exists (in the same directory) with a "-license" suffix added
+to the base-name name of the original file, and an extension of txt, html, or similar. For example
+"tidy" is accompanied by "tidy-license.txt".
+
+textmate/c.tmbundle
+-------------------
+Copyright (c) textmate-c.tmbundle authors
+
+If not otherwise specified (see below), files in this repository fall under the following license:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+An exception is made for files in readable text which contain their own license information,
+or files where an accompanying file exists (in the same directory) with a "-license" suffix added
+to the base-name name of the original file, and an extension of txt, html, or similar. For example
+"tidy" is accompanied by "tidy-license.txt".
+
+textmate/diff.tmbundle
+----------------------
+Copyright (c) textmate-diff.tmbundle project authors
+
+If not otherwise specified (see below), files in this repository fall under the following license:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+An exception is made for files in readable text which contain their own license information,
+or files where an accompanying file exists (in the same directory) with a "-license" suffix added
+to the base-name name of the original file, and an extension of txt, html, or similar. For example
+"tidy" is accompanied by "tidy-license.txt".
+
+textmate/git.tmbundle
+---------------------
+Copyright (c) 2008 Tim Harper
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the"
+Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+textmate/groovy.tmbundle
+------------------------
+Copyright (c) textmate-groovy.tmbundle project authors
+
+If not otherwise specified (see below), files in this repository fall under the following license:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+An exception is made for files in readable text which contain their own license information,
+or files where an accompanying file exists (in the same directory) with a "-license" suffix added
+to the base-name name of the original file, and an extension of txt, html, or similar. For example
+"tidy" is accompanied by "tidy-license.txt".
+
+textmate/html.tmbundle
+----------------------
+Copyright (c) textmate-html.tmbundle project authors
+
+If not otherwise specified (see below), files in this repository fall under the following license:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+An exception is made for files in readable text which contain their own license information,
+or files where an accompanying file exists (in the same directory) with a "-license" suffix added
+to the base-name name of the original file, and an extension of txt, html, or similar. For example
+"tidy" is accompanied by "tidy-license.txt".
+
+textmate/ini.tmbundle
+---------------------
+Copyright (c) textmate-ini.tmbundle project authors
+
+If not otherwise specified (see below), files in this folder fall under the following license:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+An exception is made for files in readable text which contain their own license information,
+or files where an accompanying file exists (in the same directory) with a "-license" suffix added
+to the base-name name of the original file, and an extension of txt, html, or similar. For example
+"tidy" is accompanied by "tidy-license.txt".
+
+textmate/javascript.tmbundle
+----------------------------
+Copyright (c) textmate-javascript.tmbundle project authors
+
+If not otherwise specified (see below), files in this repository fall under the following license:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+An exception is made for files in readable text which contain their own license information,
+or files where an accompanying file exists (in the same directory) with a "-license" suffix added
+to the base-name name of the original file, and an extension of txt, html, or similar. For example
+"tidy" is accompanied by "tidy-license.txt".
+
+textmate/markdown.tmbundle
+--------------------------
+Copyright (c) markdown.tmbundle authors
+
+If not otherwise specified (see below), files in this repository fall under the following license:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+An exception is made for files in readable text which contain their own license information,
+or files where an accompanying file exists (in the same directory) with a "-license" suffix added
+to the base-name name of the original file, and an extension of txt, html, or similar. For example
+"tidy" is accompanied by "tidy-license.txt".
+
+textmate/perl.tmbundle
+----------------------
+Copyright (c) textmate-perl.tmbundle project authors
+
+If not otherwise specified (see below), files in this repository fall under the following license:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+An exception is made for files in readable text which contain their own license information,
+or files where an accompanying file exists (in the same directory) with a "-license" suffix added
+to the base-name name of the original file, and an extension of txt, html, or similar. For example
+"tidy" is accompanied by "tidy-license.txt".
+
+textmate/ruby.tmbundle
+----------------------
+Copyright (c) textmate-ruby.tmbundle project authors
+
+If not otherwise specified (see below), files in this folder fall under the following license:
+
+Permission to copy, use, modify, sell and distribute this
+software is granted. This software is provided "as is" without
+express or implied warranty, and with no claim as to its
+suitability for any purpose.
+
+An exception is made for files in readable text which contain their own license information,
+or files where an accompanying file exists (in the same directory) with a "-license" suffix added
+to the base-name name of the original file, and an extension of txt, html, or similar. For example
+"tidy" is accompanied by "tidy-license.txt".
+
+textmate/yaml.tmbundle
+----------------------
+Copyright (c) 2015 FichteFoll <fichtefoll2@googlemail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+vscode-swift
+------------
+The MIT License (MIT)
+
+Copyright (c) 2015 David Owens II
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+~~~~
+
 ## Notices shipped inside packages
 
 ### Avalonia.Angle.Windows.Natives 2.1.27548.20260419 (LICENSE)
@@ -1694,6 +2161,66 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 =========================================
 END OF Sergio0694/ComputeSharp NOTICES AND INFORMATION
+~~~~
+
+### GregsEx 0.7.2 (THIRD-PARTY-NOTICES.txt)
+
+~~~~text
+Applies to: GregsEx 0.7.2 (THIRD-PARTY-NOTICES.txt)
+
+GregsEx third-party notices
+
+Oniguruma 6.9.10
+----------------
+Source: https://github.com/kkos/oniguruma (tag v6.9.10, 4ef89209a239c1aea328cf13c05a2807e5c146d1)
+Use: GregsEx.dll contains tables generated from Oniguruma's unicode_property_data.c, unicode_fold_data.c and
+unicode_egcb_data.c (src/GregsEx/Flavors/Oniguruma/Tables, tools/oracles/oniguruma/generate.py). No Oniguruma code
+or binary is shipped. Full notice: licenses/ONIGURUMA-NOTICE.txt in the package.
+
+Copyright (c) 2002-2021  K.Kosako  <kkosako0@gmail.com>
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met: 1. Redistributions of source code must retain the above copyright notice, this list of
+conditions and the following disclaimer. 2. Redistributions in binary form must reproduce the above copyright notice,
+this list of conditions and the following disclaimer in the documentation and/or other materials provided with the
+distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING,
+BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN
+NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,
+OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
+ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Meziantou.Polyfill 1.0.166
+--------------------------
+Source: https://github.com/meziantou/Meziantou.Polyfill
+Use: private source-generator package. Explicitly allowlisted compatibility APIs are compiled
+into GregsEx.Generator.dll. No Meziantou.Polyfill DLL or consumer dependency is shipped.
+
+MIT License
+
+Copyright (c) Gérald Barré
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ~~~~
 
 ### HarfBuzzSharp 8.3.1.3 (LICENSE.txt)
