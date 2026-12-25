@@ -520,10 +520,9 @@ So that code follows the project's own rules and "done" means it was built and t
 - Source control (Phase 166) applies to code folders. Task files are not committed unless the person asks for one to be saved into the code folder.
 
 **Who sets the code folders** (decided 2026-12-25; changes Phase 161 on Web)
-- **Web:** an admin sets the code folders people can use. People and project Leads pick from them, or a folder inside one, and can't add others. With none set, there is no code work on Web.
+- **Web:** only admins control folders. They add the code folders and say who works in them. Everyone else, project Leads included, can't add, pick or change any (Phase 167).
 - **Desktop:** each person sets their own, as today. An admin limit stays optional.
 - A folder path belongs to the machine it is on. It is never used on another one, even when Web and Desktop share conversations; code moves between them through source control (Phase 166).
-- The admin list and the picker are mocked below (Phase 167).
 
 **Follow its instructions**
 - `AGENTS.md` at the top of the working folder is read, or `CLAUDE.md` when there is none. Files in subfolders are not read yet. At most 32 KB; a longer file is cut and the reply says so.
@@ -629,14 +628,19 @@ So that code follows the project's own rules and "done" means it was built and t
 
 Changes Phase 161 on Web only. Desktop is unchanged (`desktop.html`).
 
-- **Governance > Code folders** replaces the Web admin limit. The list is per workspace and is the same stored list as before, so an existing limit becomes the code folders. Each row shows whether the folder is a Git checkout; one without Git works, but its changes can't be shared with Desktop.
-- **Everyone else picks, never types.** Project Settings, Settings and the chat's Folders popover offer the admin's folders, or a folder inside one (*Inside…* browses its subfolders only).
-- **None set:** there is no code work on Web, and each place says so. Admins get *Open Governance*; members are told to ask. Documents still work: they go to the task's files.
-- **Upgrade:** a project or personal folder outside the list stops working. Its row says *No longer allowed*. It is never silently removed.
+**Only admins control folders.** Everyone else, project Leads included, has no folder control at all.
+
+- **Governance > Code folders** is the one place. The list is per workspace and is the same stored list as the Web admin limit, so an existing limit becomes the code folders. Each row shows whether the folder is a Git checkout; one without Git works, but its changes can't be shared with Desktop.
+- **Who works in them:** the admin assigns folders, or folders inside them, to a project, to everyone's chats outside a project, or to one person, and marks which gets new files. Nothing assigned means no code work there.
+- **Everyone else sees names only.** Project Settings, Settings and the chat's Folders list show folder names with nothing to click. Admins get *Change in Governance*.
+- **No folder questions in chat.** The *Allow for this chat / project* and *Where to save* cards are gone on Web. A write outside the folders is refused and says only an admin can change them. With no folder, a new document stays with the task's files.
+- **Command approvals are unchanged.** They do not change which folders are used.
+- **Server API:** the routes that change folders accept admins only, and no other route or setting can set them.
+- **Upgrade:** folder lists and folder approvals that non-admins set stop applying. The admin sees the lists under *Set by others before this change* and adds or dismisses each.
 - **One writer at a time.** While a reply is changing files in a folder, a reply in another chat can read it but not change it, and says so. It names no person or chat.
-- Blocked locations, system folders, command rules and approvals work as before. The *Turn the limit off* choice is gone on Web.
-- **Desktop connected to a server** uses the server's code folders and these screens.
-- **Review links:** `web.html#governance`, `#governance&fsopen`, `#projsettings&pick`, `#projsettings&stale`, `#projsettings&fsopen`, `#settings&pick`, `#chat&diskpop&pick`, `#folderbusy`, `#folderlimit`.
+- Blocked locations, system folders and command rules work as before. The *Turn the limit off* choice is gone on Web.
+- **Desktop connected to a server** follows these rules.
+- **Review links:** `web.html#governance`, `#governance&pick`, `#governance&stale`, `#governance&fsopen`, `#projsettings`, `#projsettings&memberview`, `#settings&memberview`, `#chat&diskpop&memberview`, `#savewhere&memberview`, `#folderlimit&memberview`, `#folderbusy`.
 
 ### Chat upgrade – Phases 152, 150, 102 and 163 (mock, approved 2026-12-25)
 
