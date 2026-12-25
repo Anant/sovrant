@@ -628,12 +628,14 @@ So that code follows the project's own rules and "done" means it was built and t
 
 Changes Phase 161 on Web only. Desktop is unchanged (`desktop.html`).
 
-**Only admins control folders.** Everyone else, project Leads included, has no folder control at all.
+**Only admins control server folders.** Everyone else, project Leads included, has no control over them. Virtual folders for organising projects and conversations work for everyone as before.
+
+**Where Web work goes.** Sovrant makes the folders itself, in its artifact folder system, for documents, code and anything else it creates. The only other server folders are the ones an admin adds, for working on source already on the server. Building and testing still need the file and shell tools turned on.
 
 - **Governance > Code folders** is the one place. The list is per workspace and is the same stored list as the Web admin limit, so an existing limit becomes the code folders. Each row shows whether the folder is a Git checkout; one without Git works, but its changes can't be shared with Desktop.
-- **Who works in them:** the admin assigns folders, or folders inside them, to a project, to everyone's chats outside a project, or to one person, and marks which gets new files. Nothing assigned means no code work there.
+- **Who works in them:** the admin assigns folders, or folders inside them, to a project, to everyone's chats outside a project, or to one person, and marks which gets new files. Nothing assigned means only Sovrant's artifact folders are used there.
 - **Everyone else sees names only.** Project Settings, Settings and the chat's Folders list show folder names with nothing to click. Admins get *Change in Governance*.
-- **No folder questions in chat.** The *Allow for this chat / project* and *Where to save* cards are gone on Web. A write outside the folders is refused and says only an admin can change them. With no folder, a new document stays with the task's files.
+- **No folder questions in chat.** The *Allow for this chat / project* and *Where to save* cards are gone on Web. A write outside the folders is refused and says only an admin can change them. Unless the admin marked a folder for new files, new documents and code stay with the task's files.
 - **Command approvals are unchanged.** They do not change which folders are used.
 - **Server API:** the routes that change folders accept admins only, and no other route or setting can set them.
 - **Upgrade:** folder lists and folder approvals that non-admins set stop applying. The admin sees the lists under *Set by others before this change* and adds or dismisses each.

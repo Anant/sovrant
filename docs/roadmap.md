@@ -5132,7 +5132,8 @@ Sovrant's agent loop is its own code. Microsoft Agent Framework (MIT, .NET 10) i
 
 **Status:** Proposed and mocked 2026-12-25. First step toward Phases 165 and 166.
 
-- Only admins control folders on Web. Project Leads and other people have no folder control.
+- Only admins control server folders on Web. Project Leads and other people have no control over them; virtual folders work as before.
+- Documents and code Sovrant creates go to its artifact folders, or to a folder the admin marked for new files.
 - Governance > Code folders: the admin adds folders and assigns them to projects, to chats outside a project, or to a person.
 - No folder approval or "where to save" questions in chat; the server API refuses folder changes from non-admins.
 - Folder lists non-admins set before stop applying; the admin adds or dismisses them.

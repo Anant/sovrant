@@ -2644,7 +2644,7 @@ function renderInner(){
     ct.innerHTML=[['thread','Thread'],['welcome','Welcome']].map(([k,t])=>cb(k,t)).join('')+sep
       +[['sessions','Session list'],['switcher','Workspace picker'],['projmenu','Project menu'],['menu','Folder menu'],['bulk','Bulk select'],['drag','Dragging'],['dragno','Refused drop'],['empty','First project']].map(([k,t])=>cb(k,t)).join('')+sep
       +[['create','New project'],['move','Move dialog'],['movewarn','Move: widens access'],['palette','Palette'],['keys','Shortcuts']].map(([k,t])=>cb(k,t)).join('')+sep
-      +sep+[['savewhere','No code folder'],['folderlimit','Outside code folders'],['folderbusy','Folder in use'],['sysfolder','System folder'],['approve','Command approval'],['approveno','Never remembered']].map(([k,t])=>cb(k,t)).join('')
+      +sep+[['savewhere','Task files only'],['folderlimit','Outside code folders'],['folderbusy','Folder in use'],['sysfolder','System folder'],['approve','Command approval'],['approveno','Never remembered']].map(([k,t])=>cb(k,t)).join('')
       +`<button class="cbtn${diskPop?' on':''}" onclick="diskPop=!diskPop;render()">Folders list</button><button class="cbtn${hdrMenu?' on':''}" onclick="hdrMenu=!hdrMenu;diskPop=false;render()">More menu</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No code folders</button><button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">Project: no folders</button><button class="cbtn${welcomeRole==='member'?' on':''}" onclick="setWelcomeRole(welcomeRole==='admin'?'member':'admin')">Member view</button>`+sep
       +'<b style="font-size:11.5px;align-self:center">Replies</b>'+CX_STATES.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Charts, forms and views</b>'+CX_STATES2.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Engine</b>'+CX_STATES3.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Your folder</b>'+CX_STATES4.map(([k,t])=>cb(k,t)).join('')+sep
       +`<button class="cbtn${multiWs?'':' on'}" onclick="toggleMultiWs()">Single workspace</button><button class="cbtn${convPriv?' on':''}" onclick="toggleConvPriv()">Private conversation</button><button class="cbtn${plusMenu?' on':''}" onclick="togglePlusMenu()">Add menu</button>`;
@@ -2788,7 +2788,7 @@ function fsCheck(p){
 }
 function codeNoneHTML(){
   const admin=welcomeRole!=='member';
-  return `<div class="fx-st warn">${sv(ICONS.warning,2)}<div><b>No code folder here.</b> ${admin?'Assign one under Governance.':'An admin sets these. Documents still work without one.'}</div><span class="sp"></span>${admin?`<button class="btn pri" style="flex-shrink:0" onclick="go('governance')">Open Governance</button>`:''}</div>`;
+  return `<div class="fx-st warn">${sv(ICONS.warning,2)}<div><b>No server folder here.</b> New documents and code are kept in this task’s files.${admin?' Assign a folder under Governance to work on existing source.':''}</div><span class="sp"></span>${admin?`<button class="btn pri" style="flex-shrink:0" onclick="go('governance')">Open Governance</button>`:''}</div>`;
 }
 /* Phase 167: what people see outside Governance. Names only, nothing to click. */
 const fsName=p=>p.split('\\').filter(Boolean).pop();
@@ -2798,7 +2798,7 @@ function codeAdminHTML(){ return welcomeRole==='member'?'<div class="fd" style="
 function codeUseHTML(){
   if(fsOpen) return '';
   const rows=[['Q3 launch','Project',PROJ_FS,PROJ_SAVE,'proj'],['Billing migration','Project',[],'','billing'],['Chats outside a project','Everyone',[],'','all'],['Priya Nair','Person · outside a project',MY_FS,MY_SAVE,'priya']]
-    .map(([n,w,l,save,id])=>`<tr><td><b style="color:var(--t1)">${n}</b><div class="fd" style="margin:2px 0 0">${w}</div></td><td>${l.length?l.map(p=>`<div class="fm">${p}${p===save?' <span class="badge b-brand">New files</span>':''}</div>`).join(''):'<span style="color:var(--t3)">No code work</span>'}</td><td><button class="btn ghost" onclick="pickAt='${id}';render()">Change</button></td></tr>`).join('');
+    .map(([n,w,l,save,id])=>`<tr><td><b style="color:var(--t1)">${n}</b><div class="fd" style="margin:2px 0 0">${w}</div></td><td>${l.length?l.map(p=>`<div class="fm">${p}${p===save?' <span class="badge b-brand">New files</span>':''}</div>`).join(''):'<span style="color:var(--t3)">Artifact folders only</span>'}</td><td><button class="btn ghost" onclick="pickAt='${id}';render()">Change</button></td></tr>`).join('');
   const used={proj:PROJ_FS,priya:MY_FS};
   return `<div class="fx-l"><h5>Who works in them</h5><table class="fx-t"><tbody>${rows}</tbody></table>
     <div style="margin-top:6px"><button class="btn">Add a person</button></div></div>
@@ -2829,8 +2829,8 @@ function govSafetyHTML(){
   return `<div class="sgrid fxg">
   <div class="fsec fx-wide"><h4>Code folders</h4><div class="fx">
     ${fsOpen
-      ? `<div class="fx-st warn">${sv(ICONS.warning,2)}<div><b>No code folders.</b> Nobody can work on code on this server until you add one. Chats and documents are not affected.</div></div>`
-      : `<div class="fx-st ok">${sv(ICONS.done,2)}<div><b>Code work happens only in these folders.</b> Only admins add them and say who works in them. Nobody else can add, pick or change a folder.</div></div>`}
+      ? `<div class="fx-st warn">${sv(ICONS.warning,2)}<div><b>No code folders.</b> Sovrant keeps what it creates in its own artifact folders. Add a folder here to let it work on source already on this server.</div></div>`
+      : `<div class="fx-st ok">${sv(ICONS.done,2)}<div><b>The only server folders outside Sovrant’s own artifact folders.</b> Only admins add them and say who works in them. Nobody else can add, pick or change a server folder.</div></div>`}
     <div class="fx-l">${fsOpen?'<div class="fx-empty">None yet.</div>':CODE_FS.map(([f,g])=>`<div class="fx-row">${sv(DISK_ICON,2)}<span class="fm" title="${f}">${f}</span><span class="badge ${g==='No Git'?'b-warn':'b-brand'}" style="margin:0">${g}</span><button class="fx-rm" title="Remove" aria-label="Remove ${f}">×</button></div>`).join('')}</div>
     ${fsPickHTML('Full path of a folder on the server, for example C:\\Projects\\site','C:\\Projects\\site').replace('>Add<','>Add code folder<')}
     ${codeUseHTML()}
@@ -2884,7 +2884,7 @@ function myFsHTML(){
 /* Chat: the Folders chip says what disk access applies here; its popover lets you change it. */
 function diskChipHTML(){
   const n=fsOpen||projNone||chatState==='savewhere'?0:PROJ_FS.length;
-  const t = n===0 ? 'No code folder' : `Folders: ${n}`;
+  const t = n===0 ? 'Task files' : `Folders: ${n}`;
   return `<span class="disk${n===0?' open':''}" onclick="diskPop=!diskPop;hdrMenu=false;render()" title="Folders on disk Sovrant may use in this chat. These are not Sovrant folders.">${sv(DISK_ICON,2)}${t}</span>`;
 }
 function diskPopHTML(){
@@ -2904,7 +2904,7 @@ function fsBusyHTML(){
 }
 function fsSavePendingHTML(){
   return `<div class="msg a"><div class="who">${sv(I.chat,2)}</div><div>
-    <div class="bub">The report is ready. This chat has no code folder, so I kept it with this task’s files: <code>launch-report.md</code>.</div></div></div>`;
+    <div class="bub">The report is ready. I kept it with this task’s files: <code>launch-report.md</code>.</div></div></div>`;
 }
 function fsAskPendingHTML(){
   return `<div class="msg a"><div class="who">${sv(I.chat,2)}</div><div>
