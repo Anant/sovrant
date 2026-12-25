@@ -105,14 +105,34 @@
                 </p>
             </div>
             <div class="diag-header-right">
-                @if (_state is not null)
+                @if (!_usage && _state is not null)
                 {
                     <span class="text-muted text-sm">Last updated: @_state.GeneratedAt.LocalDateTime.ToString("MMM d, h:mm tt", System.Globalization.CultureInfo.InvariantCulture)</span>
                 }
-                <button class="btn-secondary" @onclick="LoadAsync" disabled="@_loading">@(_loading ? "Refreshing…" : "Refresh")</button>
+                @if (!_usage)
+                {
+                    <button class="btn-secondary" @onclick="LoadAsync" disabled="@_loading">@(_loading ? "Refreshing…" : "Refresh")</button>
+                }
             </div>
         </div>
 
+        @if (Session.IsAdmin)
+        {
+            <div class="home-tabs" role="tablist">
+                <button role="tab" aria-selected="@(!_usage)" class="home-tab @(_usage ? "" : "on")" @onclick="() => _usage = false">Activity</button>
+                <button role="tab" aria-selected="@_usage" class="home-tab @(_usage ? "on" : "")" @onclick="() => _usage = true">Usage</button>
+            </div>
+        }
+
+        @if (_usage)
+        {
+            @if (Session.IsAdmin)
+            {
+                <UsagePanel Everyone="true" />
+            }
+        }
+        else
+        {
         @if (_showHelp)
         {
             <div class="cc-help-panel">
@@ -232,6 +252,7 @@
                 </div>
             }
         }
+        }
     }
 </div>
 
@@ -249,6 +270,7 @@
     private bool _loading;
     private string _error = string.Empty;
     private bool _showHelp;
+    private bool _usage;
     private System.Threading.Timer? _timer;
 
     // Focused-run state (when ?run=X is in the URL).

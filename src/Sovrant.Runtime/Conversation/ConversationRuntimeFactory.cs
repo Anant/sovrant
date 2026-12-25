@@ -47,6 +47,7 @@ public static class ConversationRuntimeFactory
             attributionStore: services.GetService<Knowledge.IKnowledgeAttributionStore>(),
             workspaceService: services.GetService<IWorkspaceService>(),
             folders: services.GetService<Folders.IFolderService>(),
+            usageStore: services.GetService<Storage.ITokenUsageStore>(),
             engines: services.GetService<Engines.IAgentEngineSelector>(),
             checkPlanner: services.GetService<Checks.ICheckPlanner>())
         {
@@ -88,7 +89,8 @@ public static class ConversationRuntimeFactory
             sanitizer: services.GetService<TrustBoundary.IPromptSanitizer>(),
             workspaceService: services.GetService<IWorkspaceService>(),
             folders: services.GetService<Folders.IFolderService>(),
-            checkPlanner: services.GetService<Checks.ICheckPlanner>())
+            checkPlanner: services.GetService<Checks.ICheckPlanner>(),
+            usageStore: services.GetService<Storage.ITokenUsageStore>())
         {
             AgentModel = model,
             AlwaysOfferTools = true,

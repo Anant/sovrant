@@ -16,7 +16,18 @@ public enum ChartKind
 /// <summary>A headline number above a chart, as the model wrote it.</summary>
 public sealed record ChartFigure(string Label, string Value);
 
-public sealed record ChartSeries(string Name, IReadOnlyList<double> Values);
+public sealed record ChartSeries(string Name, IReadOnlyList<double> Values)
+{
+    public SeriesTone Tone { get; init; }
+}
+
+/// <summary>A series that means success or failure keeps those colours; any other takes its place in the fixed order.</summary>
+public enum SeriesTone
+{
+    Standard,
+    Good,
+    Bad,
+}
 
 /// <summary>
 /// A chart or table in a reply (Phase 150), already checked: each app only has to draw it. When a chart has a

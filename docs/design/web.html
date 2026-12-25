@@ -884,6 +884,17 @@
   .cx-dg{padding:14px;overflow:auto;background:var(--card)} .cx-dg svg{display:block;margin:0 auto;max-width:100%;height:auto} .cx-dg text{font-family:'Inter',sans-serif}
   .cx-app{height:228px;background:#fff;color:#1f2937;padding:14px 16px;font-size:12.5px} .cx-app .bd{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px} .cx-app .cl{background:#f3f4f6;border-radius:8px;padding:8px} .cx-app .cl b{font-size:11.5px;color:#4b5563} .cx-app .tk{background:#fff;border:1px solid #e5e7eb;border-radius:6px;padding:7px 8px;margin-top:6px;line-height:1.35} .cx-app .tk small{color:#6b7280}
   .cx-app .go{border:none;background:#1f6f43;color:#fff;border-radius:6px;padding:6px 11px;font:inherit;font-weight:600;cursor:pointer}
+  /* Phase 150: usage charts */
+  .ubar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 22px 12px;font-size:12.5px;color:var(--t2);flex-shrink:0} .ubar .gchips{margin-left:auto}
+  .uwrap{flex:1;min-height:0;overflow:auto;padding:0 22px 22px;display:flex;flex-direction:column;gap:12px}
+  .ustats{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px;flex-shrink:0}
+  .ugrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;flex-shrink:0;align-items:start}
+  .ucard{background:var(--surface,var(--inp));border:1px solid var(--border);border-radius:11px;flex-shrink:0}
+  .uh{display:flex;align-items:center;justify-content:space-between;min-height:38px;padding:4px 8px 4px 12px;font-size:12.5px;font-weight:600;color:var(--t1);border-bottom:1px solid var(--border)}
+  .uplot{padding:10px 12px} .uplot svg{display:block;width:100%;height:auto} .uhit{fill:transparent} .uhit:hover{fill:rgba(127,127,127,.09)}
+  .ukey{display:flex;gap:16px;font-size:12px;color:var(--t2);margin-bottom:6px} .ukey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+  .utab{max-height:200px;overflow:auto} .utab table{width:100%;border-collapse:collapse;font-size:12.5px;color:var(--t1)} .utab th,.utab td{padding:7px 14px;text-align:left;border-top:1px solid var(--border)} .utab th{color:var(--t2);font-size:12px} .utab .num{text-align:right;font-variant-numeric:tabular-nums}
+  .ufine{font-size:11.5px;color:var(--t3)}
 </style>
 
 <div class="wrap">
@@ -1730,6 +1741,8 @@ function browseHTML(s){
 
 function overviewHTML(s){
   if(cur==='dashboard') return homeHTML(s);
+  const ctabs=`<div class="htabs" role="tablist">${[['activity','Activity'],['usage','Usage']].map(([v,t])=>`<button class="htab${cmdTab===v?' on':''}" role="tab" onclick="setCmdTab('${v}')">${t}</button>`).join('')}</div>`;
+  if(cur==='command'&&cmdTab==='usage') return phHTML(s)+ctabs+usageHTML(true);
   const stats=s.stats.map(([l,v])=>`<div class="stat"><div class="lab">${l}</div><div class="val${v===0?' zero':''}">${v}</div></div>`).join('');
   const rows=[['session','Fix OpenRouter 401 fallback bug','Recent','4h ago'],['agent-run','adhoc-template · architect','succeeded','Jun 10'],['session','Draft v1.5.0 changelog','Recent','1d ago'],['session','Workspace provider visibility','Recent','2d ago']]
     .map(([k,t,st,when])=>`<tr><td><span class="badge b-mut" style="margin:0">${k}</span></td>
@@ -1739,7 +1752,7 @@ function overviewHTML(s){
     <div class="arow"><span class="dot f"></span><div><b>OpenRouter key expired</b><span class="s">Chats that use it fail with a 401.</span><br><a>Replace key →</a></div></div>
     <div class="arow"><span class="dot"></span><div><b>1 person waiting for approval</b><span class="s">jordan@example.com asked to join.</span><br><a>Review →</a></div></div>
     <div class="arow"><span class="dot"></span><div><b>pixellab is unavailable</b><span class="s">Could not reach api.pixellab.ai.</span><br><a>Retry →</a></div></div></div>`;
-  return `${phHTML(s)}<div class="stats">${stats}</div>
+  return `${phHTML(s)}${cur==='command'?ctabs:''}<div class="stats">${stats}</div>
     <div class="ovgrid"><div class="tablewrap"><table><thead><tr><th>Kind</th><th>Title</th><th>Status</th><th>Owner</th><th>Last activity</th><th>Cost</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
@@ -2088,6 +2101,42 @@ let histKind='all';
 function setHistKind(k){ histKind=k; gPage=1; render(); }
 /* Phase 154 (merged 2026-12-13): History is no longer its own page. Home > Activity carries the search, kind chips, filters and the
    paged grid. Scope toggle: Mine / Everyone's public (what the old Activity showed). Move and Delete only on your own rows. */
+/* Phase 150: usage charts. Figures first, then one chart for each question; every chart has its numbers as a table. */
+let usageDays=7, usageTables={}, usageEmpty=false, cmdTab='activity';
+function setUsageDays(n){ usageDays=n; render(); }
+function setCmdTab(v){ cmdTab=v; render(); }
+function usageTable(k){ usageTables[k]=!usageTables[k]; render(); }
+function usageData(every){
+  const m=every?6:1, wave=(i,a,b)=>a+((i*7919)%97)/97*b;
+  return Array.from({length:usageDays},(_,i)=>{ const d=new Date(2026,11,25-usageDays+1+i), runs=Math.round(wave(i,4,11)*m), failed=Math.round(wave(i+3,0,2.4)*m);
+    return {day:d.toLocaleDateString('en-US',{month:'short',day:'numeric'}), cost:+(wave(i+1,.25,1.6)*m).toFixed(2), tin:Math.round(wave(i+2,90,260)*m), tout:Math.round(wave(i+5,20,80)*m), ok:runs-failed, failed, secs:Math.round(wave(i+4,38,75))}; });
+}
+function usageChart(key,title,rows,series,fmt,line){
+  const W=520,H=170,L=46,B=22,T=8, n=rows.length, max=Math.max(1,...rows.map(r=>series.reduce((a,s)=>line?Math.max(a,r[s[0]]):a+r[s[0]],0)))*1.1, step=(W-L)/n, y=v=>T+(H-T-B)*(1-v/max);
+  const grid=[0,.5,1].map(f=>`<line x1="${L}" x2="${W}" y1="${y(max*f/1.1)}" y2="${y(max*f/1.1)}" stroke="var(--border)"/><text x="${L-8}" y="${y(max*f/1.1)+4}" text-anchor="end" font-size="11" fill="var(--t3)">${fmt(+(max*f/1.1).toFixed(max<10?2:0))}</text>`).join('');
+  const every=n>10?5:1, labels=rows.map((r,i)=>i%every?'':`<text x="${L+step*(i+.5)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--t2)">${r.day}</text>`).join('');
+  let marks='';
+  if(line){ const k=series[0][0]; marks=`<polyline fill="none" stroke="${series[0][2]}" stroke-width="2" points="${rows.map((r,i)=>`${L+step*(i+.5)},${y(r[k])}`).join(' ')}"/>`+rows.map((r,i)=>`<circle cx="${L+step*(i+.5)}" cy="${y(r[k])}" r="${n>10?2.5:4}" fill="${series[0][2]}"/>`).join(''); }
+  else rows.forEach((r,i)=>{ let base=0; series.forEach(([k,,c])=>{ const h=y(base)-y(base+r[k]); if(h>0) marks+=`<rect x="${L+step*i+step*.18}" y="${y(base+r[k])}" width="${step*.64}" height="${Math.max(1,h-(base?2:0))}" rx="2" fill="${c}"/>`; base+=r[k]; }); });
+  const hits=rows.map((r,i)=>`<rect class="uhit" x="${L+step*i}" y="${T}" width="${step}" height="${H-T-B}"><title>${r.day}\n${series.map(([k,t])=>`${t}: ${fmt(r[k])}`).join('\n')}</title></rect>`).join('');
+  const body=usageTables[key]
+    ? `<div class="utab"><table><thead><tr><th>Day</th>${series.map(s=>`<th class="num">${s[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r.day}</td>${series.map(([k])=>`<td class="num">${fmt(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+    : `<div class="uplot">${series.length>1?`<div class="ukey">${series.map(([,t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`:''}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title} for each day">${grid}${marks}${labels}${hits}</svg></div>`;
+  return `<section class="ucard"><div class="uh"><span>${title}</span><button class="btn ghost sm" onclick="usageTable('${key}')">${usageTables[key]?'Show chart':'Show table'}</button></div>${body}</section>`;
+}
+function usageHTML(every){
+  const chips=[7,30,90].map(n=>`<button class="gchip${usageDays===n?' on':''}" onclick="setUsageDays(${n})">${n} days</button>`).join('');
+  const head=`<div class="ubar"><span>${every?'Everyone on this Sovrant. Totals only: no one\'s chats or files are shown.':'Your own chats and runs.'}</span><span class="gchips">${chips}</span></div>`;
+  if(usageEmpty) return head+`<div class="uwrap"><div class="tablewrap hempty"><div class="h">Nothing to chart yet</div><div class="p">Cost, tokens and runs appear here after your next chat or run.</div></div></div>`;
+  const d=usageData(every), sum=k=>d.reduce((a,r)=>a+r[k],0), runs=sum('ok')+sum('failed'), money=v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:2}), k=v=>v>=1000?(v/1000).toFixed(1)+'M':v+'K', secs=v=>v>=60?`${Math.floor(v/60)}m ${v%60}s`:v+'s';
+  const stats=[['Estimated cost',money(+sum('cost').toFixed(2))],['Tokens',k(sum('tin')+sum('tout'))],['Runs',runs.toLocaleString()],['Runs that succeeded',Math.round(sum('ok')/runs*100)+'%'],['Typical run time',secs(d.map(r=>r.secs).sort((a,b)=>a-b)[Math.floor(d.length/2)])]];
+  const models=[['gemma-4-31b-it',.62],['claude-sonnet-5-6',.3],['gpt-5-mini',.08]].map(([m,f])=>`<tr><td>${m}</td><td class="num">${k(Math.round((sum('tin')+sum('tout'))*f))}</td><td class="num">${money(+(sum('cost')*f).toFixed(2))}</td></tr>`).join('');
+  return head+`<div class="uwrap"><div class="ustats">${stats.map(([l,v])=>`<div class="stat"><div class="lab">${l}</div><div class="val">${v}</div></div>`).join('')}</div>
+    <div class="ugrid">${usageChart('cost','Estimated cost',d,[['cost','Cost','var(--v1)']],money)}${usageChart('tok','Tokens',d,[['tin','Sent','var(--v1)'],['tout','Received','var(--v2)']],k)}
+    ${usageChart('runs','Runs',d,[['ok','Succeeded','var(--ok)'],['failed','Failed','var(--fail)']],v=>Math.round(v).toLocaleString())}${usageChart('time','Typical run time',d,[['secs','Run time','var(--v1)']],v=>secs(Math.round(v)),true)}</div>
+    <section class="ucard"><div class="uh"><span>By model</span></div><div class="utab"><table><thead><tr><th>Model</th><th class="num">Tokens</th><th class="num">Estimated cost</th></tr></thead><tbody>${models}</tbody></table></div></section>
+    <div class="ufine">Costs are estimates from list prices. Runs are agent, team, swarm and workflow runs; chats are not counted as runs. Stopped runs are left out of the success rate.</div></div>`;
+}
 let actScope='mine';
 function setActScope(v){ actScope=v; histKind='all'; gPage=1; render(); }
 function activityGridHTML(){
@@ -2552,9 +2601,11 @@ function homeHTML(s){
   const tabs=`<div class="htabs" role="tablist">
       <button class="htab${homeTab==='overview'?' on':''}" role="tab" onclick="setHomeTab('overview')">Overview</button>
       <button class="htab${homeTab==='activity'?' on':''}" role="tab" onclick="setHomeTab('activity')">Activity</button>
+      <button class="htab${homeTab==='usage'?' on':''}" role="tab" onclick="setHomeTab('usage')">Usage</button>
       ${homeTab==='activity'?`<span class="htabs-r"><span class="mut">Last updated 5:47 AM</span><button class="btn ghost sm">${sv(I.refresh,2)}Refresh</button></span>`:''}
     </div>`;
 
+  if(homeTab==='usage') return tabs+usageHTML(false);
   if(homeTab==='activity'){
     const table=first
       ? `<div class="tablewrap hempty"><div class="h">Nothing yet</div><div class="p">Start a chat or run an agent — your activity and your teammates' public activity will appear here.</div></div>`
@@ -3225,6 +3276,8 @@ function wfDiagramHTML(){ return `<div class="fsec" style="margin-bottom:16px"><
   if(h.has('glance')) homeGlance=true;
   if(h.has('member')) welcomeRole='member';
   if(h.has('activity')) homeTab='activity';
+  if(h.has('usage')){ homeTab='usage'; cmdTab='usage'; if(!h.has('command')) cur='dashboard'; }
+  if(h.has('nousage')) usageEmpty=true;
   for(const st of ['first','returning','allset','dismissed']) if(h.has(st)) homeState=st;
   if(h.has('users')) cur='users';
   if(h.has('usersreg')) { cur='users'; usersTab='reg'; }

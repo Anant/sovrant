@@ -308,6 +308,7 @@ public partial class MainViewModel : ViewModelBase
     private UserDashboardViewModel OpenHome()
     {
         var home = _services.GetRequiredService<UserDashboardViewModel>();
+        home.IsUsage = false;
         home.IsOverview = true;
         return home;
     }
@@ -402,6 +403,7 @@ public partial class MainViewModel : ViewModelBase
     private UserDashboardViewModel OpenActivity()
     {
         var home = _services.GetRequiredService<UserDashboardViewModel>();
+        home.IsUsage = false;
         home.IsOverview = false;
         home.Activity.ShowKind(IsAgentsMode ? Sovrant.Runtime.Session.SessionKind.Agent : string.Empty);
         home.Activity.Reload();

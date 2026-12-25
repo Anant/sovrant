@@ -22,8 +22,12 @@ internal static class ChartHtml
     /// <summary>The card for an <c>openui</c> block, or null when it is not a chart or table and should be shown as code.</summary>
     public static string? Card(string source)
     {
-        if (ChartReader.Read(source) is not { } chart) return null;
+        return ChartReader.Read(source) is { } chart ? Card(chart) : null;
+    }
 
+    /// <summary>The card for a chart or table that is already made.</summary>
+    public static string Card(ReplyChart chart, double width = ChartModel.Width)
+    {
         var html = new StringBuilder("<div class=\"ch-card\"><div class=\"ch-h\"><span>").Append(Encode(chart.Title)).Append("</span><span class=\"ch-sp\"></span>");
         if (chart.IsDrawn) Button(html, "table", ChartText.ShowTable);
         html.Append("<button type=\"button\" class=\"btn-copy\" data-chart=\"copy\" data-text=\"").Append(Encode(chart.ToTabText()))
@@ -38,28 +42,28 @@ internal static class ChartHtml
         }
         if (chart.Kind == ChartKind.Figures) return html.Append("</div>").ToString();
 
-        if (chart.IsDrawn) Plot(html, chart);
+        if (chart.IsDrawn) Plot(html, chart, width);
         Table(html, chart);
         if (chart.Problem is { } problem) html.Append("<div class=\"ch-note\">").Append(Encode(problem)).Append("</div>");
         return html.Append("</div>").ToString();
     }
 
-    private static void Plot(StringBuilder html, ReplyChart chart)
+    private static void Plot(StringBuilder html, ReplyChart chart, double width)
     {
-        var colors = "ch-s";
         html.Append("<div class=\"ch-body\"><div class=\"ch-legend\">");
         for (var i = 0; i < chart.Series.Count; i++)
-            html.Append(CultureInfo.InvariantCulture, $"<span><i class=\"{colors}{i + 1}\"></i>").Append(Encode(chart.Series[i].Name)).Append("</span>");
+            html.Append(CultureInfo.InvariantCulture, $"<span><i class=\"{Swatch(chart, i)}\"></i>").Append(Encode(chart.Series[i].Name)).Append("</span>");
         html.Append("</div><div class=\"ch-plot\">");
-        Image(html, "dg-light", chart, dark: false);
-        Image(html, "dg-dark", chart, dark: true);
+        Image(html, "dg-light", chart, width, dark: false);
+        Image(html, "dg-dark", chart, width, dark: true);
 
         // One strip for each label, over the picture: pointing at it, or tabbing to it, shows that label's values.
-        var width = (ChartModel.PlotEnd - ChartModel.PlotStart) / chart.Labels.Count * 100;
+        var start = ChartModel.PlotStart(width);
+        var strip = (ChartModel.PlotEnd(width) - start) / chart.Labels.Count * 100;
         for (var label = 0; label < chart.Labels.Count; label++)
         {
-            var left = ChartModel.PlotStart * 100 + label * width;
-            html.Append(CultureInfo.InvariantCulture, $"<div class=\"ch-hit{(label * 2 >= chart.Labels.Count ? " ch-hit-end" : string.Empty)}\" style=\"left:{left:0.###}%;width:{width:0.###}%\" tabindex=\"0\">")
+            var left = start * 100 + label * strip;
+            html.Append(CultureInfo.InvariantCulture, $"<div class=\"ch-hit{(label * 2 >= chart.Labels.Count ? " ch-hit-end" : string.Empty)}\" style=\"left:{left:0.###}%;width:{strip:0.###}%\" tabindex=\"0\">")
                 .Append("<div class=\"ch-tip\"><b>").Append(Encode(chart.Labels[label])).Append("</b>");
             for (var i = 0; i < chart.Series.Count; i++)
                 html.Append("<span>").Append(Encode(chart.Series[i].Name)).Append(' ').Append(Encode(chart.Cell(i, label))).Append("</span>");
@@ -68,10 +72,17 @@ internal static class ChartHtml
         html.Append("</div></div>");
     }
 
-    private static void Image(StringBuilder html, string css, ReplyChart chart, bool dark) =>
+    private static string Swatch(ReplyChart chart, int series) => chart.Series[series].Tone switch
+    {
+        SeriesTone.Good => "ch-good",
+        SeriesTone.Bad => "ch-bad",
+        _ => "ch-s" + (series + 1).ToString(CultureInfo.InvariantCulture),
+    };
+
+    private static void Image(StringBuilder html, string css, ReplyChart chart, double width, bool dark) =>
         html.Append("<img class=\"").Append(css)
-            .Append(CultureInfo.InvariantCulture, $"\" width=\"{ChartModel.Width}\" height=\"{ChartModel.Height}\" src=\"data:image/svg+xml;base64,")
-            .Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(ChartModel.Svg(chart, dark))))
+            .Append(CultureInfo.InvariantCulture, $"\" width=\"{width}\" height=\"{ChartModel.Height}\" src=\"data:image/svg+xml;base64,")
+            .Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(ChartModel.Svg(chart, dark, width))))
             .Append("\" alt=\"").Append(Encode(chart.Description)).Append("\">");
 
     private static void Table(StringBuilder html, ReplyChart chart)

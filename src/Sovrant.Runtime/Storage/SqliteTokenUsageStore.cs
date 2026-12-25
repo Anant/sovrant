@@ -10,11 +10,16 @@ internal sealed class SqliteTokenUsageStore(ISqliteConnectionFactory connectionF
         using var connection = connectionFactory.CreateConnection();
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            INSERT INTO token_usage (session_id, user_id, model, input_tokens, output_tokens, cost_usd)
-            VALUES ($sid, $uid, $model, $in, $out, $cost)
+            INSERT INTO token_usage (session_id, user_id, workspace_id, project_id, model, input_tokens, output_tokens, cost_usd)
+            VALUES ($sid, COALESCE($uid, (SELECT user_id FROM sessions WHERE session_id = $sid), $fallback),
+                    $ws, $proj, $model, $in, $out, $cost)
             """;
         cmd.Parameters.AddWithValue("$sid", record.SessionId);
-        cmd.Parameters.AddWithValue("$uid", Environment.GetEnvironmentVariable("SOVRANT_USER_ID") ?? Environment.UserName);
+        // Desktop runs its chats without naming a person, but the conversation they are saved in does.
+        cmd.Parameters.AddWithValue("$uid", (object?)record.UserId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$fallback", Environment.GetEnvironmentVariable("SOVRANT_USER_ID") ?? Environment.UserName);
+        cmd.Parameters.AddWithValue("$ws", (object?)record.WorkspaceId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$proj", (object?)record.ProjectId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$model", record.Model);
         cmd.Parameters.AddWithValue("$in", record.InputTokens);
         cmd.Parameters.AddWithValue("$out", record.OutputTokens);

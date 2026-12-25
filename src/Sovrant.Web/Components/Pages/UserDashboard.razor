@@ -20,6 +20,7 @@
     <div class="home-tabs" role="tablist">
         <button role="tab" aria-selected="@(_tab == "overview")" class="home-tab @(_tab == "overview" ? "on" : "")" @onclick='() => _tab = "overview"'>Overview</button>
         <button role="tab" aria-selected="@(_tab == "activity")" class="home-tab @(_tab == "activity" ? "on" : "")" @onclick='() => _tab = "activity"'>Activity</button>
+        <button role="tab" aria-selected="@(_tab == "usage")" class="home-tab @(_tab == "usage" ? "on" : "")" @onclick='() => _tab = "usage"'>Usage</button>
         @if (_tab == "activity")
         {
             <span class="home-tabs-right">
@@ -120,6 +121,10 @@
                 </div>
             }
         </div>
+    }
+    else if (_tab == "usage")
+    {
+        <UsagePanel UserId="@Session.UserId" />
     }
     else
     {
@@ -258,7 +263,7 @@
         if (Session.UserId is { Length: > 0 } uid)
             _firstVisit = !await Onboarding.HasSeenWelcomeAsync(uid);
         UpdateGreeting();
-        if (string.Equals(TabQuery, "activity", StringComparison.OrdinalIgnoreCase)) _tab = "activity";
+        if (TabQuery?.ToLowerInvariant() is "activity" or "usage") _tab = TabQuery.ToLowerInvariant();
 
         await LoadAsync();
         _timer = new System.Threading.Timer(_ => InvokeAsync(LoadAsync), null,

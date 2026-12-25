@@ -1,9 +1,31 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:views="using:Sovrant.Desktop.Views"
              x:Class="Sovrant.Desktop.Views.CommandCenterView"
              x:DataType="vm:CommandCenterViewModel"
              Background="{DynamicResource SurfaceBackground}">
+
+    <UserControl.Styles>
+        <Style Selector="Button.hometab">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.hometab.on">
+            <Setter Property="BorderBrush" Value="{DynamicResource BrandPrimary}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        </Style>
+        <Style Selector="Button.hometab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+    </UserControl.Styles>
 
     <Grid>
     <!-- Cockpit grid mode (default) -->
@@ -11,7 +33,7 @@
         <!-- Header -->
         <StackPanel DockPanel.Dock="Top" Margin="32,24,32,0" Spacing="8">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsVisible="{Binding !IsUsage}">
                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
                                 IsVisible="{Binding LastRefreshed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                         <TextBlock Text="Last updated:" FontSize="11" Foreground="{DynamicResource TextMuted}" />
@@ -42,6 +64,12 @@
                 </StackPanel>
             </DockPanel>
 
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Classes="hometab" Classes.on="{Binding !IsUsage}" Content="Activity" Command="{Binding ShowActivityCommand}" />
+                <Button Classes="hometab" Classes.on="{Binding IsUsage}" Content="Usage" Command="{Binding ShowUsageCommand}" />
+            </StackPanel>
+
+            <StackPanel Spacing="8" IsVisible="{Binding !IsUsage}">
             <TextBlock Text="{Binding ErrorMessage}"
                        FontSize="11"
                        Foreground="{DynamicResource StatusFailText}"
@@ -145,8 +173,12 @@
                     </StackPanel>
                 </Border>
             </UniformGrid>
+            </StackPanel>
         </StackPanel>
 
+        <Panel>
+        <views:UsageView DataContext="{Binding Usage}" IsVisible="{Binding $parent[views:CommandCenterView].((vm:CommandCenterViewModel)DataContext).IsUsage}" />
+        <DockPanel IsVisible="{Binding !IsUsage}">
         <!-- Empty state -->
         <StackPanel DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0,40"
                     Spacing="10" IsVisible="{Binding IsEmpty}">
@@ -255,6 +287,8 @@
                 </ItemsControl>
             </ScrollViewer>
         </DockPanel>
+        </DockPanel>
+        </Panel>
     </DockPanel>
 
     <!-- Focused agent-run detail mode (replaces grid when IsFocused). -->
