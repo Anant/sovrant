@@ -9,6 +9,11 @@ Versions correspond to tags on the `main` branch.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Web: New agent opens.** Agents > New agent ended the page's connection.
+- **`sovrant mcp-server` starts.** It was missing the agent services and read the database before creating it.
+
 ### Changed
 
 - **Build and test tools.** Tests run on xunit v3 (4.0.4; the UI tests stay on 3.2.2, which Avalonia's headless runner requires). The JavaScript SDK uses TypeScript 7, tsup 9 and vitest 5; `tsc` writes its type files. CI uses current GitHub Actions.
