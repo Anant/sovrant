@@ -32,6 +32,15 @@ public sealed class SwarmResult
     /// <summary>Total tokens consumed across all tasks.</summary>
     public int TotalTokensUsed { get; set; }
 
+    /// <summary>Input tokens the agents reported.</summary>
+    public int InputTokens { get; set; }
+
+    /// <summary>Output tokens the agents reported.</summary>
+    public int OutputTokens { get; set; }
+
+    /// <summary>Estimated cost of all tasks, or null when no price is known.</summary>
+    public decimal? CostUsd { get; set; }
+
     /// <summary>Total execution duration.</summary>
     public TimeSpan Duration { get; set; }
 

@@ -80,11 +80,11 @@ public sealed class ToolCountCapTests
             => Task.FromResult(new ToolExecutionResult(true, "[]"));
     }
 
-    internal sealed class InMemorySessionStore : ISessionStore
+    internal class InMemorySessionStore : ISessionStore
     {
-        public Task AppendAsync(string sessionId, SessionEntry entry, string? ownerUserId = null, CancellationToken ct = default)
+        public virtual Task AppendAsync(string sessionId, SessionEntry entry, string? ownerUserId = null, CancellationToken ct = default)
             => Task.CompletedTask;
-        public Task<IReadOnlyList<SessionEntry>> LoadAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
+        public virtual Task<IReadOnlyList<SessionEntry>> LoadAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<SessionEntry>>([]);
         public Task<IReadOnlyList<string>> ListAsync(string? ownerUserId = null, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<string>>([]);

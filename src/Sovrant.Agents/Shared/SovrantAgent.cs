@@ -41,37 +41,48 @@ public sealed partial class SovrantAgent : BaseAgent
     {
         ArgumentNullException.ThrowIfNull(task);
 
-        var sb = new StringBuilder();
+        var text = new StringBuilder();
+        string? error = null;
+        int inputTokens = 0, outputTokens = 0;
+        decimal? cost = null;
         try
         {
+            // Read to the end after an error too: what the turn cost comes last.
             await foreach (var ev in _runtime.RunTurnAsync(task.Prompt, ct).ConfigureAwait(false))
             {
                 switch (ev)
                 {
-                    case RuntimeEvent.TextChunk tc:
-                        sb.Append(tc.Text);
+                    case RuntimeEvent.TextChunk chunk:
+                        text.Append(chunk.Text);
                         break;
-                    case RuntimeEvent.RuntimeError err:
-                        return AgentResult.Fail(task.Id, err.Message);
+                    case RuntimeEvent.RuntimeError failure:
+                        error ??= failure.Message;
+                        break;
+                    case RuntimeEvent.TurnComplete done:
+                        (inputTokens, outputTokens) = (done.InputTokens, done.OutputTokens);
+                        break;
+                    case RuntimeEvent.TurnCost spent:
+                        cost = spent.EstimatedUsd;
+                        break;
                 }
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return AgentResult.Fail(task.Id, "Task was cancelled.");
+            throw; // The caller knows whether this was a time limit or someone pressing Stop.
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             LogAgentFailed(Logger, ex, Name, task.Id);
-            return AgentResult.Fail(task.Id, ex.Message);
-        }
-        catch (HttpRequestException ex)
-        {
-            LogAgentFailed(Logger, ex, Name, task.Id);
-            return AgentResult.Fail(task.Id, ex.Message);
+            error = ex.Message;
         }
 
-        var output = sb.Length > 0 ? sb.ToString() : "(agent returned no output)";
-        return AgentResult.Ok(task.Id, output);
+        var output = error is null && text.Length == 0 ? "(agent returned no output)" : text.ToString();
+        return new AgentResult(task.Id, error is null, output, error)
+        {
+            InputTokens = inputTokens,
+            OutputTokens = outputTokens,
+            CostUsd = cost,
+        };
     }
 }

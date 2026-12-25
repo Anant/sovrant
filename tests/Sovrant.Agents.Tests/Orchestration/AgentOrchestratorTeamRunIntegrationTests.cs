@@ -76,8 +76,8 @@ public sealed class AgentOrchestratorTeamRunIntegrationTests
 
         Assert.All(planTasks, t => Assert.Equal(SwarmTaskStatus.Blocked, t.Status));
         Assert.All(planTasks, t => Assert.Contains("locked by", t.Error!, StringComparison.Ordinal));
-        // SwarmOrchestrator treats Blocked as a non-failure, so run status is Completed.
-        Assert.Equal(SwarmStatus.Completed, result.SwarmResult.Status);
+        // None of the tasks ran, so the run isn't complete.
+        Assert.Equal(SwarmStatus.Failed, result.SwarmResult.Status);
     }
 
     [Fact]
@@ -318,7 +318,8 @@ public sealed class AgentOrchestratorTeamRunIntegrationTests
                 Assert.Equal("Team run: Write the release notes", conversation.Title);
                 var entries = await sessions.LoadAsync(result.RunId, "alice");
                 Assert.Equal(["user", "assistant"], entries.Select(e => e.Role));
-                Assert.StartsWith("Team run finished", entries[1].Content, StringComparison.Ordinal);
+                Assert.StartsWith("Team run failed", entries[1].Content, StringComparison.Ordinal); // its only task was blocked
+                Assert.Contains("Not done: File 'notes.md' locked by", entries[1].Content, StringComparison.Ordinal);
             }
         }
         finally

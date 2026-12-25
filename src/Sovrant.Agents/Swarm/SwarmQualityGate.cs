@@ -54,7 +54,7 @@ public sealed partial class SwarmQualityGate : ISwarmQualityGate
         var agent = _factory.Create(
             name: "swarm-quality-reviewer",
             role: AgentRole.Reviewer,
-            customInstructions: reviewPrompt);
+            customInstructions: "Reply with the JSON object you are asked for and nothing else.");
 
         var task = AgentTask.Create(reviewPrompt);
         var result = await agent.HandleAsync(task, ct).ConfigureAwait(false);
@@ -70,12 +70,17 @@ public sealed partial class SwarmQualityGate : ISwarmQualityGate
         if (verdict is null)
         {
             LogParseFailed(_logger, swarmId, "Could not parse verdict from output");
-            return new QualityVerdict(5, "pass", "Quality gate completed but could not parse structured verdict.");
+            return new QualityVerdict(5, "pass", UnreadableVerdict);
         }
 
         LogVerdict(_logger, swarmId, verdict.Verdict, verdict.Score);
         return verdict;
     }
+
+    internal const string UnreadableVerdict = "Quality gate completed but could not parse structured verdict.";
+
+    /// <summary>Whether the review itself failed, so its score says nothing about the work.</summary>
+    internal static bool IsNoVerdict(QualityVerdict verdict) => verdict.Verdict == "error" || verdict.Feedback == UnreadableVerdict;
 
     /// <summary>Parses the quality verdict from agent output (JSON or structured text).</summary>
     internal static QualityVerdict? ParseVerdict(string output)

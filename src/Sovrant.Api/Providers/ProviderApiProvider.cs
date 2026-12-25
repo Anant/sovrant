@@ -115,20 +115,33 @@ public sealed class ProviderApiProvider : ILlmProvider
         ArgumentNullException.ThrowIfNull(req);
         using var httpReq = await BuildRequestAsync(req with { Stream = true }, ct).ConfigureAwait(false);
         using var response = await _http.SendAsync(httpReq, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await ParseErrorAsync(response, ct).ConfigureAwait(false);
+            throw new InvalidOperationException(err.Message);
+        }
 
         var responseStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         await using (responseStream.ConfigureAwait(false))
         {
+            var started = false;
             await foreach (var item in SseParser.Create(responseStream).EnumerateAsync(ct).ConfigureAwait(false))
             {
                 if (item.EventType is "message_stop") { yield break; }
                 if (item.EventType is "ping" or "") { continue; }
+                // Sent after HTTP 200 when the provider fails part-way, e.g. "overloaded_error".
+                if (item.EventType is "error")
+                    throw new InvalidOperationException(OpenAiCompatProvider.TryReadStreamError(item.Data) ?? "Provider returned error: " + item.Data);
                 StreamEvent? evt = null;
                 try { evt = JsonSerializer.Deserialize(item.Data, SovrantJsonContext.Default.StreamEventInfo); }
                 catch (JsonException ex) { _logSseWarning(_logger, item.EventType, ex); }
                 if (evt is not null) { yield return evt; }
+                started = true;
             }
+
+            // A finished reply ends with message_stop, so the connection dropped.
+            if (started)
+                throw new IOException(OpenAiCompatProvider.StreamEndedEarly);
         }
     }
 

@@ -20,7 +20,8 @@ internal sealed class RuntimeSessionPool : IRuntimeSessionPool
     private readonly IServiceProvider _services;
     private readonly ConcurrentDictionary<string, SessionEntry> _pool = new(StringComparer.Ordinal);
     // Keys of sessions with an active in-flight turn — excluded from eviction.
-    private readonly ConcurrentDictionary<string, byte> _activeTurns = new(StringComparer.Ordinal);
+    // How many turns each conversation has: a stopped one can still be winding down when the next starts.
+    private readonly ConcurrentDictionary<string, int> _activeTurns = new(StringComparer.Ordinal);
 
     public RuntimeSessionPool(IServiceProvider services)
     {
@@ -58,18 +59,7 @@ internal sealed class RuntimeSessionPool : IRuntimeSessionPool
         IConversationRuntime runtime;
         if (scopedRouterOverride is not null || agentSystemPrompt is not null)
         {
-            runtime = new ConversationRuntime(
-                scopedRouterOverride ?? _services.GetRequiredService<ISmartRouter>(),
-                _services.GetRequiredService<IToolExecutor>(),
-                _services.GetRequiredService<IToolRegistry>(),
-                _services.GetRequiredService<ISessionStore>(),
-                _services.GetRequiredService<SovrantConfig>(),
-                _services.GetRequiredService<ILogger<ConversationRuntime>>(),
-                _services.GetService<IHookRunner>(),
-                _services.GetService<MemoryInjector>(),
-                systemPromptOverride: agentSystemPrompt,
-                settings: _services.GetService<Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore>(),
-                mcpClients: _services.GetService<McpClientRegistry>());
+            runtime = ConversationRuntimeFactory.CreateChat(_services, agentSystemPrompt, scopedRouterOverride);
         }
         else
         {
@@ -153,14 +143,18 @@ internal sealed class RuntimeSessionPool : IRuntimeSessionPool
     public void BeginTurn(string sessionId, string? ownerUserId)
     {
         var key = ownerUserId is null ? sessionId : $"{sessionId}##{ownerUserId}";
-        _activeTurns.TryAdd(key, 0);
+        _activeTurns.AddOrUpdate(key, 1, static (_, n) => n + 1);
     }
 
     /// <inheritdoc/>
     public void EndTurn(string sessionId, string? ownerUserId)
     {
         var key = ownerUserId is null ? sessionId : $"{sessionId}##{ownerUserId}";
-        _activeTurns.TryRemove(key, out _);
+        while (_activeTurns.TryGetValue(key, out var n))
+        {
+            if (n > 1 ? _activeTurns.TryUpdate(key, n - 1, n) : _activeTurns.TryRemove(new(key, n)))
+                return;
+        }
     }
 
     /// <inheritdoc/>

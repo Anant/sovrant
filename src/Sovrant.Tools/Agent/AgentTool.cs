@@ -69,11 +69,11 @@ public sealed class AgentTool : ITool
                         await scope.RecordAsync("agents", templateName, ct).ConfigureAwait(false);
                     return result.Output;
                 }
-                return $"Sub-agent error: {result.Error}";
+                return SubAgentError(result.Error, result.Output);
             }
 
-            // Default path: fresh transient runtime with no template.
-            var runtime = _services.GetRequiredService<IConversationRuntime>();
+            // Default path: a fresh runtime with Sovrant's own instructions.
+            var runtime = ConversationRuntimeFactory.CreateAgent(_services, systemPrompt: null);
             var sb = new StringBuilder();
             await foreach (var ev in runtime.RunTurnAsync(prompt, ct).ConfigureAwait(false))
             {
@@ -83,7 +83,7 @@ public sealed class AgentTool : ITool
                         sb.Append(tc.Text);
                         break;
                     case RuntimeEvent.RuntimeError err:
-                        return $"Sub-agent error: {err.Message}";
+                        return SubAgentError(err.Message, sb.ToString());
                 }
             }
             return sb.Length > 0 ? sb.ToString() : "(sub-agent returned no output)";
@@ -93,6 +93,10 @@ public sealed class AgentTool : ITool
             s_depth.Value = previousDepth;
         }
     }
+
+    /// <summary>The error, with what the agent had written so far so that work isn't done twice.</summary>
+    private static string SubAgentError(string? error, string output) =>
+        string.IsNullOrWhiteSpace(output) ? $"Sub-agent error: {error}" : $"Sub-agent error: {error}\n\nOutput before the error:\n{output}";
 
     private static JsonElement CreateSchema() => JsonDocument.Parse("""
         {

@@ -201,6 +201,11 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
                         break;
                     }
 
+                    case "error" or "response.failed":
+                        throw new InvalidOperationException(ReadStreamFailure(item.Data));
+
+                    // Stopped early, usually at the output limit.
+                    case "response.incomplete":
                     case "response.completed":
                     {
                         OpenAiResponsesCompletedChunk? chunk = null;
@@ -210,7 +215,8 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
                         if (sentTextBlockStart)
                             yield return new StreamEvent.ContentBlockStop(textBlockIndex);
 
-                        var stopReason = toolBuilders.Count > 0 ? "tool_use" : "end_turn";
+                        var stopReason = item.EventType == "response.incomplete" ? "max_tokens"
+                            : toolBuilders.Count > 0 ? "tool_use" : "end_turn";
                         var usage = new Usage(
                             InputTokens: chunk?.Response?.Usage?.InputTokens ?? 0,
                             OutputTokens: chunk?.Response?.Usage?.OutputTokens ?? 0);
@@ -221,16 +227,29 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
                 }
             }
 
-            // Stream ended without response.completed — emit final events as fallback
+            // Every finished reply ends with one of the events above, so the connection dropped.
             if (sentMessageStart)
-            {
-                if (sentTextBlockStart)
-                    yield return new StreamEvent.ContentBlockStop(textBlockIndex);
-                var stopReason = toolBuilders.Count > 0 ? "tool_use" : "end_turn";
-                yield return new StreamEvent.MessageDelta(new MessageDelta(stopReason, null), new Usage(0));
-                yield return new StreamEvent.MessageStop();
-            }
+                throw new IOException(OpenAiCompatProvider.StreamEndedEarly);
         }
+    }
+
+    /// <summary>The message of an "error" event, or of the error inside a "response.failed" event.</summary>
+    private static string ReadStreamFailure(string data)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(data);
+            var error = doc.RootElement;
+            if (error.TryGetProperty("response", out var response)) error = response;
+            if (error.TryGetProperty("error", out var inner) && inner.ValueKind == JsonValueKind.Object) error = inner;
+            if (error.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
+                return $"Provider returned error: {message.GetString()}";
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            // Not the documented shape: show it as it came.
+        }
+        return $"Provider returned error: {data}";
     }
 
     /// <summary>

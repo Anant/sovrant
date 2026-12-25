@@ -59,7 +59,7 @@ public sealed partial class LlmSwarmDecomposer : ISwarmDecomposer
         var agent = _factory.Create(
             name: "swarm-decomposer",
             role: AgentRole.Planner,
-            customInstructions: decomposerPrompt);
+            customInstructions: "Split the request into tasks. Reply with the JSON array you are asked for and nothing else.");
 
         var task = AgentTask.Create(decomposerPrompt);
         var result = await agent.HandleAsync(task, ct).ConfigureAwait(false);
@@ -94,9 +94,19 @@ public sealed partial class LlmSwarmDecomposer : ISwarmDecomposer
         if (items.Count == 0)
             throw new InvalidOperationException("Decomposer returned empty task array.");
 
+        // Ids have to be unique; a repeated one gets a number, and tasks that depend on it wait for the first.
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        string UniqueId(string? id, int position)
+        {
+            var wanted = string.IsNullOrWhiteSpace(id) ? $"task-{position:D2}" : id;
+            var unique = wanted;
+            for (var n = 2; !used.Add(unique); n++) unique = $"{wanted}-{n}";
+            return unique;
+        }
+
         return items.Select((dto, i) => new SwarmTaskNode
         {
-            Id = string.IsNullOrWhiteSpace(dto.Id) ? $"task-{i + 1:D2}" : dto.Id,
+            Id = UniqueId(dto.Id, i + 1),
             Description = dto.Description ?? $"Task {i + 1}",
             Dependencies = dto.Dependencies ?? [],
             FilesToModify = dto.FilesToModify ?? [],
