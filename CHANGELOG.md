@@ -19,6 +19,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Plain requests get tools.** The first message of a chat only got tools if it matched certain keywords, so "What is in notes.txt?" or "Make me a PDF invoice" could not be carried out. Tools are now offered for every message except a greeting or thanks.
 - **Web: document links open, and Artifacts lists saved files.** A file's link from a chat or tool result returned not found, and the Artifacts page showed none of them.
 - **No fallback model on a shared server.** A member whose pick wasn't available used the workspace's default model, or the first allowed one. Now no model is set until they pick one the workspace allows. The **Default model** setting for personal workspaces is gone, and `LLM_BASE_URL` also applies when the key is already stored.
 - **No model is picked for you.** With no model chosen, Sovrant used `gpt-4o-mini`. It now says no model is set and sends nothing. Set one in the model menu, with `SOVRANT_MODEL`, or with `--model`.
