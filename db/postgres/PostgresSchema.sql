@@ -829,6 +829,10 @@ UPDATE sessions SET kind = 'agent' WHERE kind = 'chat' AND agent_name IS NOT NUL
 -- Phase 164 (V053 in SQLite): the engine a conversation runs on. NULL means Sovrant's own.
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS engine TEXT;
 
+-- Phase 152 (V054 in SQLite): message versions. NULL in a conversation that has none.
+ALTER TABLE session_entries ADD COLUMN IF NOT EXISTS parent_uid TEXT;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS head_uid TEXT;
+
 -- ── Schema version tracking ───────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS sovrant_schema_version (

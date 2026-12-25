@@ -205,39 +205,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         if (sessionId is null) return;
 
         _sessionId = sessionId;
-        _history.Clear();
-
-        var entries = await _sessionStore.LoadAsync(sessionId, ownerUserId, ct).ConfigureAwait(false);
-        foreach (var entry in entries)
-        {
-            switch (entry.Role)
-            {
-                case "user" when !string.IsNullOrEmpty(entry.Content):
-                    // A user message followed by another one never got a reply (its turn failed):
-                    // only answered messages go to the model.
-                    DropUnansweredTail();
-                    _history.Add(InputMessage.UserText(entry.Content));
-                    break;
-                case "assistant" when !string.IsNullOrEmpty(entry.Content):
-                    _history.Add(InputMessage.AssistantText(entry.Content));
-                    break;
-                case "tool_result":
-                    // This conversation works with tools, so its next message is offered them too.
-                    _sessionHasUsedTools = true;
-                    break;
-                case ConversationCompaction.EntryRole when ConversationCompaction.Parse(entry.Content) is { } compaction:
-                    // Phase 148: send the saved summary plus the messages it kept, not the full history.
-                    var kept = _history.GetRange(Math.Max(0, _history.Count - compaction.Kept), Math.Min(compaction.Kept, _history.Count));
-                    var rebuilt = ConversationCompaction.Rebuild(compaction.Summary, kept);
-                    _history.Clear();
-                    _history.AddRange(rebuilt);
-                    _compactionPins = compaction.Pins ?? CompactionPins.None;
-                    break;
-            }
-        }
-
-        // The last message may be unanswered too (the previous turn failed).
-        DropUnansweredTail();
+        await LoadHistoryAsync(ct).ConfigureAwait(false);
 
         // Inject multi-layered memory (session summaries, learned patterns, instincts)
         // plus user-saved workspace_memory entries scoped to the active workspace/project (Phase 81).
@@ -268,6 +236,60 @@ public sealed partial class ConversationRuntime : IConversationRuntime
                 LogMemoryInjectionFailed(_logger, ex);
             }
         }
+    }
+
+    /// <inheritdoc/>
+    public async Task ReloadHistoryAsync(CancellationToken ct = default)
+    {
+        await _turnGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await LoadHistoryAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _turnGate.Release();
+        }
+    }
+
+    /// <summary>Replaces what the model is sent with the saved conversation: the version on screen.</summary>
+    private async Task LoadHistoryAsync(CancellationToken ct)
+    {
+        _history.Clear();
+        _compactionPins = CompactionPins.None;
+        _sessionHasUsedTools = false;
+
+        var entries = await _sessionStore.LoadAsync(_sessionId, _ownerUserId, ct).ConfigureAwait(false);
+        foreach (var entry in entries)
+        {
+            switch (entry.Role)
+            {
+                case "user" when !string.IsNullOrEmpty(entry.Content):
+                    // A user message followed by another one never got a reply (its turn failed):
+                    // only answered messages go to the model.
+                    DropUnansweredTail();
+                    _history.Add(InputMessage.UserText(entry.Content));
+                    break;
+                case "assistant" when !string.IsNullOrEmpty(entry.Content):
+                    _history.Add(InputMessage.AssistantText(entry.Content));
+                    break;
+                case "tool_result":
+                    // This conversation works with tools, so its next message is offered them too.
+                    _sessionHasUsedTools = true;
+                    break;
+                case ConversationCompaction.EntryRole when ConversationCompaction.Parse(entry.Content) is { } compaction:
+                    // Phase 148: send the saved summary plus the messages it kept, not the full history.
+                    var kept = _history.GetRange(Math.Max(0, _history.Count - compaction.Kept), Math.Min(compaction.Kept, _history.Count));
+                    var rebuilt = ConversationCompaction.Rebuild(compaction.Summary, kept);
+                    _history.Clear();
+                    _history.AddRange(rebuilt);
+                    _compactionPins = compaction.Pins ?? CompactionPins.None;
+                    break;
+            }
+        }
+
+        // The last message may be unanswered too (the previous turn failed).
+        DropUnansweredTail();
     }
 
     /// <summary>Starts <paramref name="work"/> with the async-local state of <paramref name="flow"/>.</summary>

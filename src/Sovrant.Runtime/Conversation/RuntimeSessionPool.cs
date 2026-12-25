@@ -128,6 +128,20 @@ internal sealed class RuntimeSessionPool : IRuntimeSessionPool
         }
     }
 
+    /// <inheritdoc/>
+    public async Task ReloadAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        var persistenceId = IRuntimeSessionPool.PersistenceId(sessionId);
+        foreach (var kvp in _pool)
+        {
+            // Desktop pools its runtimes without an owner; they are this person's too.
+            var mine = ownerUserId is null || !kvp.Key.Contains("##", StringComparison.Ordinal)
+                || kvp.Key.EndsWith($"##{ownerUserId}", StringComparison.Ordinal);
+            if (mine && PooledKeyMatchesSessionId(kvp.Key, persistenceId))
+                await kvp.Value.Runtime.ReloadHistoryAsync(ct).ConfigureAwait(false);
+        }
+    }
+
     private static bool PooledKeyMatchesSessionId(string pooledKey, string sessionId)
     {
         // Strip owner suffix ("##userId") and provider suffix ("::provider").

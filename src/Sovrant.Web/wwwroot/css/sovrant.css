@@ -4241,6 +4241,33 @@ svg.icon-brand { color: #FF9800; fill: currentColor; }
 .msg-meta { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11.5px; color: var(--text-muted); }
 .msg-meta-act { background: none; border: none; padding: 0; font: inherit; color: var(--text-secondary); cursor: pointer; }
 .msg-meta-act:hover { color: var(--text-primary); }
+.msg-meta-act:disabled { opacity: .5; cursor: default; }
+/* Phase 152 — message versions and export. */
+.user-turn { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; max-width: min(620px, 85%); }
+.user-turn .user-bubble { max-width: 100%; }
+.user-turn.editing { flex: 1; max-width: 620px; }
+.user-acts { justify-content: flex-end; }
+.edit-box { width: 100%; border: 1px solid var(--brand-primary); border-radius: 12px; padding: 10px 12px; background: var(--surface-card); }
+.edit-box textarea { width: 100%; box-sizing: border-box; border: none; background: transparent; color: var(--text-primary); font: inherit; resize: vertical; outline: none; }
+.edit-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.edit-note { margin-right: auto; font-size: 11.5px; color: var(--text-muted); }
+.ver-warn { margin: 6px 0; font-size: 12px; color: var(--text-secondary); }
+.ver-switch { display: inline-flex; align-items: center; gap: 4px; }
+.ver-switch button { background: none; border: none; padding: 0 6px; min-width: 24px; min-height: 22px; font: inherit; font-size: 14px; color: var(--text-secondary); cursor: pointer; }
+.ver-switch button:disabled { opacity: .35; cursor: default; }
+.ver-menu-anchor { position: relative; }
+.ver-menu-backdrop { position: fixed; inset: 0; z-index: 40; }
+.ver-menu { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 41; width: 270px; padding: 6px; background: var(--surface-card); border: 1px solid var(--surface-border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.ver-menu button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; background: none; border: none; border-radius: 6px; font: inherit; font-size: 12.5px; color: var(--text-primary); text-align: left; cursor: pointer; }
+.ver-menu button:hover, .ver-menu button:focus-visible { background: var(--surface-hover); }
+.ver-menu button span { color: var(--text-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ver-models { max-height: 190px; overflow-y: auto; padding-left: 10px; }
+.ver-models p, .ver-menu-note { margin: 0; padding: 6px 8px; font-size: 11.5px; line-height: 1.45; color: var(--text-muted); }
+.export-choice { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; font-size: 13px; cursor: pointer; }
+.export-choice b { display: block; }
+.export-dialog .sf-dialog-body { overflow-y: auto; }
+.export-warn { display: flex; gap: 6px; margin: 12px 0; padding: 8px 10px; border: 1px solid var(--surface-border); border-radius: 8px; font-size: 12px; }
+
 /* The caret follows the last word of a reply that is still arriving. */
 .message-markdown.arriving > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
 .message-markdown.arriving > :is(ul, ol):last-child li:last-child:not(:has(ul, ol, p, pre))::after,

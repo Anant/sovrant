@@ -63,6 +63,12 @@ public interface IRuntimeSessionPool
     /// </summary>
     void Evict(string sessionId, string? ownerUserId = null);
 
+    /// <summary>
+    /// Phase 152 — makes the pooled runtimes of <paramref name="sessionId"/> read the saved conversation again, after
+    /// another version of a message was put on screen. Unlike <see cref="Evict"/> the session goes on.
+    /// </summary>
+    Task ReloadAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default) => Task.CompletedTask;
+
     /// <summary>Returns the number of active sessions in the pool.</summary>
     int ActiveCount { get; }
 

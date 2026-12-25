@@ -29,6 +29,8 @@ internal static class SessionRoutes
         app.MapPut("/v1/sessions/{id}/config", PutSessionConfig);
         app.MapGet("/v1/sessions/{id}/config", GetSessionConfig);
         app.MapGet("/v1/sessions/{id}/export", ExportSession);
+        app.MapGet("/v1/sessions/{id}/versions", GetVersions);
+        app.MapPost("/v1/sessions/{id}/versions", ChangeVersion);
     }
 
     /// <summary>
@@ -94,7 +96,8 @@ internal static class SessionRoutes
         HttpContext ctx,
         ISessionStore store,
         IRuntimeSessionPool pool,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool work = false)
     {
         if (!InputValidation.IsValidSessionId(id))
             return Results.BadRequest(new { error = "Invalid session ID format." });
@@ -112,10 +115,14 @@ internal static class SessionRoutes
         {
             fallbackInput += e.InputTokens;
             fallbackOutput += e.OutputTokens;
-            if (e.Role is "user" or "assistant")
+            if (e.Role is "user" or "assistant" || (work && e.Role == "tool_result"))
             {
                 messages.Add(new SessionMessageDto
                 {
+                    Id = e.Id,
+                    Model = e.Model,
+                    ToolName = e.ToolName,
+                    IsError = e.IsError,
                     Role = e.Role,
                     Content = e.Content,
                     Timestamp = e.Timestamp,
@@ -262,6 +269,41 @@ internal static class SessionRoutes
         return Results.Ok(new { updated = true });
     }
 
+    /// <summary>Phase 152 — the versions of the messages on screen, for the caller's own conversation.</summary>
+    private static async Task<IResult> GetVersions(string id, HttpContext ctx, ISessionStore store, CancellationToken ct)
+    {
+        if (!InputValidation.IsValidSessionId(id))
+            return Results.BadRequest(new { error = "Invalid session ID format." });
+
+        return Results.Ok(await store.GetVersionsAsync(id, OwnerFilter(ctx), ct).ConfigureAwait(false));
+    }
+
+    /// <summary>Phase 152 — starts a new version of a message ("start"), or puts one on screen ("show").</summary>
+    private static async Task<IResult> ChangeVersion(
+        string id,
+        VersionChangeRequest req,
+        HttpContext ctx,
+        ISessionStore store,
+        IRuntimeSessionPool pool,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(req);
+        if (!InputValidation.IsValidSessionId(id))
+            return Results.BadRequest(new { error = "Invalid session ID format." });
+        if (string.IsNullOrEmpty(req.EntryId) || req.Action is not ("start" or "show"))
+            return Results.BadRequest(new { error = "entry_id and action (start or show) are required." });
+
+        var changed = req.Action == "start"
+            ? await store.StartVersionAsync(id, req.EntryId, OwnerFilter(ctx), ct).ConfigureAwait(false)
+            : await store.ShowVersionAsync(id, req.EntryId, OwnerFilter(ctx), ct).ConfigureAwait(false);
+        if (!changed)
+            return Results.NotFound(new { error = "That message is not in this conversation." });
+
+        // The model must see the version on screen.
+        await pool.ReloadAsync(id, OwnerFilter(ctx), ct).ConfigureAwait(false);
+        return Results.Ok(new { changed = true });
+    }
+
     private static async Task<IResult> ExportSession(
         string id,
         HttpContext ctx,
@@ -392,6 +434,10 @@ internal sealed class SessionConfigUpdateRequest
     public string? PermissionMode { get; init; }
 }
 
+internal sealed record VersionChangeRequest(
+    [property: JsonPropertyName("entry_id")] string? EntryId,
+    [property: JsonPropertyName("action")] string? Action);
+
 internal sealed record SessionUpdateRequest(
     [property: JsonPropertyName("title")] string? Title,
     [property: JsonPropertyName("engine")] string? Engine);
@@ -486,6 +532,21 @@ internal sealed class SessionLabelDto
 
 internal sealed class SessionMessageDto
 {
+    [JsonPropertyName("id")]
+    public string Id { get; init; } = string.Empty;
+
+    [JsonPropertyName("model")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Model { get; init; }
+
+    [JsonPropertyName("tool_name")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ToolName { get; init; }
+
+    [JsonPropertyName("is_error")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsError { get; init; }
+
     [JsonPropertyName("role")]
     public string Role { get; init; } = string.Empty;
 

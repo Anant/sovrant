@@ -82,6 +82,47 @@ public sealed class SessionRoutesTests : IClassFixture<SovrantWebAppFactory>
     }
 
     [Fact]
+    public async Task The_Remote_Store_Reads_And_Changes_Versions_Through_The_Server()
+    {
+        using var http = _factory.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _factory.TestAdminToken);
+        var remote = new Sovrant.Client.Remote.RemoteSessionStore(new OneClient(http));
+        _factory.SessionStore.Seed("versions",
+            new SessionEntry("u1", DateTimeOffset.UtcNow, "user", "run it"),
+            new SessionEntry("t1", DateTimeOffset.UtcNow, "tool_result", "done") { ToolName = "Bash" },
+            new SessionEntry("a1", DateTimeOffset.UtcNow, "assistant", "ok") { Model = "test-model" });
+
+        var version = Assert.Single((await remote.GetVersionsAsync("versions")).Messages);
+        Assert.Equal(("u2", 2, 2, "u1"), (version.EntryId, version.Index, version.Count, version.PreviousId));
+        Assert.True(await remote.StartVersionAsync("versions", "u1"));
+        Assert.True(await remote.ShowVersionAsync("versions", "u1"));
+        Assert.False(await remote.ShowVersionAsync("versions", "gone"));
+        Assert.Equal(["start", "show", "show"], _factory.SessionStore.VersionChanges.Select(c => c.Action));
+
+        // A connected app sees what versions and export need: ids, models and what Sovrant did.
+        var entries = await remote.LoadAsync("versions");
+        Assert.Equal(["u1", "t1", "a1"], entries.Select(e => e.Id));
+        Assert.Equal(("Bash", "test-model"), (entries[1].ToolName, entries[2].Model));
+        Assert.DoesNotContain("tool_result", await GetBodyAsync("/v1/sessions/versions"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("{\"entry_id\":\"u1\",\"action\":\"delete\"}")]
+    [InlineData("{\"action\":\"start\"}")]
+    public async Task A_Version_Change_Needs_A_Message_And_A_Known_Action(string body)
+    {
+        using var request = Auth(HttpMethod.Post, "/v1/sessions/versions/versions");
+        request.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(request)).StatusCode);
+    }
+
+    private sealed class OneClient(HttpClient client) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => client;
+    }
+
+    [Fact]
     public async Task GetSession_NotFound_Returns404()
     {
         var resp = await _client.SendAsync(Auth(HttpMethod.Get, "/v1/sessions/nonexistent-session"));

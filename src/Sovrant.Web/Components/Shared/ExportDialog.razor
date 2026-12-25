@@ -1,0 +1,90 @@
+@using Sovrant.Runtime.Session
+@using Sovrant.Runtime.TrustBoundary
+@inject IJSRuntime JS
+@inject ISessionStore SessionStore
+@inject IServiceProvider Services
+
+@* Phase 152 — saves the version of the conversation on screen as a file. The file is not protected, and says so. *@
+
+@if (_sessionId is not null)
+{
+    <div class="palette-backdrop" @onclick="Close"></div>
+    <div class="sf-dialog export-dialog" role="dialog" aria-modal="true" aria-label="Export conversation" @onkeydown="CloseOnEscape">
+        <h3>Export “@_title”</h3>
+        <p class="sf-dialog-sub">Saves the version of the conversation you are looking at.</p>
+        <div class="sf-dialog-body">
+        <label class="export-choice">
+            <input type="radio" name="export-format" checked="@(_format == ExportFormat.Markdown)" @onchange="() => _format = ExportFormat.Markdown" />
+            <span><b>Markdown</b>To read or paste elsewhere.</span>
+        </label>
+        <label class="export-choice">
+            <input type="radio" name="export-format" checked="@(_format == ExportFormat.Json)" @onchange="() => _format = ExportFormat.Json" />
+            <span><b>JSON</b>Every message, for other tools.</span>
+        </label>
+        <label class="export-choice">
+            <input type="checkbox" @bind="_includeWork" />
+            <span>Include what Sovrant did (results of commands and file changes)</span>
+        </label>
+        <p class="export-warn">
+            <SovrantIcon Name="@IconNames.Warning" Size="14" Class="icon-inline icon-lead" />
+            <span><b>The file is not protected by Sovrant.</b> Anyone you give it to can read it. @(_includeWork
+                ? "Results can hold file contents and addresses."
+                : "Passwords and keys Sovrant recognises are removed.")</span>
+        </p>
+        @if (_error is not null)
+        {
+            <p class="export-warn" role="alert">@_error</p>
+        }
+        </div>
+        <div class="sf-dialog-ft">
+            <span class="sf-sp"></span>
+            <button class="btn-sm" @onclick="Close">Cancel</button>
+            <button class="btn-primary btn-sm" @onclick="DownloadAsync">Download</button>
+        </div>
+    </div>
+}
+
+@code {
+    private string? _sessionId;
+    private string? _owner;
+    private string _title = string.Empty;
+    private ExportFormat _format;
+    private bool _includeWork;
+    private string? _error;
+
+    public async Task ShowAsync(string sessionId, string? owner)
+    {
+        _title = await SessionStore.GetTitleAsync(sessionId) ?? "Conversation";
+        _sessionId = sessionId;
+        _owner = owner;
+        _format = ExportFormat.Markdown;
+        _includeWork = false;
+        _error = null;
+        StateHasChanged();
+    }
+
+    private void Close() => _sessionId = null;
+
+    private void CloseOnEscape(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") Close();
+    }
+
+    private async Task DownloadAsync()
+    {
+        try
+        {
+            var entries = await SessionStore.LoadAsync(_sessionId!, _owner);
+            var sanitizer = Services.GetService<IPromptSanitizer>();
+            var file = ConversationExport.Write(_title, entries, _format, _includeWork,
+                sanitizer is null ? null : sanitizer.SanitizeRawText);
+            await JS.InvokeVoidAsync("sovrantInterop.downloadText", ConversationExport.FileName(_title, _format), file,
+                _format == ExportFormat.Json ? "application/json" : "text/markdown");
+            Close();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = $"Couldn't export the conversation: {ex.Message}";
+        }
+    }
+}

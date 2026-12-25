@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:providers="using:Sovrant.Runtime.Providers"
              xmlns:ui="using:Sovrant.Api.Ui"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
              xmlns:conv="using:Sovrant.Desktop.Converters"
@@ -93,6 +94,19 @@
             <Setter Property="Background" Value="{DynamicResource BrandPrimary}" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="Opacity" Value="0.45" />
+        </Style>
+        <Style Selector="Button.verstep">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinWidth" Value="22" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.vermenu">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="Cursor" Value="Hand" />
         </Style>
         <Style Selector="Button.metaact">
             <Setter Property="Background" Value="Transparent" />
@@ -584,7 +598,8 @@
                                     <!-- === User message layout === -->
                                     <!-- Phase 137 — right-aligned brand bubble + initials avatar -->
                                     <Grid IsVisible="{Binding IsUser}" ColumnDefinitions="*,Auto">
-                                        <Border Grid.Column="0" HorizontalAlignment="Right" MaxWidth="620"
+                                        <StackPanel Grid.Column="0" Spacing="5">
+                                        <Border HorizontalAlignment="Right" MaxWidth="620" IsVisible="{Binding !IsEditing}"
                                                 CornerRadius="12,12,4,12" Padding="14,10"
                                                 Background="{DynamicResource BrandPrimary}">
                                             <SelectableTextBlock Text="{Binding Text}"
@@ -593,6 +608,38 @@
                                                                  LineHeight="21"
                                                                  Foreground="White" />
                                         </Border>
+                                        <!-- Phase 152: versions of your message, and edit in place -->
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" IsVisible="{Binding !IsEditing}">
+                                            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasMessageVersions}"
+                                                        AutomationProperties.Name="Versions of your message">
+                                                <Button Classes="metaact verstep" Content="‹" IsEnabled="{Binding HasPrevious}" Click="OnPreviousVersionClick"
+                                                        AutomationProperties.Name="Previous version" />
+                                                <TextBlock Text="{Binding VersionText}" FontSize="11.5" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextMuted}" />
+                                                <Button Classes="metaact verstep" Content="›" IsEnabled="{Binding HasNext}" Click="OnNextVersionClick"
+                                                        AutomationProperties.Name="Next version" />
+                                            </StackPanel>
+                                            <Button Classes="metaact" Content="Edit" IsEnabled="{Binding !$parent[ItemsControl].((vm:ChatViewModel)DataContext).IsSending}" Click="OnEditClick" VerticalAlignment="Center"
+                                                    IsVisible="{Binding EntryId, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        </StackPanel>
+                                        <Border IsVisible="{Binding IsEditing}" CornerRadius="12" Padding="12,10" MaxWidth="620"
+                                                BorderThickness="1" BorderBrush="{DynamicResource BrandPrimary}"
+                                                Background="{DynamicResource SurfaceCard}">
+                                            <StackPanel Spacing="8">
+                                                <TextBox Text="{Binding Draft}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="220"
+                                                         FontSize="14" KeyDown="OnEditKeyDown" AutomationProperties.Name="Your message" />
+                                                <TextBlock Text="{Binding EditWarning}" FontSize="12" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource StatusWarnText}"
+                                                           IsVisible="{Binding EditWarning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                <TextBlock Text="Starts a new version from here. The first one is kept." FontSize="11.5"
+                                                           TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                                                    <Button Classes="gsec" Content="Cancel" Click="OnCancelEditClick" />
+                                                    <Button Classes="gpri" Content="Send" Click="OnSendEditClick" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                        </StackPanel>
                                         <Border Grid.Column="1" Width="28" Height="28" CornerRadius="8" Margin="11,0,0,0"
                                                 VerticalAlignment="Top" ToolTip.Tip="{Binding SenderLabel}">
                                             <Border.Background>
@@ -1152,6 +1199,50 @@
                                                 <TextBlock Text="·" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                                                 <Button Classes="metaact" Content="Copy" ToolTip.Tip="Copy reply"
                                                         VerticalAlignment="Center" Click="OnCopyMessageButtonClick" />
+                                                <TextBlock Text="·" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"
+                                                           IsVisible="{Binding Question.EntryId, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                                                <Button Classes="metaact" Content="Regenerate" IsEnabled="{Binding !$parent[ItemsControl].((vm:ChatViewModel)DataContext).IsSending}" VerticalAlignment="Center" Click="OnRegenerateOpenClick"
+                                                        IsVisible="{Binding Question.EntryId, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                                                    <Button.Flyout>
+                                                        <Flyout Placement="TopEdgeAlignedLeft">
+                                                            <StackPanel Width="270" Spacing="2">
+                                                                <Button Classes="vermenu" Click="OnTryAgainClick">
+                                                                    <DockPanel>
+                                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ModelName}" FontSize="11" MaxWidth="140" VerticalAlignment="Center"
+                                                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMuted}" />
+                                                                        <TextBlock Text="Try again" />
+                                                                    </DockPanel>
+                                                                </Button>
+                                                                <Button Classes="vermenu" Content="Try with another model ›" Click="OnOtherModelClick" />
+                                                                <ScrollViewer MaxHeight="190" IsVisible="{Binding IsChoosingModel}">
+                                                                    <ItemsControl ItemsSource="{Binding Choices}" Margin="10,0,0,0">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate DataType="providers:ModelPick">
+                                                                                <Button Classes="vermenu" Content="{Binding Model}" Click="OnChooseModelClick" />
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </ScrollViewer>
+                                                                <TextBlock Text="{x:Static vm:MessageViewModel.NoChoicesText}" FontSize="11.5" Margin="8,4"
+                                                                           Foreground="{DynamicResource TextMuted}" IsVisible="{Binding HasNoChoices}" />
+                                                                <TextBlock Text="{Binding Question.RegenerateNote, FallbackValue=''}" FontSize="11.5" Margin="8,6,8,2"
+                                                                           TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                                                            </StackPanel>
+                                                        </Flyout>
+                                                    </Button.Flyout>
+                                                </Button>
+                                                <TextBlock Text="·" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                <Button Classes="metaact" Content="Export" VerticalAlignment="Center" Click="OnExportClick" />
+                                                <StackPanel Orientation="Horizontal" Spacing="4" Margin="4,0,0,0"
+                                                            DataContext="{Binding Question}" IsVisible="{Binding HasReplyVersions, FallbackValue=False}" x:DataType="vm:MessageViewModel"
+                                                            AutomationProperties.Name="Versions of this reply">
+                                                    <Button Classes="metaact verstep" Content="‹" IsEnabled="{Binding HasPrevious}" Click="OnPreviousVersionClick"
+                                                            AutomationProperties.Name="Previous version" />
+                                                    <TextBlock Text="{Binding VersionText}" FontSize="11.5" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextMuted}" />
+                                                    <Button Classes="metaact verstep" Content="›" IsEnabled="{Binding HasNext}" Click="OnNextVersionClick"
+                                                            AutomationProperties.Name="Next version" />
+                                                </StackPanel>
                                             </StackPanel>
                                         </StackPanel>
                                         </Grid>
