@@ -54,7 +54,7 @@ What we are actively working on and shipping next, in priority order.
 | **Next** | Phase 146 | Web in front of Server for enterprise — each Web user signs in to Server as themselves (per-browser cookie on Web, their own Server token, one SignalR connection per tab); end-to-end tests of the headless setup; audit and fix what it finds (was Phase 145 Part C) |
 | **Later** | Phase 147 | Sandboxed code execution for hosted Web — when hosted users need Bash or file tools, they run in an isolated container per workspace or conversation (never on the server), like Claude Code's cloud sandboxes and claude.ai's code execution |
 | **Done** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), a workspace picker instead of dropdowns, a real project page, fewer nav groups; OvertChat-inspired ideas, reviewed 2026-12-11 |
-| **Approved — not built** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers planned in Web and Desktop, after a Web trial of OpenUI's React bundle |
+| **Approved — not built** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers in Web and Desktop, charts by OxyPlot in both |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
 | **Approved — not built** | Phase 152 | Chat and workflow polish - replies that appear and format live, coloured code, plan cards, diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
 | **Built — pending UAT** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
@@ -4553,7 +4553,7 @@ Built bottom-up in six slices; each ends with its tests green and the CHANGELOG/
 
 ## Phase 150 — Generative UI on OpenUI (charts, tables, forms, conversation surfaces)
 
-**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`), not built. **A throwaway Web trial of OpenUI's React bundle comes first (Eric, 2026-12-25);** its result decides whether Web uses the bundle or native parts. Desktop gets native parts either way. Earlier approach (2026-12-11): hybrid — a Web spike on OpenUI's own browser bundle now (charts, forms), with the C# component contract kept aligned with OpenUI Lang so a .NET implementation can replace the bundle later. Based on a review of the open-source OpenUI project (https://github.com/thesysdev/openui, MIT). The openui.com documentation site could not be read during the review, so the language spec and the full component catalogue still need to be read from the docs before design is fixed.
+**Status:** Design approved 2026-12-25 ("Chat upgrade" in `docs/design/README.md`), not built. **Both apps use native parts, reusing open source that matches across them** (after the trials of 2026-12-25, below). Earlier approach (2026-12-11): hybrid — a Web spike on OpenUI's own browser bundle now (charts, forms), with the C# component contract kept aligned with OpenUI Lang so a .NET implementation can replace the bundle later. Based on a review of the open-source OpenUI project (https://github.com/thesysdev/openui, MIT). The openui.com documentation site could not be read during the review, so the language spec and the full component catalogue still need to be read from the docs before design is fixed.
 
 ### Why
 
@@ -4568,13 +4568,13 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 ### Desktop options (checked 2026-12-25)
 
 - **Avalonia renderers now exist**, which the December 11 check did not find. The furthest along is `OpenUISharp.Avalonia` 0.2 (MIT, .NET 10, Avalonia 12, no WebView), but its repository dates from 2026-12-15 and has one star. Use it as a reference, not a dependency; our own renderer stays the plan.
-- **Charts:** `ScottPlot.Avalonia` 5.1 (MIT, Avalonia 12) is an established library to try before drawing charts ourselves. The latest LiveCharts2 package for Avalonia still targets Avalonia 11.
-- **React bundle on Web: being tried** (Eric, 2026-12-25), outside the product code. The mocks assume native parts in both apps, so that stays the plan unless the trial changes it.
+- **Charts: OxyPlot in both apps** (`OxyPlot.Core` 2.2, `OxyPlot.Blazor` 2.8, `OxyPlot.Avalonia` 2.2, all MIT). One chart definition drew the same charts in both apps in a trial. Reasons, limits and the libraries passed over are in `docs/design/README.md`, "Chat upgrade".
+- **React bundle on Web: tried 2026-12-25, not chosen.** The ready-made bundle ran in Web under the current Content-Security-Policy, drew a chart, a table and a form, and returned the form's answers. It is 3.2 MB (0.9 MB compressed), can't use our chart colours, and can't be limited to an allowed set of parts. Our own build of it fixes the last two but is 4 MB (1.1 MB compressed), needs Node, and still would not match Desktop. Invalid charts disappear instead of falling back to a table.
 
 ### What ships
 
 0. **Evaluate the .NET implementation** (above) and record the decision. Also read **OvertChat's OpenUI integration** (MIT, https://github.com/yoloyash/overtchat; a Next.js and React Native app that renders OpenUI cards — figures, charts, tables, forms, follow-up buttons — in every client, switched on under Settings → Tools or with `/openui`, keeping a readable text version for copy, speech and search) as a working reference for prompts, allowed components and fallbacks. It is React, so it informs the component contract, not the .NET renderers.
-1. **Trial (Web, throwaway):** OpenUI's prebuilt browser bundle in a Blazor component through JS interop, with charts, a table and one form. Record size, theming, Content-Security-Policy, telemetry and how close it gets to the mocks. **Then the first native set:** figures, column and line charts, a table and a form, drawn natively in Web and Desktop from a model-emitted OpenUI Lang response.
+1. **First native set:** figures, column and line charts, a table and a form, drawn natively in Web and Desktop from a model-emitted OpenUI Lang response.
 2. **Allowed component set:** a small, versioned allow-list generated into the system prompt; anything outside it is not rendered.
 3. **Form round-trip:** form submissions return through the normal tool/approval path (one shared schema for CLI, Desktop and Web user-input prompts, replacing the per-surface dialogs).
 4. **Dashboards:** charts for cost, tokens, run times and success rates on the dashboard and Command Center.
@@ -4601,7 +4601,7 @@ Yes, but only as a community project, not from Thesys. **DeepForgeTech/openui-do
 - [ ] Form submissions go through the tool/approval path; Trust Boundary applied
 - [ ] A half-filled form survives navigation and is cleared on submit (no password fields persisted)
 - [x] Decision recorded for Desktop: native renderer (2026-12-25)
-- [ ] Trial result and the decision for Web (bundle or native) recorded
+- [x] Trial result and the decision for Web recorded: native, with OxyPlot for charts (2026-12-25)
 - [ ] Docs, CHANGELOG, third-party notices updated
 
 ### Relationship to other phases
