@@ -577,7 +577,7 @@ Everything a person can set for themselves, on one page of sections: Profile, Ap
 - **No list yet:** where nobody set folders (installs and projects from before Phase 161) the chip says *Folders: any*. Outside a project the card's second button is *Add to my folders*.
 - **Review links:** `web.html#governance`, `#governance&fsopen`, `#projsettings`, `#projsettings&projnone`, `#settings`, `#settings&mynone`, `#chat&diskpop`, `#folderask`, `#savewhere`, `#folderlimit`, `#sysfolder`, `#projsettings&syspick`, `#settings&syspick`, `#diskpop&syspick`, `#savewhere&syspick`, `#approve`, `#approveno`; same on `desktop.html`.
 
-### Chat upgrade – Phases 152, 150, 102 and 163 (mock, proposed 2026-12-25)
+### Chat upgrade – Phases 152, 150, 102 and 163 (mock, approved 2026-12-25)
 
 Six improvements from the open source UI research, for Web and Desktop. Nothing here is built. Roadmap phases hold the plan; this section holds the design rules.
 
