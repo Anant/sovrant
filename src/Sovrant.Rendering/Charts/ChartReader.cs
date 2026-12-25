@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenUI.Lang;
 using OpenUI.Lang.Library;
 using OpenUI.Lang.Values;
@@ -13,6 +14,7 @@ public static class ChartReader
     public const int MaxSeries = 3;
     public const int MaxLabels = 24;
     public const int MaxFigures = 4;
+    public const int MaxColumns = 12;
 
     private const int MaxRows = 200;
     private const int MaxTableSeries = 12;
@@ -23,7 +25,14 @@ public static class ChartReader
 
     public static bool IsChart(string? language) => string.Equals(language, "openui", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The chart, or null when the block is not one this can show.</summary>
+    /// <summary>Whether a block that is still arriving, or has arrived, is a table.</summary>
+    public static bool LooksLikeTable(string source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return source.AsSpan().TrimStart().StartsWith("root = Table(", StringComparison.Ordinal);
+    }
+
+    /// <summary>The chart or table, or null when the block is not one this can show.</summary>
     public static ReplyChart? Read(string source)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -50,6 +59,7 @@ public static class ChartReader
             var alone = Figures(Prop(root, "items"));
             return alone.Count == 0 ? null : new ReplyChart { Kind = ChartKind.Figures, Title = title, Figures = alone };
         }
+        if (root.Type == "Table") return Table(root, title);
         if (root.Type is not ("BarChart" or "LineChart")) return null;
 
         if (!Prop(root, "labels").TryGetArray(out var labelValues) || labelValues.Count is 0 or > MaxRows) return null;
@@ -96,6 +106,50 @@ public static class ChartReader
         };
     }
 
+    private static ReplyChart? Table(OuiComponent root, string title)
+    {
+        if (!Prop(root, "columns").TryGetArray(out var names) || names.Count is 0 or > MaxColumns) return null;
+        var columns = new List<string>(names.Count);
+        foreach (var name in names)
+        {
+            if (CellText(name) is { } column) columns.Add(column);
+            else return null;
+        }
+
+        if (!Prop(root, "rows").TryGetArray(out var rowValues) || rowValues.Count == 0) return null;
+        var rows = new List<IReadOnlyList<string>>(Math.Min(rowValues.Count, MaxRows));
+        foreach (var value in rowValues.Take(MaxRows))
+        {
+            // A row with more cells than there are columns would lose some without saying so.
+            if (!value.TryGetArray(out var cells) || cells.Count > columns.Count) return null;
+            var row = new string[columns.Count];
+            for (var i = 0; i < row.Length; i++)
+            {
+                if (i >= cells.Count) row[i] = string.Empty;
+                else if (CellText(cells[i]) is { } cell) row[i] = cell;
+                else return null;
+            }
+            rows.Add(row);
+        }
+
+        return new ReplyChart
+        {
+            Kind = ChartKind.Table,
+            Title = title,
+            Columns = columns,
+            Rows = rows,
+            Figures = Figures(Prop(root, "figures")),
+            Problem = rowValues.Count > MaxRows ? ChartText.TooManyRows : null,
+        };
+    }
+
+    // A cell may be words, a number or nothing.
+    private static string? CellText(OuiValue value) =>
+        value.TryGetNumber(out var number) ? number.ToString("0.##########", CultureInfo.InvariantCulture)
+        : value.TryGetString(out var text) ? Text(value) ?? (string.IsNullOrWhiteSpace(text) ? string.Empty : null)
+        : value.Equals(OuiValue.Null) ? string.Empty
+        : null;
+
     private static OuiValue Prop(OuiComponent component, string name) =>
         component.TryGetProp(name, out var prop) && prop is { Value: var value } ? value : OuiValue.Null;
 
@@ -136,6 +190,14 @@ public static class ChartReader
             .Root("BarChart")
             .Add(Chart("BarChart", "Columns side by side"))
             .Add(Chart("LineChart", "Lines over an ordered axis"))
+            .Add(new ComponentSpec("Table", "Rows and named columns",
+            [
+                Words("title"),
+                // Any: a cell may be a number, which a list of words would drop without saying so.
+                new PropSpec("columns", new ArrayShape(TypeShape.Any), true),
+                new PropSpec("rows", new ArrayShape(new ArrayShape(TypeShape.Any)), true),
+                ListOf("figures", "Figure", required: false),
+            ]))
             .Add(new ComponentSpec("Series", "One named set of numbers",
                 [Words("name"), new PropSpec("values", new ArrayShape(TypeShape.Number), true)]))
             .Add(new ComponentSpec("Figure", "One headline number", [Words("label"), Words("value")]))

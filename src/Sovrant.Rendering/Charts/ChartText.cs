@@ -10,5 +10,6 @@ public static class ChartText
 
     public const string CannotDraw = "The chart could not be drawn, so its numbers are shown as a table.";
     public const string TooManySeries = "A chart shows at most three series, so these numbers are shown as a table.";
+    public const string TooManyRows = "Only the first 200 rows are shown.";
     public const string TooManyLabels = "There are too many points for a chart, so these numbers are shown as a table.";
 }

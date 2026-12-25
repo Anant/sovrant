@@ -289,7 +289,8 @@ public class SafeMarkdownPresenter : ContentControl
                 return null;
 
             case CodeBlock code when ChartReader.IsChart(ReplyMarkdown.LanguageOf(code)) && ReplyMarkdown.IsBeingWritten(code, IsArriving):
-                return CreatePlaceholder(FormReader.LooksLikeForm(ReplyMarkdown.CodeOf(code)) ? FormText.Writing : "Chart · Writing…");
+                return CreatePlaceholder(FormReader.LooksLikeForm(ReplyMarkdown.CodeOf(code)) ? FormText.Writing
+                    : ChartReader.LooksLikeTable(ReplyMarkdown.CodeOf(code)) ? "Table · Writing…" : "Chart · Writing…");
 
             case CodeBlock { Parent: MarkdownDocument } code when FormChat is { FormChat: not null } reply
                     && ChartReader.IsChart(ReplyMarkdown.LanguageOf(code)) && FormReader.LooksLikeForm(ReplyMarkdown.CodeOf(code))

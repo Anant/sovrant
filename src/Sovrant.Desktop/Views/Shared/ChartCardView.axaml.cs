@@ -111,21 +111,23 @@ public partial class ChartCardView : UserControl
     {
         Table.RowDefinitions.Clear();
         Table.ColumnDefinitions.Clear();
-        Table.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star) { MinWidth = 120 });
-        for (var i = 0; i < chart.Series.Count; i++)
-            Table.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star) { MinWidth = 110 });
+        var headers = chart.Headers;
+        var rows = chart.TableRows;
+        var numeric = new bool[headers.Count];
+        for (var i = 0; i < headers.Count; i++)
+        {
+            numeric[i] = chart.IsNumeric(i);
+            Table.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star) { MinWidth = i == 0 ? 120 : 110 });
+        }
 
-        for (var row = 0; row <= chart.Labels.Count; row++)
+        for (var row = 0; row <= rows.Count; row++)
         {
             Table.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            for (var column = 0; column <= chart.Series.Count; column++)
+            for (var column = 0; column < headers.Count; column++)
             {
-                var text = row == 0
-                    ? column == 0 ? string.Empty : chart.Series[column - 1].Name
-                    : column == 0 ? chart.Labels[row - 1] : chart.Cell(column - 1, row - 1);
-                var words = Words(text, row == 0 ? "TextSecondary" : "TextPrimary");
+                var words = Words(row == 0 ? headers[column] : rows[row - 1][column], row == 0 ? "TextSecondary" : "TextPrimary");
                 words.Margin = new Thickness(14, 7);
-                words.HorizontalAlignment = column == 0 ? Avalonia.Layout.HorizontalAlignment.Left : Avalonia.Layout.HorizontalAlignment.Right;
+                words.HorizontalAlignment = numeric[column] ? Avalonia.Layout.HorizontalAlignment.Right : Avalonia.Layout.HorizontalAlignment.Left;
                 if (row == 0) words.FontWeight = FontWeight.SemiBold;
                 Grid.SetRow(words, row);
                 Grid.SetColumn(words, column);

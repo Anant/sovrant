@@ -118,7 +118,7 @@ public sealed class ReplyHtml
             {
                 if (beingWritten)
                 {
-                    renderer.WriteLine(ChartHtml.Arriving);
+                    renderer.WriteLine(ChartReader.LooksLikeTable(ReplyMarkdown.CodeOf(obj)) ? ChartHtml.ArrivingTable : ChartHtml.Arriving);
                     return;
                 }
                 if (reply.Remember(ReplyMarkdown.CodeOf(obj), "\0chart", static (source, _) => ChartHtml.Card(source) ?? string.Empty) is { Length: > 0 } card)

@@ -61,6 +61,57 @@ public sealed class ChartTests
     }
 
     [Fact]
+    public void The_table_the_model_is_given_reads_as_a_table_with_its_figures()
+    {
+        var table = Read(ChartPrompt.TableExample);
+
+        Assert.Equal(ChartKind.Table, table.Kind);
+        Assert.False(table.IsDrawn);
+        Assert.Equal(["Plan", "Price a month", "Seats"], table.Headers);
+        Assert.Equal(["Team", "$12", "25"], table.TableRows[1]);
+        Assert.Equal([false, true, true], [table.IsNumeric(0), table.IsNumeric(1), table.IsNumeric(2)]);
+        Assert.Equal("$12", table.Figures[0].Value);
+    }
+
+    [Fact]
+    public void A_table_takes_numbers_and_gaps_and_pads_a_short_row()
+    {
+        var table = Read("root = Table(\"T\", [\"a\", \"b\", \"c\"], [[\"x\", 2026, \"\"], [\"y\"]])");
+
+        Assert.Equal(["x", "2026", ""], table.TableRows[0]);
+        Assert.Equal(["y", "", ""], table.TableRows[1]);
+    }
+
+    [Theory]
+    [InlineData("root = Table(\"T\", [], [[\"x\"]])")]
+    [InlineData("root = Table(\"T\", [\"a\"], [])")]
+    [InlineData("root = Table(\"T\", [\"a\"], [[\"x\", \"lost\"]])")]
+    [InlineData("root = Table(\"T\", [\"a\"], [\"x\"])")]
+    public void A_table_that_would_lose_something_is_not_a_table(string source) => Assert.Null(ChartReader.Read(source));
+
+    [Fact]
+    public void A_long_table_shows_its_first_rows_and_says_so()
+    {
+        var table = Read($"root = Table(\"T\", [\"a\"], [{string.Join(", ", Enumerable.Repeat("[\"x\"]", 201))}])");
+
+        Assert.Equal(200, table.TableRows.Count);
+        Assert.Equal(ChartText.TooManyRows, table.Problem);
+    }
+
+    [Fact]
+    public void A_web_reply_shows_a_table_that_copies_safely()
+    {
+        const string Source = "root = Table(\"T\", [\"Name\", \"Change\"], [[\"=1+1\", \"-$5\"], [\"<b>\", \"+2%\"]])";
+
+        Assert.Equal("Name\tChange\n'=1+1\t-$5\n<b>\t+2%\n", Read(Source).ToTabText());
+        var html = ChartHtml.Card(Source);
+        Assert.NotNull(html);
+        Assert.Contains("&lt;b&gt;", html, StringComparison.Ordinal);
+        Assert.Contains("<th class=\"num\">Change</th>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Show table", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Figures_can_stand_alone()
     {
         var chart = Read("root = Figures(\"Today\", [f])\nf = Figure(\"Open\", \"3\")");
