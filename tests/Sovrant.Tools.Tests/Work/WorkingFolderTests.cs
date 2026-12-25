@@ -232,7 +232,6 @@ public sealed class WorkingFolderTests : IDisposable
         public List<MessagesRequest> Requests { get; } = [];
         public string Name => "fake";
         public Uri BaseUrl => new("http://localhost");
-        public bool IntentRoutingEnabled { get; set; }
 
         public async IAsyncEnumerable<StreamEvent> StreamAsync(MessagesRequest req, [EnumeratorCancellation] CancellationToken ct = default)
         {
@@ -259,8 +258,6 @@ public sealed class WorkingFolderTests : IDisposable
         public Task RecordResultAsync(string providerName, bool success, double durationMs, CancellationToken ct = default) => Task.CompletedTask;
         public IReadOnlyList<ProviderStatus> GetStatus() => [];
         public Task PinProviderAsync(string? providerName, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<RoutingDecision> RouteWithIntentAsync(MessagesRequest req, CancellationToken ct = default) =>
-            Task.FromResult(new RoutingDecision(this, null, null, null));
     }
 
     // Lets everything run, or asks before commands, which the person here declines.

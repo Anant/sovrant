@@ -505,8 +505,7 @@ public partial class SidebarViewModel : ViewModelBase
             SelectedProfile = matched;
 
             // Three-state display, driven by profile + model-pref state (NOT
-            // SovrantConfig.Model — that carries the hardcoded "gpt-4o-mini"
-            // bootstrap default and a stale legacy LlmApiKey credential can keep
+            // SovrantConfig.Model — a stale legacy LlmApiKey credential can keep
             // ApiKey populated even after the user deletes their provider).
             if (matched is null)
             {

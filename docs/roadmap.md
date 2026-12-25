@@ -70,7 +70,7 @@ The engine is fully functional across five delivery modes with enterprise multi-
 - Scoped artifact storage with workspace-first layout (Phase 53 ✅)
 - Agent artifact tools — isolated produce-and-deposit pattern for team deliverables (Phase 41 ✅)
 - Model capability registry with layered resolution (Phase 54 ✅)
-- SmartRouter with health/latency/cost scoring + intent-aware model tier routing (Phase 48 ✅)
+- SmartRouter with health/latency/cost scoring across providers (Phase 48; its automatic model switching was removed, see Phase 168)
 - Cost tracking with OpenRouter pricing, per-session/project budgets, JSONL metrics log, `/cost` CLI, `GET /v1/cost` API (Phase 55 ✅)
 - Remote server mode for web frontend — SignalR streaming, bearer auth, `AddSovrantClient()` DI abstraction (Phase 61 ✅)
 - Workspace/project/user hierarchy with membership, invites, config inheritance (Phases 35–37 ✅)
@@ -4573,3 +4573,15 @@ Sovrant's agent loop is its own code. Microsoft Agent Framework (MIT, .NET 10) i
 ---
 
 
+
+## Phase 168 — Smart routing, designed deliberately
+
+**Status:** Proposed 2026-12-25, for a later sprint. Not designed or mocked yet.
+
+Phase 48 let Sovrant pick a model by itself (by message type, price or "free only"). People expect the model they chose, so that was removed. Smart routing comes back only as its own feature, designed and mocked first.
+
+**Starting points for the design**
+- Off unless a person or admin turns it on.
+- It only ever uses models someone picked for each job; nothing is chosen from price lists on its own.
+- The chat always shows which model answered, and why it differed from the chosen one.
+- Related: per-feature model choice and free-model promotion in Phase 101.

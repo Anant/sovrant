@@ -90,7 +90,7 @@ public partial class SettingsViewModel : ViewModelBase
     private string _apiKey = string.Empty;
 
     [ObservableProperty]
-    private string _modelName = "gpt-4o";
+    private string _modelName = string.Empty;
 
     [ObservableProperty]
     private string _baseUrl = string.Empty;

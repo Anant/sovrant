@@ -9,6 +9,10 @@ Versions correspond to tags on the `main` branch.
 
 ## [Unreleased]
 
+### Removed
+
+- **Automatic model switching.** Sovrant now uses only the provider and model you chose. Gone: intent-based model tiers, the free-models-only mode, the `SOVRANT_INTENT_ROUTING`, `SOVRANT_FREE_MODELS_ONLY`, `SOVRANT_ROUTING_*`, `SOVRANT_TIER_MODELS` settings, the `sovrant router` commands and the workspace **Intent routing** switch. Smart routing returns later as its own designed feature (roadmap Phase 168).
+
 ### Added
 
 - **Usage charts.** A **Usage** tab on **Home** (your own chats and runs) and, for admins, on **Command Center** (everyone, totals only): estimated cost, tokens, runs and how many succeeded, typical run time, and a table by model, over 7, 30 or 90 days, in Web and Desktop. Each chat turn's usage is now saved with its person, so tokens and cost count from this version on.
@@ -16,6 +20,12 @@ Versions correspond to tags on the `main` branch.
 ### Fixed
 
 - **The command line reports failure.** A failed command or request exited with code 0, also with `--ci`, and log lines were mixed into the output. Failures now exit non-zero and logs go to stderr.
+- **A new Web install shows its provider straight away.** With `LLM_API_KEY` set, the first admin saw no providers until the server was restarted.
+- **Plain requests get tools.** The first message of a chat only got tools if it matched certain keywords, so "What is in notes.txt?" or "Make me a PDF invoice" could not be carried out. Tools are now offered for every message except a greeting or thanks.
+- **Web: document links open, and Artifacts lists saved files.** A file's link from a chat or tool result returned not found, and the Artifacts page showed none of them.
+- **No fallback model on a shared server.** A member whose pick wasn't available used the workspace's default model, or the first allowed one. Now no model is set until they pick one the workspace allows. The **Default model** setting for personal workspaces is gone, and `LLM_BASE_URL` also applies when the key is already stored.
+- **No model is picked for you.** With no model chosen, Sovrant used `gpt-4o-mini`. It now says no model is set and sends nothing. Set one in the model menu, with `SOVRANT_MODEL`, or with `--model`.
+- **Your chosen provider and model are used everywhere.** The command line now talks to the configured provider instead of the built-in default address, and `--model` is no longer replaced by the saved default. In Web, **Run now** on an agent and team runs use your own provider and model, as chats do. A conversation whose provider has been removed now says so instead of going to another one.
 - **Web: New agent opens.** Agents > New agent ended the page's connection.
 - **`sovrant mcp-server` starts.** It was missing the agent services and read the database before creating it.
 

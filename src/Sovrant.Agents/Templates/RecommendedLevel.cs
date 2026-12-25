@@ -2,7 +2,7 @@ namespace Sovrant.Agents.Templates;
 
 /// <summary>
 /// Indicates the capability tier a template recommends for best results.
-/// Maps to admin-configured models via <c>SovrantConfig.ModelLevels</c>.
+/// Describes the template only; an agent always runs on the person's chosen model.
 /// </summary>
 public enum RecommendedLevel
 {

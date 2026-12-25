@@ -88,6 +88,14 @@ public sealed class EnvCredentialSeederTests : IAsyncDisposable
     }
 
     [Fact]
+    public void The_Env_Address_Applies_When_The_Key_Is_Already_Stored()
+    {
+        var config = new SovrantConfig();
+        EnvCredentialSeeder.ApplyDefaults(config, Env(("LLM_BASE_URL", "http://127.0.0.1:1234/v1")));
+        Assert.Equal(new Uri("http://127.0.0.1:1234/v1"), config.BaseUrl);
+    }
+
+    [Fact]
     public void Base_Url_And_Model_Become_The_Defaults()
     {
         var config = new SovrantConfig();
