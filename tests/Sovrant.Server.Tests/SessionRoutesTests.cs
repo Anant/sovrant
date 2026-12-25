@@ -52,6 +52,36 @@ public sealed class SessionRoutesTests : IClassFixture<SovrantWebAppFactory>
     }
 
     [Fact]
+    public async Task A_Conversation_Can_Go_Back_To_Sovrants_Own_Engine()
+    {
+        _factory.SessionStore.Seed("engine-own", new SessionEntry("1", DateTimeOffset.UtcNow, "user", "hello"));
+        await _factory.SessionStore.SetEngineAsync("engine-own", "microsoft");
+        Assert.Contains("\"engine\":\"microsoft\"", await GetBodyAsync("/v1/sessions/engine-own"));
+
+        Assert.Equal(HttpStatusCode.OK, await PatchAsync("/v1/sessions/engine-own", """{"engine":"sovrant"}"""));
+
+        Assert.Contains("\"engine\":\"sovrant\"", await GetBodyAsync("/v1/sessions/engine-own"));
+        Assert.Null(await _factory.SessionStore.GetTitleAsync("engine-own")); // the title was not sent, so it stays
+    }
+
+    [Theory]
+    [InlineData("""{"engine":"microsoft"}""")] // the admin's choice in Governance, not each person's
+    [InlineData("""{"title":" "}""")]
+    [InlineData("{}")]
+    public async Task A_Conversation_Refuses_Another_Engine_Or_An_Empty_Change(string body) =>
+        Assert.Equal(HttpStatusCode.BadRequest, await PatchAsync("/v1/sessions/engine-other", body));
+
+    private async Task<string> GetBodyAsync(string path) =>
+        await (await _client.SendAsync(Auth(HttpMethod.Get, path))).Content.ReadAsStringAsync();
+
+    private async Task<HttpStatusCode> PatchAsync(string path, string body)
+    {
+        using var request = Auth(HttpMethod.Patch, path);
+        request.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+        return (await _client.SendAsync(request)).StatusCode;
+    }
+
+    [Fact]
     public async Task GetSession_NotFound_Returns404()
     {
         var resp = await _client.SendAsync(Auth(HttpMethod.Get, "/v1/sessions/nonexistent-session"));

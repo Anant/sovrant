@@ -85,7 +85,7 @@ internal static class ChatToolHandler
                     toolSummaries.Add(isErr ? $"[{tool}: error]" : $"[{tool}: ok]");
                     break;
 
-                case RuntimeEvent.RuntimeError { Message: var errMsg }:
+                case { Failure: { } errMsg }:
                     return new CallToolResult
                     {
                         IsError = true,

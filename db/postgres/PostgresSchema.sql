@@ -826,6 +826,9 @@ CREATE INDEX IF NOT EXISTS ix_sessions_kind ON sessions(user_id, kind, updated_a
 UPDATE sessions SET kind = 'webhook' WHERE kind = 'chat' AND session_id LIKE 'webhook:%';
 UPDATE sessions SET kind = 'agent' WHERE kind = 'chat' AND agent_name IS NOT NULL AND agent_name <> '';
 
+-- Phase 164 (V053 in SQLite): the engine a conversation runs on. NULL means Sovrant's own.
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS engine TEXT;
+
 -- ── Schema version tracking ───────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS sovrant_schema_version (

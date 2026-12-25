@@ -649,3 +649,17 @@ Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (
 
 - **Toggles:** two new groups on Chat, *Replies* and *Charts, forms and views*. *Streaming* became *Live reply*.
 - **Review links:** `web.html#stream`, `#reply`, `#cut`, `#planask`, `#diagram`, `#diagram&source`, `#diagramfail`, `#regen`, `#editmsg`, `#versions`, `#export`, `#chart`, `#chart&astable`, `#form`, `#formdone`, `#uifail`, `#appask`, `#appview`, `#appact`, `#wfdiagram`, `#governance`, `#settings`; same on `desktop.html`.
+
+### Phase 164 – Choice of agent engine (approved and built 2026-12-25)
+
+Sovrant's own engine stays the default. An admin can let new chats run on Microsoft Agent Framework (MIT) instead.
+
+- **Where:** **Governance > Agent engine**, two cards: *Sovrant* (Default) and *Microsoft Agent Framework* (Preview). An admin decides for everyone, because it affects support and testing and not taste. On Desktop the one person is the admin.
+- **What it covers:** chats, with or without a chosen agent. Teams, swarms and workflows stay on Sovrant's engine, and the card says so.
+- **Which chats:** new ones. A chat keeps the engine it started with, so a setting change never alters a conversation half-way.
+- **What must not change with the engine:** model and keys, tools, approval cards, command and folder rules, Trust Boundary, memory, history, summarising, tokens and cost. The engine calls models through Sovrant's providers and runs tools through Sovrant's tool executor, never directly.
+- **In a chat:** the line under a reply names the engine only when it is not Sovrant's. Nothing else looks different.
+- **Engine did not start:** the message is not sent. The card offers *Use Sovrant's engine* (the chat then stays on it) and *Try again*. Sovrant never switches engine silently.
+- **Connected to a server:** the server's setting applies, and Governance is not shown, as today.
+- **Same on Web and Desktop**, from one setting and one engine class in the shared runtime.
+- **Review links:** `web.html#governance`, `#enginems`, `#engreply`, `#engfail`; same on `desktop.html`.

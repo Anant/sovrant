@@ -49,6 +49,7 @@ public partial class MessageViewModel : ViewModelBase
 
     /// <summary>True when streaming is done and markdown should be rendered.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMetaLine))]
     private bool _isComplete;
 
     /// <summary>Elapsed time string shown while thinking/streaming (e.g. "3s", "1m 12s").</summary>
@@ -130,6 +131,18 @@ public partial class MessageViewModel : ViewModelBase
     /// <summary>The model that generated this response (e.g. "deepseek/deepseek-chat:free").</summary>
     [ObservableProperty]
     private string? _modelName;
+
+    /// <summary>Phase 164: the engine that made this reply, or null for Sovrant's own, which is not named.</summary>
+    [ObservableProperty]
+    private string? _engineName;
+
+    /// <summary>Phase 164: the chat's engine could not start, so the message was not sent.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMetaLine))]
+    private bool _engineFailed;
+
+    /// <summary>The line under a reply. A message that was never sent has none.</summary>
+    public bool HasMetaLine => IsComplete && !EngineFailed;
 
     /// <summary>The provider that served this response (e.g. "OpenRouter").</summary>
     [ObservableProperty]

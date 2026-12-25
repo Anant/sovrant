@@ -208,6 +208,11 @@ public static class WorkspaceSettingsKeys
     /// <summary>Web search backend workspace-wide (string: Auto/Brave/Firecrawl/Native/Off).</summary>
     public const string GeneralWebSearchBackend = "general.web_search_backend";
 
+    /// <summary>
+    /// The engine new chats run on, one of <see cref="Conversation.Engines.AgentEngines"/>; for the whole install. Default "sovrant".
+    /// </summary>
+    public const string AgentEngine = "agent.engine";
+
     // ── Swarm orchestrator ────────────────────────────────────────────────
 
     /// <summary>Whether the swarm orchestrator is enabled (bool). Default false.</summary>

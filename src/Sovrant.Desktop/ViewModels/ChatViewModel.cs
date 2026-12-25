@@ -8,6 +8,7 @@ using Sovrant.Commands;
 using Sovrant.Desktop.Adapters;
 using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Conversation.Engines;
 using Sovrant.Runtime.Governance;
 using Sovrant.Runtime.Knowledge;
 using Sovrant.Runtime.Session;
@@ -167,6 +168,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         _activeContext.ActiveAgentName = storedAgent;
 
         var entries = await _sessionStore.LoadAsync(sessionId, ownerUserId: App.SovrantUserId, ct: ct);
+        var engine = AgentEngines.NameOf(await _sessionStore.GetEngineAsync(sessionId, ct));
         var compactedPending = false;
         foreach (var entry in entries)
         {
@@ -185,6 +187,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
                     IsComplete = true,
                     ModelName = entry.Role == "assistant" ? entry.Model : null,
                     ProviderName = entry.Role == "assistant" ? entry.Provider : null,
+                    EngineName = entry.Role == "assistant" ? engine : null,
                     UserDisplayName = entry.Role == "user" ? _activeContext.UserDisplayName : null,
                     HistoryCompacted = compactedPending && entry.Role == "assistant",
                 });
@@ -487,6 +490,22 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         GC.SuppressFinalize(this);
     }
 
+    /// <summary>Phase 164: the chat's engine could not start. The person moves this chat to Sovrant's own and sends again.</summary>
+    [RelayCommand]
+    private async Task UseOwnEngineAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _sessionStore.SetEngineAsync(SessionId, AgentEngines.Sovrant, App.SovrantUserId, ct);
+        }
+        catch (Exception ex)
+        {
+            Messages.LastOrDefault()?.SetError($"Couldn't change the engine of this chat: {ex.Message}");
+            return;
+        }
+        await RetryLastAsync(ct);
+    }
+
     [RelayCommand]
     private async Task RetryLastAsync(CancellationToken ct)
     {
@@ -770,9 +789,15 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
     {
         switch (ev)
         {
-            case RuntimeEvent.ModelSelected { Model: var model, ProviderName: var prov }:
+            case RuntimeEvent.ModelSelected { Model: var model, ProviderName: var prov, Engine: var engine }:
                 msg.ModelName = model;
                 msg.ProviderName = prov;
+                msg.EngineName = engine;
+                break;
+
+            case RuntimeEvent.EngineUnavailable:
+                msg.StopThinking();
+                msg.EngineFailed = true;
                 break;
 
             case RuntimeEvent.TextChunk { Text: var chunk }:

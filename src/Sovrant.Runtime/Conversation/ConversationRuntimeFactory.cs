@@ -46,12 +46,14 @@ public static class ConversationRuntimeFactory
             knowledgeRouter: services.GetService<Prompt.IKnowledgeRouter>(),
             attributionStore: services.GetService<Knowledge.IKnowledgeAttributionStore>(),
             workspaceService: services.GetService<IWorkspaceService>(),
-            folders: services.GetService<Folders.IFolderService>());
+            folders: services.GetService<Folders.IFolderService>(),
+            engines: services.GetService<Engines.IAgentEngineSelector>());
     }
 
     /// <summary>
     /// An agent working on a task it was given. Differs from a chat where nobody is there to talk to: tools are always on
     /// offer and it is never asked to clarify, and it gets no memories or knowledge pages of its own.
+    /// It always runs on Sovrant's own engine.
     /// </summary>
     /// <param name="services">The app's services.</param>
     /// <param name="systemPrompt">The agent's instructions, or null for Sovrant's own.</param>

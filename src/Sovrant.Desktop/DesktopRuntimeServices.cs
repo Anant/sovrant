@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Sovrant.Engine.Microsoft;
 using Sovrant.Agents;
 using Sovrant.Client.Remote;
 using Sovrant.Commands;
@@ -23,6 +24,7 @@ public static class DesktopRuntimeServices
     {
         services.AddSovrantRuntime(config, bootstrap);
         services.AddSovrantTools();
+        services.AddMicrosoftAgentEngine();
         services.AddOrchestrationSystem();
         services.AddSovrantCommands();
 

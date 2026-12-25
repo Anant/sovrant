@@ -18,6 +18,7 @@
     <ProjectReference Include="..\Sovrant.Api.Client\Sovrant.Api.Client.csproj" />
     <ProjectReference Include="..\Sovrant.Rendering\Sovrant.Rendering.csproj" />
     <ProjectReference Include="..\Sovrant.Runtime\Sovrant.Runtime.csproj" />
+    <ProjectReference Include="..\Sovrant.Engine.Microsoft\Sovrant.Engine.Microsoft.csproj" />
     <ProjectReference Include="..\Sovrant.Tools\Sovrant.Tools.csproj" />
     <ProjectReference Include="..\Sovrant.Commands\Sovrant.Commands.csproj" />
     <ProjectReference Include="..\Sovrant.Agents\Sovrant.Agents.csproj" />

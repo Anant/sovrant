@@ -1,5 +1,5 @@
 {
-  "allowedLicenses": ["MIT", "Apache-2.0", "BSD-2-Clause", "PostgreSQL"],
+  "allowedLicenses": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "PostgreSQL"],
   "overrides": {
     "Avalonia.Angle.Windows.Natives": { "license": "BSD-3-Clause", "copyright": "Copyright 2018 The ANGLE Project Authors; packaged by The AvaloniaUI Project" },
     "BlazorComponentUtilities": { "license": "MIT", "copyright": "Copyright (c) 2011-2019 Ed Charbeneau" },

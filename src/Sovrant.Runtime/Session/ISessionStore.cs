@@ -135,6 +135,15 @@ public interface ISessionStore
     Task<string?> GetAgentNameAsync(string sessionId, CancellationToken ct = default);
 
     /// <summary>
+    /// Phase 164 — saves which engine this conversation runs on. A store that doesn't keep it ignores this (the default):
+    /// the conversation then goes on with Sovrant's own engine when it is reopened.
+    /// </summary>
+    Task SetEngineAsync(string sessionId, string engine, string? ownerUserId = null, CancellationToken ct = default) => Task.CompletedTask;
+
+    /// <summary>Phase 164 — the engine this conversation runs on, or null when none was saved.</summary>
+    Task<string?> GetEngineAsync(string sessionId, CancellationToken ct = default) => Task.FromResult<string?>(null);
+
+    /// <summary>
     /// Phase 154 — stamps what this conversation is (<see cref="SessionKind"/>) and, for a run conversation, the
     /// run's starting <see cref="SessionRunStatus"/>. Creates the row if needed. Providers that don't store a kind
     /// ignore it (the default), and everything keeps working as a plain chat.

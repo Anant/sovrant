@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Sovrant.Engine.Microsoft;
 using Sovrant.Api.Auth;
 using Sovrant.Api.Routing;
 using Sovrant.Client.Remote;
@@ -369,6 +370,7 @@ mcpCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
                 logFileOverride: bootstrap.LogFile));
             services.AddSovrantRuntime(config, bootstrap);
             services.AddSovrantTools();
+            services.AddMicrosoftAgentEngine();
             services.AddSingleton<IPermissionPolicy>(new CiPermissionPolicy());
             services.AddSingleton<IUserInputProvider, CiUserInputProvider>();
             services.AddSovrantMcpServer();
@@ -1441,6 +1443,7 @@ ServiceProvider BuildServices(ParseResult pr)
     {
         services.AddSovrantRuntime(config, bootstrap);
         services.AddSovrantTools();
+        services.AddMicrosoftAgentEngine();
         services.AddOrchestrationSystem();
         services.AddSovrantCommands();
 

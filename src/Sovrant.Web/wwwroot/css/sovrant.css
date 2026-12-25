@@ -5092,3 +5092,19 @@ button.sf-crumb-link { padding: 0; font: inherit; background: transparent; curso
 :root[data-reduce-motion] *, :root[data-reduce-motion] *::before, :root[data-reduce-motion] *::after {
     animation: none !important; transition: none !important; scroll-behavior: auto !important;
 }
+
+/* Phase 164: the agent engine, in Governance and when it can't start */
+.eng-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.eng-opt { position: relative; border: 1px solid var(--surface-border); border-radius: 10px; background: var(--surface-card); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; cursor: pointer; font-size: 12px; line-height: 1.45; color: var(--text-secondary); }
+.eng-opt b { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: 13px; color: var(--text-primary); }
+.eng-opt.on { border-color: var(--brand-primary); background: var(--brand-soft); }
+.eng-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.eng-opt:focus-within { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.eng-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
+.eng-note svg { flex-shrink: 0; margin-top: 2px; }
+.engine-failed { display: flex; gap: 10px; max-width: 520px; margin-top: 8px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--status-fail) 45%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--status-fail) 9%, transparent); font-size: 12.5px; color: var(--text-secondary); }
+.engine-failed svg { flex-shrink: 0; margin-top: 2px; color: var(--status-fail-text); }
+.engine-failed b { color: var(--text-primary); }
+.engine-failed p { margin: 4px 0 0; }
+.engine-failed-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+.engine-failed-acts button { height: 32px; padding: 0 14px; font-size: 12px; }

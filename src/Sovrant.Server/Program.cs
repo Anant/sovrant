@@ -1,5 +1,6 @@
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
+using Sovrant.Engine.Microsoft;
 using Sovrant.Api.Auth;
 using Sovrant.Api.Config;
 using Sovrant.Agents;
@@ -82,6 +83,7 @@ builder.Services.AddSingleton<ILogger>(sp =>
 
 // Tools.
 builder.Services.AddSovrantTools();
+builder.Services.AddMicrosoftAgentEngine();
 
 // Orchestration system.
 builder.Services.AddOrchestrationSystem();

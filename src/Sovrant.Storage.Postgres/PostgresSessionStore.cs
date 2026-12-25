@@ -430,4 +430,43 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
         if (result is null || result is DBNull) return null;
         return (string)result;
     }
+
+    public async Task SetEngineAsync(string sessionId, string engine, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+        ArgumentNullException.ThrowIfNull(engine);
+
+        using var connection = factory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "UPDATE sessions SET engine = $1 WHERE session_id = $2" + (ownerUserId is null ? "" : " AND user_id = $3");
+        cmd.Parameters.AddWithValue(engine);
+        cmd.Parameters.AddWithValue(sessionId);
+        if (ownerUserId is not null) cmd.Parameters.AddWithValue(ownerUserId);
+        try
+        {
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+        {
+            // The schema of this database is from before the choice of engine.
+        }
+    }
+
+    public async Task<string?> GetEngineAsync(string sessionId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+
+        using var connection = factory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT engine FROM sessions WHERE session_id = $1";
+        cmd.Parameters.AddWithValue(sessionId);
+        try
+        {
+            return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+        {
+            return null; // the schema of this database is from before the choice of engine
+        }
+    }
 }

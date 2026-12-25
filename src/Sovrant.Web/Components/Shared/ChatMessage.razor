@@ -156,10 +156,30 @@
                 </div>
             }
 
-            @if (Message.IsComplete)
+            @if (Message.EngineFailed)
+            {
+                <div class="engine-failed msg-indent" role="alert">
+                    <SovrantIcon Name="warning" Size="16" />
+                    <div>
+                        <b>The Microsoft engine could not start.</b>
+                        <p>Your message was not sent to the model. Sovrant's own engine can answer it, and this chat then stays on it.</p>
+                        <div class="engine-failed-acts">
+                            <button class="btn-primary btn-sm" @onclick="() => OnUseOwnEngine.InvokeAsync()">Use Sovrant's engine</button>
+                            <button class="btn-secondary btn-sm" @onclick="() => OnRetry.InvokeAsync()">Try again</button>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (Message.IsComplete && !Message.EngineFailed)
             {
                 <div class="msg-meta">
                     <span>@Message.SenderLabel</span>
+                    @if (Message.EngineName is { } engine)
+                    {
+                        <span aria-hidden="true">·</span>
+                        <span>@engine</span>
+                    }
                     @if (!string.IsNullOrEmpty(Message.ElapsedText))
                     {
                         <span aria-hidden="true">·</span>
@@ -176,6 +196,7 @@
 @code {
     [Parameter, EditorRequired] public ChatMessageModel Message { get; set; } = default!;
     [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public EventCallback OnUseOwnEngine { get; set; }
     [Parameter] public EventCallback<ToolUseModel> OnApprove { get; set; }
     [Parameter] public EventCallback<ToolUseModel> OnApproveForTurn { get; set; }
     [Parameter] public EventCallback<ToolUseModel> OnDeny { get; set; }

@@ -212,6 +212,16 @@ public sealed class FakeSessionStore : ISessionStore
 
     private readonly Dictionary<string, string> _titles = new(StringComparer.OrdinalIgnoreCase);
 
+    private readonly Dictionary<string, string> _engines = new(StringComparer.OrdinalIgnoreCase);
+
+    public Task SetEngineAsync(string sessionId, string engine, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        _engines[sessionId] = engine;
+        return Task.CompletedTask;
+    }
+
+    public Task<string?> GetEngineAsync(string sessionId, CancellationToken ct = default) => Task.FromResult(_engines.GetValueOrDefault(sessionId));
+
     public Task SetTitleAsync(string sessionId, string title, string? ownerUserId = null, CancellationToken ct = default)
     {
         _titles[sessionId] = title;
