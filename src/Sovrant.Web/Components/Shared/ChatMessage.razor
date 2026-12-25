@@ -1,3 +1,4 @@
+@using Sovrant.Runtime.Checks
 @using Sovrant.Runtime.Folders
 @inject IJSRuntime JS
 
@@ -193,6 +194,27 @@
                 </div>
             }
 
+            @if (Message.Checks is { } checks)
+            {
+                <div class="msg-indent">
+                    <ChecksCard Checks="checks" CanAsk="IsLatest && CanAct && Message.IsComplete" OnAsk="OnAsk" />
+                </div>
+            }
+
+            @if (Message.LimitReached is { } limit)
+            {
+                <div class="msg-indent">
+                    <div class="fold-state fold-warn" role="status">
+                        <SovrantIcon Name="@IconNames.Warning" />
+                        <div><b>@CodeCheckText.LimitTitle</b> @CodeCheckText.LimitDetail(limit)</div>
+                        @if (IsLatest && CanAct)
+                        {
+                            <button type="button" class="btn-primary btn-sm" @onclick="() => OnAsk.InvokeAsync(CodeCheckRequests.Continue)">Continue</button>
+                        }
+                    </div>
+                </div>
+            }
+
             @if (Message.HasSources)
             {
                 <details class="msg-sources msg-indent">
@@ -239,6 +261,26 @@
                     @foreach (var suggestion in suggestions)
                     {
                         <button type="button" @onclick="() => OnFollowUp.InvokeAsync(suggestion)">@suggestion</button>
+                    }
+                </div>
+            }
+
+            @if (Message.IsComplete && Message.Instructions is { } followed)
+            {
+                <div class="msg-indent">
+                    <div class="msg-meta ck-from">
+                        <SovrantIcon Name="@IconNames.Folder" Size="12" />
+                        <code>@followed.Folder</code>
+                        <span aria-hidden="true">·</span>
+                        <button type="button" class="msg-meta-act" aria-expanded="@(_showInstructions ? "true" : "false")" @onclick="() => _showInstructions = !_showInstructions">@CodeCheckText.Follows(followed.FileName, followed.Cut)</button>
+                    </div>
+                    @if (_showInstructions)
+                    {
+                        <div class="ck-card">
+                            <div class="ck-head"><b>@followed.FileName</b><button type="button" class="msg-meta-act" @onclick="() => _showInstructions = false">Close</button></div>
+                            <pre class="ck-out">@followed.Text</pre>
+                            <p class="ck-note">@CodeCheckText.GuidanceNote</p>
+                        </div>
                     }
                 </div>
             }
@@ -326,6 +368,11 @@
 
     [Parameter] public string Conversation { get; set; } = string.Empty;
     [Parameter] public EventCallback<string> OnSendForm { get; set; }
+
+    /// <summary>Phase 165: sends what a button on the reply asks for, as the person's message.</summary>
+    [Parameter] public EventCallback<string> OnAsk { get; set; }
+
+    private bool _showInstructions;
     [Parameter] public EventCallback OnAnswerInWords { get; set; }
 
     /// <summary>False while a reply is being written.</summary>

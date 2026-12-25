@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Sovrant.Runtime.Governance;
 
@@ -50,6 +51,43 @@ internal static class ToolPaths
     };
 
     internal static bool IsShellTool(string toolName) => ShellTools.Contains(toolName);
+
+    /// <summary>Whether a tool works on files or runs commands on this machine.</summary>
+    internal static bool UsesDisk(string toolName) => IsShellTool(toolName) || FileTools.ContainsKey(toolName);
+
+    /// <summary>The file a call would write, or null when it writes none.</summary>
+    internal static string? WrittenFile(string toolName, JsonElement input) =>
+        FileTools.TryGetValue(toolName, out var tool) && tool.Writes ? GetText(input, tool.Property) : null;
+
+    /// <summary>
+    /// The same call with its path inside <paramref name="folder"/>: a relative path is resolved against it, and
+    /// a search that names no path looks there.
+    /// </summary>
+    internal static JsonElement Anchor(string toolName, JsonElement input, string folder)
+    {
+        if (!FileTools.TryGetValue(toolName, out var tool) || input.ValueKind != JsonValueKind.Object)
+            return input;
+
+        var path = GetText(input, tool.Property);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            if (!tool.DefaultsToCurrentFolder)
+                return input;
+            path = folder;
+        }
+        else if (FolderPath.IsAbsolute(path) || path.StartsWith('~', StringComparison.Ordinal))
+        {
+            return input;
+        }
+        else
+        {
+            path = Path.GetFullPath(path, folder);
+        }
+
+        var changed = JsonNode.Parse(input.GetRawText())!.AsObject();
+        changed[tool.Property] = path;
+        return JsonSerializer.SerializeToElement(changed);
+    }
 
     /// <summary>Every path a call names, whatever kind of tool it is.</summary>
     internal static IEnumerable<ToolPath> Of(string toolName, string? toolInput) =>

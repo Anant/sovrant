@@ -22,7 +22,7 @@ What we are actively working on and shipping next, in priority order.
 | **In progress (charts, forms and follow-ups built)** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers in Web and Desktop, charts by OxyPlot in both |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
 | **Built — real model check open** | Phase 164 | Choice of agent engine - an admin can run new chats on Microsoft Agent Framework instead of Sovrant's own engine, which stays the default |
-| **Proposed** | Phase 165 | Work from the folder and check code changes - commands, searches and git use the chat's folder, AGENTS.md or CLAUDE.md is followed, code changes are built and tested before a reply says done, and longer work can finish |
+| **Built — pending UAT** | Phase 165 | Work from the folder and check code changes - commands, searches and git use the chat's folder, AGENTS.md or CLAUDE.md is followed, code changes are built and tested before a reply says done, and longer work can finish |
 | **Built — pending UAT** | Phase 167 | Admin code folders on Web - only admins control folders; they add code folders and say which projects and people work in them |
 | **Proposed — not designed** | Phase 166 | Link source control and commit - each person connects their own account, and agents commit and open pull requests by good practice, never doing more than that sign-in or token allows |
 | **In progress (slices 1 to 4 built)** | Phase 152 | Chat and workflow polish - replies that appear and format live, coloured code, plan cards, diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
@@ -4521,7 +4521,9 @@ Sovrant's agent loop is its own code. Microsoft Agent Framework (MIT, .NET 10) i
 - [x] Docs, CHANGELOG and third-party notices updated
 ## Phase 165 — Work from the folder and check code changes
 
-**Status:** Proposed 2026-12-25, awaiting design approval. The rules and mocks are under "Work from the folder and check code changes" in `docs/design/README.md`.
+**Status:** Approved and built 2026-12-25; pending UAT with a real model, and not yet tried on Windows or Mac. The rules and mocks are under "Work from the folder and check code changes" in `docs/design/README.md`.
+
+**Left over:** checks cover files changed with the file tools, not ones a command rewrites; the Checks card is not kept when a chat is reopened; no list of changed files with differences or undo.
 
 ---
 

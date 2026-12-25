@@ -103,6 +103,29 @@
     </section>
 
     <section class="scard">
+        <h2>Code</h2>
+        @if (Connected)
+        {
+            <p class="set-help">The server follows a folder's instructions and checks code changes.</p>
+        }
+        else
+        {
+            <SettingRow Name="Follow a folder's instructions" Help="Reads AGENTS.md, or CLAUDE.md, at the top of the code folder a chat works in.">
+                <label class="switch">
+                    <input type="checkbox" aria-label="Follow a folder's instructions" @bind="_followInstructions" @bind:after="SaveFollowInstructionsAsync" />
+                    <span class="slider"></span>
+                </label>
+            </SettingRow>
+            <SettingRow Name="Check code changes" Help="After a reply changes code, Sovrant builds and tests it and shows what happened.">
+                <label class="switch">
+                    <input type="checkbox" aria-label="Check code changes" @bind="_checkCode" @bind:after="SaveCheckCodeAsync" />
+                    <span class="slider"></span>
+                </label>
+            </SettingRow>
+        }
+    </section>
+
+    <section class="scard">
         <h2>Permissions</h2>
         <SettingRow Name="Permission mode" Help="Whether the tools ask first. Ask each time is the safest.">
             <select class="set-input" aria-label="Permission mode" @bind="_permissionMode" @bind:after="SavePermissionModeAsync">
@@ -182,6 +205,8 @@
     private int _maxTokens;
     private bool _intentCheck = true;
     private bool _replyCharts = true;
+    private bool _followInstructions = true;
+    private bool _checkCode = true;
     private WebSearchBackend _webSearch;
     private PermissionMode _permissionMode;
     private IReadOnlyList<WorkspaceRoleLine> _workspaceRoles = [];
@@ -200,6 +225,8 @@
         _maxTokens = _defaults.MaxTokens ?? Config.MaxTokens;
         _intentCheck = _defaults.IntentCheck;
         _replyCharts = _defaults.Charts;
+        _followInstructions = _defaults.FollowInstructions;
+        _checkCode = _defaults.CheckCode;
         _webSearch = _defaults.WebSearch ?? Config.WebSearchOverride ?? InstallWebSearch.Backend;
         // Phase 145: your own saved mode (it applies to your conversations only), else the install default.
         var saved = await Prefs.GetAsync(Me, UserPreferenceKeys.PermissionMode);
@@ -231,6 +258,10 @@
     private Task SaveIntentCheckAsync() => SaveAsync(() => Prefs.SetAsync(Me, UserPreferenceKeys.IntentCheck, _intentCheck ? "true" : "false"));
 
     private Task SaveReplyChartsAsync() => SaveAsync(() => Prefs.SetAsync(Me, UserPreferenceKeys.ReplyCharts, _replyCharts ? "true" : "false"));
+
+    private Task SaveFollowInstructionsAsync() => SaveAsync(() => Prefs.SetAsync(Me, UserPreferenceKeys.FollowFolderInstructions, _followInstructions ? "true" : "false"));
+
+    private Task SaveCheckCodeAsync() => SaveAsync(() => Prefs.SetAsync(Me, UserPreferenceKeys.CheckCodeChanges, _checkCode ? "true" : "false"));
 
     private Task SaveWebSearchAsync() => SaveAsync(() => Prefs.SetAsync(Me, UserPreferenceKeys.WebSearch, _webSearch.ToString()));
 

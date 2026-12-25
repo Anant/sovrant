@@ -370,6 +370,7 @@ mcpCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
                 logFileOverride: bootstrap.LogFile));
             services.AddSovrantRuntime(config, bootstrap);
             services.AddSovrantTools();
+            services.AddSingleton<Sovrant.Runtime.Folders.CommandLineWorkingDirectory>();
             services.AddMicrosoftAgentEngine();
             services.AddSingleton<IPermissionPolicy>(new CiPermissionPolicy());
             services.AddSingleton<IUserInputProvider, CiUserInputProvider>();
@@ -1443,6 +1444,7 @@ ServiceProvider BuildServices(ParseResult pr)
     {
         services.AddSovrantRuntime(config, bootstrap);
         services.AddSovrantTools();
+        services.AddSingleton<Sovrant.Runtime.Folders.CommandLineWorkingDirectory>();
         services.AddMicrosoftAgentEngine();
         services.AddOrchestrationSystem();
         services.AddSovrantCommands();

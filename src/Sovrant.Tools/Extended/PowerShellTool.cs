@@ -39,7 +39,7 @@ public sealed class PowerShellTool : ITool
         {
             var result = await ProcessExecutor.RunAsync(
                 shell, ["-NonInteractive", "-EncodedCommand", encodedCommand],
-                timeoutMs, ct: ct).ConfigureAwait(false);
+                timeoutMs, workingDirectory: Sovrant.Runtime.Folders.WorkingFolder.Current?.Path, ct: ct).ConfigureAwait(false);
             return result.Output;
         }
         catch (InvalidOperationException ex) { return $"Error starting PowerShell: {ex.Message}"; }
