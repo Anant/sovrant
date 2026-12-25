@@ -625,10 +625,12 @@ Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (
 - *Regenerate* offers *Try again* and *Try with another model*. *Edit* reopens your message in place.
 - Nothing is overwritten. Each creates a **version**, and `‹ 2 of 2 ›` moves between them. The word is *version*, never *branch*.
 - The model sees only the version on screen, and so does *Export*.
+- *Try again* resends the same words, so its `‹ n of m ›` sits under the reply; versions with other words have it under your message.
+- *Try with another model* is for that one reply. It lists the models of the providers you may use (Desktop: the provider you are on). Connected to a server, the server picks the model.
 - Files and commands are not undone. When a reply changed something, the menu and the editor say so, and new changes ask again.
 
 **Export (Phase 152)**
-- Markdown or JSON, of the version on screen. What Sovrant did (commands, files, results) is left out unless ticked.
+- Markdown or JSON, of the version on screen. What Sovrant did is left out unless ticked. Only the results of commands and file changes are saved with a chat, so that is what ticking adds.
 - The dialog always says the file is no longer protected. Web downloads; Desktop opens *Save as…*. No share links in this phase.
 
 **Charts, tables and forms in replies (Phase 150)**
