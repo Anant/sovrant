@@ -1,4 +1,3 @@
-@using Markdig
 @inject IJSRuntime JS
 
 @* Phase 137 — user messages are right-aligned brand bubbles with the initials avatar;
@@ -46,7 +45,7 @@
             @if (Message.IsComplete && !string.IsNullOrEmpty(Message.Text))
             {
                 <div class="msg-indent">
-                    <div class="message-markdown">@((MarkupString)RenderMarkdown(Message.Text))</div>
+                    <div class="message-markdown">@ReplyBlocks()</div>
                 </div>
                 @if (hasWork)
                 {
@@ -128,7 +127,7 @@
             @if (!Message.IsComplete && !string.IsNullOrEmpty(Message.Text))
             {
                 <div class="msg-indent">
-                    <div class="message-text streaming">@Message.Text<span class="stream-caret" aria-hidden="true"></span></div>
+                    <div class="message-markdown arriving">@ReplyBlocks()</div>
                 </div>
             }
 
@@ -147,12 +146,13 @@
 
             @if (Message.HasError)
             {
-                <div class="message-error msg-indent">
+                <div class="message-error msg-indent" role="alert">
+                    <span class="error-icon"><SovrantIcon Name="@IconNames.Warning" Size="16" /></span>
                     <div class="error-content">
-                        <div class="error-title">Request failed</div>
+                        <div class="error-title">@Message.ErrorTitle</div>
                         <div class="error-detail">@Message.ErrorMessage</div>
+                        <button class="btn-retry" @onclick="() => OnRetry.InvokeAsync()">@ReplyErrorText.TryAgain</button>
                     </div>
-                    <button class="btn-retry" @onclick="() => OnRetry.InvokeAsync()">Retry</button>
                 </div>
             }
 
@@ -207,33 +207,19 @@
         _ => kind + ":",
     };
 
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions()
-        .MakeSafe()
-        .Build();
+    private readonly ReplyHtml _replyHtml = new();
+    private (string Text, bool Arriving)? _drawn;
+    private IReadOnlyList<string> _blocks = [];
 
-    private static string RenderMarkdown(string markdown)
+    // The page redraws every message when anything changes; a reply is only read again when its text did.
+    private RenderFragment ReplyBlocks()
     {
-        try
+        var now = (Text: Message.ShownText, Arriving: !Message.IsComplete);
+        if (_drawn != now)
         {
-            var html = Markdown.ToHtml(markdown, Pipeline);
-            // Wrap each <pre> in a container with a copy button
-            html = System.Text.RegularExpressions.Regex.Replace(html,
-                @"<pre><code(?:\s+class=""language-(\w+)"")?>([\s\S]*?)</code></pre>",
-                m =>
-                {
-                    var lang = m.Groups[1].Value;
-                    var code = m.Groups[2].Value;
-                    var langLabel = !string.IsNullOrEmpty(lang) ? $"<span class=\"code-lang\">{lang}</span>" : "";
-                    return $"<div class=\"code-block-wrapper\">" +
-                           $"<div class=\"code-block-header\">{langLabel}<button class=\"btn-copy\" onclick=\"sovrantInterop.copyCode(this)\">Copy</button></div>" +
-                           $"<pre><code>{code}</code></pre></div>";
-                });
-            return html;
+            _blocks = _replyHtml.Render(now.Text, now.Arriving);
+            _drawn = now;
         }
-        catch
-        {
-            return $"<pre>{System.Net.WebUtility.HtmlEncode(markdown)}</pre>";
-        }
+        return @<text>@foreach (var block in _blocks) { @((MarkupString)block) }</text>;
     }
 }

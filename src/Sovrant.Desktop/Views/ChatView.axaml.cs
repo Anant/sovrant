@@ -99,10 +99,10 @@ public partial class ChatView : UserControl
         if (DataContext is ChatViewModel vm)
         {
             vm.Messages.CollectionChanged += OnMessagesChanged;
-            // Also scroll when text is appended to the last message.
+            // Not when the reply ends: someone who scrolled up is still reading (see OnMessagesScrolled).
             vm.PropertyChanged += (_, args) =>
             {
-                if (args.PropertyName == nameof(ChatViewModel.IsSending))
+                if (args.PropertyName == nameof(ChatViewModel.IsSending) && vm.IsSending)
                     ScrollToBottom();
             };
             vm.TurnCompleted += () => InputBox?.Focus();

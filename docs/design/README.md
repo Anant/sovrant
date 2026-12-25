@@ -585,8 +585,8 @@ Six improvements from the open source UI research, for Web and Desktop. Nothing 
 
 | Part | Web | Desktop (Avalonia 12) | Shared |
 |---|---|---|---|
-| Formatting while a reply arrives | Markdig (already used), with `SafeMarkdown` | LiveMarkdown.Avalonia 3.2 (Apache-2.0), or our own `SafeMarkdownPresenter` extended | One set of sample replies checked in both |
-| Coloured code | The bundled Monaco editor's colouring, to be tried first | TextMate colouring (comes with LiveMarkdown; AvaloniaEdit.TextMate 12 otherwise) | Colour tokens `--k-*` |
+| Formatting while a reply arrives | Markdig, drawn as HTML block by block (`ReplyHtml`) | Markdig, drawn with our own controls (`SafeMarkdownPresenter`) | `Sovrant.Rendering`: one reader, one set of safety rules, half-written marks completed the same way |
+| Coloured code | `<span>`s from the shared pieces | Text runs from the shared pieces | `CodeColors` in `Sovrant.Rendering`, on TextMateSharp 3.0 (MIT); colour tokens `--k-*` |
 | Diagrams | Mermaider's SVG, shown as an image | The same SVG, through Svg.Controls.Skia.Avalonia 12 or LiveMarkdown's Mermaid add-on | Mermaider 0.20 (MIT, .NET, no browser) |
 | Charts | OxyPlot.Blazor 2.8 (MIT), drawn as SVG by the server | OxyPlot.Avalonia 2.2 (MIT, Avalonia 12) | One OxyPlot.Core model, built once, colours `--v1` to `--v3` |
 | Tables and forms | Our existing table and form controls | Our existing table and form controls | One field and validation model |
@@ -595,7 +595,7 @@ Six improvements from the open source UI research, for Web and Desktop. Nothing 
 | Regenerate, edit, versions, export | Our own | Our own | All logic in `Sovrant.Runtime` |
 | AG-UI | Sovrant Server only | Sovrant Server only | `AGUI.Abstractions` + `AGUI.Formatting` 1.0 (MIT) |
 
-Versions and licences were read from the NuGet packages on 2026-12-25; only OxyPlot has been run inside Sovrant so far. Everywhere (AGPL-3.0) is an Avalonia assistant worth looking at for ideas; its code must not be copied.
+Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (trial) and TextMateSharp (built) have been run inside Sovrant so far. Code colouring first looked at Monaco for Web and a separate TextMate package for Desktop; one shared colourer replaced both, so the same code has the same colours in both apps. Everywhere (AGPL-3.0) is an Avalonia assistant worth looking at for ideas; its code must not be copied.
 
 **Charts work like the icons.** Icons have one list of names and one open source set, Lucide, with a package per app. Charts follow the same pattern: one chart definition and one open source family, OxyPlot, with a package per app.
 - **Tried 2026-12-25** in throwaway copies of both apps: one definition drew the same column and line charts in Web and Desktop, in both themes, with our colours and values on hover.

@@ -416,7 +416,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
                 // After Stop the next reply may be running already: leave its Stop button alone.
                 if (!_activeSessions.IsRunning(SessionId))
                     IsSending = false;
-                assistantMsg.CompleteStreaming();
+                assistantMsg.CompleteStreaming(cutOff: true);
                 if (sources is not null)
                 {
                     foreach (var a in sources) assistantMsg.Sources.Add(a);

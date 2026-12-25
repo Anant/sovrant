@@ -38,7 +38,6 @@
     <!-- Phase 136: built against Avalonia 11.3 but verified on 12.0.4; SovrantIconRenderTests guards upgrades. -->
     <PackageReference Include="Lucide.Avalonia" Version="0.2.25" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="Markdig" Version="1.3.2" />
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
@@ -49,6 +48,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Sovrant.Api\Sovrant.Api.csproj" />
     <ProjectReference Include="..\Sovrant.Api.Client\Sovrant.Api.Client.csproj" />
+    <ProjectReference Include="..\Sovrant.Rendering\Sovrant.Rendering.csproj" />
     <ProjectReference Include="..\Sovrant.Runtime\Sovrant.Runtime.csproj" />
     <ProjectReference Include="..\Sovrant.Tools\Sovrant.Tools.csproj" />
     <ProjectReference Include="..\Sovrant.Commands\Sovrant.Commands.csproj" />

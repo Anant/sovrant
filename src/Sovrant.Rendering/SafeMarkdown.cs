@@ -3,10 +3,10 @@ using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
-namespace Sovrant.Web.Components.Shared;
+namespace Sovrant.Rendering;
 
 /// <summary>
-/// Makes markdown from the model or from other people safe to show as HTML: raw HTML is escaped, links
+/// Makes markdown from the model or from other people safe to show in both apps: raw HTML is escaped, links
 /// with script-capable schemes are emptied, and custom <c>{...}</c> attributes are limited to harmless ones.
 /// </summary>
 public static class SafeMarkdown
@@ -15,10 +15,19 @@ public static class SafeMarkdown
 
     public static MarkdownPipelineBuilder MakeSafe(this MarkdownPipelineBuilder builder)
     {
+        ArgumentNullException.ThrowIfNull(builder);
         builder.DisableHtml();
         builder.DocumentProcessed += Clean;
         return builder;
     }
+
+    /// <summary>
+    /// Whether a link may be handed to the operating system: only full web and mail addresses. A relative link
+    /// means nothing outside a browser, and there it could name a file on this computer.
+    /// </summary>
+    public static bool CanOpenOutsideBrowser(string? link) =>
+        Uri.TryCreate(link, UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeMailto);
 
     private static void Clean(MarkdownDocument document)
     {
