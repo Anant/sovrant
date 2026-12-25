@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:chart="using:Sovrant.Rendering.Charts"
+             x:Class="Sovrant.Desktop.Views.Shared.ChartCardView"
+             x:DataType="vm:ChartCardViewModel">
+    <!-- Phase 150: a chart in a reply. The plot is OxyPlot's; the figures, legend, hover values and table are ours. -->
+    <UserControl.Styles>
+        <Style Selector="Button.act">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+        </Style>
+        <Style Selector="Border.hit">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="Border.hit:pointerover">
+            <Setter Property="Background" Value="#177F7F7F" />
+        </Style>
+    </UserControl.Styles>
+    <Border Margin="0,8,0,12" CornerRadius="11" BorderThickness="1" ClipToBounds="True"
+            BorderBrush="{DynamicResource SurfaceBorder}" Background="{DynamicResource SurfaceCard}">
+        <StackPanel>
+            <Grid ColumnDefinitions="*,Auto" Margin="12,5,8,5" MinHeight="28">
+                <TextBlock Text="{Binding Chart.Title}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button x:Name="TableButton" Classes="act" Content="{Binding TableText}" IsVisible="{Binding IsDrawn}" Command="{Binding ToggleTableCommand}" />
+                    <Button x:Name="CopyButton" Classes="act" Content="{x:Static chart:ChartText.CopyData}" Click="OnCopy" />
+                </StackPanel>
+            </Grid>
+            <Border Padding="14,12,14,2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" IsVisible="{Binding HasFigures}">
+                <ItemsControl x:Name="Figures" ItemsSource="{Binding Chart.Figures}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="chart:ChartFigure">
+                            <StackPanel Margin="0,0,32,10">
+                                <TextBlock Text="{Binding Value}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                                <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <Border Padding="14,12" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" IsVisible="{Binding ShowsPlot}">
+                <StackPanel Spacing="8">
+                    <WrapPanel x:Name="Legend" />
+                    <Panel x:Name="Plot" Height="230" />
+                </StackPanel>
+            </Border>
+            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" IsVisible="{Binding ShowsTable}">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <Grid x:Name="Table" />
+                </ScrollViewer>
+            </Border>
+            <Border Padding="14,8" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" IsVisible="{Binding HasProblem}">
+                <TextBlock Text="{Binding Chart.Problem}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+            </Border>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -369,6 +369,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             workspaceId: _activeContext.ActiveWorkspaceId).ConfigureAwait(false);
         session.MaxTokens = defaults.MaxTokens;
         session.IntentCheck = defaults.IntentCheck;
+        session.ReplyCharts = defaults.Charts;
         session.WebSearch = defaults.WebSearchSetByAdmin ? defaults.WebSearch : null;
     }
 

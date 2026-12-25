@@ -45,6 +45,8 @@ public static class UserPreferenceKeys
 
     /// <summary>Phase 158: "false" to send unclear messages straight to the model instead of asking back first.</summary>
     public const string IntentCheck = "chat.intent_check";
+    /// <summary>Phase 150: "false" turns off charts in replies; anything else leaves them on.</summary>
+    public const string ReplyCharts = "chat.reply_charts";
 
     /// <summary>Phase 140: "true" once the user has been shown the Welcome page.</summary>
     public const string WelcomeSeen = "onboarding.welcome_seen";

@@ -5185,3 +5185,31 @@ button.sf-crumb-link { padding: 0; font: inherit; background: transparent; curso
 .view-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--surface-border); border-radius: 8px; }
 .view-seg button { height: 26px; padding: 0 11px; font: inherit; font-size: 12px; font-weight: 500; color: var(--text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; }
 .view-seg button.on { color: var(--text-primary); background: var(--surface-hover); }
+
+/* ── Charts in replies (Phase 150) ─────────────────────────────────────────── */
+:root { --chart-1: #6D52C6; --chart-2: #C77B12; --chart-3: #0B8A5F; }
+:root:not([data-theme="light"]) { --chart-1: #8B73DB; --chart-2: #C08022; --chart-3: #2A9D8C; }
+.ch-card { margin: 8px 0 12px; font-size: 12.5px; color: var(--text-secondary); background: var(--surface-card); border: 1px solid var(--surface-border); border-radius: 11px; }
+.ch-h { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 38px; padding: 5px 8px 5px 12px; font-weight: 600; color: var(--text-primary); }
+.ch-h .btn-copy { font-weight: 500; }
+.ch-sp { flex: 1; }
+.ch-stats { display: flex; flex-wrap: wrap; gap: 10px 32px; padding: 12px 14px; border-top: 1px solid var(--surface-border); font-size: 12px; }
+.ch-stats b { display: block; font-size: 20px; line-height: 1.3; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.ch-body { padding: 12px 14px; border-top: 1px solid var(--surface-border); }
+.ch-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; }
+.ch-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.ch-s1 { background: var(--chart-1); } .ch-s2 { background: var(--chart-2); } .ch-s3 { background: var(--chart-3); }
+.ch-plot { position: relative; }
+.ch-plot img { display: block; width: 100%; height: auto; }
+.ch-hit { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.ch-hit:hover, .ch-hit:focus-visible { background: rgba(127, 127, 127, .09); }
+.ch-tip { display: none; position: absolute; top: 4px; left: 50%; z-index: 2; padding: 7px 10px; font-size: 12px; line-height: 1.5; white-space: nowrap; color: var(--text-primary); background: var(--surface-card); border: 1px solid var(--surface-border); border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); pointer-events: none; }
+.ch-hit-end .ch-tip { left: auto; right: 50%; }
+.ch-tip b, .ch-tip span { display: block; }
+.ch-hit:hover .ch-tip, .ch-hit:focus .ch-tip { display: block; }
+.ch-table { overflow-x: auto; border-top: 1px solid var(--surface-border); }
+.ch-table table { width: 100%; margin: 0; border-collapse: collapse; }
+.ch-table th, .ch-table td { padding: 8px 14px; text-align: left; font-size: 12.5px; color: var(--text-primary); border: none; border-top: 1px solid var(--surface-border); background: transparent; }
+.ch-table th { border-top: none; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.ch-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ch-note { padding: 8px 14px; font-size: 12px; color: var(--text-muted); border-top: 1px solid var(--surface-border); }

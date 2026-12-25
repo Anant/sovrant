@@ -30,6 +30,7 @@ public partial class SettingsViewModel
     [ObservableProperty] private bool _reduceMotion;
     [ObservableProperty] private string _maxTokensText = string.Empty;
     [ObservableProperty] private bool _intentCheck = true;
+    [ObservableProperty] private bool _replyCharts = true;
     [ObservableProperty] private SettingChoice<WebSearchBackend>? _webSearch;
     [ObservableProperty] private SettingChoice<PermissionMode>? _permission;
 
@@ -86,6 +87,7 @@ public partial class SettingsViewModel
             }
             MaxTokensText = (_defaults.MaxTokens ?? _config.MaxTokens).ToString(CultureInfo.InvariantCulture);
             IntentCheck = _defaults.IntentCheck;
+            ReplyCharts = _defaults.Charts;
             var search = _defaults.WebSearch ?? _config.WebSearchOverride ?? _webSearchOptions?.Backend ?? WebSearchBackend.Auto;
             WebSearch = WebSearches.FirstOrDefault(w => w.Value == search) ?? WebSearches[0];
             foreach (var name in new[] { nameof(CanSetMaxTokens), nameof(CanSetWebSearch), nameof(MaxTokensHelp), nameof(WebSearchHelp) })
@@ -134,6 +136,9 @@ public partial class SettingsViewModel
 
     partial void OnIntentCheckChanged(bool value) => _ = SaveGeneralAsync(
         () => _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.IntentCheck, value ? "true" : "false"));
+
+    partial void OnReplyChartsChanged(bool value) => _ = SaveGeneralAsync(
+        () => _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.ReplyCharts, value ? "true" : "false"));
 
     partial void OnWebSearchChanged(SettingChoice<WebSearchBackend>? value) => _ = SaveGeneralAsync(async () =>
     {

@@ -102,6 +102,12 @@ public sealed class SessionConfig
     /// <summary>Phase 158: whether an unclear message is asked about before it is sent.</summary>
     public bool IntentCheck { get; set; } = true;
 
+    /// <summary>
+    /// Phase 150: true when whoever shows this conversation can draw charts and the person wants them. Off unless an app
+    /// turns it on, so that a surface which only prints text is never sent one.
+    /// </summary>
+    public bool ReplyCharts { get; set; }
+
     private long _totalInputTokens;
     private long _totalOutputTokens;
 

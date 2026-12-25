@@ -5,6 +5,7 @@ using Markdig.Renderers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Sovrant.Rendering;
+using Sovrant.Rendering.Charts;
 
 namespace Sovrant.Web.Components.Shared;
 
@@ -83,6 +84,19 @@ public sealed class ReplyHtml
             {
                 renderer.WriteLine(reply.Remember(ReplyMarkdown.CodeOf(obj), "\0diagram", static (source, _) => DiagramHtml.Card(source)));
                 return;
+            }
+            if (ChartReader.IsChart(language))
+            {
+                if (beingWritten)
+                {
+                    renderer.WriteLine(ChartHtml.Arriving);
+                    return;
+                }
+                if (reply.Remember(ReplyMarkdown.CodeOf(obj), "\0chart", static (source, _) => ChartHtml.Card(source) ?? string.Empty) is { Length: > 0 } card)
+                {
+                    renderer.WriteLine(card);
+                    return;
+                }
             }
             renderer.Write("<div class=\"code-block-wrapper\"><div class=\"code-block-header\"><span class=\"code-lang\">");
             renderer.Write(WebUtility.HtmlEncode(language));

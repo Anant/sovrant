@@ -579,7 +579,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             CapMaxTokens(Model, SessionContext.Current?.MaxTokens ?? _config.MaxTokens),
             MessagesForRequest(turn.RequestMessage, turn.KnowledgeAddendum, turn.FinishNow))
         {
-            System = _systemPrompt + turn.FolderNote,
+            System = _systemPrompt + turn.FolderNote + (SessionContext.Current?.ReplyCharts == true ? ChartPrompt.Text : string.Empty),
             Tools = tools.Count > 0 ? tools : null,
             Stream = true,   // runtime always uses streaming internally
             WebSearch = SessionContext.Current?.WebSearch ?? _config.WebSearchOverride,
