@@ -76,6 +76,20 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public void The_Steps_The_Person_Approved_Are_Pinned_And_A_Refused_Plan_Is_Not()
+    {
+        List<InputMessage> summarised =
+        [
+            new("assistant", [new InputContentBlock.TextBlock("First idea"), Use("p1", "ExitPlanMode")]),
+            ToolResult("p1", "The person approved the plan.\n" + PlanSteps.Describe(["load data", "draw bars"]) + "\n\nReport progress."),
+            new("assistant", [new InputContentBlock.TextBlock("Second idea"), Use("p2", "ExitPlanMode")]),
+            ToolResult("p2", "The plan was not approved."),
+        ];
+
+        Assert.Equal(PlanSteps.Describe(["load data", "draw bars"]), ConversationCompaction.Pin(summarised, [], CompactionPins.None).ApprovedPlan);
+    }
+
+    [Fact]
     public async Task Older_Messages_Are_Summarised_And_A_Reopened_Conversation_Uses_The_Summary()
     {
         var store = new RecordingStore();

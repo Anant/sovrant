@@ -102,6 +102,18 @@ public sealed class RuntimeEventDtoTests
     }
 
     [Fact]
+    public void PlanUpdated_RoundTrips()
+    {
+        var steps = new[] { new PlanStep("Read", PlanStepState.Done, "4 files"), new PlanStep("Write", PlanStepState.Running) };
+        var json = JsonSerializer.Serialize(RuntimeEventDto.FromEvent(new RuntimeEvent.PlanUpdated(steps)));
+
+        var back = JsonSerializer.Deserialize<RuntimeEventDto>(json)!.ToEvent();
+
+        Assert.Equal(steps, Assert.IsType<RuntimeEvent.PlanUpdated>(back).Steps);
+        Assert.Contains("\"state\":\"Running\"", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void StepProgress_RoundTrips()
     {
         var original = new RuntimeEvent.StepProgress(2, 5, "refactor", "in_progress");

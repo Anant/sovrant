@@ -54,6 +54,15 @@ public sealed class BlazorConfirmationHandler : IToolConfirmationHandler
             : question.FolderAnswer;
     }
 
+    /// <summary>Shows a plan and asks whether to run it (Phase 152).</summary>
+    public async Task<PlanAnswer?> RequestPlanAsync(PlanRequest request, CancellationToken ct)
+    {
+        var question = new ConfirmationRequest(PlanCardText.Title, default) { Plan = request };
+        return await AskAsync(question, ct).ConfigureAwait(false) == ConfirmationDecision.Deny
+            ? PlanAnswer.Declined
+            : question.PlanAnswer;
+    }
+
     private async Task<ConfirmationDecision> AskAsync(ConfirmationRequest request, CancellationToken ct)
     {
         var session = SessionContext.Current;
@@ -147,6 +156,9 @@ public sealed class ConfirmationRequest
     public CommandApprovalOptions? Command { get; init; }
     /// <summary>The question about a folder on disk, when it is one.</summary>
     public FolderRequest? Folder { get; init; }
+    /// <summary>The plan to approve, when it is one.</summary>
+    public PlanRequest? Plan { get; init; }
+    internal PlanAnswer PlanAnswer { get; private set; } = PlanAnswer.Declined;
     internal FolderAnswer FolderAnswer { get; private set; } = FolderAnswer.Declined;
     internal BlazorConfirmationHandler.Subscription? DeliveredTo { get; set; }
     public bool IsAnswered => Task.IsCompleted;
@@ -167,6 +179,14 @@ public sealed class ConfirmationRequest
         FolderAnswer = answer;
         if (answer.Choice == FolderChoice.Decline) Deny();
         else Approve();
+    }
+
+    /// <summary>Answers a plan.</summary>
+    public void AnswerPlan(PlanAnswer answer)
+    {
+        PlanAnswer = answer;
+        if (answer.Approved) Approve();
+        else Deny();
     }
 
     public void Deny() => _tcs.TrySetResult(ConfirmationDecision.Deny);

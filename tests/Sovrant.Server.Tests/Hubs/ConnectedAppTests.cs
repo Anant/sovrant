@@ -50,6 +50,24 @@ public sealed class ConnectedAppTests : IClassFixture<SovrantWebAppFactory>, IDi
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APlan_ReachesThePersonAndTheChangedStepsComeBack(bool approved)
+    {
+        await using var app = await ConnectAsync();
+        app.Person.Plan = new(approved, approved ? ["Read", "Fix it all"] : []);
+        _pool.Ask = async (person, ct) =>
+        {
+            var answer = await person.RequestPlanAsync(new(["Read", "Fix"]), ct);
+            return answer is null ? "nobody" : $"{answer.Approved}: {string.Join(", ", answer.Steps)}";
+        };
+
+        Assert.Equal(approved ? "True: Read, Fix it all" : "False: ", await app.SendAsync());
+        Assert.Equal(["Read", "Fix"], app.Person.AskedPlan!.Steps);
+        Assert.Equal("nobody", await _pool.Ask(_pool.Person!, default));
+    }
+
+    [Theory]
     [InlineData(ConfirmationDecision.Deny)]
     [InlineData(ConfirmationDecision.AllowOnce)]
     [InlineData(ConfirmationDecision.AllowForHour)]
@@ -291,6 +309,14 @@ public sealed class ConnectedAppTests : IClassFixture<SovrantWebAppFactory>, IDi
         public Func<CancellationToken, Task>? WhenAsked { get; set; }
         public FolderRequest? AskedFolder { get; private set; }
         public CommandApprovalOptions? AskedCommand { get; private set; }
+        public PlanAnswer Plan { get; set; } = PlanAnswer.Declined;
+        public PlanRequest? AskedPlan { get; private set; }
+
+        public Task<PlanAnswer?> RequestPlanAsync(PlanRequest request, CancellationToken ct)
+        {
+            AskedPlan = request;
+            return Task.FromResult<PlanAnswer?>(Plan);
+        }
 
         public Task<ConfirmationDecision> RequestConfirmationAsync(string toolName, JsonElement input, CancellationToken ct) => Task.FromResult(Decision);
 

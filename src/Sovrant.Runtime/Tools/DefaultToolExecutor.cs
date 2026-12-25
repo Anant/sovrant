@@ -193,7 +193,10 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard
         {
             LogDenied(_logger, toolName);
             return new ToolExecutionResult(false,
-                $"Tool '{toolName}' is blocked in the current permission mode.", IsError: true);
+                $"Tool '{toolName}' is blocked in the current permission mode."
+                + (_policy is IPermissionModeAccessor { Mode: PermissionMode.Plan }
+                    ? " This is Plan mode: read what you need, then call ExitPlanMode with your steps so the person can approve them."
+                    : string.Empty), IsError: true);
         }
 
         // Governance comes before the approval prompt, so nobody is asked to approve a command that would

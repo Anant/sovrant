@@ -84,6 +84,33 @@ public class AgentLoopTests
     public void Only_Passing_Errors_Are_Retried(string message, bool retried) =>
         Assert.Equal(retried, ConversationRuntime.IsRetryableError(message));
 
+    // ── Plans ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task An_Approved_Plan_And_Its_Progress_Are_Sent_As_Steps()
+    {
+        var chat = NewChat(
+            new Reply().Calls("ExitPlanMode", """{"steps":["Read the code","Fix it"]}"""),
+            new Reply().Calls("TodoWrite", """{"todos":[{"content":"Read the code","status":"completed","note":"4 files"},{"content":"Fix it","status":"failed"}]}"""),
+            new Reply().Says("done"));
+        chat.Tools.Answer = (tool, _) => new(true, tool == "ExitPlanMode" ? "Approved.\n" + PlanSteps.Describe(["Read the code", "Fix it all"]) + "\n\nGo on." : "ok");
+
+        var plans = (await chat.Send(Ask)).OfType<RuntimeEvent.PlanUpdated>().Select(p => p.Steps).ToList();
+
+        Assert.Equal(2, plans.Count);
+        Assert.Equal([new PlanStep("Read the code"), new PlanStep("Fix it all")], plans[0]); // As approved, not as asked.
+        Assert.Equal([new PlanStep("Read the code", PlanStepState.Done, "4 files"), new PlanStep("Fix it", PlanStepState.Failed)], plans[1]);
+    }
+
+    [Fact]
+    public async Task A_Plan_That_Was_Refused_Is_Not_Shown_As_Running()
+    {
+        var chat = NewChat(new Reply().Calls("ExitPlanMode", """{"steps":["Delete it"]}"""), new Reply().Says("ok"));
+        chat.Tools.Answer = (_, _) => new(true, "The plan was not approved.");
+
+        Assert.DoesNotContain(await chat.Send(Ask), e => e is RuntimeEvent.PlanUpdated);
+    }
+
     // ── Tool rounds ─────────────────────────────────────────────────────
 
     [Fact]

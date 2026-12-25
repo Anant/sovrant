@@ -1324,7 +1324,7 @@ All 13 `RuntimeEvent` subtypes are mapped to a flat JSON-friendly `RuntimeEventD
 
 ### Tool Confirmation Flow
 
-When a tool needs a person's approval, or a folder on disk that isn't allowed yet, a turn started with `StreamTurnWithApprovals` sends an event with `type` `approval_requested` and an `approval`: `question_id`, the tool and its input, and either the choices for a command or the folder question. The turn waits until the same connection calls `AnswerApproval`. A command is answered with a decision (`AllowOnce`, `AllowForChat`, `AllowForHour`, `AlwaysAllow`, `Deny`), a folder with a choice (`AllowForChat`, `AllowAndKeep`, `Decline`) and, for *where to save*, the folder. The server remembers what was allowed and for how long.
+When a tool needs a person's approval, or a folder on disk that isn't allowed yet, a turn started with `StreamTurnWithApprovals` sends an event with `type` `approval_requested` and an `approval`: `question_id`, the tool and its input, and the choices for a command, the folder question, or a plan (`steps`). The turn waits until the same connection calls `AnswerApproval`. A command is answered with a decision (`AllowOnce`, `AllowForChat`, `AllowForHour`, `AlwaysAllow`, `Deny`), a folder with a choice (`AllowForChat`, `AllowAndKeep`, `Decline`) and, for *where to save*, the folder. A plan is answered with `plan`: `approved` and the `steps` to do, which the person may have changed. The server remembers what was allowed and for how long.
 
 The question goes only to the turn that raised it. It counts as declined when the turn is stopped, when the client disconnects, and for turns nobody can answer: `StreamTurn`, the REST API, schedules and webhooks. A conversation that belongs to someone else is reported as not found.
 

@@ -37,6 +37,8 @@ public enum TodoStatus
     InProgress,
     /// <summary>Completed.</summary>
     Completed,
+    /// <summary>Tried, and did not work.</summary>
+    Failed,
 }
 
 /// <summary>The priority of a todo item.</summary>
