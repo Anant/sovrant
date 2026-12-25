@@ -17,6 +17,18 @@ public sealed class ChatMessageModel
     ];
 
     public string Role { get; set; } = "user";
+
+    /// <summary>Phase 152: the saved entry of a message the person sent. Null until saved.</summary>
+    public string? EntryId { get; set; }
+
+    /// <summary>Phase 152: the versions of a message the person sent, when there is more than one.</summary>
+    public Sovrant.Runtime.Session.MessageVersion? Version { get; set; }
+
+    /// <summary>Phase 152: what the reply to this message changed, which a new version does not undo.</summary>
+    public string? ReplyChanged { get; set; }
+
+    /// <summary>Phase 152: what happened after this message that editing it does not undo.</summary>
+    public string? LaterChanged { get; set; }
     public string Text { get; set; } = string.Empty;
     public bool IsUser => Role == "user";
     public bool IsThinking { get; set; }

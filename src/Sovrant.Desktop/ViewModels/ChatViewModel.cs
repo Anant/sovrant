@@ -11,6 +11,7 @@ using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Conversation.Engines;
 using Sovrant.Runtime.Governance;
 using Sovrant.Runtime.Knowledge;
+using Sovrant.Runtime.Providers;
 using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Workspaces;
 
@@ -198,6 +199,17 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             lastReply.HistoryCompacted = true;
 
         HasMessages = Messages.Count > 0;
+
+        // A new version that was started and never written (the app closed in between): bring the earlier one back.
+        if (!_activeSessions.IsRunning(sessionId)
+            && (await _sessionStore.GetVersionsAsync(sessionId, App.SovrantUserId, ct)).UnfinishedEntryId is { } unfinished
+            && await VersionActions.ShowAsync(_sessionStore, _sessionPool, sessionId, unfinished, App.SovrantUserId, ct))
+        {
+            await LoadSessionAsync(sessionId, ct);
+            return;
+        }
+
+        await RefreshVersionsAsync(sessionId, entries, ct);
     }
 
     [RelayCommand(CanExecute = nameof(CanSend))]
@@ -289,7 +301,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private async Task SendToRuntimeAsync(string text, CancellationToken ct)
+    private async Task SendToRuntimeAsync(string text, CancellationToken ct, ModelPick? model = null, bool newVersion = false)
     {
         const int maxActive = 5;
         if (_activeSessions.RunningCount() >= maxActive)
@@ -304,10 +316,10 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var isFirstMessage = Messages.All(m => m.Role != "user");
+        var isFirstMessage = !newVersion && Messages.All(m => m.Role != "user");
         // Phase 116 H — turn index = number of assistant messages already in the list.
         var turnIndex = Messages.Count(m => !m.IsUser);
-        var assistantMsg = new MessageViewModel { Role = "assistant", ModelName = _config.Model, TurnIndex = turnIndex };
+        var assistantMsg = new MessageViewModel { Role = "assistant", ModelName = model?.Model ?? _config.Model, TurnIndex = turnIndex };
 
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
@@ -341,7 +353,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         _activeSessions.Attach(SessionId, evt =>
             Dispatcher.UIThread.Post(() => HandleEvent((RuntimeEvent)evt, assistantMsg)));
 
-        _ = Task.Run(async () => await RunTurnAsync(text, assistantMsg, bgCts), CancellationToken.None);
+        _ = Task.Run(async () => await RunTurnAsync(text, assistantMsg, bgCts, model), CancellationToken.None);
     }
 
     /// <summary>
@@ -360,7 +372,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         session.WebSearch = defaults.WebSearchSetByAdmin ? defaults.WebSearch : null;
     }
 
-    private async Task RunTurnAsync(string text, MessageViewModel assistantMsg, CancellationTokenSource turn)
+    private async Task RunTurnAsync(string text, MessageViewModel assistantMsg, CancellationTokenSource turn, ModelPick? model = null)
     {
         var token = turn.Token;
         var sessionId = SessionId; // "New chat" can change it while this runs
@@ -387,10 +399,23 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
 
             await ApplyChatDefaultsAsync(pooled.Config, token).ConfigureAwait(false);
 
-            using var _scope = SessionContext.Push(pooled.Config);
-            await foreach (var ev in pooled.Runtime.RunTurnAsync(text, token))
+            // "Try with another model" is for this one reply.
+            var ownModel = pooled.Config.Model;
+            if (model is not null)
+                pooled.Config.Model = model.Model;
+
+            try
             {
-                _activeSessions.PushEvent(sessionId, ev, turn);
+                using var _scope = SessionContext.Push(pooled.Config);
+                await foreach (var ev in pooled.Runtime.RunTurnAsync(text, token))
+                {
+                    _activeSessions.PushEvent(sessionId, ev, turn);
+                }
+            }
+            finally
+            {
+                if (model is not null)
+                    pooled.Config.Model = ownModel;
             }
 
             _activeSessions.Complete(sessionId, turn);
@@ -435,6 +460,8 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
                 }
                 TurnCompleted?.Invoke();
             });
+            // The message just sent is saved now: it can be edited, and may have a second version.
+            await Dispatcher.UIThread.InvokeAsync(() => RefreshVersionsAsync(sessionId));
         }
     }
 

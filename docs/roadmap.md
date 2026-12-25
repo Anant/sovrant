@@ -57,7 +57,7 @@ What we are actively working on and shipping next, in priority order.
 | **Approved — not built** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers in Web and Desktop, charts by OxyPlot in both |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
 | **Built — real model check open** | Phase 164 | Choice of agent engine - an admin can run new chats on Microsoft Agent Framework instead of Sovrant's own engine, which stays the default |
-| **In progress (slices 1 to 3 built)** | Phase 152 | Chat and workflow polish - replies that appear and format live, coloured code, plan cards, diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
+| **In progress (slices 1 to 4 built)** | Phase 152 | Chat and workflow polish - replies that appear and format live, coloured code, plan cards, diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
 | **Built — pending UAT** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
 | **Built — pending UAT** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list, with the full searchable list on Home > Activity (it replaced the History page), the same kinds and icons in every rail mode and on the project page; runs get a project and folder |
 | **Proposed** | Phase 155 | Command Center on the shared Activity grid - the admin operations screen reuses the Activity grid (icons, chips, one-line rows, paging) for its session table, keeps Needs attention and masked private rows, and adds person / workspace filters |
@@ -4671,7 +4671,7 @@ Each slice is its own PR, on Web and Desktop together:
 1. **Live replies in the runtime (built 2026-12-25).** Pass text on as it arrives. Retry silently only before the first word; after that, keep the text and report the break. Nothing else here is visible without this.
 2. **Live formatting and coloured code, then plan and step cards (built 2026-12-25).** `ExitPlanMode` carries the steps and waits for the person; `TodoWrite` reports progress. Both reach the chat as one event, on either engine. Reopening a chat doesn't bring its cards back, because tool calls aren't replayed.
 3. **Diagrams** in chat and on Workflows (built 2026-12-25), drawn by Mermaider without a browser or scripts. Orchestration still shows a list.
-4. **Versions** (regenerate, edit and resend), then **export**.
+4. **Versions** (regenerate, edit and resend), then **export** (built 2026-12-25). The CLI has neither yet.
 
 ### What ships
 
@@ -4696,9 +4696,9 @@ Each slice is its own PR, on Web and Desktop together:
 - [x] Plans and steps are cards; *Approve and run*, *Edit steps* and *Don't run* work, also when connected to a server
 - [x] Mermaid diagrams render in chat and on Workflows, with a safe fallback
 - [ ] Orchestration has a diagram too
-- [ ] Regenerate and edit-as-branch work without losing the original thread, on Web and Desktop
-- [ ] Export to Markdown works; share behaviour decided and implemented, honouring privacy
-- [ ] Tests for branching, compaction interaction and export; docs and CHANGELOG updated
+- [x] Regenerate and edit-as-branch work without losing the original thread, on Web and Desktop
+- [x] Export to Markdown works; share behaviour decided and implemented, honouring privacy
+- [x] Tests for branching, compaction interaction and export; docs and CHANGELOG updated
 
 ### Relationship to other phases
 - **Phase 150** (generative UI) — a model-emitted chart/table is OpenUI's job; diagrams of plans and workflows are this phase's.

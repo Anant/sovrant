@@ -1,4 +1,14 @@
 window.sovrantInterop = {
+    downloadText: function (name, text, type) {
+        const url = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    },
     // Phase 133 — [top, bottom, left, right, viewportHeight] of an element, for
     // placing the conversation-folder ⋯ menu outside the scrolling sidebar.
     rectOf: function (elementId) {

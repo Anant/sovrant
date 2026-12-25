@@ -159,6 +159,25 @@ public interface ISessionStore
         Task.CompletedTask;
 
     /// <summary>
+    /// Phase 152 — the versions of the messages on screen. <see cref="LoadAsync"/> returns only the version on screen.
+    /// A store without versions returns none (the default).
+    /// </summary>
+    Task<SessionVersionState> GetVersionsAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default) =>
+        Task.FromResult(SessionVersionState.None);
+
+    /// <summary>
+    /// Phase 152 — starts a new version of the message <paramref name="entryId"/>: the conversation on screen now ends just
+    /// before it, and the next entry appended is its new version. Nothing is deleted. False when the store can't, or the
+    /// message isn't the caller's.
+    /// </summary>
+    Task<bool> StartVersionAsync(string sessionId, string entryId, string? ownerUserId = null, CancellationToken ct = default) =>
+        Task.FromResult(false);
+
+    /// <summary>Phase 152 — puts the version <paramref name="entryId"/> on screen, with what followed it.</summary>
+    Task<bool> ShowVersionAsync(string sessionId, string entryId, string? ownerUserId = null, CancellationToken ct = default) =>
+        Task.FromResult(false);
+
+    /// <summary>
     /// Phase 154 - one page of the History list: the caller's conversations (never anyone else's, so a private session
     /// stays private; or, with <see cref="SessionHistoryFilter.Shared"/>, other people's public sessions in the caller's workspaces and nothing else), filtered by <paramref name="filter"/>, searched by title and agent in <paramref name="page"/>,
     /// newest first, with the per-kind counts for the chips. The default pages the full list in memory; providers that

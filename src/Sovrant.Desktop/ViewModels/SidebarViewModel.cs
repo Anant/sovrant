@@ -91,17 +91,7 @@ public partial class SidebarViewModel : ViewModelBase
     /// empty-state shown in the dropdown when the user has not added any provider yet.</summary>
     public bool HasProviderProfiles => ProviderProfiles.Count > 0;
 
-    private static readonly Dictionary<string, string[]> StaticProviderModels = new(StringComparer.Ordinal)
-    {
-        ["OpenAI"] = ["gpt-5", "gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano", "gpt-4o", "gpt-4o-mini", "o4-mini", "o3", "o3-mini", "o1", "o1-mini"],
-        // OpenRouter intentionally omitted — live fetch returns the full catalog, including free and paid.
-        ["DeepSeek"] = ["deepseek-chat", "deepseek-reasoner"],
-        ["Groq"] = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768", "gemma2-9b-it"],
-        ["Mistral"] = ["mistral-large-latest", "mistral-medium-latest", "mistral-small-latest", "open-mixtral-8x22b"],
-        ["Together AI"] = ["meta-llama/Llama-3.3-70B-Instruct-Turbo", "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo", "mistralai/Mixtral-8x7B-Instruct-v0.1", "Qwen/Qwen2.5-72B-Instruct-Turbo"],
-        ["Google"] = ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"],
-        ["Azure OpenAI"] = ["gpt-4o", "gpt-4o-mini", "gpt-4.1"],
-    };
+    private static IReadOnlyDictionary<string, string[]> StaticProviderModels => Sovrant.Runtime.Providers.KnownModels.ByProvider;
 
     // Phase 136: Lucide has no brand logos, so each provider shows its category icon
     // (hosted vs local) until licensed brand logos are added.

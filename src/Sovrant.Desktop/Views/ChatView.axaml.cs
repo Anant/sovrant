@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Sovrant.Desktop.ViewModels;
 
 namespace Sovrant.Desktop.Views;
@@ -176,5 +177,94 @@ public partial class ChatView : UserControl
         {
             await clipboard.SetValueAsync(DataFormat.Text,msg.Text);
         }
+    }
+
+    // ── Phase 152: message versions and export ───────────────────────────────
+
+    private Flyout? _regenerate;
+
+    /// <summary>Whether the conversation can take a new version now (no reply is being written).</summary>
+    private ChatViewModel? Idle => DataContext is ChatViewModel { IsSending: false } vm ? vm : null;
+
+    private void OnEditClick(object? sender, RoutedEventArgs e)
+    {
+        if (Idle is null || sender is not Button { DataContext: MessageViewModel msg }) return;
+        msg.Draft = msg.Text;
+        msg.IsEditing = true;
+    }
+
+    private void OnCancelEditClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: MessageViewModel msg }) msg.IsEditing = false;
+    }
+
+    private async void OnSendEditClick(object? sender, RoutedEventArgs e)
+    {
+        if (Idle is { } vm && sender is Button { DataContext: MessageViewModel msg }) await vm.SendEditAsync(msg);
+    }
+
+    private async void OnEditKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is not TextBox { DataContext: MessageViewModel msg }) return;
+        if (e.Key == Key.Escape)
+        {
+            msg.IsEditing = false;
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta)))
+        {
+            e.Handled = true;
+            if (Idle is { } vm) await vm.SendEditAsync(msg);
+        }
+    }
+
+    private async void OnPreviousVersionClick(object? sender, RoutedEventArgs e)
+    {
+        if (Idle is { } vm && sender is Button { DataContext: MessageViewModel msg }) await vm.ShowVersionAsync(msg.Version?.PreviousId);
+    }
+
+    private async void OnNextVersionClick(object? sender, RoutedEventArgs e)
+    {
+        if (Idle is { } vm && sender is Button { DataContext: MessageViewModel msg }) await vm.ShowVersionAsync(msg.Version?.NextId);
+    }
+
+    private void OnRegenerateOpenClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: MessageViewModel msg, Flyout: Flyout flyout }) return;
+        msg.IsChoosingModel = false;
+        msg.ChoicesLoaded = false;
+        msg.Choices.Clear();
+        _regenerate = flyout;
+    }
+
+    private async void OnTryAgainClick(object? sender, RoutedEventArgs e)
+    {
+        if (Idle is not { } vm || sender is not Button { DataContext: MessageViewModel { Question: { } question } }) return;
+        FlyoutHiding.HideAfterClick(_regenerate);
+        await vm.RegenerateAsync(question, model: null);
+    }
+
+    private async void OnOtherModelClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ChatViewModel vm || sender is not Button { DataContext: MessageViewModel msg }) return;
+        msg.IsChoosingModel = !msg.IsChoosingModel;
+        if (msg.IsChoosingModel) await vm.LoadModelChoicesAsync(msg);
+        else msg.ChoicesLoaded = false;
+    }
+
+    private async void OnChooseModelClick(object? sender, RoutedEventArgs e)
+    {
+        if (Idle is not { } vm || sender is not Button { DataContext: Sovrant.Runtime.Providers.ModelPick pick } button) return;
+        var reply = button.GetLogicalAncestors().OfType<ItemsControl>().FirstOrDefault()?.DataContext as MessageViewModel;
+        if (reply?.Question is not { } question) return;
+        FlyoutHiding.HideAfterClick(_regenerate);
+        await vm.RegenerateAsync(question, pick);
+    }
+
+    private async void OnExportClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ChatViewModel vm || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var (title, write) = await vm.PrepareExportAsync();
+        await new Dialogs.ExportWindow(title, write).ShowDialog(owner);
     }
 }

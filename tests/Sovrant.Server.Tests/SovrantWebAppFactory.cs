@@ -222,6 +222,24 @@ public sealed class FakeSessionStore : ISessionStore
 
     public Task<string?> GetEngineAsync(string sessionId, CancellationToken ct = default) => Task.FromResult(_engines.GetValueOrDefault(sessionId));
 
+    /// <summary>What the version routes asked for, and by whom (null for an admin). "gone" is never in a conversation.</summary>
+    public List<(string Action, string SessionId, string EntryId, string? Owner)> VersionChanges { get; } = [];
+
+    public Task<SessionVersionState> GetVersionsAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default) =>
+        Task.FromResult(new SessionVersionState([new MessageVersion("u2", 2, 2, "u1", null, false)]));
+
+    public Task<bool> StartVersionAsync(string sessionId, string entryId, string? ownerUserId = null, CancellationToken ct = default) =>
+        ChangeVersion("start", sessionId, entryId, ownerUserId);
+
+    public Task<bool> ShowVersionAsync(string sessionId, string entryId, string? ownerUserId = null, CancellationToken ct = default) =>
+        ChangeVersion("show", sessionId, entryId, ownerUserId);
+
+    private Task<bool> ChangeVersion(string action, string sessionId, string entryId, string? owner)
+    {
+        VersionChanges.Add((action, sessionId, entryId, owner));
+        return Task.FromResult(entryId != "gone");
+    }
+
     public Task SetTitleAsync(string sessionId, string title, string? ownerUserId = null, CancellationToken ct = default)
     {
         _titles[sessionId] = title;

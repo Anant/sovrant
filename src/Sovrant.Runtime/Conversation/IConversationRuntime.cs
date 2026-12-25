@@ -32,4 +32,10 @@ public interface IConversationRuntime
 
     /// <summary>Clears the conversation history, starting a new session.</summary>
     void Reset();
+
+    /// <summary>
+    /// Phase 152 — reads the saved conversation again, after another version of a message was put on screen: the model
+    /// must see that version only. A runtime that keeps no history does nothing (the default).
+    /// </summary>
+    Task ReloadHistoryAsync(CancellationToken ct = default) => Task.CompletedTask;
 }

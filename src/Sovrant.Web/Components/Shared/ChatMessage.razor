@@ -5,7 +5,37 @@
 <div class="message @(Message.IsUser ? "msg-user" : "msg-assistant")">
     @if (Message.IsUser)
     {
-        <div class="user-bubble message-text">@Message.Text</div>
+        <div class="user-turn @(_editing ? "editing" : "")">
+            @if (_editing)
+            {
+                <div class="edit-box">
+                    <textarea @ref="_editRef" @bind="_draft" @bind:event="oninput" @onkeydown="EditKeyDown" aria-label="Your message" rows="3"></textarea>
+                    @if (Message.LaterChanged is { } later)
+                    {
+                        <p class="ver-warn"><SovrantIcon Name="@IconNames.Warning" Size="13" Class="icon-inline icon-lead" />@later Editing your message does not undo that.</p>
+                    }
+                    <div class="edit-actions">
+                        <span class="edit-note">Starts a new version from here. The first one is kept.</span>
+                        <button class="btn-sm" @onclick="() => _editing = false">Cancel</button>
+                        <button class="btn-primary btn-sm" disabled="@(string.IsNullOrWhiteSpace(_draft) || !CanAct)" @onclick="SendEditAsync">Send</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="user-bubble message-text">@Message.Text</div>
+                @if (Message.EntryId is not null)
+                {
+                    <div class="msg-meta user-acts">
+                        @if (Message.Version is { SameText: false } version)
+                        {
+                            <VersionSwitcher Version="version" Label="Versions of your message" Disabled="!CanAct" OnShow="OnShowVersion" />
+                        }
+                        <button class="msg-meta-act" disabled="@(!CanAct)" @onclick="StartEditAsync">Edit</button>
+                    </div>
+                }
+            }
+        </div>
         <div class="msg-avatar user-avatar-chat" title="@Message.SenderLabel">@AvatarText.Initials(Message.SenderLabel)</div>
     }
     else
@@ -201,6 +231,43 @@
                     }
                     <span aria-hidden="true">·</span>
                     <button class="msg-meta-act" title="Copy reply" @onclick="CopyMessageAsync">@_copyLabel</button>
+                    @if (Question?.EntryId is not null)
+                    {
+                        <span aria-hidden="true">·</span>
+                        <span class="ver-menu-anchor">
+                            <button class="msg-meta-act" disabled="@(!CanAct)" aria-haspopup="menu" aria-expanded="@(_menuOpen ? "true" : "false")" @onclick="ToggleMenu">Regenerate</button>
+                            @if (_menuOpen)
+                            {
+                                <div class="ver-menu-backdrop" @onclick="ToggleMenu"></div>
+                                <div class="ver-menu" role="menu">
+                                    <button role="menuitem" @onclick="() => RegenerateAsync(null)">Try again<span>@CurrentModel</span></button>
+                                    <button role="menuitem" aria-expanded="@(_choices is not null ? "true" : "false")" @onclick="ShowModelsAsync">Try with another model ›</button>
+                                    @if (_choices is not null)
+                                    {
+                                        <div class="ver-models">
+                                            @foreach (var choice in _choices)
+                                            {
+                                                <button role="menuitem" @onclick="() => RegenerateAsync(choice)">@choice.Model</button>
+                                            }
+                                            @if (_choices.Count == 0)
+                                            {
+                                                <p>@(Sovrant.Web.Program.IsRemoteMode ? "The server picks the model." : "No other model is set up.")</p>
+                                            }
+                                        </div>
+                                    }
+                                    <p class="ver-menu-note">
+                                        The first reply is kept.@(Question.ReplyChanged is { } changed ? $" {changed} Those changes stay, and Sovrant asks again before changing more." : "")
+                                    </p>
+                                </div>
+                            }
+                        </span>
+                    }
+                    <span aria-hidden="true">·</span>
+                    <button class="msg-meta-act" @onclick="() => OnExport.InvokeAsync()">Export</button>
+                    @if (Question?.Version is { SameText: true } again)
+                    {
+                        <VersionSwitcher Version="again" Label="Versions of this reply" Disabled="!CanAct" OnShow="OnShowVersion" />
+                    }
                 </div>
             }
         </div>
@@ -217,6 +284,70 @@
     [Parameter] public EventCallback<(ToolUseModel Tool, Sovrant.Runtime.Permissions.ConfirmationDecision Decision)> OnCommandAnswer { get; set; }
     [Parameter] public EventCallback<(ToolUseModel Tool, Sovrant.Runtime.Folders.FolderAnswer Answer)> OnFolderAnswer { get; set; }
     [Parameter] public EventCallback<(ToolUseModel Tool, Sovrant.Runtime.Permissions.PlanAnswer Answer)> OnPlanAnswer { get; set; }
+
+    /// <summary>The message this reply answers.</summary>
+    [Parameter] public ChatMessageModel? Question { get; set; }
+
+    /// <summary>False while a reply is being written.</summary>
+    [Parameter] public bool CanAct { get; set; } = true;
+
+    [Parameter] public string? CurrentModel { get; set; }
+    [Parameter] public Func<ChatMessageModel, Task<IReadOnlyList<Sovrant.Runtime.Providers.ModelPick>>>? ModelChoices { get; set; }
+    [Parameter] public EventCallback<(ChatMessageModel Question, Sovrant.Runtime.Providers.ModelPick? Model)> OnRegenerate { get; set; }
+    [Parameter] public EventCallback<(ChatMessageModel Question, string Text)> OnEdit { get; set; }
+    [Parameter] public EventCallback<string> OnShowVersion { get; set; }
+    [Parameter] public EventCallback OnExport { get; set; }
+
+    private bool _editing;
+    private bool _focusEdit;
+    private string _draft = string.Empty;
+    private ElementReference _editRef;
+    private bool _menuOpen;
+    private IReadOnlyList<Sovrant.Runtime.Providers.ModelPick>? _choices;
+
+    private void StartEditAsync()
+    {
+        _draft = Message.Text;
+        _editing = true;
+        _focusEdit = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusEdit) return;
+        _focusEdit = false;
+        await _editRef.FocusAsync();
+    }
+
+    private Task EditKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _editing = false;
+        return e.Key == "Enter" && (e.CtrlKey || e.MetaKey) ? SendEditAsync() : Task.CompletedTask;
+    }
+
+    private async Task SendEditAsync()
+    {
+        var text = _draft.Trim();
+        if (text.Length == 0 || !CanAct) return;
+        _editing = false;
+        await OnEdit.InvokeAsync((Message, text));
+    }
+
+    private void ToggleMenu()
+    {
+        _menuOpen = !_menuOpen;
+        _choices = null;
+    }
+
+    private async Task ShowModelsAsync() =>
+        _choices = _choices is null && ModelChoices is not null ? await ModelChoices(Message) : null;
+
+    private async Task RegenerateAsync(Sovrant.Runtime.Providers.ModelPick? model)
+    {
+        _menuOpen = false;
+        if (Question is not null && CanAct)
+            await OnRegenerate.InvokeAsync((Question, model));
+    }
 
     private string _copyLabel = "Copy";
 

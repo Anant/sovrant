@@ -76,8 +76,10 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
             INSERT INTO session_entries (session_id, entry_uid, timestamp, role, content, model, provider,
-                                         input_tokens, output_tokens, tool_name, tool_use_id, is_error)
-            VALUES ($sid, $uid, $ts, $role, $content, $model, $provider, $in, $out, $tool, $tuid, $err)
+                                         input_tokens, output_tokens, tool_name, tool_use_id, is_error, parent_uid)
+            VALUES ($sid, $uid, $ts, $role, $content, $model, $provider, $in, $out, $tool, $tuid, $err,
+                    (SELECT head_uid FROM sessions WHERE session_id = $sid));
+            UPDATE sessions SET head_uid = $uid WHERE session_id = $sid AND head_uid IS NOT NULL
             """;
         cmd.Parameters.AddWithValue("$sid", sessionId);
         cmd.Parameters.AddWithValue("$uid", entry.Id);
@@ -113,6 +115,8 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
                 return [];
         }
 
+        var (tree, head) = await ReadTreeAsync(connection, sessionId, ct).ConfigureAwait(false);
+
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
             SELECT entry_uid, timestamp, role, content, model, provider, input_tokens, output_tokens,
@@ -143,7 +147,91 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
             });
         }
 
-        return entries;
+        if (tree is null) return entries;
+
+        // Only the version on screen: what the model is sent, shown and exported.
+        var byId = entries.ToDictionary(e => e.Id, StringComparer.Ordinal);
+        return tree.Path(head!).Select(id => byId[id]).ToList();
+    }
+
+    public async Task<SessionVersionState> GetVersionsAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        if (!await OwnsAsync(connection, sessionId, ownerUserId, ct).ConfigureAwait(false)) return SessionVersionState.None;
+        var (tree, head) = await ReadTreeAsync(connection, sessionId, ct).ConfigureAwait(false);
+        return tree is null ? SessionVersionState.None : tree.State(head!);
+    }
+
+    public async Task<bool> StartVersionAsync(string sessionId, string entryId, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        if (!await OwnsAsync(connection, sessionId, ownerUserId, ct).ConfigureAwait(false)) return false;
+
+        // The first version: link every entry to the one before it, so the tree starts as the line it was.
+        using var link = connection.CreateCommand();
+        link.CommandText = """
+            UPDATE session_entries
+            SET parent_uid = COALESCE((SELECT p.entry_uid FROM session_entries p
+                                       WHERE p.session_id = session_entries.session_id AND p.entry_id < session_entries.entry_id
+                                       ORDER BY p.entry_id DESC LIMIT 1), '')
+            WHERE session_id = $sid AND EXISTS (SELECT 1 FROM sessions WHERE session_id = $sid AND head_uid IS NULL);
+            UPDATE sessions
+            SET head_uid = COALESCE((SELECT entry_uid FROM session_entries WHERE session_id = $sid ORDER BY entry_id DESC LIMIT 1), '')
+            WHERE session_id = $sid AND head_uid IS NULL
+            """;
+        link.Parameters.AddWithValue("$sid", sessionId);
+        await link.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+        var (tree, _) = await ReadTreeAsync(connection, sessionId, ct).ConfigureAwait(false);
+        return tree?.ParentOf(entryId) is { } before && await SetHeadAsync(connection, sessionId, before, ct).ConfigureAwait(false);
+    }
+
+    public async Task<bool> ShowVersionAsync(string sessionId, string entryId, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        if (!await OwnsAsync(connection, sessionId, ownerUserId, ct).ConfigureAwait(false)) return false;
+        var (tree, _) = await ReadTreeAsync(connection, sessionId, ct).ConfigureAwait(false);
+        return tree?.Latest(entryId) is { } latest && await SetHeadAsync(connection, sessionId, latest, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<bool> OwnsAsync(Microsoft.Data.Sqlite.SqliteConnection connection, string sessionId, string? ownerUserId, CancellationToken ct)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT user_id FROM sessions WHERE session_id = $sid";
+        cmd.Parameters.AddWithValue("$sid", sessionId);
+        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string owner
+            && (ownerUserId is null || string.Equals(owner, ownerUserId, StringComparison.Ordinal));
+    }
+
+    private static async Task<bool> SetHeadAsync(Microsoft.Data.Sqlite.SqliteConnection connection, string sessionId, string head, CancellationToken ct)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "UPDATE sessions SET head_uid = $head WHERE session_id = $sid";
+        cmd.Parameters.AddWithValue("$head", head);
+        cmd.Parameters.AddWithValue("$sid", sessionId);
+        return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
+    }
+
+    /// <summary>The conversation's tree and the last entry on screen, or nulls while it has a single line.</summary>
+    private static async Task<(SessionVersions? Tree, string? Head)> ReadTreeAsync(
+        Microsoft.Data.Sqlite.SqliteConnection connection, string sessionId, CancellationToken ct)
+    {
+        using var headCmd = connection.CreateCommand();
+        headCmd.CommandText = "SELECT head_uid FROM sessions WHERE session_id = $sid";
+        headCmd.Parameters.AddWithValue("$sid", sessionId);
+        if (await headCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not string head) return (null, null);
+
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            SELECT entry_uid, COALESCE(parent_uid, ''), role, content
+            FROM session_entries WHERE session_id = $sid ORDER BY entry_id
+            """;
+        cmd.Parameters.AddWithValue("$sid", sessionId);
+        using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        var nodes = new List<VersionNode>();
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            nodes.Add(new VersionNode(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3)));
+        return (new SessionVersions(nodes), head);
     }
 
     public async Task<IReadOnlyList<string>> ListAsync(

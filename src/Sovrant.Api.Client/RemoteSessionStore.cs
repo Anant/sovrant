@@ -24,7 +24,7 @@ public sealed class RemoteSessionStore : ISessionStore
 
     public async Task<IReadOnlyList<SessionEntry>> LoadAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
     {
-        var response = await _http.GetAsync(new Uri($"/v1/sessions/{Uri.EscapeDataString(sessionId)}", UriKind.Relative), ct);
+        var response = await _http.GetAsync(new Uri($"/v1/sessions/{Uri.EscapeDataString(sessionId)}?work=true", UriKind.Relative), ct);
         if (!response.IsSuccessStatusCode)
             return [];
 
@@ -40,7 +40,14 @@ public sealed class RemoteSessionStore : ISessionStore
                 var timestamp = item.TryGetProperty("timestamp", out var ts) ? ts.GetDateTimeOffset() : DateTimeOffset.UtcNow;
                 var role = item.GetProperty("role").GetString() ?? "user";
                 var content = item.GetProperty("content").GetString() ?? string.Empty;
-                entries.Add(new SessionEntry(id, timestamp, role, content));
+                entries.Add(new SessionEntry(id, timestamp, role, content)
+                {
+                    Model = item.TryGetProperty("model", out var m) ? m.GetString() : null,
+                    ToolName = item.TryGetProperty("tool_name", out var tool) ? tool.GetString() : null,
+                    IsError = item.TryGetProperty("is_error", out var err) && err.GetBoolean(),
+                    InputTokens = item.TryGetProperty("input_tokens", out var input) ? input.GetInt32() : 0,
+                    OutputTokens = item.TryGetProperty("output_tokens", out var output) ? output.GetInt32() : 0,
+                });
             }
         }
 
@@ -240,4 +247,29 @@ public sealed class RemoteSessionStore : ISessionStore
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
         return doc.RootElement.TryGetProperty("engine", out var e) ? e.GetString() : null;
     }
+
+    public async Task<SessionVersionState> GetVersionsAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        using var response = await _http.GetAsync(VersionsUri(sessionId), ct);
+        if (!response.IsSuccessStatusCode)
+            return SessionVersionState.None; // an older server has no versions
+
+        return JsonSerializer.Deserialize<SessionVersionState>(await response.Content.ReadAsStringAsync(ct), JsonSerializerOptions.Web)
+            ?? SessionVersionState.None;
+    }
+
+    public Task<bool> StartVersionAsync(string sessionId, string entryId, string? ownerUserId = null, CancellationToken ct = default) =>
+        ChangeVersionAsync(sessionId, entryId, "start", ct);
+
+    public Task<bool> ShowVersionAsync(string sessionId, string entryId, string? ownerUserId = null, CancellationToken ct = default) =>
+        ChangeVersionAsync(sessionId, entryId, "show", ct);
+
+    private async Task<bool> ChangeVersionAsync(string sessionId, string entryId, string action, CancellationToken ct)
+    {
+        using var content = new StringContent(JsonSerializer.Serialize(new { entry_id = entryId, action }), System.Text.Encoding.UTF8, "application/json");
+        using var response = await _http.PostAsync(VersionsUri(sessionId), content, ct);
+        return response.IsSuccessStatusCode;
+    }
+
+    private static Uri VersionsUri(string sessionId) => new($"/v1/sessions/{Uri.EscapeDataString(sessionId)}/versions", UriKind.Relative);
 }

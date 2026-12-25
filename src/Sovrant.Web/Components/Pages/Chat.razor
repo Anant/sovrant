@@ -12,6 +12,7 @@
 @implements IDisposable
 
 <div class="chat-page" @onkeydown="HandleGlobalKeyDown" tabindex="0">
+    <ExportDialog @ref="_export" />
     <!-- Page-level error banner (shown for failures not tied to a single message,
          e.g. session load, runtime init, slash-command load). -->
     @if (!string.IsNullOrEmpty(_pageError))
@@ -89,9 +90,22 @@
         }
         else
         {
+            ChatMessageModel? question = null;
             @foreach (var msg in _messages)
             {
-                <ChatMessage Message="msg"
+                if (msg.IsUser)
+                {
+                    question = msg;
+                }
+                <ChatMessage @key="msg" Message="msg"
+                             Question="@(msg.IsUser ? null : question)"
+                             CanAct="!_isSending"
+                             CurrentModel="@(msg.ModelName ?? Config.Model)"
+                             ModelChoices="ModelChoicesAsync"
+                             OnRegenerate="RegenerateAsync"
+                             OnEdit="EditAsync"
+                             OnShowVersion="ShowVersionAsync"
+                             OnExport="ExportAsync"
                              OnRetry="RetryLast"
                              OnUseOwnEngine="UseOwnEngine"
                              OnApprove="ApproveTool"
@@ -453,6 +467,7 @@
             }
             if (compactedPending && _messages.LastOrDefault(m => !m.IsUser) is { } lastReply)
                 lastReply.HistoryCompacted = true;
+            await RefreshVersionsAsync(sessionId, restoreUnfinished: true, entries);
             var storedPrivacy = await SessionStore.GetIsPrivateAsync(sessionId);
             _isPrivate = storedPrivacy ?? true;
             var storedAgent = await SessionStore.GetAgentNameAsync(sessionId);
@@ -731,7 +746,7 @@
         await FocusInput();
     }
 
-    private async Task SendToRuntimeAsync(string text)
+    private async Task SendToRuntimeAsync(string text, Sovrant.Runtime.Providers.ModelPick? model = null, bool newVersion = false)
     {
         const int maxActive = 5;
         if (ActiveSessions.RunningCount() >= maxActive)
@@ -748,7 +763,7 @@
 
         _isSending = true;
         _stopRequested = false;
-        var isFirstMessage = _messages.All(m => m.Role != "user");
+        var isFirstMessage = !newVersion && _messages.All(m => m.Role != "user");
 
         if (_messages.Count == 0 || _messages[^1].Role != "user" || _messages[^1].Text != text)
             _messages.Add(new ChatMessageModel { Role = "user", Text = text, IsComplete = true, UserDisplayName = _userDisplayName });
@@ -777,7 +792,7 @@
         ActiveSessions.BeginTurn(sessionId, title, turnCts);
         ActiveSessions.Attach(sessionId, evt => InvokeAsync(() => ShowEvent((RuntimeEvent)evt, assistantMsg)));
 
-        _ = Task.Run(async () => await RunTurnCoreAsync(text, assistantMsg, sessionId, turnCts));
+        _ = Task.Run(async () => await RunTurnCoreAsync(text, assistantMsg, sessionId, turnCts, model));
     }
 
     // ── Phase 149: first-project explainer ───────────────────────────────────
@@ -855,12 +870,14 @@
         }
     }
 
-    private async Task RunTurnCoreAsync(string text, ChatMessageModel assistantMsg, string sessionId, CancellationTokenSource turn)
+    private async Task RunTurnCoreAsync(string text, ChatMessageModel assistantMsg, string sessionId, CancellationTokenSource turn,
+        Sovrant.Runtime.Providers.ModelPick? model = null)
     {
         var ct = turn.Token;
         // Phase 145: the turn runs as this tab's user, so tool policies and background work see who it is.
         using var _asUser = string.IsNullOrEmpty(Me) ? null : Sovrant.Runtime.Auth.AmbientPrincipal.Push(Me, Session.Role);
         SessionPool.BeginTurn(sessionId, Me);
+        Action? restoreModel = null;
         try
         {
             await Sovrant.Web.Program.RuntimeReady.Task.WaitAsync(ct);
@@ -897,6 +914,14 @@
                 _modeApplied = (sessionId, myMode);
             }
 
+            // "Try with another model" is for this one reply: the next message resolves the person's own pick again.
+            var (ownProfile, ownModel) = (pooled.Config.ProviderProfileId, pooled.Config.Model);
+            if (model is not null)
+            {
+                (pooled.Config.ProviderProfileId, pooled.Config.Model) = (model.ProfileId, model.Model);
+                restoreModel = () => (pooled.Config.ProviderProfileId, pooled.Config.Model) = (ownProfile, ownModel);
+            }
+
             // Sync privacy — the session row may have just been created with the
             // default (is_private = true). If the user already toggled before
             // sending (pre-message toggle), persist that choice now.
@@ -926,7 +951,10 @@
         }
         finally
         {
+            restoreModel?.Invoke();
             SessionPool.EndTurn(sessionId, Me);
+            // The message just sent is saved now: it can be edited, and may have a second version.
+            _ = InvokeAsync(() => sessionId == _sessionId ? RefreshVersionsAsync(sessionId) : Task.CompletedTask);
 
             // Phase 116 H — load attributions for this turn off the UI thread.
             List<Sovrant.Runtime.Knowledge.KnowledgeAttribution>? sources = null;
@@ -1082,6 +1110,94 @@
             return;
         }
         await RetryLast();
+    }
+
+    // ── Phase 152: message versions and export ───────────────────────────────
+
+    private ExportDialog? _export;
+
+    private Task ExportAsync() => _export?.ShowAsync(_sessionId, Me) ?? Task.CompletedTask;
+
+    /// <summary>Puts each message's saved entry and versions on screen.</summary>
+    private async Task RefreshVersionsAsync(string sessionId, bool restoreUnfinished = false, IReadOnlyList<SessionEntry>? entries = null)
+    {
+        try
+        {
+            var state = await SessionStore.GetVersionsAsync(sessionId, Me);
+            // A new version that was started and never written (the app closed in between): bring the earlier one back.
+            if (restoreUnfinished && state.UnfinishedEntryId is { } unfinished && !ActiveSessions.IsRunning(sessionId)
+                && await VersionActions.ShowAsync(SessionStore, SessionPool, sessionId, unfinished, Me))
+            {
+                _messages.Clear();
+                await LoadSessionAsync(sessionId);
+                return;
+            }
+
+            entries ??= await SessionStore.LoadAsync(sessionId, ownerUserId: Me);
+            if (sessionId != _sessionId) return;
+            var asked = _messages.Where(m => m.IsUser).ToList();
+            var ids = VersionActions.Match(asked.Select(m => m.Text).ToList(), entries);
+            var versions = state.Messages.ToDictionary(v => v.EntryId, StringComparer.Ordinal);
+            for (var i = 0; i < asked.Count; i++)
+            {
+                asked[i].EntryId = ids[i];
+                asked[i].Version = ids[i] is { } id ? versions.GetValueOrDefault(id) : null;
+                asked[i].ReplyChanged = ids[i] is { } replied ? ReplyChanges.Describe(entries, replied) : null;
+                asked[i].LaterChanged = ids[i] is { } later ? ReplyChanges.Describe(entries, later, andLater: true) : null;
+            }
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ShowPageError($"Couldn't read the versions of this conversation: {ex.Message}");
+        }
+    }
+
+    private async Task<IReadOnlyList<Sovrant.Runtime.Providers.ModelPick>> ModelChoicesAsync(ChatMessageModel reply)
+    {
+        if (Sovrant.Web.Program.IsRemoteMode || string.IsNullOrEmpty(Me)) return [];
+        var allowed = await Sovrant.Runtime.Providers.ProviderProfileStoreExtensions.ListUserAndWorkspaceAsync(
+            ProfileStore, Me, ActiveContext.WorkspaceId, WsSettings);
+        return Sovrant.Runtime.Providers.KnownModels.Choices(allowed, _messages.Select(m => m.ModelName), reply.ModelName ?? Config.Model);
+    }
+
+    private Task RegenerateAsync((ChatMessageModel Question, Sovrant.Runtime.Providers.ModelPick? Model) ask) =>
+        StartVersionAsync(ask.Question, ask.Question.Text, ask.Model);
+
+    private Task EditAsync((ChatMessageModel Question, string Text) edit) => StartVersionAsync(edit.Question, edit.Text, null);
+
+    private async Task StartVersionAsync(ChatMessageModel question, string text, Sovrant.Runtime.Providers.ModelPick? model)
+    {
+        if (_isSending || question.EntryId is not { } entryId) return;
+        if (!Session.IsAuthenticated)
+        {
+            Nav.NavigateTo(Session.EndedReason is { } why ? $"/login?reason={why}" : "/login", forceLoad: true);
+            return;
+        }
+
+        var at = _messages.IndexOf(question);
+        if (at < 0 || !await VersionActions.StartAsync(SessionStore, SessionPool, _sessionId, entryId, Me))
+        {
+            ShowPageError("Couldn't start a new version of that message.");
+            return;
+        }
+
+        _messages.RemoveRange(at, _messages.Count - at);
+        await SendToRuntimeAsync(text, model, newVersion: true);
+    }
+
+    private async Task ShowVersionAsync(string entryId)
+    {
+        if (_isSending) return;
+        if (!await VersionActions.ShowAsync(SessionStore, SessionPool, _sessionId, entryId, Me))
+        {
+            ShowPageError("Couldn't show that version.");
+            return;
+        }
+
+        _messages.Clear();
+        await LoadSessionAsync(_sessionId);
+        StateHasChanged();
     }
 
     private async Task RetryLast()
