@@ -19,6 +19,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Web: document links open, and Artifacts lists saved files.** A file's link from a chat or tool result returned not found, and the Artifacts page showed none of them.
 - **No fallback model on a shared server.** A member whose pick wasn't available used the workspace's default model, or the first allowed one. Now no model is set until they pick one the workspace allows. The **Default model** setting for personal workspaces is gone, and `LLM_BASE_URL` also applies when the key is already stored.
 - **No model is picked for you.** With no model chosen, Sovrant used `gpt-4o-mini`. It now says no model is set and sends nothing. Set one in the model menu, with `SOVRANT_MODEL`, or with `--model`.
 - **Your chosen provider and model are used everywhere.** The command line now talks to the configured provider instead of the built-in default address, and `--model` is no longer replaced by the saved default. In Web, **Run now** on an agent and team runs use your own provider and model, as chats do. A conversation whose provider has been removed now says so instead of going to another one.
