@@ -35,6 +35,7 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | DocumentFormat.OpenXml.Framework 3.5.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://github.com/dotnet/Open-XML-SDK> |
 | DOMPurify 3.1.7 (in Monaco Editor) | Apache-2.0 | Copyright Dr.-Ing. Mario Heiderich, Cure53 | Web | <https://github.com/cure53/DOMPurify> |
 | ExcelNumberFormat 1.1.0 | MIT | Copyright (c) ExcelNumberFormat developers | CLI, Desktop, Server, Web | <https://github.com/andersnm/ExcelNumberFormat> |
+| ExCSS 4.3.1 | MIT | Copyright (c) Tyler Brinks | Desktop | <https://github.com/TylerBrinks/ExCSS> |
 | Google.Protobuf 3.30.2 | BSD-3-Clause | Copyright 2015, Google Inc. | CLI, Desktop, Server, Web | <https://github.com/protocolbuffers/protobuf> |
 | GregsEx 0.7.2 | MIT | Copyright (c) Sébastien Ros | Desktop, Web | <https://github.com/sebastienros/gregsex> |
 | HarfBuzzSharp 8.3.1.3 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
@@ -48,6 +49,7 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | Lucide.Avalonia 0.2.25 | MIT | Copyright (c) 2024 Compunet | Desktop | <https://www.nuget.org/packages/Lucide.Avalonia/0.2.25> |
 | Markdig 1.3.2 | BSD-2-Clause | Copyright (c) Alexandre Mutel | CLI, Desktop, Server, Web | <https://xoofx.github.io/markdig> |
 | marked 14.0.0 (in Monaco Editor) | MIT | Copyright (c) 2018+ MarkedJS; Copyright (c) 2011-2018 Christopher Jeffrey | Web | <https://github.com/markedjs/marked> |
+| Mermaider 0.20.2 | MIT | Copyright (c) Nullean | Desktop, Web | <https://mermaider.nullean.net/> |
 | MicroCom.Runtime 0.11.4 | MIT | Copyright 2021 © Nikita Tsukanov | Desktop | <https://www.nuget.org/packages/MicroCom.Runtime/0.11.4> |
 | Microsoft.Agents.AI 1.29.0 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://learn.microsoft.com/agent-framework/> |
 | Microsoft.Agents.AI.Abstractions 1.29.0 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://learn.microsoft.com/agent-framework/> |
@@ -84,7 +86,8 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | Microsoft.Extensions.Logging.Debug 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI | <https://dot.net/> |
 | Microsoft.Extensions.Logging.EventLog 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI | <https://dot.net/> |
 | Microsoft.Extensions.Logging.EventSource 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI | <https://dot.net/> |
-| Microsoft.Extensions.ObjectPool 11.0.0 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop | <https://asp.net/> |
+| Microsoft.Extensions.ObjectPool 11.0.0 | MIT | © Microsoft Corporation. All rights reserved. | CLI | <https://asp.net/> |
+| Microsoft.Extensions.ObjectPool 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://asp.net/> |
 | Microsoft.Extensions.Options.ConfigurationExtensions 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop | <https://dot.net/> |
 | Microsoft.Extensions.VectorData.Abstractions 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://learn.microsoft.com/dotnet/ai/vector-stores/overview> |
 | Microsoft.ML.Tokenizers 2.0.0 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/ml> |
@@ -97,6 +100,7 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | PDFsharp-MigraDoc 6.2.4 | MIT | © 2026 empira | CLI, Desktop, Server, Web | <https://docs.pdfsharp.net/> |
 | RBush.Signed 4.0.0 | MIT | Copyright © 2017-2024 Turning Code, LLC (and others) | CLI, Desktop, Server, Web | <https://www.nuget.org/packages/RBush.Signed/4.0.0> |
 | Scriban 7.2.4 | BSD-2-Clause | Copyright (c) Alexandre Mutel | CLI, Desktop, Server, Web | <https://scriban.github.io/> |
+| ShimSkiaSharp 5.1.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
 | SixLabors.Fonts 1.0.0 | Apache-2.0 | Copyright © Six Labors | CLI, Desktop, Server, Web | <https://github.com/SixLabors/Fonts> |
 | SkiaSharp 3.119.4 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
 | SkiaSharp.NativeAssets.Linux 3.119.4 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
@@ -108,6 +112,13 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | SQLitePCLRaw.config.e_sqlite3 3.0.5 | Apache-2.0 | Copyright 2014-2026 SourceGear, LLC | CLI, Desktop, Server, Web | <https://www.nuget.org/packages/SQLitePCLRaw.config.e_sqlite3/3.0.5> |
 | SQLitePCLRaw.core 3.0.5 | Apache-2.0 | Copyright 2014-2025 SourceGear, LLC | CLI, Desktop, Server, Web | <https://www.nuget.org/packages/SQLitePCLRaw.core/3.0.5> |
 | SQLitePCLRaw.provider.e_sqlite3 3.0.5 | Apache-2.0 | Copyright 2014-2025 SourceGear, LLC | CLI, Desktop, Server, Web | <https://www.nuget.org/packages/SQLitePCLRaw.provider.e_sqlite3/3.0.5> |
+| Sugiyama 0.20.2 | MIT | Copyright (c) Nullean | Desktop, Web | <https://mermaider.nullean.net/> |
+| Svg.Animation 5.1.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
+| Svg.Controls.Skia.Avalonia 12.0.0.12 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
+| Svg.Custom 5.1.0 | MS-PL | Copyright © Wiesław Šoltés 2026; based on SVG.NET by the svg-net contributors | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
+| Svg.Model 5.1.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
+| Svg.SceneGraph 5.1.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
+| Svg.Skia 5.1.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
 | System.CommandLine 3.0.0-preview.2.26159.112 | MIT | © Microsoft Corporation. All rights reserved. | CLI | <https://github.com/dotnet/command-line-api> |
 | System.Diagnostics.EventLog 11.0.1 | MIT | © Microsoft Corporation. All rights reserved. | CLI | <https://dot.net/> |
 | System.IO.Packaging 10.0.2 | MIT | © Microsoft Corporation. All rights reserved. | CLI, Desktop, Server, Web | <https://dot.net/> |
@@ -4970,7 +4981,7 @@ mozzconf.h is distributed under the MPL 1.1/GPL 2.0/LGPL 2.1 tri-license.
 ### Microsoft.AspNetCore.App.Internal.Assets 11.0.1 (THIRD-PARTY-NOTICES.TXT)
 
 ~~~~text
-Applies to: Microsoft.AspNetCore.App.Internal.Assets 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.Connections.Abstractions 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.Http.Connections.Client 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.Http.Connections.Common 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.SignalR.Client 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.SignalR.Client.Core 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.SignalR.Common 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.SignalR.Protocols.Json 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.Extensions.Features 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.Extensions.ObjectPool 11.0.0 (THIRD-PARTY-NOTICES.TXT)
+Applies to: Microsoft.AspNetCore.App.Internal.Assets 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.Connections.Abstractions 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.Http.Connections.Client 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.Http.Connections.Common 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.SignalR.Client 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.SignalR.Client.Core 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.SignalR.Common 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.AspNetCore.SignalR.Protocols.Json 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.Extensions.Features 11.0.1 (THIRD-PARTY-NOTICES.TXT), Microsoft.Extensions.ObjectPool 11.0.0 (THIRD-PARTY-NOTICES.TXT), Microsoft.Extensions.ObjectPool 11.0.1 (THIRD-PARTY-NOTICES.TXT)
 
 .NET Core uses third-party libraries or other resources that may be
 distributed under licenses different than the .NET Core software.
@@ -8211,6 +8222,45 @@ Applies to: SQLite 3.53.4 (LICENSE.txt)
 SQLite is Public Domain
 
 https://sqlite.org/copyright.html
+~~~~
+
+### Sugiyama 0.20.2 (THIRD-PARTY-NOTICES.md)
+
+~~~~text
+Applies to: Sugiyama 0.20.2 (THIRD-PARTY-NOTICES.md)
+
+# Third-party notices
+
+Mermaider and the Sugiyama layout engine include code derived from the following project.
+
+## dagre
+
+The network simplex ranker (`src/Sugiyama/Internal/NetworkSimplexRanker.cs`), the nesting-graph ranker
+(`src/Sugiyama/Internal/NestingGraphRanker.cs`) and parts of cycle removal and crossing minimisation
+(`src/Sugiyama/Internal/CycleRemover.cs`, `src/Sugiyama/Internal/CrossingMinimizer.cs`) are ported from
+[dagre](https://github.com/dagrejs/dagre).
+
+```
+Copyright (c) 2012-2014 Chris Pettitt
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
 ~~~~
 
 ### System.IO.Packaging 10.0.2 (THIRD-PARTY-NOTICES.TXT)

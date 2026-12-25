@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sovrant.Rendering;
 using Sovrant.Runtime.Artifacts;
 using Sovrant.Runtime.Engine;
+using Sovrant.Runtime.Storage;
 using Sovrant.Runtime.Workflows;
 
 namespace Sovrant.Desktop.ViewModels;
@@ -14,6 +16,7 @@ public partial class WorkflowsViewModel : ViewModelBase
 
     private readonly IWorkflowStore _store;
     private readonly IWorkflowExecutor _executor;
+    private readonly IRuntimeTraceStore _traces;
     private readonly WorkflowPlanningService _planner;
     private readonly WorkflowExportService _exporter;
     private readonly WorkflowSessionNotifier _sessionNotifier;
@@ -32,6 +35,12 @@ public partial class WorkflowsViewModel : ViewModelBase
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private WorkflowItemViewModel? _selectedWorkflow;
     [ObservableProperty] private string _activeTab = "plan";
+
+    /// <summary>Whether the plan's steps are shown as a drawing rather than a list.</summary>
+    [ObservableProperty] private bool _showsDiagram;
+
+    [RelayCommand]
+    private void ShowSteps(string view) => ShowsDiagram = view == "diagram";
 
     [ObservableProperty] private bool _isCreating;
     [ObservableProperty] private string _createGoal = string.Empty;
@@ -142,6 +151,7 @@ public partial class WorkflowsViewModel : ViewModelBase
     public WorkflowsViewModel(
         IWorkflowStore store,
         IWorkflowExecutor executor,
+        IRuntimeTraceStore traces,
         WorkflowPlanningService planner,
         WorkflowExportService exporter,
         WorkflowSessionNotifier sessionNotifier,
@@ -150,6 +160,7 @@ public partial class WorkflowsViewModel : ViewModelBase
     {
         _store = store;
         _executor = executor;
+        _traces = traces;
         _planner = planner;
         _exporter = exporter;
         _sessionNotifier = sessionNotifier;
@@ -466,6 +477,8 @@ public partial class WorkflowsViewModel : ViewModelBase
                 item.Steps.Add(new PlanStepViewModel { Index = s.Index, Intent = s.Intent, Expected = s.ExpectedOutcome, Tier = s.ModelTier.ToString() });
 
         var events = await _store.GetEventsAsync(item.Id).ConfigureAwait(true);
+        item.StepsDiagram = plan is null ? null
+            : WorkflowDiagram.Draw(plan.Steps, await WorkflowStepProgress.LoadAsync(_traces, item.Status, events).ConfigureAwait(true));
         item.NoPlanText = item.Status == WorkflowStatus.Failed
             && events.LastOrDefault(e => e.EventType == WorkflowEventTypes.Failed) is { } failed
             && WorkflowPlanReview.ReasonFor(failed) is { } failure
@@ -533,6 +546,8 @@ public partial class WorkflowItemViewModel : ViewModelBase
     [ObservableProperty] private string? _projectId;
     [ObservableProperty] private string? _sessionId;
     [ObservableProperty] private int _artifactCount;
+    /// <summary>The saved steps as a drawing; null without a plan.</summary>
+    [ObservableProperty] private Diagram? _stepsDiagram;
     /// <summary>What the Plan tab says when there are no steps: why the workflow failed, or that there is no plan yet.</summary>
     [ObservableProperty] private string _noPlanText = "No plan yet.";
     /// <summary>Why the plan under review only repeats the goal, or null for a real plan.</summary>
@@ -550,7 +565,12 @@ public partial class WorkflowItemViewModel : ViewModelBase
 
 public partial class PlanStepViewModel : ViewModelBase
 {
-    [ObservableProperty] private int _index;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Number))]
+    private int _index;
+
+    /// <summary>The step's number as people count.</summary>
+    public int Number => Index + 1;
     [ObservableProperty] private string _intent = string.Empty;
     [ObservableProperty] private string _expected = string.Empty;
     [ObservableProperty] private string _tier = string.Empty;

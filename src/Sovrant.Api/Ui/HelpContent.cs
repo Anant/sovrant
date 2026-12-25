@@ -177,6 +177,8 @@ public static class HelpContent
                 [
                     How("Create a workflow", ["Open Workflows and click New workflow.", "Describe the goal, and add your own steps if you like.", "Create. Sovrant plans it and runs it in the background."],
                         go: HelpTarget.Workflows),
+                    How("See a workflow's steps as a diagram", ["Open the workflow.", "On Plan, click Diagram. Each step shows how far it has come."],
+                        go: HelpTarget.Workflows),
                     How("Answer a workflow that needs review", ["Open the workflow marked Needs review.", "Read the plan or result.", "Edit and save the steps, or Resume to carry on."],
                         go: HelpTarget.Workflows),
                 ]),

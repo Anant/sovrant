@@ -5134,3 +5134,27 @@ button.sf-crumb-link { padding: 0; font: inherit; background: transparent; curso
 .plan-edit-row .btn-ghost { padding: 0 9px; }
 .plan-edit-n { width: 18px; font-size: 11.5px; text-align: right; color: var(--text-muted); }
 .plan-edit-add { align-self: flex-start; margin-left: 18px; }
+
+/* Phase 152: a diagram in a reply, and a workflow's steps as a drawing. */
+.dg-card { margin: 8px 0 12px; overflow: hidden; font-size: 12.5px; color: var(--text-secondary); background: var(--surface-card); border: 1px solid var(--surface-border); border-radius: 11px; }
+.dg-card-h { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 38px; padding: 5px 8px 5px 12px; font-weight: 600; color: var(--text-primary); border-bottom: 1px solid var(--surface-border); }
+.dg-card-h > svg { width: 14px; height: 14px; flex-shrink: 0; margin-right: 6px; color: var(--text-secondary); }
+.dg-card-h .btn-copy { font-weight: 500; }
+.dg-card-sp { flex: 1; }
+.dg-card-f { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--surface-border); }
+.dg-card-fine { flex: 1; min-width: 200px; font-size: 11.5px; color: var(--text-muted); }
+.dg-drawing { padding: 14px; overflow: auto; background: var(--surface-card); }
+.dg-drawing img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+:root[data-theme="light"] img.dg-dark, :root:not([data-theme="light"]) img.dg-light { display: none; }
+.view-seg.dg-steps-view { display: flex; width: fit-content; margin: 0 0 8px auto; }
+.dg-steps { border: 1px solid var(--surface-border); border-radius: 8px; }
+.dg-large { width: 94vw; max-width: 94vw; height: 92vh; max-height: 92vh; margin: auto; padding: 0; color: var(--text-primary); background: var(--surface-card); border: 1px solid var(--surface-border); border-radius: 12px; }
+.dg-large::backdrop { background: rgba(0, 0, 0, .55); }
+.dg-large[open] { display: flex; flex-direction: column; }
+.dg-large-b { display: flex; flex: 1; min-height: 0; padding: 20px; overflow: auto; }
+.dg-large-b img { flex-shrink: 0; margin: auto; }
+
+/* Two ways to look at the same thing. */
+.view-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--surface-border); border-radius: 8px; }
+.view-seg button { height: 26px; padding: 0 11px; font: inherit; font-size: 12px; font-weight: 500; color: var(--text-secondary); background: transparent; border: none; border-radius: 6px; cursor: pointer; }
+.view-seg button.on { color: var(--text-primary); background: var(--surface-hover); }

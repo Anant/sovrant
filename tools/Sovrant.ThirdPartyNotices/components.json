@@ -7,7 +7,8 @@
     "Blazicons.Lucide": { "license": "MIT", "copyright": "Copyright (c) 2024 Kyle Herzog" },
     "BlazorMonaco": { "copyright": "Copyright (c) 2020 serdarciplak" },
     "Lucide.Avalonia": { "copyright": "Copyright (c) 2024 Compunet" },
-    "SQLite": { "license": "Public domain", "copyright": "Copyright 2014-2026 SourceGear, LLC (native builds; SQLite itself is public domain)" }
+    "SQLite": { "license": "Public domain", "copyright": "Copyright 2014-2026 SourceGear, LLC (native builds; SQLite itself is public domain)" },
+    "Svg.Custom": { "license": "MS-PL", "copyright": "Copyright © Wiesław Šoltés 2026; based on SVG.NET by the svg-net contributors" }
   },
   "bundled": [
     { "name": ".NET runtime and ASP.NET Core", "license": "MIT", "copyright": "Copyright (c) .NET Foundation and Contributors", "usedIn": "CLI, Desktop, Server, Web", "source": "https://github.com/dotnet" },

@@ -587,7 +587,7 @@ Six improvements from the open source UI research, for Web and Desktop. Nothing 
 |---|---|---|---|
 | Formatting while a reply arrives | Markdig, drawn as HTML block by block (`ReplyHtml`) | Markdig, drawn with our own controls (`SafeMarkdownPresenter`) | `Sovrant.Rendering`: one reader, one set of safety rules, half-written marks completed the same way |
 | Coloured code | `<span>`s from the shared pieces | Text runs from the shared pieces | `CodeColors` in `Sovrant.Rendering`, on TextMateSharp 3.0 (MIT); colour tokens `--k-*` |
-| Diagrams | Mermaider's SVG, shown as an image | The same SVG, through Svg.Controls.Skia.Avalonia 12 or LiveMarkdown's Mermaid add-on | Mermaider 0.20 (MIT, .NET, no browser) |
+| Diagrams | Mermaider's SVG, shown as an image | The same SVG as a picture, through Svg.Controls.Skia.Avalonia 12.0.0.12 (MIT) | `DiagramDrawer` in `Sovrant.Rendering`, on Mermaider 0.20 (MIT, .NET, no browser) |
 | Charts | OxyPlot.Blazor 2.8 (MIT), drawn as SVG by the server | OxyPlot.Avalonia 2.2 (MIT, Avalonia 12) | One OxyPlot.Core model, built once, colours `--v1` to `--v3` |
 | Tables and forms | Our existing table and form controls | Our existing table and form controls | One field and validation model |
 | Reading OpenUI | OpenUI.Lang.Core, if it passes review | The same | Phase 150 step 0 |
@@ -595,7 +595,7 @@ Six improvements from the open source UI research, for Web and Desktop. Nothing 
 | Regenerate, edit, versions, export | Our own | Our own | All logic in `Sovrant.Runtime` |
 | AG-UI | Sovrant Server only | Sovrant Server only | `AGUI.Abstractions` + `AGUI.Formatting` 1.0 (MIT) |
 
-Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (trial) and TextMateSharp (built) have been run inside Sovrant so far. Code colouring first looked at Monaco for Web and a separate TextMate package for Desktop; one shared colourer replaced both, so the same code has the same colours in both apps. Everywhere (AGPL-3.0) is an Avalonia assistant worth looking at for ideas; its code must not be copied.
+Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (trial), TextMateSharp and Mermaider (built) have been run inside Sovrant so far. Svg.Controls.Skia.Avalonia stays at 12.0.0.12 while Avalonia is 12.0: from 12.0.0.14 it brings a newer SkiaSharp, and the app fails when it draws the first diagram. Code colouring first looked at Monaco for Web and a separate TextMate package for Desktop; one shared colourer replaced both, so the same code has the same colours in both apps. Everywhere (AGPL-3.0) is an Avalonia assistant worth looking at for ideas; its code must not be copied.
 
 **Charts work like the icons.** Icons have one list of names and one open source set, Lucide, with a package per app. Charts follow the same pattern: one chart definition and one open source family, OxyPlot, with a package per app.
 - **Tried 2026-12-25** in throwaway copies of both apps: one definition drew the same column and line charts in Web and Desktop, in both themes, with our colours and values on hover.
@@ -619,7 +619,7 @@ Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (
 - A `mermaid` block becomes a drawing with *Show source*, *Copy*, *Download* (Desktop: *Save image…*) and *Open large*. It carries a text description for screen readers.
 - The SVG is shown as an image, never put into the page, so nothing inside it can run. It is drawn again for the light or dark theme.
 - If it can't be drawn, the source is shown with one line saying why, and *Ask for a fix*.
-- **Workflows > Steps** has *List | Diagram*. The drawing comes from the saved steps, not from the model. Orchestration follows the same rule later.
+- **Workflows > Steps** has *List | Diagram*. The drawing comes from the saved steps and the latest run's trace, not from the model: each step says whether it is running, done (and how long it took), failed or stopped. A plan waiting for review is edited as a list. Orchestration follows the same rule later.
 
 **Regenerate, edit and versions (Phase 152)**
 - *Regenerate* offers *Try again* and *Try with another model*. *Edit* reopens your message in place.

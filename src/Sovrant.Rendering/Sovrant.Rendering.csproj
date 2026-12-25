@@ -2,8 +2,13 @@
 
   <ItemGroup>
     <PackageReference Include="Markdig" Version="1.3.2" />
+    <PackageReference Include="Mermaider" Version="0.20.2" />
     <PackageReference Include="TextMateSharp" Version="3.0.2" />
     <PackageReference Include="TextMateSharp.Grammars" Version="3.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sovrant.Runtime\Sovrant.Runtime.csproj" />
   </ItemGroup>
 
 </Project>
