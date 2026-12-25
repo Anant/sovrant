@@ -71,6 +71,9 @@ public static class PersonName
 /// <summary>Phase 158: a person's role differs from one workspace to the next, so Settings lists each.</summary>
 public sealed record WorkspaceRoleLine(string Workspace, string Role, int? MaxTokens = null, WebSearchBackend? WebSearch = null)
 {
+    /// <summary>Settings lists this many, then offers the rest behind "Show all".</summary>
+    public const int ShownAtFirst = 3;
+
     public static async Task<IReadOnlyList<WorkspaceRoleLine>> ListAsync(
         IWorkspaceService workspaces, string userId, IWorkspaceSettingsStore? settings = null, CancellationToken ct = default)
     {

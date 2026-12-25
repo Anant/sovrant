@@ -45,8 +45,27 @@ public partial class SettingsViewModel
     public string Email => (_principal as Auth.DesktopPrincipalAccessor)?.Email ?? App.SovrantUserId;
     public string EmailName => PersonName.FromLabel(Email);
     public string Role => _principal?.IsAdmin == true ? "Admin" : "Member";
-    /// <summary>"Workspace: Role", one line each; empty when connected to a server.</summary>
-    [ObservableProperty] private string _workspaceRoles = string.Empty;
+    /// <summary>"Workspace: Role", one line each, the first few until "Show all"; empty when connected to a server.</summary>
+    public string WorkspaceRoles => string.Join(Environment.NewLine,
+        ShowAllWorkspaces ? _workspaceLines : _workspaceLines.Take(WorkspaceRoleLine.ShownAtFirst));
+    public bool HasMoreWorkspaces => _workspaceLines.Count > WorkspaceRoleLine.ShownAtFirst;
+    public string WorkspaceToggleText => ShowAllWorkspaces ? "Show fewer" : string.Create(CultureInfo.InvariantCulture, $"Show all {_workspaceLines.Count}");
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WorkspaceRoles), nameof(WorkspaceToggleText))]
+    private bool _showAllWorkspaces;
+
+    private IReadOnlyList<WorkspaceRoleLine> _workspaceLines = [];
+
+    internal void SetWorkspaces(IReadOnlyList<WorkspaceRoleLine> lines)
+    {
+        _workspaceLines = lines;
+        foreach (var name in new[] { nameof(WorkspaceRoles), nameof(HasMoreWorkspaces), nameof(WorkspaceToggleText) })
+            OnPropertyChanged(name);
+    }
+
+    [RelayCommand]
+    private void ToggleWorkspaces() => ShowAllWorkspaces = !ShowAllWorkspaces;
 
     public static int NameMaxLength => PersonName.MaxLength;
 
@@ -83,7 +102,7 @@ public partial class SettingsViewModel
             if (IsOnThisComputer)
             {
                 if (App.Services?.GetService(typeof(IWorkspaceService)) is IWorkspaceService workspaces)
-                    WorkspaceRoles = string.Join(Environment.NewLine, await WorkspaceRoleLine.ListAsync(workspaces, App.SovrantUserId, _wsSettings));
+                    SetWorkspaces(await WorkspaceRoleLine.ListAsync(workspaces, App.SovrantUserId, _wsSettings));
                 DisplayName = await PersonName.GetChosenAsync(_prefs, App.SovrantUserId) ?? string.Empty;
                 _defaults = await ChatDefaults.LoadAsync(App.SovrantUserId, _prefs, _wsSettings, _webSearchOptions);
             }
