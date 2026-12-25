@@ -878,7 +878,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
                 break;
 
             case RuntimeEvent.PermissionDenied { ToolName: var tool, Reason: var reason }:
-                msg.AppendText($"\n\n*Permission denied for {tool}: {reason}*");
+                msg.AppendText($"\n\n*Permission denied for {tool}: {reason}*\n\n");
                 break;
 
             case RuntimeEvent.ArtifactWritten a:

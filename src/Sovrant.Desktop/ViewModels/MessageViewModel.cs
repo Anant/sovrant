@@ -572,18 +572,23 @@ public partial class MessageViewModel : ViewModelBase
 
     public void AddConfirmation(ConfirmationRequest request)
     {
-        var tool = new ToolUseViewModel
+        // The action asking is already listed as running: ask on that row, so it isn't counted twice.
+        var label = FriendlyToolLabel(request.ToolName);
+        var tool = request.Plan is null
+            ? ToolUses.LastOrDefault(t => t.ToolName == label && t.PendingRequest is null && t.Status == "Running...")
+            : null;
+        if (tool is null)
         {
-            ToolName = request.ToolName,
-            ToolUseId = string.Empty,
-            Status = "Awaiting approval...",
-            IsPendingConfirmation = true,
-            PendingRequest = request,
-            Result = request.Folder?.Path ?? request.Command?.Command
-                ?? (request.Plan is { } plan ? string.Join('\n', plan.Steps) : Sovrant.Runtime.Permissions.ApprovalSummary.For(request.Input)),
-        };
-        tool.PlanAnswered += t => ToolUses.Remove(t);
-        ToolUses.Add(tool);
+            tool = new ToolUseViewModel { ToolName = request.ToolName, ToolUseId = string.Empty };
+            tool.PlanAnswered += t => ToolUses.Remove(t);
+            ToolUses.Add(tool);
+        }
+
+        tool.PendingRequest = request;
+        tool.Result = request.Folder?.Path ?? request.Command?.Command
+            ?? (request.Plan is { } plan ? string.Join('\n', plan.Steps) : Sovrant.Runtime.Permissions.ApprovalSummary.For(request.Input));
+        tool.Status = "Awaiting approval...";
+        tool.IsPendingConfirmation = true;
     }
 
     public void UpdateToolResult(string toolUseId, string content, bool isError)

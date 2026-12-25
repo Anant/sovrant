@@ -19,6 +19,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Small screen faults.** A refused action no longer shows stray asterisks, an approved action counts once, the model menu shows a custom provider by its name, Desktop says Workflows, and Escape closes the Export window.
 - **Approval cards are readable.** Approving a document showed the raw input with internal ids. Web and Desktop now show labelled lines such as the format, file name and the start of the text.
 - **A clarifying question stands on its own.** For an unclear first message the model was still called, and its reply ran into the question. Now only the question is shown, and your answer goes to the model.
 - **The API server no longer streams unless asked.** A `/v1/chat/completions` request without `stream` got a stream; it now gets one JSON reply, as in the OpenAI API. Send `"stream": true` to keep streaming.

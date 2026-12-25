@@ -554,15 +554,21 @@
             return;
         {
             var lastAssistant = _messages.FindLast(m => m.Role == "assistant");
-            lastAssistant?.ToolUses.Add(new ToolUseModel
-            {
-                ToolName = request.ToolName,
-                Status = "Awaiting approval...",
-                IsPendingConfirmation = true,
-                PendingRequest = request,
-                Result = request.Folder?.Path ?? request.Command?.Command
-                    ?? (request.Plan is { } plan ? string.Join('\n', plan.Steps) : Sovrant.Runtime.Permissions.ApprovalSummary.For(request.Input)),
-            });
+            if (lastAssistant is null)
+                return;
+
+            // The action asking is already listed as running: ask on that row, so it isn't counted twice.
+            var row = request.Plan is null
+                ? lastAssistant.ToolUses.FindLast(t => t.ToolName == request.ToolName && t.PendingRequest is null && t.Status == "Running...")
+                : null;
+            if (row is null)
+                lastAssistant.ToolUses.Add(row = new ToolUseModel { ToolName = request.ToolName });
+
+            row.Status = "Awaiting approval...";
+            row.IsPendingConfirmation = true;
+            row.PendingRequest = request;
+            row.Result = request.Folder?.Path ?? request.Command?.Command
+                ?? (request.Plan is { } plan ? string.Join('\n', plan.Steps) : Sovrant.Runtime.Permissions.ApprovalSummary.For(request.Input));
         }
     }
 
@@ -1117,7 +1123,7 @@
                 if (!msg.IsComplete) msg.SetError(errMsg);
                 break;
             case RuntimeEvent.PermissionDenied { ToolName: var tool, Reason: var reason }:
-                msg.Text += $"\n\n*Permission denied for {tool}: {reason}*";
+                msg.Text += $"\n\n*Permission denied for {tool}: {reason}*\n\n";
                 break;
 
             case RuntimeEvent.ArtifactWritten a:
