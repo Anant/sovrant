@@ -140,7 +140,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       - name: Run Sovrant
         env:
@@ -167,7 +167,7 @@ stages:
 
 sovrant-fix:
   stage: agent
-  image: mcr.microsoft.com/dotnet/sdk:10.0
+  image: mcr.microsoft.com/dotnet/sdk:11.0
   variables:
     LLM_API_KEY: $LLM_API_KEY
   script:

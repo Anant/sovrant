@@ -56,12 +56,12 @@ public sealed class TeamStatusTool : ITool
     private static string? GetStringOrNull(JsonElement el, string prop) =>
         el.TryGetProperty(prop, out var v) ? v.GetString() : null;
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
                 "member_id": {"type": "string", "description": "Optional member ID. If omitted, returns all members."}
             }
         }
-        """).RootElement;
+        """);
 }

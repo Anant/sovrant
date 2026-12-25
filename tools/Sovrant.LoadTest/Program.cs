@@ -200,7 +200,7 @@ static string Stats(IEnumerable<double> values)
 static Process StartWeb(Options opt, string dataDir)
 {
     var dll = opt.WebDll ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-        "..", "..", "..", "..", "..", "src", "Sovrant.Web", "bin", opt.Configuration, "net10.0", "Sovrant.Web.dll"));
+        "..", "..", "..", "..", "..", "src", "Sovrant.Web", "bin", opt.Configuration, "net11.0", "Sovrant.Web.dll"));
     if (!File.Exists(dll))
         throw new FileNotFoundException($"Build Sovrant.Web first ({opt.Configuration}), or pass --web <path to Sovrant.Web.dll>.", dll);
     var psi = new ProcessStartInfo("dotnet", $"\"{dll}\"")

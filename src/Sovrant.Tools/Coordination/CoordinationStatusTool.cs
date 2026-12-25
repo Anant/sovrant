@@ -66,12 +66,12 @@ public sealed class CoordinationStatusTool : ITool
         return sb.ToString();
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
                 "group_id": {"type": "string", "description": "The agent group ID to check coordination status for."}
             }
         }
-        """).RootElement;
+        """);
 }

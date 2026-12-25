@@ -56,7 +56,7 @@ public sealed class LspDefinitionTool : ITool
 
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -75,5 +75,5 @@ public sealed class LspDefinitionTool : ITool
             },
             "required": ["file_path", "line", "character"]
         }
-        """).RootElement;
+        """);
 }

@@ -347,7 +347,7 @@ public sealed partial class LocalArtifactStore : IArtifactStore
     {
         if (string.IsNullOrWhiteSpace(value))
             return false;
-        if (value.EndsWith(' ') || value.EndsWith('.'))
+        if (value.EndsWith(' ', StringComparison.Ordinal) || value.EndsWith('.', StringComparison.Ordinal))
             return false;
         return !value.Contains("..", StringComparison.Ordinal)
             && value.IndexOfAny(InvalidSegmentChars) < 0

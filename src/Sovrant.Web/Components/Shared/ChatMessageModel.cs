@@ -85,7 +85,7 @@ public sealed class ChatMessageModel
 
     private static string FormatModelName(string model)
     {
-        var slash = model.LastIndexOf('/');
+        var slash = model.LastIndexOf('/', StringComparison.Ordinal);
         return slash >= 0 ? model[(slash + 1)..] : model;
     }
 
@@ -385,7 +385,7 @@ public sealed class ChatMessageModel
     {
         if (raw.Length > 2 && raw[0] == '[')
         {
-            var end = raw.IndexOf(']', 1);
+            var end = raw.IndexOf(']', 1, StringComparison.Ordinal);
             if (end > 1) return raw[1..end];
         }
         return null;

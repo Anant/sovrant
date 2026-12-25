@@ -103,7 +103,7 @@ internal static class ShellCommandParser
     private static int SkipWrapperArguments(
         List<string> words, int index, Wrapper wrapper, Found found, int depth)
     {
-        while (index < words.Count && words[index].StartsWith('-'))
+        while (index < words.Count && words[index].StartsWith('-', StringComparison.Ordinal))
         {
             var option = words[index++];
             if (option == "--")
@@ -154,7 +154,7 @@ internal static class ShellCommandParser
         {
             var word = command[i];
             if (isPosix
-                ? word.StartsWith('-') && !word.StartsWith("--", StringComparison.Ordinal) && word.Contains('c', StringComparison.Ordinal)
+                ? word.StartsWith('-', StringComparison.Ordinal) && !word.StartsWith("--", StringComparison.Ordinal) && word.Contains('c', StringComparison.Ordinal)
                 : word.ToUpperInvariant() is "-C" or "-COMMAND" or "/C" or "/K")
                 return i;
         }
@@ -214,7 +214,7 @@ internal static class ShellCommandParser
                     i += 2;
                     break;
 
-                case '\'' when script.IndexOf('\'', i + 1) is var end and >= 0:
+                case '\'' when script.IndexOf('\'', i + 1, StringComparison.Ordinal) is var end and >= 0:
                     Append(script[(i + 1)..end]);
                     i = end + 1;
                     break;
@@ -232,7 +232,7 @@ internal static class ShellCommandParser
                     break;
 
                 case '$' when next == '(':
-                case '`' when script.IndexOf('`', i + 1) >= 0:
+                case '`' when script.IndexOf('`', i + 1, StringComparison.Ordinal) >= 0:
                     var close = FindSubstitutionEnd(script, i, out var contentStart);
                     ParseScript(script[contentStart..close], found, depth + 1);
                     i = Math.Min(close + 1, script.Length);
@@ -240,7 +240,7 @@ internal static class ShellCommandParser
                     break;
 
                 case '#' when !inWord:
-                    var lineEnd = script.IndexOf('\n', i);
+                    var lineEnd = script.IndexOf('\n', i, StringComparison.Ordinal);
                     i = lineEnd < 0 ? script.Length : lineEnd;
                     break;
 
@@ -295,7 +295,7 @@ internal static class ShellCommandParser
                 i += 2;
             }
             else if ((text[i] == '$' && i + 1 < text.Length && text[i + 1] == '(') ||
-                     (text[i] == '`' && text.IndexOf('`', i + 1) >= 0))
+                     (text[i] == '`' && text.IndexOf('`', i + 1, StringComparison.Ordinal) >= 0))
             {
                 var close = FindSubstitutionEnd(text, i, out var contentStart);
                 ParseScript(text[contentStart..close], found, depth + 1);
@@ -317,7 +317,7 @@ internal static class ShellCommandParser
         if (text[start] == '`')
         {
             contentStart = start + 1;
-            return text.IndexOf('`', contentStart);
+            return text.IndexOf('`', contentStart, StringComparison.Ordinal);
         }
 
         contentStart = start + 2;
@@ -329,7 +329,7 @@ internal static class ShellCommandParser
                 case '\\':
                     i++;
                     break;
-                case '\'' when text.IndexOf('\'', i + 1) is var end and >= 0:
+                case '\'' when text.IndexOf('\'', i + 1, StringComparison.Ordinal) is var end and >= 0:
                     i = end;
                     break;
                 case '(':

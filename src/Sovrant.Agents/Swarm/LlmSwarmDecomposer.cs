@@ -125,7 +125,7 @@ public sealed partial class LlmSwarmDecomposer : ISwarmDecomposer
 
         // Try raw JSON array
         var start = text.IndexOf('[', StringComparison.Ordinal);
-        var end = text.LastIndexOf(']');
+        var end = text.LastIndexOf(']', StringComparison.Ordinal);
         if (start >= 0 && end > start)
             return text[start..(end + 1)];
 

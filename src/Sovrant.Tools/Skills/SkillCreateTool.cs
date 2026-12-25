@@ -73,7 +73,7 @@ public sealed class SkillCreateTool : ITool
         return $"Skill '{name}' created in knowledge store (project scope).";
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -86,5 +86,5 @@ public sealed class SkillCreateTool : ITool
             },
             "required": ["name", "body"]
         }
-        """).RootElement;
+        """);
 }

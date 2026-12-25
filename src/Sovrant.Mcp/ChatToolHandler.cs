@@ -15,7 +15,7 @@ internal static class ChatToolHandler
 {
     internal const string ToolName = "chat";
 
-    private static readonly JsonElement s_inputSchema = JsonDocument.Parse("""
+    private static readonly JsonElement s_inputSchema = JsonElement.Parse("""
         {
           "type": "object",
           "properties": {
@@ -30,7 +30,7 @@ internal static class ChatToolHandler
           },
           "required": ["message"]
         }
-        """).RootElement.Clone();
+        """);
 
     internal static Tool Definition { get; } = new()
     {

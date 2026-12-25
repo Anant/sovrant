@@ -77,7 +77,7 @@ public sealed class EnterWorktreeTool : ITool
         return (sb.ToString().Trim(), proc.ExitCode);
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -87,5 +87,5 @@ public sealed class EnterWorktreeTool : ITool
             },
             "required": ["path", "branch"]
         }
-        """).RootElement;
+        """);
 }

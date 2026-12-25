@@ -554,10 +554,10 @@ public static class McpServerSetup
     internal static JsonElement ConvertArguments(IDictionary<string, JsonElement>? arguments)
     {
         if (arguments is null || arguments.Count == 0)
-            return JsonDocument.Parse("{}").RootElement.Clone();
+            return JsonElement.Parse("{}");
 
         var json = JsonSerializer.Serialize(arguments, s_jsonOptions);
-        return JsonDocument.Parse(json).RootElement.Clone();
+        return JsonElement.Parse(json);
     }
 
     private static CallToolResult ErrorResult(Exception ex)

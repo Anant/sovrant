@@ -72,7 +72,7 @@ public sealed class LspRenameTool : ITool
 
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -95,5 +95,5 @@ public sealed class LspRenameTool : ITool
             },
             "required": ["file_path", "line", "character", "new_name"]
         }
-        """).RootElement;
+        """);
 }

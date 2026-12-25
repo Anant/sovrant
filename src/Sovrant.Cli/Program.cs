@@ -341,7 +341,7 @@ mcpCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     var tokenError = McpTokenValidator.Validate(pr.GetValue(mcpTokenOpt));
     if (tokenError is not null)
     {
-        await Console.Error.WriteLineAsync($"sovrant mcp-server: {tokenError}").ConfigureAwait(false);
+        await Console.Error.WriteLineAsync($"sovrant mcp-server: {tokenError}".AsMemory(), CancellationToken.None).ConfigureAwait(false);
         Environment.ExitCode = 1;
         return;
     }

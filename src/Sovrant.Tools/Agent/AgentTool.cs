@@ -98,7 +98,7 @@ public sealed class AgentTool : ITool
     private static string SubAgentError(string? error, string output) =>
         string.IsNullOrWhiteSpace(output) ? $"Sub-agent error: {error}" : $"Sub-agent error: {error}\n\nOutput before the error:\n{output}";
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -109,5 +109,5 @@ public sealed class AgentTool : ITool
             },
             "required": ["prompt"]
         }
-        """).RootElement;
+        """);
 }

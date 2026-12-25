@@ -71,7 +71,7 @@ public sealed class GlobTool(IFolderAccess? folders = null) : ITool
     }
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -80,5 +80,5 @@ public sealed class GlobTool(IFolderAccess? folders = null) : ITool
             },
             "required": ["pattern"]
         }
-        """).RootElement;
+        """);
 }

@@ -46,7 +46,7 @@ internal sealed partial class RequestLoggingMiddleware : IMiddleware
         {
             if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && path.Length > prefix.Length)
             {
-                var nextSlash = path.IndexOf('/', prefix.Length);
+                var nextSlash = path.IndexOf('/', prefix.Length, StringComparison.Ordinal);
                 return nextSlash < 0
                     ? string.Concat(prefix, "***")
                     : string.Concat(prefix, "***", path.AsSpan(nextSlash));

@@ -340,7 +340,7 @@ internal sealed class SovrantInputReader
         ref bool visible)
     {
         if (commandNames is null or { Count: 0 }
-            || !text.StartsWith('/')
+            || !text.StartsWith('/', StringComparison.Ordinal)
             || text.Contains(' ', StringComparison.Ordinal)
             || text.Contains('\n', StringComparison.Ordinal))
         {

@@ -443,7 +443,7 @@ internal static class KnowledgeAuthoringRoutes
     private static IReadOnlyList<string> ParseList(string value)
     {
         var v = value.Trim();
-        if (v.StartsWith('[') && v.EndsWith(']')) v = v[1..^1];
+        if (v.StartsWith('[', StringComparison.Ordinal) && v.EndsWith(']', StringComparison.Ordinal)) v = v[1..^1];
         return [.. v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
     }
 

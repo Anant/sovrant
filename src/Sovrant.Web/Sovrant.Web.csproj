@@ -5,10 +5,13 @@
          CA1031: Top-level error handlers intentionally catch Exception.
          CA1848: LoggerMessage delegates are overkill for a web frontend's handful of log sites. -->
     <NoWarn>$(NoWarn);CA2007;CA1031;CA1848;CA1003;CA1062;CA1515;CA1716;CA1002</NoWarn>
+    <!-- New Razor analyzer rules in .NET 11, off so the upgrade keeps behaviour as it is.
+         BL0012: unnecessary StateHasChanged calls. BL0016: JS interop calls without try/catch. -->
+    <NoWarn>$(NoWarn);BL0012;BL0016</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
     <PackageReference Include="BlazorMonaco" Version="3.4.0" />
     <PackageReference Include="Blazicons.Lucide" Version="3.0.8" />
   </ItemGroup>

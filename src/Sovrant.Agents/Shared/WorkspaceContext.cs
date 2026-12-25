@@ -146,7 +146,7 @@ public sealed partial class WorkspaceContext
         if (slug.Length > 40)
         {
             slug = slug[..40];
-            var lastHyphen = slug.LastIndexOf('-');
+            var lastHyphen = slug.LastIndexOf('-', StringComparison.Ordinal);
             if (lastHyphen > 10)
                 slug = slug[..lastHyphen];
         }

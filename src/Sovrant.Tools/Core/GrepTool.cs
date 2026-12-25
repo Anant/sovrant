@@ -104,7 +104,7 @@ public sealed class GrepTool(IFolderAccess? folders = null) : ITool
         return matcher.Execute(dirInfo).Files.Select(f => Path.Combine(root, f.Path));
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -116,5 +116,5 @@ public sealed class GrepTool(IFolderAccess? folders = null) : ITool
             },
             "required": ["pattern"]
         }
-        """).RootElement;
+        """);
 }

@@ -35,7 +35,7 @@ public sealed class TaskListTool : ITool
         return Task.FromResult(sb.ToString().TrimEnd());
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {"type": "object", "properties": {}, "required": []}
-        """).RootElement;
+        """);
 }

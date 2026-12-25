@@ -197,7 +197,7 @@ public sealed partial class ConversationRuntime
     /// <summary>A tool call the model asked for. <paramref name="Problem"/> is set when its input could not be read.</summary>
     private sealed record ToolCall(string Id, string Name, JsonElement Input, string? Problem)
     {
-        private static readonly JsonElement s_noInput = JsonDocument.Parse("{}").RootElement.Clone();
+        private static readonly JsonElement s_noInput = JsonElement.Parse("{}");
 
         public static ToolCall Parse(string id, string name, string json, bool cutOff)
         {

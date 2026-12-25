@@ -116,6 +116,6 @@ internal static class AppNavModel
     private static string Normalize(string path)
     {
         var p = path.Split('?', '#')[0].TrimEnd('/');
-        return p.Length == 0 ? "/" : (p.StartsWith('/') ? p : "/" + p);
+        return p.Length == 0 ? "/" : (p.StartsWith('/', StringComparison.Ordinal) ? p : "/" + p);
     }
 }

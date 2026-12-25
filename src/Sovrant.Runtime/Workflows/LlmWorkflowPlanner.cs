@@ -143,7 +143,7 @@ public sealed partial class LlmWorkflowPlanner : IWorkflowPlanner
         // Strip markdown fences if the model wrapped the JSON.
         var json = rawJson;
         var fenceStart = json.IndexOf('[', StringComparison.Ordinal);
-        var fenceEnd = json.LastIndexOf(']');
+        var fenceEnd = json.LastIndexOf(']', StringComparison.Ordinal);
         if (fenceStart >= 0 && fenceEnd > fenceStart)
             json = json[fenceStart..(fenceEnd + 1)];
 

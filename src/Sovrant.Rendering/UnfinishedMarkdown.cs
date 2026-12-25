@@ -74,14 +74,14 @@ public static partial class UnfinishedMarkdown
     private static bool TidyTable(List<string> lines)
     {
         var first = lines.Count;
-        while (first > 0 && lines[first - 1].TrimStart().StartsWith('|')) first--;
+        while (first > 0 && lines[first - 1].TrimStart().StartsWith('|', StringComparison.Ordinal)) first--;
 
         // A finished line leaves an empty one after it.
         var ended = first == lines.Count && lines.Count > 1 && lines[^1].Length == 0;
         if (ended)
         {
             first--;
-            while (first > 0 && lines[first - 1].TrimStart().StartsWith('|')) first--;
+            while (first > 0 && lines[first - 1].TrimStart().StartsWith('|', StringComparison.Ordinal)) first--;
         }
 
         var rows = lines.Count - first - (ended ? 1 : 0);
@@ -115,7 +115,7 @@ public static partial class UnfinishedMarkdown
         if (lastIsTableRow)
         {
             first = last;
-            start = lines[last].LastIndexOf('|') + 1;
+            start = lines[last].LastIndexOf('|', StringComparison.Ordinal) + 1;
         }
         else
         {
@@ -135,7 +135,7 @@ public static partial class UnfinishedMarkdown
     {
         // A run of marks at the very end either opens nothing yet or closes what is closed below anyway.
         var text = words.TrimEnd();
-        if (!text.EndsWith('\\')) text = text.TrimEnd('*', '_', '~');
+        if (!text.EndsWith('\\', StringComparison.Ordinal)) text = text.TrimEnd('*', '_', '~');
 
         var result = new StringBuilder(text.Length + 8);
         var open = new Stack<(char Mark, int Count, int At)>();
@@ -193,9 +193,9 @@ public static partial class UnfinishedMarkdown
             if (c == '[' || (c == '!' && i + 1 < text.Length && text[i + 1] == '['))
             {
                 var bracket = c == '[' ? i : i + 1;
-                var close = text.IndexOf(']', bracket);
+                var close = text.IndexOf(']', bracket, StringComparison.Ordinal);
                 var finished = close >= 0 && close + 1 < text.Length
-                    && (text[close + 1] != '(' || text.IndexOf(')', close) >= 0);
+                    && (text[close + 1] != '(' || text.IndexOf(')', close, StringComparison.Ordinal) >= 0);
                 if (!finished)
                 {
                     if (c == '!') break;
@@ -227,7 +227,7 @@ public static partial class UnfinishedMarkdown
 
     private static int FindRun(string text, int from, int length)
     {
-        for (var i = text.IndexOf('`', from); i >= 0; i = text.IndexOf('`', i))
+        for (var i = text.IndexOf('`', from, StringComparison.Ordinal); i >= 0; i = text.IndexOf('`', i, StringComparison.Ordinal))
         {
             var run = RunLength(text, i);
             if (run == length) return i;

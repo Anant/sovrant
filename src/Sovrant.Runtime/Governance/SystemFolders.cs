@@ -59,7 +59,7 @@ internal static class SystemFolders
         }
 
         var isWindows = HasDrive(text);
-        if (!isWindows && !text.StartsWith('/'))
+        if (!isWindows && !text.StartsWith('/', StringComparison.Ordinal))
             return null;
 
         var parts = new List<string>();

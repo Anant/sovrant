@@ -75,7 +75,7 @@ public sealed record CommandRule(
         {
             if (words.Skip(i).Take(subcommand.Length).SequenceEqual(subcommand, StringComparer.OrdinalIgnoreCase))
                 return i + subcommand.Length;
-            if (!words[i].StartsWith('-') && !words[i - 1].StartsWith('-'))
+            if (!words[i].StartsWith('-', StringComparison.Ordinal) && !words[i - 1].StartsWith('-', StringComparison.Ordinal))
                 return -1;
         }
 
@@ -85,7 +85,7 @@ public sealed record CommandRule(
     // -f is also found in a cluster such as -xf, and --target in --target=prod.
     private static bool IsFlag(string word, string flag) =>
         string.Equals(word, flag, StringComparison.Ordinal)
-        || (flag.StartsWith('-') && word.StartsWith(flag + "=", StringComparison.Ordinal))
+        || (flag.StartsWith('-', StringComparison.Ordinal) && word.StartsWith(flag + "=", StringComparison.Ordinal))
         || (flag.Length == 2 && flag[0] == '-' && word.Length > 2 && word[0] == '-' && word[1] != '-'
             && word.Contains(flag[1], StringComparison.Ordinal));
 

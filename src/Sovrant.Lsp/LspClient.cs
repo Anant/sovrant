@@ -307,7 +307,7 @@ public sealed class LspClient : ILspClient
         var fullPath = Path.GetFullPath(path);
         // Convert Windows backslashes to forward slashes and encode as file URI.
         var normalized = fullPath.Replace('\\', '/');
-        if (!normalized.StartsWith('/'))
+        if (!normalized.StartsWith('/', StringComparison.Ordinal))
             normalized = "/" + normalized;
         return "file://" + normalized;
     }

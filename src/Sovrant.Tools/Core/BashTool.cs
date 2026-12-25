@@ -147,7 +147,7 @@ public sealed class BashTool : ITool
         if (idx < 0) return output;
 
         // Walk forward to end-of-line to capture the cwd value.
-        var eol = output.IndexOf('\n', idx);
+        var eol = output.IndexOf('\n', idx, StringComparison.Ordinal);
         var endOfValue = eol < 0 ? output.Length : eol;
         var newCwd = output[(idx + CwdSentinel.Length)..endOfValue].TrimEnd('\r', ' ', '\t');
 
@@ -178,7 +178,7 @@ public sealed class BashTool : ITool
          || output.Contains("UnauthorizedAccess", StringComparison.Ordinal)
          || output.Contains("cannot be loaded because", StringComparison.OrdinalIgnoreCase));
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -188,5 +188,5 @@ public sealed class BashTool : ITool
             },
             "required": ["command"]
         }
-        """).RootElement;
+        """);
 }

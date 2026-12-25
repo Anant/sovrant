@@ -25,7 +25,7 @@ public static class PersonName
             else if (Rune.GetUnicodeCategory(rune) is not (UnicodeCategory.Control or UnicodeCategory.Format)
                      && text.Length + rune.Utf16SequenceLength <= MaxLength)
             {
-                text.Append(rune.ToString());
+                text.Append(rune);
             }
         }
         return text.ToString().Trim();
@@ -52,7 +52,7 @@ public static class PersonName
     {
         ArgumentNullException.ThrowIfNull(label);
         var email = label.LastIndexOf(" (", StringComparison.Ordinal);
-        return email > 0 && label.EndsWith(')') ? label[..email] : OnboardingService.DisplayName(label);
+        return email > 0 && label.EndsWith(')', StringComparison.Ordinal) ? label[..email] : OnboardingService.DisplayName(label);
     }
 
     /// <summary>Saves the name and returns it as stored. An empty name goes back to the email's.</summary>

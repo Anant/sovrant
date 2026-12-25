@@ -61,7 +61,7 @@ public static class CodeColors
         var position = 0;
         while (position < code.Length)
         {
-            var newLine = code.IndexOf('\n', position);
+            var newLine = code.IndexOf('\n', position, StringComparison.Ordinal);
             var end = newLine < 0 ? code.Length : newLine;
             var line = code[position..end];
             var left = s_maxTime - Stopwatch.GetElapsedTime(started);

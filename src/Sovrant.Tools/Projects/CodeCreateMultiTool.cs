@@ -276,7 +276,7 @@ public sealed class CodeCreateMultiTool : ITool
         };
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -329,5 +329,5 @@ public sealed class CodeCreateMultiTool : ITool
             },
             "required": ["root_name", "components", "run_id"]
         }
-        """).RootElement;
+        """);
 }

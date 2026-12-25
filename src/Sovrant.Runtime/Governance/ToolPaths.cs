@@ -124,7 +124,7 @@ internal static class ToolPaths
         if (equals > 0)
             return word[(equals + 1)..];
         var slash = word.IndexOf('/', StringComparison.Ordinal);
-        return word.StartsWith('-') && slash > 0 ? word[slash..] : word;
+        return word.StartsWith('-', StringComparison.Ordinal) && slash > 0 ? word[slash..] : word;
     }
 
     private static bool IsPath(string text)
@@ -133,7 +133,7 @@ internal static class ToolPaths
             return false;
 
         // To Windows programs, /s is a switch.
-        if (OperatingSystem.IsWindows() && text.StartsWith('/') && text.IndexOf('/', 1) < 0)
+        if (OperatingSystem.IsWindows() && text.StartsWith('/', StringComparison.Ordinal) && text.IndexOf('/', 1, StringComparison.Ordinal) < 0)
             return false;
 
         return FolderPath.IsAbsolute(text) || HasParentStep(text);

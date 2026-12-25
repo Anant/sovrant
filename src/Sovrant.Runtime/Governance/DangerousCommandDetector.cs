@@ -271,14 +271,14 @@ internal sealed class DangerousCommandDetector
 
         return operands
             .Select(o => o.Replace("${HOME}", "~", StringComparison.Ordinal).Replace("$HOME", "~", StringComparison.Ordinal))
-            .Where(o => o.StartsWith('/') || o.StartsWith('~') || o is "." or "./" or "./*" or "..")
+            .Where(o => o.StartsWith('/', StringComparison.Ordinal) || o.StartsWith('~', StringComparison.Ordinal) || o is "." or "./" or "./*" or "..")
             .Select(o => $"rm -rf {o}");
     }
 
     private static IEnumerable<string> NormalizeGit(IReadOnlyList<string> words)
     {
         var index = 1;
-        while (index < words.Count && words[index].StartsWith('-'))
+        while (index < words.Count && words[index].StartsWith('-', StringComparison.Ordinal))
             index += GitOptionsWithValue.Contains(words[index], StringComparer.Ordinal) ? 2 : 1;
         if (index >= words.Count)
             return [];
@@ -293,9 +293,9 @@ internal sealed class DangerousCommandDetector
                 var force = HasFlag(flags, 'f', "--force");
                 // A leading + forces that one branch; src:dst pushes to dst.
                 return operands
-                    .Where(o => force || o.StartsWith('+'))
+                    .Where(o => force || o.StartsWith('+', StringComparison.Ordinal))
                     .Select(o => o.TrimStart('+'))
-                    .Select(o => o[(o.LastIndexOf(':') + 1)..])
+                    .Select(o => o[(o.LastIndexOf(':', StringComparison.Ordinal) + 1)..])
                     .Select(o => o.StartsWith("refs/heads/", StringComparison.Ordinal) ? o["refs/heads/".Length..] : o)
                     .Where(branch => branch is "main" or "master")
                     .Select(branch => $"git push --force {branch}");

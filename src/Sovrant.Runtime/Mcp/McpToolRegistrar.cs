@@ -214,7 +214,7 @@ public sealed partial class McpToolRegistrar : IAsyncDisposable
             if (tool.JsonSchema is JsonElement schemaElem)
                 inputSchema = schemaElem;
             else
-                inputSchema = JsonDocument.Parse("{}").RootElement;
+                inputSchema = JsonElement.Parse("{}");
 
             var definition = new ToolDefinition(tool.Name, inputSchema) { Description = tool.Description };
             _clientRegistry.MapTool(tool.Name, serverName);

@@ -245,7 +245,7 @@ public class OpenAiCompatProvider : ILlmProvider
         if (_auth is Auth.IBaseUrlOverride { BaseUrl: { } overrideBase })
         {
             var baseStr = overrideBase.ToString();
-            if (!baseStr.EndsWith('/')) baseStr += "/";
+            if (!baseStr.EndsWith('/', StringComparison.Ordinal)) baseStr += "/";
             requestUri = new Uri(new Uri(baseStr), "chat/completions");
         }
         else

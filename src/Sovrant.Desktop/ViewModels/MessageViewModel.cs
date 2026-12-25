@@ -164,7 +164,7 @@ public partial class MessageViewModel : ViewModelBase
     private static string FormatModelName(string model)
     {
         // Strip the provider prefix (e.g. "deepseek/" from "deepseek/deepseek-chat:free").
-        var slash = model.LastIndexOf('/');
+        var slash = model.LastIndexOf('/', StringComparison.Ordinal);
         return slash >= 0 ? model[(slash + 1)..] : model;
     }
 
@@ -538,7 +538,7 @@ public partial class MessageViewModel : ViewModelBase
     {
         if (raw.Length > 2 && raw[0] == '[')
         {
-            var end = raw.IndexOf(']', 1);
+            var end = raw.IndexOf(']', 1, StringComparison.Ordinal);
             if (end > 1) return raw[1..end];
         }
         return null;
