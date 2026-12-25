@@ -498,6 +498,35 @@ Everything a person can set for themselves, on one page of sections: Profile, Ap
 - **Web and Desktop:** same sections. On Web, theme and motion are kept in the browser, and only admins see where the data is. Desktop keeps its Connection tab and shows the folders first.
 - **Review links:** `web.html#settings`, `#settings&password`, `#settings&passwordwrong`; same on `desktop.html`.
 
+## Work from the folder and check code changes (2026-12-25, proposed, Phase 165)
+
+So that code follows the project's own rules and "done" means it was built and tested.
+
+**Work from the chat's folder**
+- The *working folder* is the folder marked **Save here**, or else the first folder the chat may use. With no folder set, nothing changes.
+- Commands start there, searches default to it, and git status and `.sovrant/memory.md` are read from it, not from wherever the app was started. The command line keeps the current directory.
+
+**Follow its instructions**
+- `AGENTS.md` at the top of the working folder is read, or `CLAUDE.md` when there is none. Files in subfolders are not read yet. At most 32 KB; a longer file is cut and the reply says so.
+- The text is guidance only. It can't allow a command or a folder, or change a setting.
+- The reply's footer names the folder and the file, and opens it. **Settings > Code > Follow a folder's instructions** (on by default).
+
+**Check code changes**
+- After a reply changes source files, Sovrant has the agent build and test before it answers. The commands come from `.sovrant/verify.json`, else the instructions, else the project type.
+- Every command goes through the usual command rules and approvals.
+- The **Checks** card is filled from what actually ran (command and exit code), never from what the model says.
+- A failure gets two tries at a fix; then the reply says what still fails. **Try again** starts another round.
+- When nothing could run (declined, blocked, no command known, or file tools off), the reply says the changes were **not checked** and why.
+- **Settings > Code > Check code changes** (on by default).
+
+**Room to finish**
+- A reply that works with files may use 50 rounds of actions and 15 minutes (today 20 and 5). The admin's run time limit and `SOVRANT_TURN_TIMEOUT_SECONDS` still apply.
+- At the limit the reply says what is left and offers **Continue**.
+
+**Web and Desktop** are the same. On Web this applies only where an admin turned file and shell tools on. Teams, swarms and workflows follow the folder and instructions; the Checks card is for chats.
+**Not in this phase:** a list of changed files with differences and undo; running code in a sandbox (Phase 147).
+**Review links:** `web.html#ckrun`, `#ckpass`, `#ckfail`, `#cknone`, `#cklimit`, `#ckinstr`; same on `desktop.html`.
+
 ## Open decisions
 
 - **Login theme on a fresh machine — resolved.** `App.razor` hardcodes `data-theme="dark"` on the `<html>` tag before any JS runs; an explicit `data-theme` stamp always wins over `prefers-color-scheme` in CSS, so a first-time visitor never sees their actual OS preference regardless of what it is. The mock already does this correctly — `web.html`/`desktop.html` never stamp `data-theme` until the viewer explicitly picks Light/Dark, so `@media (prefers-color-scheme)` decides on first paint. **Decision: match the mock — stop hardcoding `data-theme="dark"` in `App.razor`; leave it unset until `localStorage` has a stored choice.** Not implemented yet (design-only pass); real fix is a one-line removal in `App.razor` plus the equivalent JS-sets-before-first-paint check already in place for the stored-preference case.

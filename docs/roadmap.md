@@ -57,6 +57,7 @@ What we are actively working on and shipping next, in priority order.
 | **Approved — not built** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers in Web and Desktop, charts by OxyPlot in both |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
 | **Built — real model check open** | Phase 164 | Choice of agent engine - an admin can run new chats on Microsoft Agent Framework instead of Sovrant's own engine, which stays the default |
+| **Proposed** | Phase 165 | Work from the folder and check code changes - commands, searches and git use the chat's folder, AGENTS.md or CLAUDE.md is followed, code changes are built and tested before a reply says done, and longer work can finish |
 | **In progress (slices 1 to 4 built)** | Phase 152 | Chat and workflow polish - replies that appear and format live, coloured code, plan cards, diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
 | **Built — pending UAT** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
 | **Built — pending UAT** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list, with the full searchable list on Home > Activity (it replaced the History page), the same kinds and icons in every rail mode and on the project page; runs get a project and folder |
@@ -5119,3 +5120,9 @@ Sovrant's agent loop is its own code. Microsoft Agent Framework (MIT, .NET 10) i
 - [x] Checked in the running Web and Desktop apps with a stand-in model
 - [ ] Checked in both with a real model
 - [x] Docs, CHANGELOG and third-party notices updated
+## Phase 165 — Work from the folder and check code changes
+
+**Status:** Proposed 2026-12-25, awaiting design approval. The rules and mocks are under "Work from the folder and check code changes" in `docs/design/README.md`.
+
+---
+
