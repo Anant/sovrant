@@ -16,7 +16,6 @@ internal sealed class ScriptedModel(Func<MessagesRequest, CancellationToken, Tas
     public ConcurrentQueue<MessagesRequest> Requests { get; } = [];
     public string Name => "fake";
     public Uri BaseUrl => new("http://localhost");
-    public bool IntentRoutingEnabled { get; set; }
 
     /// <summary>The person's or task's text in a request.</summary>
     public static string PromptOf(MessagesRequest r) =>
@@ -45,6 +44,4 @@ internal sealed class ScriptedModel(Func<MessagesRequest, CancellationToken, Tas
     public Task RecordResultAsync(string providerName, bool success, double durationMs, CancellationToken ct = default) => Task.CompletedTask;
     public IReadOnlyList<ProviderStatus> GetStatus() => [];
     public Task PinProviderAsync(string? providerName, CancellationToken ct = default) => Task.CompletedTask;
-    public Task<RoutingDecision> RouteWithIntentAsync(MessagesRequest req, CancellationToken ct = default) =>
-        Task.FromResult(new RoutingDecision(this, null, null, null));
 }

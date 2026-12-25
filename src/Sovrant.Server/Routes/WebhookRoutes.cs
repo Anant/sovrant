@@ -94,7 +94,7 @@ internal static class WebhookRoutes
             && await Sovrant.Runtime.Providers.BackgroundModel.ContextForAsync(ctx.GetUserId(), workspaceId: null, sessionId,
                 ctx.RequestServices.GetService<Sovrant.Runtime.Preferences.IUserPreferenceStore>(),
                 ctx.RequestServices.GetService<Sovrant.Runtime.Providers.IProviderProfileStore>(),
-                ctx.RequestServices.GetService<Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore>(), ct).ConfigureAwait(false) is { } pick)
+                ctx.RequestServices.GetService<Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore>(), ct).ConfigureAwait(false) is { ProviderProfileId: not null } pick)
         {
             sessionConfig.ProviderProfileId = pick.ProviderProfileId;
             sessionConfig.Model = pick.Model;

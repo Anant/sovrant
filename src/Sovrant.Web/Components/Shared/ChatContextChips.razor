@@ -391,8 +391,8 @@
     }
 
     // Drives the trigger label from stored prefs (ActiveProviderProfileId + Model)
-    // rather than Config.Model, which carries the hardcoded "gpt-4o-mini" default
-    // and a legacy LlmApiKey credential — both can falsely imply a configured state.
+    // rather than Config.Model and a legacy LlmApiKey credential, which can
+    // falsely imply a configured state.
     private async Task ApplyDisplayStateAsync()
     {
         var userId = Session.UserId;
