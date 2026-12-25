@@ -48,6 +48,12 @@ public static class UserPreferenceKeys
     /// <summary>Phase 150: "false" turns off charts in replies; anything else leaves them on.</summary>
     public const string ReplyCharts = "chat.reply_charts";
 
+    /// <summary>Phase 165: "false" when the working folder's AGENTS.md is not to be followed.</summary>
+    public const string FollowFolderInstructions = "code.follow_instructions";
+
+    /// <summary>Phase 165: "false" when code changes are not to be built and tested.</summary>
+    public const string CheckCodeChanges = "code.check_changes";
+
     /// <summary>Phase 102: integrations whose views this person always wants shown, one per line.</summary>
     public const string ViewsAlways = "chat.views_always";
 

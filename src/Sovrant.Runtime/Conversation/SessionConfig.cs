@@ -108,6 +108,12 @@ public sealed class SessionConfig
     /// </summary>
     public bool ReplyCharts { get; set; }
 
+    /// <summary>Phase 165: whether the working folder's AGENTS.md or CLAUDE.md is followed.</summary>
+    public bool FollowFolderInstructions { get; set; } = true;
+
+    /// <summary>Phase 165: whether code changes are built and tested before the reply is finished.</summary>
+    public bool CheckCodeChanges { get; set; } = true;
+
     /// <summary>Phase 102: true when whoever shows this conversation can show an integration's view and Governance allows it.</summary>
     public bool ReplyViews { get; set; }
 

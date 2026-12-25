@@ -240,6 +240,24 @@ public sealed partial class ConversationRuntime
         public CancellationToken OriginalCt { get; } = originalCt;
 
         public int Round { get; set; }
+
+        /// <summary>Phase 165: how many rounds of tools this reply may use, and the time it has.</summary>
+        public int MaxRounds { get; set; }
+        public RunDeadline? Deadline { get; init; }
+
+        /// <summary>Phase 165: the folder the reply works in, its instructions and what the model is told about them.</summary>
+        public Folders.WorkingFolder? Working { get; init; }
+        public Folders.FolderInstructions? Instructions { get; init; }
+        public string WorkNote { get; init; } = string.Empty;
+
+        /// <summary>Phase 165: whether changed code is built and tested, also without a change when asked.</summary>
+        public bool CheckChanges { get; init; }
+        public bool ForceChecks { get; set; }
+        public int CheckAttempts { get; set; }
+        public string? CheckFailure { get; set; }
+
+        /// <summary>Set while a check runs.</summary>
+        public Checks.CommandRun? CheckRun { get; set; }
         public bool Ended { get; set; }
         public bool TimedOut { get; set; }
 

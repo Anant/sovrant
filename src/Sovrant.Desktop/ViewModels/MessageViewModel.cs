@@ -1,3 +1,4 @@
+using Sovrant.Runtime.Checks;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Security.Cryptography;
@@ -379,6 +380,7 @@ public partial class MessageViewModel : ViewModelBase
     public void CompleteStreaming(bool cutOff = false)
     {
         if (!IsComplete) IsCutOff = cutOff;
+        Checks = CodeCheckText.Ended(Checks);
         DropOpenPlan();
         IsStreaming = false;
         IsComplete = true;
@@ -419,6 +421,7 @@ public partial class MessageViewModel : ViewModelBase
     {
         StopThinking();
         StopElapsedTimer();
+        Checks = CodeCheckText.Ended(Checks);
         DropOpenPlan();
         IsStreaming = false;
         HasError = true;

@@ -24,6 +24,12 @@ public partial class ChatViewModel : IFormChat
 
     public Task ChangeFormAsync(MessageViewModel answer, string answers) => StartVersionAsync(answer, answers, model: null);
 
+    [RelayCommand]
+    private Task CheckAgainAsync() => SendFormAsync(Sovrant.Runtime.Checks.CodeCheckRequests.CheckAgain);
+
+    [RelayCommand]
+    private Task ContinueReplyAsync() => SendFormAsync(Sovrant.Runtime.Checks.CodeCheckRequests.Continue);
+
     // Only fills the box: the person reads it and sends it, or not.
     [RelayCommand]
     private void UseFollowUp(string suggestion)
@@ -52,6 +58,7 @@ public partial class ChatViewModel : IFormChat
             message.FollowUps = i == Messages.Count - 1 && !IsSending && !message.HasError
                 ? FollowUpReader.In(message.ShownText)
                 : [];
+            message.CanAskAgain = i == Messages.Count - 1 && !IsSending;
             message.FormChat = this;
             message.CanAnswer = !IsSending;
             message.Answer = next;

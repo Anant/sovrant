@@ -210,6 +210,22 @@
 
                     <Border Classes="gsection">
                         <StackPanel>
+                            <TextBlock Classes="gsectitle" Text="Code" />
+                            <TextBlock Text="The server follows a folder's instructions and checks code changes." Margin="14,0,14,14" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondary}" IsVisible="{x:Static vm:SettingsViewModel.IsConnected}" />
+                            <StackPanel IsVisible="{x:Static vm:SettingsViewModel.IsOnThisComputer}">
+                                <ctrl:SettingRow Label="Follow a folder's instructions" Help="Reads AGENTS.md, or CLAUDE.md, at the top of the code folder a chat works in.">
+                                    <ToggleSwitch IsChecked="{Binding FollowInstructions}" OnContent="" OffContent="" AutomationProperties.Name="Follow a folder's instructions" />
+                                </ctrl:SettingRow>
+                                <ctrl:SettingRow Label="Check code changes" Help="After a reply changes code, Sovrant builds and tests it and shows what happened.">
+                                    <ToggleSwitch IsChecked="{Binding CheckCode}" OnContent="" OffContent="" AutomationProperties.Name="Check code changes" />
+                                </ctrl:SettingRow>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="gsection">
+                        <StackPanel>
                             <TextBlock Classes="gsectitle" Text="Permissions" />
                             <ctrl:SettingRow Label="Permission mode" Help="Whether the tools ask first. Ask each time is the safest.">
                                 <ComboBox Width="210" ItemsSource="{Binding Permissions}" SelectedItem="{Binding Permission}"

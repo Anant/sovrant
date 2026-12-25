@@ -58,7 +58,8 @@ public sealed class ReplTool : ITool
         try
         {
             var result = await ProcessExecutor.RunWithTempFileAsync(
-                runtime.Exe, [], code, runtime.Extension, timeoutMs, ct: ct).ConfigureAwait(false);
+                runtime.Exe, [], code, runtime.Extension, timeoutMs,
+                workingDirectory: Sovrant.Runtime.Folders.WorkingFolder.Current?.Path, ct: ct).ConfigureAwait(false);
             return result.Output;
         }
         catch (InvalidOperationException ex) { return $"Error starting {runtime.Exe}: {ex.Message}"; }

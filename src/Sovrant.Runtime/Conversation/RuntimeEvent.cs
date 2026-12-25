@@ -132,4 +132,20 @@ public abstract partial record RuntimeEvent
     /// window. Chats show a short note; the full messages stay in the saved conversation.
     /// </summary>
     public sealed record HistoryCompacted(int SummarisedMessages) : RuntimeEvent;
+
+    /// <summary>
+    /// Phase 165 — the checks of the code changes in this reply, whole, each time one changes. The last one stands.
+    /// </summary>
+    /// <param name="Folder">The folder they run in.</param>
+    /// <param name="State">How they stand as a whole.</param>
+    /// <param name="Checks">Each command, with what it returned.</param>
+    /// <param name="Reason">Why the changes were not checked, or null.</param>
+    public sealed record CodeChecks(
+        string Folder, Checks.CodeChecksState State, IReadOnlyList<Checks.CodeCheck> Checks, string? Reason = null) : RuntimeEvent;
+
+    /// <summary>Phase 165 — the folder's own instructions that this reply followed.</summary>
+    public sealed record InstructionsFollowed(string Folder, string FileName, string Text, bool Cut) : RuntimeEvent;
+
+    /// <summary>Phase 165 — the reply reached the limit for one reply; the person can ask it to continue.</summary>
+    public sealed record ReplyLimitReached(string Limit) : RuntimeEvent;
 }

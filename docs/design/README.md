@@ -498,7 +498,7 @@ Everything a person can set for themselves, on one page of sections: Profile, Ap
 - **Web and Desktop:** same sections. On Web, theme and motion are kept in the browser, and only admins see where the data is. Desktop keeps its Connection tab and shows the folders first.
 - **Review links:** `web.html#settings`, `#settings&password`, `#settings&passwordwrong`; same on `desktop.html`.
 
-## Work from the folder and check code changes (2026-12-25, proposed, Phase 165)
+## Work from the folder and check code changes (2026-12-25, approved and built, Phase 165)
 
 So that code follows the project's own rules and "done" means it was built and tested.
 

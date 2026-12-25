@@ -86,13 +86,12 @@ public sealed partial class ConversationRuntime
                 ".sovrant", "memory.md");
             AppendMemoryFile(sb, globalMemory, "Global memory");
 
-            // Project memory: .sovrant/memory.md in the working directory
-            var projectMemory = Path.Combine(
-                Directory.GetCurrentDirectory(), ".sovrant", "memory.md");
-            AppendMemoryFile(sb, projectMemory, "Project memory");
-
-            // Git context: branch, status, recent commits
-            AppendGitContext(sb, Directory.GetCurrentDirectory());
+            // Project memory and git context of the working folder are added per reply (Phase 165); these are for
+            // a conversation that has none.
+            var local = new StringBuilder();
+            AppendMemoryFile(local, Path.Combine(Directory.GetCurrentDirectory(), ".sovrant", "memory.md"), "Project memory");
+            AppendGitContext(local, Directory.GetCurrentDirectory());
+            _localContext = local.ToString();
         }
         else
         {
@@ -275,7 +274,8 @@ public sealed partial class ConversationRuntime
             process.StartInfo = new System.Diagnostics.ProcessStartInfo
             {
                 FileName = "git",
-                Arguments = args,
+                // A folder's own Git settings must not make reading its state run a program.
+                Arguments = "-c core.fsmonitor=false " + args,
                 WorkingDirectory = workingDir,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,

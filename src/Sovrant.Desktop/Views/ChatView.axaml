@@ -1209,6 +1209,106 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
+                                            <!-- Phase 165 — what the build and the tests returned -->
+                                            <Border IsVisible="{Binding HasChecks}" Margin="0,6,0,0" MinWidth="520" MaxWidth="720" HorizontalAlignment="Left"
+                                                    CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+                                                    Background="{DynamicResource SurfaceCard}" AutomationProperties.Name="Checks">
+                                                <StackPanel>
+                                                    <Border Padding="14,8" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
+                                                        <DockPanel>
+                                                            <Button DockPanel.Dock="Right" Classes="metaact" Content="{Binding OutputToggleText}" Margin="24,0,0,0"
+                                                                    Command="{Binding ToggleCheckOutputCommand}" IsVisible="{Binding HasCheckOutput}" />
+                                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                <TextBlock Text="Checks" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                                <TextBlock Text="{Binding ChecksSummary}" FontSize="12" VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource TextMuted}" />
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </Border>
+                                                    <ItemsControl ItemsSource="{Binding CheckRows}" Margin="0,4">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:CheckRow">
+                                                                <StackPanel>
+                                                                    <Grid ColumnDefinitions="22,Auto,*,Auto" Margin="14,4">
+                                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Done}" Size="14" IsVisible="{Binding Passed}"
+                                                                                          Foreground="{DynamicResource StatusPassText}" HorizontalAlignment="Left" />
+                                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Failed}" Size="14" IsVisible="{Binding Failed}"
+                                                                                          Foreground="{DynamicResource StatusFailText}" HorizontalAlignment="Left" />
+                                                                        <Border Width="9" Height="9" CornerRadius="5" HorizontalAlignment="Left" IsVisible="{Binding Running}"
+                                                                                Background="{DynamicResource BrandPrimary}" />
+                                                                        <Border Width="9" Height="9" CornerRadius="5" HorizontalAlignment="Left" IsVisible="{Binding Waiting}"
+                                                                                BorderThickness="1.5" BorderBrush="{DynamicResource TextMuted}" />
+                                                                        <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="13" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                                        <TextBlock Grid.Column="2" Text="{Binding Command}" FontSize="11.5" FontFamily="monospace" TextTrimming="CharacterEllipsis"
+                                                                                   Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                                        <TextBlock Grid.Column="3" Text="{Binding Result}" FontSize="11.5" Margin="16,0,0,0"
+                                                                                   Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                                    </Grid>
+                                                                    <ScrollViewer MaxHeight="220" IsVisible="{Binding HasOutput}">
+                                                                        <SelectableTextBlock Text="{Binding Output}" FontSize="12" FontFamily="monospace" TextWrapping="Wrap" Margin="14,6" />
+                                                                    </ScrollViewer>
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                    <Border Padding="14,8" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}"
+                                                            IsVisible="{Binding ChecksFailed}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                                            <Button Classes="gpri" Content="Try again" IsVisible="{Binding CanTryAgain}"
+                                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).CheckAgainCommand}" />
+                                                            <TextBlock Text="Your files keep the changes. Nothing is committed." FontSize="12" VerticalAlignment="Center"
+                                                                       Foreground="{DynamicResource TextMuted}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border IsVisible="{Binding IsNotChecked}" Margin="0,6,0,0" MaxWidth="620" HorizontalAlignment="Left"
+                                                    Padding="14,11" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource StatusWarnText}">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Classes="gsec" Content="Check now" Margin="14,0,0,0" IsVisible="{Binding CanCheckAgain}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).CheckAgainCommand}" />
+                                                    <StackPanel Spacing="3">
+                                                        <TextBlock Text="These changes were not checked." FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding NotCheckedReason}" FontSize="12.5" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextSecondary}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                            <Border IsVisible="{Binding HasLimit}" Margin="0,6,0,0" MaxWidth="620" HorizontalAlignment="Left"
+                                                    Padding="14,11" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource StatusWarnText}">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Classes="gpri" Content="Continue" Margin="14,0,0,0" IsVisible="{Binding CanAskAgain}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).ContinueReplyCommand}" />
+                                                    <StackPanel Spacing="3">
+                                                        <TextBlock Text="Paused at the limit for one reply." FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding LimitDetail}" FontSize="12.5" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextSecondary}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                            <StackPanel IsVisible="{Binding HasInstructions}" Margin="0,4,0,0" Spacing="6">
+                                                <WrapPanel>
+                                                    <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Folder}" Size="12" Margin="0,0,6,0"
+                                                                      Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding InstructionsFolder}" FontSize="11.5" FontFamily="monospace" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextMuted}" />
+                                                    <TextBlock Text="  ·  " FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                    <Button Classes="metaact" Content="{Binding InstructionsLink}" Command="{Binding ToggleInstructionsCommand}"
+                                                            VerticalAlignment="Center" />
+                                                </WrapPanel>
+                                                <Border IsVisible="{Binding AreInstructionsShown}" MaxWidth="620" HorizontalAlignment="Left" Padding="14,10"
+                                                        CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+                                                        Background="{DynamicResource SurfaceCard}">
+                                                    <StackPanel Spacing="8">
+                                                        <TextBlock Text="{Binding InstructionsFile}" FontSize="13" FontWeight="SemiBold" />
+                                                        <ScrollViewer MaxHeight="260">
+                                                            <SelectableTextBlock Text="{Binding InstructionsText}" FontSize="12" FontFamily="monospace" TextWrapping="Wrap" />
+                                                        </ScrollViewer>
+                                                        <TextBlock Text="Guidance from the folder. It can't allow a command, a folder or anything your settings block."
+                                                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </StackPanel>
                                             <!-- Phase 150 — what to ask next, under the latest reply -->
                                             <ItemsControl ItemsSource="{Binding FollowUps}" IsVisible="{Binding HasFollowUps}"
                                                           Margin="0,6,0,4" AutomationProperties.Name="Suggested next messages">
