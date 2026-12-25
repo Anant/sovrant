@@ -580,7 +580,7 @@ public partial class MessageViewModel : ViewModelBase
             IsPendingConfirmation = true,
             PendingRequest = request,
             Result = request.Folder?.Path ?? request.Command?.Command
-                ?? (request.Plan is { } plan ? string.Join('\n', plan.Steps) : request.Input.ToString()),
+                ?? (request.Plan is { } plan ? string.Join('\n', plan.Steps) : Sovrant.Runtime.Permissions.ApprovalSummary.For(request.Input)),
         };
         tool.PlanAnswered += t => ToolUses.Remove(t);
         ToolUses.Add(tool);

@@ -19,6 +19,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Approval cards are readable.** Approving a document showed the raw input with internal ids. Web and Desktop now show labelled lines such as the format, file name and the start of the text.
 - **A clarifying question stands on its own.** For an unclear first message the model was still called, and its reply ran into the question. Now only the question is shown, and your answer goes to the model.
 - **The API server no longer streams unless asked.** A `/v1/chat/completions` request without `stream` got a stream; it now gets one JSON reply, as in the OpenAI API. Send `"stream": true` to keep streaming.
 - **The command line reports failure.** A failed command or request exited with code 0, also with `--ci`, and log lines were mixed into the output. Failures now exit non-zero and logs go to stderr.
