@@ -160,8 +160,8 @@
     @if (!string.IsNullOrEmpty(Session.UserId))
     {
         <section class="scard">
-            <h2>Folders Sovrant may use</h2>
-            <FolderListEditor Owner="Sovrant.Runtime.Folders.FolderOwner.Person" OwnerId="@Session.UserId" CanEdit="true" />
+            <h2>Code folders</h2>
+            <FolderListEditor Owner="Sovrant.Runtime.Folders.FolderOwner.Person" OwnerId="@Session.UserId" />
         </section>
         <section class="scard">
             <h2>Remembered approvals</h2>

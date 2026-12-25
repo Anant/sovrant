@@ -1,4 +1,4 @@
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -10,6 +10,7 @@ using Sovrant.Client.Remote;
 using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Folders;
+using Sovrant.Runtime.Governance;
 using Sovrant.Runtime.Permissions;
 using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Session;
@@ -131,31 +132,29 @@ public sealed class ConnectedAppTests : IClassFixture<SovrantWebAppFactory>, IDi
     }
 
     [Fact]
-    public async Task FolderLists_AndApprovals_WorkThroughTheServer()
+    public async Task FolderLists_OnAServer_AreReadOnly_AndShowNamesOnly()
     {
         await using var app = await ConnectAsync();
-        var changes = 0;
-        app.Folders.Changed += (_, _) => changes++;
+        await GiveAsync(use => use.Everyone = new(["/work/two & more"], "/work/two & more"));
         var chat = $"chat-{Guid.NewGuid():N}";
 
-        Assert.Contains("system folder", await app.Folders.AddAsync(FolderOwner.Person, app.UserId, "/etc"), StringComparison.Ordinal);
-        Assert.Contains("system folder", await app.Folders.GetProblemAsync("/etc"), StringComparison.Ordinal);
-        Assert.Equal(0, changes);
-        Assert.Null(await app.Folders.AddAsync(FolderOwner.Person, app.UserId, "/work/one"));
-        Assert.Null(await app.Folders.AddAsync(FolderOwner.Person, app.UserId, "/work/two & more"));
-        Assert.Null(await app.Folders.SetSaveHereAsync(FolderOwner.Person, app.UserId, "/work/two & more"));
-        await app.Folders.RemoveAsync(FolderOwner.Person, app.UserId, "/work/one");
-        Assert.Null(await app.Folders.AddForChatAsync(app.UserId, chat, "/work/three"));
-        Assert.Equal(5, changes);
+        Assert.Contains("Only an admin", await app.Folders.AddAsync(FolderOwner.Person, app.UserId, "/work/one"), StringComparison.Ordinal);
+        Assert.Contains("Only an admin", await app.Folders.AddForChatAsync(app.UserId, chat, "/work/three"), StringComparison.Ordinal);
+        Assert.False(await app.Folders.CanEditAsync(FolderOwner.Person, app.UserId, app.UserId));
 
         var list = await app.Folders.GetForChatAsync(app.UserId, chat);
-        Assert.Equal(["/work/two & more"], list.Listed);
-        Assert.Equal(["/work/three"], list.AddedForChat);
-        Assert.Equal("/work/two & more", list.SaveHere);
-        Assert.True(list.AsksFirst);
+        Assert.Equal(["two & more"], list.Listed);
+        Assert.Equal("two & more", list.SaveHere);
+    }
+
+    [Fact]
+    public async Task ApprovalsAreTheSignedInPersons()
+    {
+        await using var app = await ConnectAsync();
+        await _server.Services.GetRequiredService<IRememberedApprovalStore>()
+            .AddAsync(app.UserId, null, RememberedApprovalKind.Command, "npm test", TimeSpan.FromHours(1));
 
         var approval = Assert.Single(await app.Approvals.ListAsync(app.UserId));
-        Assert.Equal((RememberedApprovalKind.Folder, "/work/three"), (approval.Kind, approval.Value));
         await using (var other = await ConnectAsync())
         {
             Assert.Empty(await other.Approvals.ListAsync(app.UserId)); // The server goes by who is signed in.
@@ -164,11 +163,11 @@ public sealed class ConnectedAppTests : IClassFixture<SovrantWebAppFactory>, IDi
 
         Assert.Single(await app.Approvals.ListAsync(app.UserId));
         await app.Approvals.RevokeAsync(app.UserId, approval.Id);
-        Assert.Empty((await app.Folders.GetForChatAsync(app.UserId, chat)).AddedForChat);
+        Assert.Empty(await app.Approvals.ListAsync(app.UserId));
     }
 
     [Fact]
-    public async Task AProjectsList_IsReadByMembersAndChangedByItsLead()
+    public async Task AProjectsList_IsReadByMembersAndChangedByNobody()
     {
         await using var lead = await ConnectAsync();
         await using var member = await ConnectAsync();
@@ -179,17 +178,25 @@ public sealed class ConnectedAppTests : IClassFixture<SovrantWebAppFactory>, IDi
         await workspaces.AddMemberAsync(workspace.WorkspaceId, member.UserId, WorkspaceRole.Member);
         var project = await projects.CreateAsync(workspace.WorkspaceId, "Site", $"site-{Guid.NewGuid():N}", null, lead.UserId);
         var id = project.ProjectId;
+        await GiveAsync(use => use.Projects[id] = new(["/work/site"]));
 
-        Assert.Null(await lead.Folders.AddAsync(FolderOwner.Project, id, "/work/site"));
-        Assert.True(await lead.Folders.CanEditAsync(FolderOwner.Project, id, lead.UserId));
-
-        Assert.Equal(["/work/site"], (await member.Folders.GetAsync(FolderOwner.Project, id)).Listed);
-        Assert.False(await member.Folders.CanEditAsync(FolderOwner.Project, id, member.UserId));
-        Assert.Contains("Lead", await member.Folders.AddAsync(FolderOwner.Project, id, "/work/mine"), StringComparison.Ordinal);
+        Assert.Equal(["site"], (await member.Folders.GetAsync(FolderOwner.Project, id)).Listed);
+        Assert.False(await lead.Folders.CanEditAsync(FolderOwner.Project, id, lead.UserId));
+        Assert.Contains("Only an admin", await lead.Folders.AddAsync(FolderOwner.Project, id, "/work/mine"), StringComparison.Ordinal);
 
         await Assert.ThrowsAsync<HttpRequestException>(() => stranger.Folders.GetAsync(FolderOwner.Project, id));
         Assert.NotNull(await stranger.Folders.AddAsync(FolderOwner.Project, id, "/work/theirs"));
-        Assert.Equal(["/work/site"], (await lead.Folders.GetAsync(FolderOwner.Project, id)).Listed);
+        Assert.Equal(["site"], (await lead.Folders.GetAsync(FolderOwner.Project, id)).Listed);
+    }
+
+    /// <summary>What an admin does in Governance: make /work a code folder and say who works in it.</summary>
+    private async Task GiveAsync(Action<CodeFolderUse> grant)
+    {
+        var config = new GovernanceConfig { CodeFolderUse = new() };
+        config.AllowedLocations.Add("/work");
+        grant(config.CodeFolderUse);
+        await config.SaveToStoreAsync(_server.Services.GetRequiredService<IWorkspaceSettingsStore>());
+        _server.Services.GetRequiredService<LiveSettingsRegistry>().ReloadAll();
     }
 
     [Fact]

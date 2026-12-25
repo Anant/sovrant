@@ -129,7 +129,7 @@
                     <!-- Phase 161: on their own computer, people choose where Sovrant may work. -->
                     <Border Classes="gsection" IsVisible="{Binding HasFolders}">
                         <StackPanel>
-                            <TextBlock Classes="gsectitle" Text="Folders Sovrant may use" />
+                            <TextBlock Classes="gsectitle" Text="{Binding Folders.PersonTitle}" />
                             <shared:FolderListView DataContext="{Binding Folders}" Margin="14,0,14,14" />
                         </StackPanel>
                     </Border>

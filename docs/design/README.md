@@ -498,6 +498,53 @@ Everything a person can set for themselves, on one page of sections: Profile, Ap
 - **Web and Desktop:** same sections. On Web, theme and motion are kept in the browser, and only admins see where the data is. Desktop keeps its Connection tab and shows the folders first.
 - **Review links:** `web.html#settings`, `#settings&password`, `#settings&passwordwrong`; same on `desktop.html`.
 
+## Work from the folder and check code changes (2026-12-25, proposed, Phase 165)
+
+So that code follows the project's own rules and "done" means it was built and tested.
+
+**Work from the chat's folder**
+- The *working folder* is the folder marked **Save here**, or else the first folder the chat may use. With no folder set, nothing changes.
+- Commands start there, searches default to it, and git status and `.sovrant/memory.md` are read from it, not from wherever the app was started. The command line keeps the current directory.
+
+**Three kinds of folder, kept apart**
+
+| Folder | What it holds | Where it lives |
+|---|---|---|
+| Project and conversation folders (virtual) | How projects and conversations are organised | Sovrant's database. Nothing on disk moves |
+| Task file folders | The documents and files Sovrant makes for a task | Sovrant's own storage, on the machine that ran the task |
+| Code folders | A project's source on disk, ideally a Git checkout | Where an admin (Web) or the person (Desktop) put it |
+
+- Everything in this phase (working folder, `AGENTS.md`, checks) is about **code folders** only. Moving a conversation between virtual folders never changes which code folder it works in; moving it to another project does, because code folders belong to the project.
+- A generated document goes to the task's file folder. A source file goes to the code folder.
+- On screen, a disk location is always called a code folder or shown as a path, so it isn't mistaken for a Sovrant folder.
+- Source control (Phase 166) applies to code folders. Task files are not committed unless the person asks for one to be saved into the code folder.
+
+**Who sets the code folders** (decided 2026-12-25; changes Phase 161 on Web)
+- **Web:** only admins control folders. They add the code folders and say who works in them. Everyone else, project Leads included, can't add, pick or change any (Phase 167).
+- **Desktop:** each person sets their own, as today. An admin limit stays optional.
+- A folder path belongs to the machine it is on. It is never used on another one, even when Web and Desktop share conversations; code moves between them through source control (Phase 166).
+
+**Follow its instructions**
+- `AGENTS.md` at the top of the working folder is read, or `CLAUDE.md` when there is none. Files in subfolders are not read yet. At most 32 KB; a longer file is cut and the reply says so.
+- The text is guidance only. It can't allow a command or a folder, or change a setting.
+- The reply's footer names the folder and the file, and opens it. **Settings > Code > Follow a folder's instructions** (on by default).
+
+**Check code changes**
+- After a reply changes source files, Sovrant has the agent build and test before it answers. The commands come from `.sovrant/verify.json`, else the instructions, else the project type.
+- Every command goes through the usual command rules and approvals.
+- The **Checks** card is filled from what actually ran (command and exit code), never from what the model says.
+- A failure gets two tries at a fix; then the reply says what still fails. **Try again** starts another round.
+- When nothing could run (declined, blocked, no command known, or file tools off), the reply says the changes were **not checked** and why.
+- **Settings > Code > Check code changes** (on by default).
+
+**Room to finish**
+- A reply that works with files may use 50 rounds of actions and 15 minutes (today 20 and 5). The admin's run time limit and `SOVRANT_TURN_TIMEOUT_SECONDS` still apply.
+- At the limit the reply says what is left and offers **Continue**.
+
+**Web and Desktop** are the same. On Web this applies only where an admin turned file and shell tools on. Teams, swarms and workflows follow the folder and instructions; the Checks card is for chats.
+**Not in this phase:** a list of changed files with differences and undo; running code in a sandbox (Phase 147).
+**Review links:** `web.html#ckrun`, `#ckpass`, `#ckfail`, `#cknone`, `#cklimit`, `#ckinstr`; same on `desktop.html`.
+
 ## Open decisions
 
 - **Login theme on a fresh machine — resolved.** `App.razor` hardcodes `data-theme="dark"` on the `<html>` tag before any JS runs; an explicit `data-theme` stamp always wins over `prefers-color-scheme` in CSS, so a first-time visitor never sees their actual OS preference regardless of what it is. The mock already does this correctly — `web.html`/`desktop.html` never stamp `data-theme` until the viewer explicitly picks Light/Dark, so `@media (prefers-color-scheme)` decides on first paint. **Decision: match the mock — stop hardcoding `data-theme="dark"` in `App.razor`; leave it unset until `localStorage` has a stored choice.** Not implemented yet (design-only pass); real fix is a one-line removal in `App.razor` plus the equivalent JS-sets-before-first-paint check already in place for the stored-preference case.
@@ -576,6 +623,26 @@ Everything a person can set for themselves, on one page of sections: Profile, Ap
 - **Remembering a command:** *Allow for this chat* and *Allow for 1 hour* cover exactly the command on the card; the hour counts in all of the person's chats. *Always allow* suggests the program and its subcommand. Commands that ask every time offer only *Allow once* and *Decline*, and say why.
 - **No list yet:** where nobody set folders (installs and projects from before Phase 161) the chip says *Folders: any*. Outside a project the card's second button is *Add to my folders*.
 - **Review links:** `web.html#governance`, `#governance&fsopen`, `#projsettings`, `#projsettings&projnone`, `#settings`, `#settings&mynone`, `#chat&diskpop`, `#folderask`, `#savewhere`, `#folderlimit`, `#sysfolder`, `#projsettings&syspick`, `#settings&syspick`, `#diskpop&syspick`, `#savewhere&syspick`, `#approve`, `#approveno`; same on `desktop.html`.
+
+### Admin code folders on Web – Phase 167 (mock, approved and built 2026-12-25)
+
+Changes Phase 161 on Web only. Desktop is unchanged (`desktop.html`).
+
+**Only admins control server folders.** Everyone else, project Leads included, has no control over them. Virtual folders for organising projects and conversations work for everyone as before.
+
+**Where Web work goes.** Sovrant makes the folders itself, in its artifact folder system, for documents, code and anything else it creates. The only other server folders are the ones an admin adds, for working on source already on the server. Building and testing still need the file and shell tools turned on.
+
+- **Governance > Code folders** is the one place. There is one list for the whole server, the same stored list as the Web admin limit, so an existing limit becomes the code folders. Each row shows whether the folder is a Git checkout; one without Git works, but its changes can't be shared with Desktop.
+- **Who works in them:** the admin assigns folders, or folders inside them, to a project, to everyone's chats outside a project, or to one person, and marks which gets new files. Nothing assigned means only Sovrant's artifact folders are used there.
+- **Everyone else sees names only.** Project Settings, Settings and the chat's Folders list show folder names with nothing to click. Admins get *Change in Governance*.
+- **No folder questions in chat.** The *Allow for this chat / project* and *Where to save* cards are gone on Web. A write outside the folders is refused and says only an admin can change them. Unless the admin marked a folder for new files, new documents and code stay with the task's files.
+- **Command approvals are unchanged.** They do not change which folders are used.
+- **Server API:** the folder and project-setting routes refuse folder changes for everyone, admins included. Admins use Governance. People who aren't admins are told folder names, not paths.
+- **Upgrade:** folder lists and folder approvals that non-admins set stop applying. The admin sees the lists under *Set by others before this change* and adds or dismisses each.
+- **One writer at a time.** While a reply is changing files in a folder, a reply in another chat can read it but not change it, and says so. It names no person or chat.
+- Blocked locations, system folders and command rules work as before. The *Turn the limit off* choice is gone on Web.
+- **Desktop connected to a server** follows these rules.
+- **Review links:** `web.html#governance`, `#governance&pick`, `#governance&stale`, `#governance&fsopen`, `#projsettings`, `#projsettings&memberview`, `#settings&memberview`, `#chat&diskpop&memberview`, `#savewhere&memberview`, `#folderlimit&memberview`, `#folderbusy`.
 
 ### Chat upgrade – Phases 152, 150, 102 and 163 (mock, approved 2026-12-25)
 

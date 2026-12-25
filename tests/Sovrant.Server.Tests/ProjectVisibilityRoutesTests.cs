@@ -94,7 +94,7 @@ public sealed class ProjectVisibilityRoutesTests : IClassFixture<SovrantWebAppFa
     }
 
     [Fact]
-    public async Task FoldersOnDisk_AreChangedByTheLeadOnly_AndChecked()
+    public async Task FoldersOnDisk_AreChangedByNobody_OnAServer()
     {
         var team = await NewTeamAsync();
         var id = await CreateProjectAsync(team, team.Lead, "Site");
@@ -102,12 +102,9 @@ public sealed class ProjectVisibilityRoutesTests : IClassFixture<SovrantWebAppFa
         Task<HttpResponseMessage> Put(Person by, params string[] folders) => Send(HttpMethod.Put, $"/v1/projects/{id}/config", by,
             Json(new Dictionary<string, string> { ["folders.on_disk"] = JsonSerializer.Serialize(folders) }));
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await Put(team.Member, folder)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await Put(team.Lead, "/etc")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await Put(team.Lead, folder)).StatusCode);
-
-        var config = (await JsonAsync(await Send(HttpMethod.Get, $"/v1/projects/{id}/config", team.Member))).GetProperty("config");
-        Assert.Equal(folder, config.GetProperty("folders.save_here").GetString());
+        // Folders on a server are set in Governance, so not even the Lead or a workspace admin sets them here.
+        foreach (var person in new[] { team.Member, team.Lead, team.Admin })
+            Assert.Equal(HttpStatusCode.Forbidden, (await Put(person, folder)).StatusCode);
     }
 
     [Fact]

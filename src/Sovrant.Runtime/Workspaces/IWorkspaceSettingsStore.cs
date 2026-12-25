@@ -95,6 +95,7 @@ public static class WorkspaceSettingsKeys
 
     /// <summary>System folders an admin allowed (JSON array of paths).</summary>
     public const string GovernanceAllowedSystemFolders = "governance.allowed_system_folders";
+    public const string GovernanceCodeFolderUse = "governance.code_folder_use";
 
     /// <summary>JSON-encoded array of protected file globs (e.g. <c>[".env", "*.key"]</c>).</summary>
     public const string GovernanceProtectedFiles = "governance.protected_files";

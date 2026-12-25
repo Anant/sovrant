@@ -56,7 +56,10 @@ internal sealed class FolderGate(IFolderService folders, IProjectService project
         userId = chat.UserId;
         var scope = new FolderScope(chat.All);
         if (paths.TrueForAll(p => scope.Contains(p.Path)))
-            return new(input) { Scope = scope };
+            return HeldElsewhere(paths, chat, sessionId) is { } busy ? Refuse(input, busy) : new(input) { Scope = scope };
+        // On a shared server nobody is asked: only an admin changes which folders are used (Phase 167).
+        if (folders.ServerManaged)
+            return Refuse(input, OutsideServerFolders(toolName, paths.First(p => !scope.Contains(p.Path)).Path));
         if (!mayAsk)
             return new(input) { MustAsk = true };
 
@@ -72,6 +75,27 @@ internal sealed class FolderGate(IFolderService folders, IProjectService project
         {
             gate.Release();
         }
+    }
+
+    private static string OutsideServerFolders(string toolName, string path) =>
+        $"'{path}' is not in a folder this conversation may use. Only an admin can change which folders are used, in Governance."
+        + (IsNewFile(toolName, path) ? " Create the file as an artifact instead." : string.Empty);
+
+    /// <summary>Why a change must wait: another conversation is changing the same folder. Null when it may go on.</summary>
+    private string? HeldElsewhere(List<ToolPath> paths, ChatFolders chat, string? sessionId)
+    {
+        if (!folders.ServerManaged || string.IsNullOrEmpty(sessionId))
+            return null;
+        foreach (var path in paths.Where(p => p.Writes))
+        {
+            var folder = chat.All.FirstOrDefault(f => new FolderScope([f]).Contains(path.Path));
+            if (folder is not null && !folders.TryHold(sessionId, folder))
+            {
+                return FolderWording.FolderBusy(folder);
+            }
+        }
+
+        return null;
     }
 
     private async Task<FolderGateResult> AskAsync(

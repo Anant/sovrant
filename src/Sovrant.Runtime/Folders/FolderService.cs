@@ -16,15 +16,28 @@ internal sealed class FolderService(
     IUserPreferenceStore preferences,
     IRememberedApprovalStore approvals,
     ISessionStore sessions,
-    ILiveSettings<GovernanceConfig> governance) : IFolderService
+    ILiveSettings<GovernanceConfig> governance,
+    Tools.IHostToolPolicy? host = null) : IFolderService
 {
+    private readonly FolderWriters _writers = new();
+
     public event EventHandler? Changed;
+
+    // A host tool policy is registered exactly where many people share one machine: Web and Server.
+    public bool ServerManaged => host is not null;
+
+    public IDisposable? BeginReply(string? sessionId) =>
+        ServerManaged && !string.IsNullOrEmpty(sessionId) ? _writers.BeginReply(sessionId) : null;
+
+    public bool TryHold(string sessionId, string folder) => !ServerManaged || _writers.TryHold(sessionId, folder);
 
     public async Task<ChatFolders> GetForChatAsync(string? userId, string? sessionId, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(userId) && !string.IsNullOrEmpty(sessionId))
             userId = await sessions.GetOwnerAsync(sessionId, ct).ConfigureAwait(false);
         var projectId = await GetProjectIdAsync(sessionId, ct).ConfigureAwait(false);
+        if (ServerManaged)
+            return Assigned(projectId, userId) with { UserId = string.IsNullOrEmpty(userId) ? null : userId };
         var folders = !string.IsNullOrEmpty(projectId) ? await GetAsync(FolderOwner.Project, projectId, ct).ConfigureAwait(false)
             : !string.IsNullOrEmpty(userId) ? await GetAsync(FolderOwner.Person, userId, ct).ConfigureAwait(false)
             : new ChatFolders(FolderOwner.Person, null, [], [], null, AsksFirst: false);
@@ -60,10 +73,10 @@ internal sealed class FolderService(
     public async Task<ChatFolders> GetAsync(FolderOwner owner, string ownerId, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(ownerId);
-        var values = owner == FolderOwner.Project
-            ? await projects.GetConfigAsync(ownerId, ct).ConfigureAwait(false)
-            : await preferences.GetAllAsync(ownerId, ct).ConfigureAwait(false);
+        if (ServerManaged)
+            return owner == FolderOwner.Project ? Assigned(ownerId, null) : Assigned(null, ownerId);
 
+        var values = await GetValuesAsync(owner, ownerId, ct).ConfigureAwait(false);
         var stored = values.GetValueOrDefault(FolderKeys.Folders);
         var listed = Parse(stored);
         var saveHere = values.GetValueOrDefault(FolderKeys.SaveHere);
@@ -77,9 +90,41 @@ internal sealed class FolderService(
             AsksFirst: !string.IsNullOrEmpty(stored));
     }
 
+    /// <summary>What the admin gave this project or person, without anything that is no longer a code folder.</summary>
+    private ChatFolders Assigned(string? projectId, string? userId)
+    {
+        var owner = string.IsNullOrEmpty(projectId) ? FolderOwner.Person : FolderOwner.Project;
+        var grant = governance.Current.CodeFolderUse?.For(projectId, userId) ?? new CodeFolderGrant([]);
+        List<string> listed = [.. grant.Folders.Where(IsInCodeFolder)];
+        return new ChatFolders(
+            owner,
+            owner == FolderOwner.Project ? projectId : null,
+            listed,
+            [],
+            grant.NewFiles is { } target && listed.Contains(target) ? target : null,
+            AsksFirst: true);
+    }
+
+    private bool IsInCodeFolder(string folder) =>
+        FindProblem(folder) is null
+        && CodeFolders.IsInside(governance.Current.AllowedLocations, folder);
+
+    private Task<IReadOnlyDictionary<string, string>> GetValuesAsync(FolderOwner owner, string ownerId, CancellationToken ct) =>
+        owner == FolderOwner.Project ? projects.GetConfigAsync(ownerId, ct) : preferences.GetAllAsync(ownerId, ct);
+
+    public async Task<IReadOnlyList<string>> GetOwnListAsync(FolderOwner owner, string ownerId, CancellationToken ct = default) =>
+        Parse((await GetValuesAsync(owner, ownerId, ct).ConfigureAwait(false)).GetValueOrDefault(FolderKeys.Folders));
+
+    public Task DismissOwnListAsync(FolderOwner owner, string ownerId, IReadOnlyList<string> keep, CancellationToken ct = default) =>
+        SaveAsync(owner, ownerId, [.. keep], null, ct);
+
+    private const string AdminOnly = "Only an admin can change folders on this server, in Governance.";
+
     public async Task<string?> AddAsync(FolderOwner owner, string ownerId, string folder, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(folder);
+        if (ServerManaged)
+            return AdminOnly;
         if (FindProblem(folder) is { } problem)
             return problem;
 
@@ -93,6 +138,8 @@ internal sealed class FolderService(
     public async Task<string?> SetAsync(FolderOwner owner, string ownerId, IReadOnlyList<string> folders, string? saveHere, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(folders);
+        if (ServerManaged)
+            return AdminOnly;
         if (folders.Select(FindProblem).FirstOrDefault(p => p is not null) is { } problem)
             return problem;
 
@@ -106,6 +153,8 @@ internal sealed class FolderService(
 
     public async Task RemoveAsync(FolderOwner owner, string ownerId, string folder, CancellationToken ct = default)
     {
+        if (ServerManaged)
+            return;
         var current = await GetAsync(owner, ownerId, ct).ConfigureAwait(false);
         await SaveAsync(owner, ownerId, [.. current.Listed.Where(f => f != folder)],
             current.SaveHere == folder ? null : current.SaveHere, ct).ConfigureAwait(false);
@@ -113,6 +162,8 @@ internal sealed class FolderService(
 
     public async Task<string?> SetSaveHereAsync(FolderOwner owner, string ownerId, string folder, CancellationToken ct = default)
     {
+        if (ServerManaged)
+            return AdminOnly;
         var current = await GetAsync(owner, ownerId, ct).ConfigureAwait(false);
         if (!current.Listed.Contains(folder))
             return "Add the folder to the list first.";
@@ -124,6 +175,8 @@ internal sealed class FolderService(
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentException.ThrowIfNullOrEmpty(sessionId);
+        if (ServerManaged)
+            return AdminOnly;
         if (FindProblem(folder) is { } problem)
             return problem;
         await approvals.AddAsync(userId, sessionId, RememberedApprovalKind.Folder, Clean(folder), ct: ct).ConfigureAwait(false);
@@ -133,6 +186,8 @@ internal sealed class FolderService(
 
     public async Task RemoveForChatAsync(string userId, string sessionId, string folder, CancellationToken ct = default)
     {
+        if (ServerManaged)
+            return;
         var added = await approvals.ListAsync(userId, sessionId, ct).ConfigureAwait(false);
         foreach (var approval in added.Where(a => a.Kind == RememberedApprovalKind.Folder && a.Value == folder))
             await approvals.RevokeAsync(userId, approval.Id, ct).ConfigureAwait(false);
@@ -140,9 +195,9 @@ internal sealed class FolderService(
     }
 
     public async Task<bool> CanEditAsync(FolderOwner owner, string ownerId, string userId, CancellationToken ct = default) =>
-        owner == FolderOwner.Person
+        !ServerManaged && (owner == FolderOwner.Person
             ? ownerId == userId
-            : ProjectAccessRules.IsLead(await projects.ListMembersAsync(ownerId, ct).ConfigureAwait(false), userId);
+            : ProjectAccessRules.IsLead(await projects.ListMembersAsync(ownerId, ct).ConfigureAwait(false), userId));
 
     public Task<string?> GetProblemAsync(string folder, CancellationToken ct = default) => Task.FromResult(FindProblem(folder));
 

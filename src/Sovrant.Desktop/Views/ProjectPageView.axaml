@@ -201,7 +201,7 @@
                         </StackPanel></Border>
 
                         <Border Classes="pcard" IsVisible="{Binding HasFolders}"><StackPanel Spacing="8">
-                            <TextBlock Text="Folders on disk" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="{Binding Folders.ProjectTitle}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
                             <shared:FolderListView DataContext="{Binding Folders}" />
                         </StackPanel></Border>
 

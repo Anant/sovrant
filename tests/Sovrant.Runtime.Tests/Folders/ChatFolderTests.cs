@@ -303,8 +303,94 @@ public sealed class ChatFolderTests : IAsyncLifetime
 
     private string In(string relative) => Path.Combine(_root, relative);
 
-    private FolderService Service() =>
-        new(_projects, new Sovrant.Runtime.Preferences.SqliteUserPreferenceStore(_provider), _approvals, _sessions, LiveSettings.Static(_governance));
+    // ── A shared server (Phase 167) ───────────────────────────────────────
+
+    private FolderService? _server;
+
+    /// <summary>The service as Web and Server have it: one for all chats, and only an admin's folders.</summary>
+    private void OnAServer(Action<CodeFolderUse>? grant = null)
+    {
+        _governance = new() { CodeFolderUse = new() };
+        _governance.AllowedLocations.Add(In("site"));
+        grant?.Invoke(_governance.CodeFolderUse);
+        _server = new(_projects, new Sovrant.Runtime.Preferences.SqliteUserPreferenceStore(_provider), _approvals, _sessions,
+            LiveSettings.Static(_governance), new NoHostRule());
+    }
+
+    [Fact]
+    public async Task OnAServer_NobodyButGovernanceSetsAFolder()
+    {
+        var project = await StartChatInProjectAsync(Lead);
+        await Service().AddAsync(FolderOwner.Project, project, In("site"));
+        await _approvals.AddAsync(Lead, Chat, RememberedApprovalKind.Folder, In("other"));
+        OnAServer();
+
+        Assert.NotNull(await Service().AddAsync(FolderOwner.Project, project, In("site")));
+        Assert.NotNull(await Service().AddForChatAsync(Lead, Chat, In("site")));
+        Assert.False(await Service().CanEditAsync(FolderOwner.Project, project, Lead));
+        // What was set before no longer counts.
+        Assert.Empty((await Service().GetForChatAsync(Lead, Chat)).All);
+        Assert.Equal([In("site")], await Service().GetOwnListAsync(FolderOwner.Project, project));
+
+        var refused = await CallAsync("Write", In("site/a.txt"));
+
+        Assert.True(refused.IsError);
+        Assert.Contains("Only an admin", refused.Output, StringComparison.Ordinal);
+        Assert.Empty(_person.Asked);
+        Assert.Empty(_ran);
+    }
+
+    [Fact]
+    public async Task OnAServer_TheAdminsFolderWorks_AndOutsideItIsRefused()
+    {
+        var project = await StartChatInProjectAsync(Lead);
+        OnAServer(use => use.Projects[project] = new([In("site"), In("other")], In("site")));
+
+        // "other" is not inside a code folder, so giving it does nothing.
+        Assert.Equal([In("site")], (await Service().GetForChatAsync(Lead, Chat)).All);
+        Assert.False((await CallAsync("Write", In("site/a.txt"))).IsError);
+        Assert.True((await CallAsync("Read", In("other/a.txt"))).IsError);
+        Assert.Empty(_person.Asked);
+    }
+
+    [Fact]
+    public async Task OnAServer_OneReplyAtATimeChangesAFolder()
+    {
+        await StartChatAsync(Lead);
+        OnAServer(use => use.Everyone = new([In("site")]));
+        using var mine = Service().BeginReply(Chat);
+        var theirs = Service().BeginReply("chat-2");
+        Assert.True(Service().TryHold("chat-2", In("site")));
+
+        var busy = await CallAsync("Write", In("site/a.txt"));
+        Assert.True(busy.IsError);
+        Assert.Contains("Folder in use:", busy.Output, StringComparison.Ordinal);
+        Assert.False((await CallAsync("Read", In("site/a.txt"))).IsError);
+
+        theirs!.Dispose();
+        Assert.False((await CallAsync("Write", In("site/a.txt"))).IsError);
+        Assert.False(Service().TryHold("chat-2", In("site")));
+    }
+
+    [Fact]
+    public void APersonsGrant_AddsToEveryones_AndAProjectDoesNotInheritEither()
+    {
+        var use = new CodeFolderUse { Everyone = new(["/a"], "/a") };
+        use.People["u"] = new(["/b"], "/b");
+
+        Assert.Equal(["/b", "/a"], use.For(null, "u").Folders);
+        Assert.Equal("/b", use.For(null, "u").NewFiles);
+        Assert.Equal("/a", use.For(null, "other").NewFiles);
+        Assert.Empty(use.For("project", "u").Folders);
+    }
+
+    private FolderService Service() => _server
+        ?? new(_projects, new Sovrant.Runtime.Preferences.SqliteUserPreferenceStore(_provider), _approvals, _sessions, LiveSettings.Static(_governance));
+
+    private sealed class NoHostRule : IHostToolPolicy
+    {
+        public string? GetBlockReason(string toolName) => null;
+    }
 
     private Task StartChatAsync(string user) =>
         _sessions.AppendAsync(Chat, new SessionEntry("e1", DateTimeOffset.UtcNow, "user", "hi"), user);

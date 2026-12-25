@@ -1,0 +1,225 @@
+@using Sovrant.Runtime.Folders
+@using Sovrant.Runtime.Projects
+@using Sovrant.Runtime.Users
+@using Sovrant.Runtime.Workspaces
+@inject IServiceProvider Services
+@inject IFolderService Folders
+
+@* Phase 167, Governance - who works in which code folder. It edits the page's copy; the page saves it. *@
+
+<h3 class="cmdr-h">Who works in them</h3>
+<table class="pj-table">
+    <tbody>
+        @foreach (var row in Rows)
+        {
+            <tr @key="row.Key">
+                <td class="pj-main">@row.Name<div class="fold-src">@row.Kind</div></td>
+                <td class="mono">
+                    @if (row.Grant.Folders.Count == 0)
+                    {
+                        <span class="pj-muted">Artifact folders only</span>
+                    }
+                    @foreach (var folder in row.Grant.Folders)
+                    {
+                        <div>@folder @if (folder == row.Grant.NewFiles) { <span class="fold-badge">New files</span> }</div>
+                    }
+                </td>
+                <td class="pj-right"><button class="btn-sm btn-secondary" @onclick="() => Open(row.Key)" aria-label="Change folders for @row.Name">@(_openKey == row.Key ? "Done" : "Change")</button></td>
+            </tr>
+            @if (_openKey == row.Key)
+            {
+                <tr @key="@(row.Key + ":pick")">
+                    <td colspan="3">
+                        <div class="fold-list" role="group" aria-label="Choose folders for @row.Name">
+                            @foreach (var folder in row.Grant.Folders)
+                            {
+                                <div class="fold-row">
+                                    <SovrantIcon Name="@IconNames.Disk" /><code>@folder</code>
+                                    @if (folder == row.Grant.NewFiles)
+                                    {
+                                        <button class="btn-sm btn-secondary" @onclick="() => SetAsync(row, row.Grant with { NewFiles = null })">Stop new files</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn-sm btn-secondary" @onclick="() => SetAsync(row, row.Grant with { NewFiles = folder })">New files here</button>
+                                    }
+                                    <button class="btn-sm btn-danger" @onclick="() => RemoveAsync(row, folder)" aria-label="Remove @folder">Remove</button>
+                                </div>
+                            }
+                            @foreach (var root in Roots.Where(r => !row.Grant.Folders.Contains(r)))
+                            {
+                                <div class="fold-row">
+                                    <SovrantIcon Name="@IconNames.Disk" /><code>@root</code>
+                                    <button class="btn-sm btn-secondary" title="Pick a folder inside this one" @onclick="() => _inside = root.TrimEnd('/', '\\') + System.IO.Path.DirectorySeparatorChar">Inside…</button>
+                                    <button class="btn-sm" @onclick="() => AddAsync(row, root)">Choose</button>
+                                </div>
+                            }
+                            <form class="input-group input-group-tight cmdr-test" @onsubmit="() => AddAsync(row, _inside)" @onsubmit:preventDefault="true">
+                                <input type="text" @bind="_inside" placeholder="A folder inside a code folder" aria-label="A folder inside a code folder" />
+                                <button type="submit" class="btn-primary btn-inline-add">Add</button>
+                            </form>
+                            @if (_problem.Length > 0)
+                            {
+                                <p class="cmdr-note text-sm" role="alert">@_problem</p>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+@{ var others = _people.Where(u => !Use.People.ContainsKey(u.UserId) && u.UserId != _adding).ToList(); }
+@if (others.Count > 0)
+{
+    <select class="gov-field-input" value="" aria-label="Add a person" @onchange="AddPerson">
+        <option value="">Add a person…</option>
+        @foreach (var user in others)
+        {
+            <option value="@user.UserId">@(user.Email ?? user.UserId)</option>
+        }
+    </select>
+}
+
+@if (_old.Count > 0)
+{
+    <h3 class="cmdr-h">Set by others before this change · not in use</h3>
+    @foreach (var old in _old)
+    {
+        <div class="fold-row" @key="@(old.Owner + old.OwnerId + old.Folder)">
+            <SovrantIcon Name="@IconNames.Warning" />
+            <code>@old.Folder</code>
+            <span class="fold-src">@old.Who</span>
+            <button class="btn-sm" @onclick="() => AdoptAsync(old)">Add as code folder</button>
+            <button class="btn-sm btn-secondary" @onclick="() => DismissAsync(old)">Dismiss</button>
+        </div>
+    }
+}
+
+@code {
+    /// <summary>The code folders, as the page has them now.</summary>
+    [Parameter, EditorRequired] public List<string> Locations { get; set; } = [];
+    [Parameter, EditorRequired] public CodeFolderUse Use { get; set; } = default!;
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private const string EveryoneKey = "everyone";
+    private const string ProjectPrefix = "project:";
+    private const string PersonPrefix = "person:";
+
+    private readonly List<Project> _projects = [];
+    private IReadOnlyList<User> _people = [];
+    private readonly List<OldFolder> _old = [];
+    private string? _openKey;
+    private string? _adding;
+    private string _inside = string.Empty;
+    private string _problem = string.Empty;
+
+    private sealed record Row(string Key, string Name, string Kind, CodeFolderGrant Grant);
+    private sealed record OldFolder(FolderOwner Owner, string OwnerId, string Folder, string Who);
+
+    private IEnumerable<string> Roots => Locations.Select(CodeFolders.Root).Distinct(StringComparer.Ordinal);
+
+    private IEnumerable<Row> Rows
+    {
+        get
+        {
+            foreach (var p in _projects)
+                yield return new(ProjectPrefix + p.ProjectId, p.Name, "Project", Use.For(p.ProjectId, null));
+            yield return new(EveryoneKey, "Chats outside a project", "Everyone", Use.Everyone ?? new([]));
+            foreach (var u in _people.Where(u => Use.People.ContainsKey(u.UserId) || u.UserId == _adding))
+                yield return new(PersonPrefix + u.UserId, u.Email ?? u.UserId, "Person · outside a project",
+                    Use.People.TryGetValue(u.UserId, out var grant) ? grant : new([]));
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Services.GetService<IWorkspaceService>() is { } workspaces && Services.GetService<IProjectService>() is { } projects)
+        {
+            foreach (var workspace in await workspaces.ListAllAsync())
+                _projects.AddRange(await projects.ListAsync(workspace.WorkspaceId));
+        }
+
+        if (Services.GetService<IUserService>() is { } users)
+            _people = await users.ListAsync();
+
+        await LoadOldAsync();
+    }
+
+    private async Task LoadOldAsync()
+    {
+        _old.Clear();
+        foreach (var p in _projects)
+            foreach (var folder in await Folders.GetOwnListAsync(FolderOwner.Project, p.ProjectId))
+                _old.Add(new(FolderOwner.Project, p.ProjectId, folder, $"Project: {p.Name}"));
+        foreach (var u in _people)
+            foreach (var folder in await Folders.GetOwnListAsync(FolderOwner.Person, u.UserId))
+                _old.Add(new(FolderOwner.Person, u.UserId, folder, u.Email ?? u.UserId));
+    }
+
+    private void Open(string key)
+    {
+        _openKey = _openKey == key ? null : key;
+        _inside = string.Empty;
+        _problem = string.Empty;
+    }
+
+    private void AddPerson(ChangeEventArgs e)
+    {
+        if (e.Value?.ToString() is not { Length: > 0 } userId) return;
+        _adding = userId;
+        _openKey = null;
+        Open(PersonPrefix + userId);
+    }
+
+    private async Task AddAsync(Row row, string folder)
+    {
+        folder = folder.Trim();
+        if (folder.Length > 1) folder = folder.TrimEnd('/', '\\') is { Length: > 0 } t && !t.EndsWith(':') ? t : folder;
+        if (folder.Length == 0) return;
+        _problem = !CodeFolders.IsInside(Locations, folder) ? "Choose a code folder, or a folder inside one."
+            : await Folders.GetProblemAsync(folder) ?? string.Empty;
+        if (_problem.Length > 0 || row.Grant.Folders.Contains(folder)) return;
+        _inside = string.Empty;
+        await SetAsync(row, row.Grant with { Folders = [.. row.Grant.Folders, folder] });
+    }
+
+    private Task RemoveAsync(Row row, string folder) => SetAsync(row, new(
+        [.. row.Grant.Folders.Where(f => f != folder)],
+        row.Grant.NewFiles == folder ? null : row.Grant.NewFiles));
+
+    private Task SetAsync(Row row, CodeFolderGrant grant)
+    {
+        var none = grant.Folders.Count == 0;
+        if (row.Key == EveryoneKey)
+        {
+            Use.Everyone = none ? null : grant;
+        }
+        else
+        {
+            var (map, id) = row.Key.StartsWith(ProjectPrefix, StringComparison.Ordinal)
+                ? (Use.Projects, row.Key[ProjectPrefix.Length..])
+                : (Use.People, row.Key[PersonPrefix.Length..]);
+            if (none) map.Remove(id);
+            else map[id] = grant;
+            // Keep the row of a person being set up on screen.
+            if (map == Use.People) _adding = id;
+        }
+
+        return OnChanged.InvokeAsync();
+    }
+
+    private async Task AdoptAsync(OldFolder old)
+    {
+        if (!CodeFolders.IsInside(Locations, old.Folder)) Locations.Add(old.Folder);
+        await DismissAsync(old);
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task DismissAsync(OldFolder old)
+    {
+        var rest = _old.Where(o => o.Owner == old.Owner && o.OwnerId == old.OwnerId && o.Folder != old.Folder).ToList();
+        await Folders.DismissOwnListAsync(old.Owner, old.OwnerId, rest.Select(o => o.Folder).ToList());
+        await LoadOldAsync();
+    }
+}

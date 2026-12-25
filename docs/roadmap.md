@@ -57,6 +57,9 @@ What we are actively working on and shipping next, in priority order.
 | **Approved — not built** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers in Web and Desktop, charts by OxyPlot in both |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
 | **Built — real model check open** | Phase 164 | Choice of agent engine - an admin can run new chats on Microsoft Agent Framework instead of Sovrant's own engine, which stays the default |
+| **Proposed** | Phase 165 | Work from the folder and check code changes - commands, searches and git use the chat's folder, AGENTS.md or CLAUDE.md is followed, code changes are built and tested before a reply says done, and longer work can finish |
+| **Built — pending UAT** | Phase 167 | Admin code folders on Web - only admins control folders; they add code folders and say which projects and people work in them |
+| **Proposed — not designed** | Phase 166 | Link source control and commit - each person connects their own account, and agents commit and open pull requests by good practice, never doing more than that sign-in or token allows |
 | **In progress (slices 1 to 4 built)** | Phase 152 | Chat and workflow polish - replies that appear and format live, coloured code, plan cards, diagram rendering (Mermaid or similar) for agent plans and workflow graphs; message actions (regenerate, edit and branch, export, share) |
 | **Built — pending UAT** | Phase 153 | Screen-by-screen UI modernization - shared patterns (page header, card gallery with filters and paging, side drawer, tabbed wide detail, tables, two-column settings with a save bar) applied to Knowledge, Agents, Orchestration, Workflows and every Admin page; Web and Desktop together |
 | **Built — pending UAT** | Phase 154 | One session list - chats, agent runs, team runs and workflow runs in one folder-aware list, with the full searchable list on Home > Activity (it replaced the History page), the same kinds and icons in every rail mode and on the project page; runs get a project and folder |
@@ -5119,3 +5122,57 @@ Sovrant's agent loop is its own code. Microsoft Agent Framework (MIT, .NET 10) i
 - [x] Checked in the running Web and Desktop apps with a stand-in model
 - [ ] Checked in both with a real model
 - [x] Docs, CHANGELOG and third-party notices updated
+## Phase 165 — Work from the folder and check code changes
+
+**Status:** Proposed 2026-12-25, awaiting design approval. The rules and mocks are under "Work from the folder and check code changes" in `docs/design/README.md`.
+
+---
+
+## Phase 167 — Admin code folders on Web
+
+**Status:** Approved and built 2026-12-25; pending UAT. First step toward Phases 165 and 166.
+
+- Only admins control server folders on Web. Project Leads and other people have no control over them; virtual folders work as before.
+- Documents and code Sovrant creates go to its artifact folders, or to a folder the admin marked for new files.
+- Governance > Code folders: the admin adds folders and assigns them to projects, to chats outside a project, or to a person.
+- No folder approval or "where to save" questions in chat; the server API refuses folder changes from non-admins.
+- Folder lists non-admins set before stop applying; the admin adds or dismisses them.
+- One reply at a time changes files in a folder.
+- Desktop is unchanged, except when connected to a server.
+
+---
+
+## Phase 166 — Link source control and commit by good practice
+
+**Status:** Proposed 2026-12-25. Not designed or mocked yet; follows Phase 165, which supplies the working folder and the checks.
+
+**Web and Desktop** (decided 2026-12-25)
+- Conversations and projects can show in both, but their folders are on different machines. What they share is the repository and branch; each side uses its own copy.
+- On Web the copy is inside a code folder an admin set; on Desktop, in a folder the person chose.
+- Opening work on the other side says what is there and what isn't: changes not yet pushed are named, so nobody builds on an old copy without knowing.
+- Sovrant never copies files between machines itself, and never resolves a conflict without the person.
+
+**Linking**
+- Each person connects their own account, by OAuth sign-in or an access token. GitHub first; other providers after.
+- Credentials are kept encrypted, per person, and can be removed. They are never shared, shown to the model, written to a chat or log, or left in the shell's environment.
+
+**Permissions**
+- An agent can do only what all three allow: the sign-in or token, Sovrant's command rules and settings, and the person's approval.
+- Sovrant checks what the sign-in may do on a repository before work starts and says so (for example "read only: changes can't be pushed"). Branch protections are respected.
+
+**Good practice, applied by Sovrant and not left to the model**
+- Work on a new branch, never straight on the default branch. No force push, no history rewrite.
+- Small commits with a clear message, following the repository's own instructions (`AGENTS.md`).
+- The person is the author; a trailer says Sovrant helped.
+- Secrets and `.env` files are not committed.
+- Checks (Phase 165) run before a commit; failures are shown, not hidden.
+- Pushing and opening a pull request ask first. Merging stays with the person.
+
+**To settle in design**
+- OAuth on a self-hosted install needs an app registered by the admin; a token needs nothing.
+- Desktop may also use the Git sign-in already on the machine.
+- On a shared Web server, file and shell tools are off by default, so this needs an admin to turn them on, or the Phase 147 sandbox.
+
+---
+
+

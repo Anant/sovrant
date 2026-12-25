@@ -1,5 +1,6 @@
-@page "/governance"
+﻿@page "/governance"
 @using Sovrant.Runtime.Conversation.Engines
+@using Sovrant.Runtime.Folders
 @using Sovrant.Runtime.Governance
 @using Sovrant.Runtime.Workspaces
 @using Sovrant.Web.Services
@@ -107,30 +108,37 @@
     </div>
     </section>
 
-    <section class="scard sfull">
-    <h2>Where Sovrant may go on disk · admin limit</h2>
-    @if (HasFolderLimit)
+    <section class="scard sfull" id="code-folders">
+    <h2>Code folders</h2>
+    @if (_allowedLocations.Items.Count > 0)
     {
-        <div class="fold-state fold-ok" role="status"><SovrantIcon Name="@IconNames.Done" /><div><b>Limit set.</b> The file and shell tools can only use the allowed locations, and never the blocked ones.</div></div>
+        <div class="fold-state fold-ok" role="status"><SovrantIcon Name="@IconNames.Done" /><div><b>The only server folders outside Sovrant's own artifact folders.</b> Only admins add them and say who works in them. Nobody else can add, pick or change a server folder.</div></div>
     }
     else
     {
-        <div class="fold-state fold-warn" role="status">
-            <SovrantIcon Name="@IconNames.Warning" />
-            <div><b>No limit set.</b> Sovrant's file and shell tools can use anywhere this account can, including other people's files and the database. Everyone shares this server, so set a limit.</div>
-            @if (_limitOff)
-            {
-                <button class="btn-primary btn-inline-add" @onclick="() => { _limitOff = false; _pathResult = null; }">Set a limit</button>
-            }
-        </div>
+        <div class="fold-state fold-warn" role="status"><SovrantIcon Name="@IconNames.Warning" /><div><b>No code folders.</b> Sovrant keeps what it creates in its own artifact folders. Add a folder here to let it work on source already on this server.</div></div>
     }
-    <div class="fold-cols">
-        @LocationList("Allowed locations", "Empty means no limit.", @"C:\Projects\** or /srv/projects/**", _allowedLocations)
-        @LocationList("Blocked locations", "Nothing blocked.", @"C:\Users\*\AppData\**", _blockedLocations)
+    <div class="fold-list">
+        @foreach (var location in _allowedLocations.Items)
+        {
+            var git = CodeFolders.IsGitCheckout(location);
+            <div class="gov-item gov-item-default" @key="location">
+                <code class="gov-item-text">@location</code>
+                <span class="fold-src">@(git is null ? "Not found on this server" : git.Value ? "Git checkout" : "No Git")</span>
+                <button class="btn-sm btn-danger" @onclick="() => RemoveLocation(_allowedLocations, location)" aria-label="Remove @location">Remove</button>
+            </div>
+        }
+        <form class="input-group input-group-tight cmdr-test" @onsubmit="() => AddLocation(_allowedLocations)" @onsubmit:preventDefault="true">
+            <input type="text" @bind="_allowedLocations.New" placeholder="Full path of a folder on the server, for example /srv/projects/site" aria-label="Code folder on the server" />
+            <button type="submit" class="btn-primary btn-inline-add">Add code folder</button>
+        </form>
     </div>
-    <p class="text-muted text-sm">These are places on the Sovrant server, not on your own computer. The folders in the left rail are Sovrant's own way of filing conversations and are not affected. A blocked location wins over an allowed one. <code>*</code> matches one level, <code>**</code> everything inside.</p>
+    <CodeFolderUseEditor Locations="_allowedLocations.Items" Use="_codeFolderUse" OnChanged="StateHasChanged" />
+    <h3 class="cmdr-h">Blocked inside them</h3>
+    @LocationList(string.Empty, "Nothing blocked.", "/srv/projects/site/secrets/**", _blockedLocations)
+    <p class="text-muted text-sm">Code folders are on the Sovrant server, not on your own computer. The folders in the left rail are Sovrant's own way of filing conversations and are not affected. A blocked location wins. "No Git" folders work, but their changes can't be shared with Desktop.</p>
     <h3 class="cmdr-h">System folders</h3>
-    <p class="sdesc">Folders the server needs to run, such as <code>C:\Windows</code>, <code>C:\Program Files</code>, <code>/etc</code> and <code>/usr</code>, or a whole drive. Sovrant does not save there, even with no limit set. To make an exception, allow the folder here. Deleting a system folder is a separate command rule and stays blocked.</p>
+    <p class="sdesc">Folders the server needs to run, such as <code>C:\Windows</code>, <code>C:\Program Files</code>, <code>/etc</code> and <code>/usr</code>, or a whole drive. It can't be a code folder. To make an exception, allow it here. Deleting a system folder is a separate command rule and stays blocked.</p>
     @LocationList(string.Empty, "No exceptions.", @"C:\ProgramData\OurApp", _systemFolders)
     @if (_folderProblem.Length > 0)
     {
@@ -317,11 +325,10 @@
     private readonly LocationEditor _allowedLocations = new(FolderRules.GetLocationProblem, "Add");
     private readonly LocationEditor _blockedLocations = new(FolderRules.GetLocationProblem, "Add");
     private readonly LocationEditor _systemFolders = new(FolderRules.GetSystemFolderProblem, "Allow this system folder");
-    private bool _limitOff;
+    private CodeFolderUse _codeFolderUse = new();
     private string _folderProblem = string.Empty;
     private string _tryPath = string.Empty;
     private FolderCheck? _pathResult;
-    private bool HasFolderLimit => !_limitOff && _allowedLocations.Items.Count + _blockedLocations.Items.Count > 0;
 
     private sealed class LocationEditor(Func<string, string?> getProblem, string addLabel)
     {
@@ -358,7 +365,7 @@
     private string _baseline = string.Empty;
     private string Snapshot() => string.Join("\u001f", _level, _auditLog, _memberFileTools, _hostFileTools,
         string.Join("\u001e", _blockedCommands),
-        _limitOff, string.Join("\u001e", _allowedLocations.Items), string.Join("\u001e", _blockedLocations.Items), string.Join("\u001e", _systemFolders.Items),
+        System.Text.Json.JsonSerializer.Serialize(_codeFolderUse), string.Join("\u001e", _allowedLocations.Items), string.Join("\u001e", _blockedLocations.Items), string.Join("\u001e", _systemFolders.Items),
         string.Join("\u001e", _alwaysAllowed.Items), string.Join("\u001e", _rules), string.Join("\u001e", _disabledRules.Order(StringComparer.Ordinal)), string.Join("\u001e", _protectedFiles), string.Join("\u001e", _secretPatterns));
     private bool IsDirty => _baseline.Length > 0 && Snapshot() != _baseline;
 
@@ -395,7 +402,7 @@
         _rules = [.. config.CommandRules];
         _disabledRules = new(config.DisabledCommandRules, StringComparer.OrdinalIgnoreCase);
         _alwaysAllowed.Items = [.. config.AlwaysAllowedCommands];
-        _limitOff = config.FolderLimitOff;
+        _codeFolderUse = config.CodeFolderUse ?? new();
         _allowedLocations.Items = [.. config.AllowedLocations];
         _blockedLocations.Items = [.. config.BlockedLocations];
         _systemFolders.Items = [.. config.AllowedSystemFolders];
@@ -474,7 +481,6 @@
         else _folderProblem = problem;
         if (problem.Length > 0) return;
         if (!list.Items.Contains(location)) list.Items.Add(location);
-        if (list == _allowedLocations || list == _blockedLocations) _limitOff = false;
         list.New = string.Empty;
         _pathResult = null;
     }
@@ -531,7 +537,9 @@
         foreach (var r in _rules) config.CommandRules.Add(r);
         foreach (var id in _disabledRules) config.DisabledCommandRules.Add(id);
         foreach (var c in _alwaysAllowed.Items) config.AlwaysAllowedCommands.Add(c);
-        config.FolderLimitOff = _limitOff;
+        // There is no "limit off" on Web any more: the code folders are the only server folders (Phase 167).
+        config.FolderLimitOff = false;
+        config.CodeFolderUse = _codeFolderUse;
         foreach (var l in _allowedLocations.Items) config.AllowedLocations.Add(l);
         foreach (var l in _blockedLocations.Items) config.BlockedLocations.Add(l);
         foreach (var l in _systemFolders.Items) config.AllowedSystemFolders.Add(l);
