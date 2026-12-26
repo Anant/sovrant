@@ -34,7 +34,7 @@ internal static class TurnRunner
     /// <param name="ct">Ends the session.</param>
     /// <param name="newConversation">Makes /clear switch conversations, for a runtime that can't reset itself.</param>
     internal static async Task RunReplAsync(IConversationRuntime runtime, SlashCommandDispatcher dispatcher, string? ownerUserId, CancellationToken ct,
-        Func<Task<IConversationRuntime>>? newConversation = null)
+        Func<Task<IConversationRuntime>>? newConversation = null, bool noStream = false, TokenUsageTracker? usage = null)
     {
         StartupBanner.Render(runtime.SessionId);
         AnsiConsole.MarkupLine("  Type [grey]/help[/] for commands, [grey]/exit[/] to quit.");
@@ -89,12 +89,12 @@ internal static class TurnRunner
                         AnsiConsole.Write(new Rule().RuleStyle("grey dim"));
                     }
                     if (cmdResult.InjectAsUserMessage is not null)
-                        await RunTurnWithCancelAsync(runtime, cmdResult.InjectAsUserMessage, ct).ConfigureAwait(false);
+                        await RunTurnWithCancelAsync(runtime, cmdResult.InjectAsUserMessage, ct, noStream, usage).ConfigureAwait(false);
                     continue;
                 }
 
                 // Otherwise send to the LLM.
-                await RunTurnWithCancelAsync(runtime, line, ct).ConfigureAwait(false);
+                await RunTurnWithCancelAsync(runtime, line, ct, noStream, usage).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
             {
@@ -108,7 +108,8 @@ internal static class TurnRunner
         Console.Write("\x1b[0 q");
     }
 
-    internal static async Task RunTurnWithCancelAsync(IConversationRuntime runtime, string message, CancellationToken outerCt)
+    internal static async Task RunTurnWithCancelAsync(IConversationRuntime runtime, string message, CancellationToken outerCt,
+        bool noStream = false, TokenUsageTracker? usage = null)
     {
         using var turnCts = CancellationTokenSource.CreateLinkedTokenSource(outerCt);
         using var escMonitor = new EscapeKeyMonitor(turnCts);
@@ -127,7 +128,10 @@ internal static class TurnRunner
 
         try
         {
-            await foreach (var ev in runtime.RunTurnAsync(message, turnCts.Token).ConfigureAwait(false))
+            var events = runtime.RunTurnAsync(message, turnCts.Token);
+            if (noStream)
+                events = ReplyBuffer.JoinText(events, turnCts.Token);
+            await foreach (var ev in events.ConfigureAwait(false))
             {
                 switch (ev)
                 {
@@ -166,6 +170,7 @@ internal static class TurnRunner
                         break;
 
                     case RuntimeEvent.TurnComplete { InputTokens: var inTok, OutputTokens: var outTok }:
+                        usage?.Record(inTok, outTok);
                         var elapsed = spinner.Elapsed;
                         var elapsedStr = elapsed.TotalMinutes >= 1
                             ? $"{(int)elapsed.TotalMinutes}m {elapsed.Seconds}s"
@@ -175,6 +180,7 @@ internal static class TurnRunner
                         break;
 
                     case RuntimeEvent.TurnCost { EstimatedUsd: var usd, Source: var source }:
+                        usage?.RecordCost(usd);
                         if (usd is not null)
                             AnsiConsole.MarkupLine($"[grey dim]  \U0001F4B2 ~${usd:F4} ({Markup.Escape(source)})[/]");
                         break;
@@ -238,14 +244,17 @@ internal static class TurnRunner
         }
     }
 
-    internal static async Task<int> RunTurnAsync(IConversationRuntime runtime, string message, CancellationToken ct)
+    internal static async Task<int> RunTurnAsync(IConversationRuntime runtime, string message, CancellationToken ct, bool noStream = false)
     {
         using var spinner = new ThinkingSpinner();
         spinner.Start();
         var firstToken = true;
         var exitCode = 0;
 
-        await foreach (var ev in runtime.RunTurnAsync(message, ct).ConfigureAwait(false))
+        var events = runtime.RunTurnAsync(message, ct);
+        if (noStream)
+            events = ReplyBuffer.JoinText(events, ct);
+        await foreach (var ev in events.ConfigureAwait(false))
         {
             switch (ev)
             {

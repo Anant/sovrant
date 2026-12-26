@@ -34,6 +34,9 @@ internal sealed class ThinkingSpinner : IDisposable
     internal void Start()
     {
         _stopwatch.Restart();
+        // In a pipe or a file the spinner would only leave control codes behind.
+        if (Console.IsOutputRedirected)
+            return;
         _spinnerTask = Task.Run(async () =>
         {
             var idx = RandomNumberGenerator.GetInt32(s_phrases.Length);
@@ -43,9 +46,9 @@ internal sealed class ThinkingSpinner : IDisposable
                 {
                     var phrase = s_phrases[idx % s_phrases.Length];
                     var elapsed = FormatElapsed(_stopwatch.Elapsed);
-                    var line = $"{phrase}  \x1b[38;5;243m{elapsed}\x1b[0m";
+                    var line = $"{phrase}  {CliColor.Code("\x1b[38;5;243m")}{elapsed}{CliColor.Code("\x1b[0m")}";
                     // Teal ANSI color (38;5;6) + phrase + dim elapsed + reset + pad + carriage return
-                    Console.Write($"\r  \x1b[38;5;6m{line}\x1b[0m{"".PadRight(Math.Max(0, s_maxLen - phrase.Length - elapsed.Length))}");
+                    Console.Write($"\r  {CliColor.Code("\x1b[38;5;6m")}{line}{CliColor.Code("\x1b[0m")}{"".PadRight(Math.Max(0, s_maxLen - phrase.Length - elapsed.Length))}");
                     idx++;
                     await Task.Delay(1000, _cts.Token).ConfigureAwait(false);
                 }

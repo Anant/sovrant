@@ -224,7 +224,7 @@ promptCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     {
         var exitCode = ciMode
             ? await RunCiTurnAsync(runtime, message!, ct).ConfigureAwait(false)
-            : await RunTurnAsync(runtime, message!, ct).ConfigureAwait(false);
+            : await RunTurnAsync(runtime, message!, ct, pr.GetValue(noStreamOpt)).ConfigureAwait(false);
         // Not overwritten on success: a tool nobody could be asked about has already failed the command.
         if (exitCode != 0)
             Environment.ExitCode = exitCode;
@@ -1286,7 +1286,7 @@ root.SetAction(async (ParseResult pr, CancellationToken ct) =>
         var pool = sp.GetRequiredService<IRuntimeSessionPool>();
         Task<IConversationRuntime> NewChatAsync() => ConnectedMode.OpenAsync(pool, null, pr.GetValue(permModeOpt), ct);
         await RunConnectedAsync(sp, pr, remote,
-            chat => RunReplAsync(chat, ConnectedMode.Commands(), null, ct, NewChatAsync), ct).ConfigureAwait(false);
+            chat => RunReplAsync(chat, ConnectedMode.Commands(), null, ct, NewChatAsync, pr.GetValue(noStreamOpt)), ct).ConfigureAwait(false);
         return;
     }
 
@@ -1296,11 +1296,19 @@ root.SetAction(async (ParseResult pr, CancellationToken ct) =>
         await runtime.InitializeSessionAsync(sessionId, ownerUserId: null, ct).ConfigureAwait(false);
     var dispatcher = sp.GetRequiredService<SlashCommandDispatcher>();
     var cliUserId = ResolveCliUserId(sp);
-    await RunReplAsync(runtime, dispatcher, cliUserId, ct).ConfigureAwait(false);
+    var usage = sp.GetRequiredService<TokenUsageTracker>();
+    await RunReplAsync(runtime, dispatcher, cliUserId, ct, noStream: pr.GetValue(noStreamOpt), usage: usage).ConfigureAwait(false);
 });
 
 var parseResult = root.Parse(args);
 parseResult.InvocationConfiguration.EnableDefaultExceptionHandler = false;
+CliColor.Apply(parseResult.GetValue(noColorOpt), Environment.GetEnvironmentVariable);
+// Checked here, not on the option: its validators don't run when a subcommand follows it.
+if (CliPermissions.ModeError(parseResult.GetValue(permModeOpt)) is { } modeError)
+{
+    await Console.Error.WriteLineAsync(modeError.AsMemory(), CancellationToken.None).ConfigureAwait(false);
+    return 1;
+}
 int parsed;
 #pragma warning disable CA1031 // The last stop: whatever a command didn't handle is reported in words.
 try
