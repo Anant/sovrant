@@ -71,7 +71,6 @@ public partial class MainViewModel : ViewModelBase
     // Parked ChatViewModels whose turns are still running in background.
     private readonly Dictionary<string, ChatViewModel> _backgroundChats = [];
     private AgentsViewModel? _agentsViewModel;
-    private DocumentsViewModel? _documentsViewModel;
 
     public bool IsAdmin => _principal.IsAdmin;
 
@@ -172,6 +171,10 @@ public partial class MainViewModel : ViewModelBase
                 Sidebar.SelectedNavItem = "Chat";
                 break;
             case "knowledge":
+                Sidebar.SelectedNavItem = "Library";
+                OnNavigationRequested(this, "Library");
+                break;
+            case "artifacts":
                 Sidebar.SelectedNavItem = "Artifacts";
                 OnNavigationRequested(this, "Artifacts");
                 break;
@@ -297,11 +300,25 @@ public partial class MainViewModel : ViewModelBase
     {
         if (_help is null)
         {
-            _help = new HelpViewModel(() => _principal.IsAdmin);
+            _help = new HelpViewModel(() => _principal.IsAdmin,
+                _services.GetService<Sovrant.Tools.Help.BuiltInCatalog>(), LaunchDocumentChat);
             _help.NavigateRequested += NavigateFromLink;
         }
         _help.Reset();
         return _help;
+    }
+
+    /// <summary>Phase 169 - "Ask about it" opens a new chat with the item named in the message box.</summary>
+    private LibraryViewModel OpenLibrary()
+    {
+        var library = _services.GetRequiredService<LibraryViewModel>();
+        library.AskRequested += text =>
+        {
+            SelectGroup("chat");
+            if (CurrentPage is ChatViewModel chat)
+                chat.InputText = text;
+        };
+        return library;
     }
 
     /// <summary>Phase 142 — Home always opens on its Overview tab.</summary>
@@ -349,7 +366,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
         // Phase 140 — opening any Knowledge page ticks "Explore Knowledge" on the member checklist.
-        if (pageName is "Skills" or "Guidelines" or "Memory" or "Documents" or "Tools" && _principal.UserId is { Length: > 0 } uid)
+        if (pageName is "Library" or "Skills" or "Memory" && _principal.UserId is { Length: > 0 } uid)
             _ = _services.GetService<Sovrant.Runtime.Onboarding.OnboardingService>()?.MarkKnowledgeVisitedAsync(uid);
         CurrentPage = pageName switch
         {
@@ -361,12 +378,10 @@ public partial class MainViewModel : ViewModelBase
             "Diagnostics" => _services.GetRequiredService<DiagnosticsViewModel>(),
             "Integrations" => _services.GetRequiredService<IntegrationsViewModel>(),
             "Artifacts" => _services.GetRequiredService<ArtifactsViewModel>(),
+            "Library" => OpenLibrary(),
             "History" => OpenActivity(),
-            "Documents" => GetOrCreateDocumentsViewModel(),
 
-            "Tools" => _services.GetRequiredService<ToolsViewModel>(),
             "Skills" => GetOrCreateSkillsViewModel(),
-            "Guidelines" => _services.GetRequiredService<GuidelinesViewModel>(),
             "Memory" => _services.GetRequiredService<MemoryViewModel>(),
             "Governance" => _services.GetRequiredService<GovernanceViewModel>(),
             "TrustBoundary" => _services.GetRequiredService<TrustBoundaryViewModel>(),
@@ -532,15 +547,6 @@ public partial class MainViewModel : ViewModelBase
         if (_skillsViewModel is not null) return _skillsViewModel;
         _skillsViewModel = ActivatorUtilities.CreateInstance<SkillsViewModel>(_services, (Action<string>)LaunchDocumentChat);
         return _skillsViewModel;
-    }
-
-    private DocumentsViewModel GetOrCreateDocumentsViewModel()
-    {
-        if (_documentsViewModel is not null) return _documentsViewModel;
-        _documentsViewModel = ActivatorUtilities.CreateInstance<DocumentsViewModel>(
-            _services,
-            (Action<string>)LaunchDocumentChat);
-        return _documentsViewModel;
     }
 
     private void LaunchAgentChat(string agentName, string? systemPrompt)

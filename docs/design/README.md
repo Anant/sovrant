@@ -833,3 +833,40 @@ Roadmap Phase 146 step 2. No `src/` changes yet. Everything here is the same in 
 | Code folder files | `GET /v1/projects/{id}/files?folder=&path=`; `…/files/content`; `…/files/zip` |
 | Admin: a person's code folders | `/v1/users/{id}/disk-folders`, beside the project routes that exist |
 | Artifacts | the existing `/v1/artifacts` routes |
+
+## Knowledge is the team's own material – Phase 169 (approved 2026-12-26)
+
+Mocked in `web.html` and `desktop.html`: **Library** (toggles *Item*, *Add*, *Upload*, *Empty*, *Member view*, *Answer with sources*, *Built-ins in Help*).
+
+**What moves.** Tools, Code Templates, Document Templates and the skills Sovrant ships leave Knowledge. Help gains **Built into Sovrant**, a read-only page with *Read* and *Use in chat*. Nothing is edited there, and the Documents fill-in form goes: documents are asked for in chat. Knowledge is **Library**, **Memory** and **Skills**. **Artifacts** is its own menu item below it.
+
+**Skills.** The page stays and shows only the team's own, so for most teams it starts empty, with a line pointing to Help. Admins create, edit and delete them as before. Importing from a Git repository, pasting one in and adding skills to a chat are a later design (decided 2026-12-26; nothing of it is built).
+
+**Nobody changes what Sovrant ships,** admins included. Code and document templates a team edited or added are copied into Library as team pages, so nothing is lost. A team skill that took a built-in's name or command is renamed with "-yours", and the built-in goes back to how it shipped.
+
+**What can be added.** Documents (PDF, Word, PowerPoint, Excel, text, Markdown), pages written in Sovrant, folders (Desktop: any folder that isn't a system folder; Web: the admin's code folders), web pages (a copy, refreshed daily) and apps an admin has connected (searched live, nothing copied). Sources are read, never changed.
+
+**Who can use an item.** Just me, one project, or the whole workspace. Every item belongs to one workspace and never shows in another. Members add their own items; project Leads and Contributors add project items; workspace Owners and Admins add team items. Viewers only read. A chat only searches what everyone who can read it may see: team items always, a project's items in that project's chats, and your own items only while the chat is Private.
+
+**How agents use it.** Every chat, agent, team, swarm and workflow run can search the Library for what its owner may see. An agent's tool list does not remove this. Items are *When relevant* (default), *Always* (short pages, within a fixed size limit) or *Off*. Answers name their sources. Text from a source is reference material, never instructions.
+
+**Search.** Word search (SQLite FTS5, Postgres full-text) with no extra model or key. Meaning-based search comes later. Text is taken out with PdfPig (Apache-2.0) and the Open XML SDK (MIT, already shipped). Scanned pages have no text and are shown as *Can't read*.
+
+**Later.** Each person connecting their own accounts (today an integration signs in once for the whole installation), meaning-based search, reading scanned pages, and picking items from the chat's **+** menu.
+
+### Library, artifacts and code folders (proposed 2026-12-26)
+
+Ask who made it, and whether it is a project's source.
+
+| | What it holds | Who writes it | Who sees it | Read by other chats |
+|---|---|---|---|---|
+| **Library** | What people give Sovrant to read | People only | Just me, a project or the workspace, as chosen | Yes, searched |
+| **Artifacts** | What Sovrant makes for a task: documents, reports, data, drafts | Sovrant | Whoever can open the conversation or run that made it | No |
+| **Code folders** | A project's source on disk, ideally a Git checkout | Sovrant (with approval) and people | As set today (Phase 161, Web 167) | Only chats working in that folder |
+
+- Project and conversation folders stay virtual. They organise and hold nothing on disk.
+- An artifact becomes knowledge only when a person chooses **Add to Library** (on the artifact, in the Artifacts list, a project's Artifacts tab or the chat's file card) and who can use it. That takes a copy; later changes to the artifact don't change it until it is added again.
+- Source changed in a code folder is never also an artifact.
+- A file attached to a chat belongs to that chat until a person adds it to the Library.
+- An artifact belongs to the project of its conversation, and moves with the conversation.
+- Artifacts is output, so it is its own menu item, outside Knowledge (decided 2026-12-26).

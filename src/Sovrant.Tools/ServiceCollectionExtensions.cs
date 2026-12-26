@@ -88,6 +88,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ITool, SleepTool>();
         services.AddSingleton<ITool, AskUserQuestionTool>();
 
+        // Phase 169: the Library.
+        services.AddSingleton<ITool>(sp => new Library.LibrarySearchTool(
+            sp.GetRequiredService<Sovrant.Runtime.Library.ILibraryService>(), sp.GetService<Sovrant.Runtime.Session.ISessionStore>()));
+        services.AddSingleton<ITool>(sp => new Library.LibraryReadTool(
+            sp.GetRequiredService<Sovrant.Runtime.Library.ILibraryService>(), sp.GetService<Sovrant.Runtime.Session.ISessionStore>()));
+
         // Todo tool
         services.AddSingleton<ITool, TodoWriteTool>();
 
@@ -112,6 +118,9 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<Sovrant.Runtime.Knowledge.IKnowledgeStore>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SkillRegistry>>()));
         services.AddSingleton<SkillRunner>();
+        // Phase 169 - what Sovrant ships, for the read-only Help page. Transient: an app connected to a Server has a tool
+        // registry per signed-in person.
+        services.AddTransient<Help.BuiltInCatalog>();
         services.AddSingleton<ICapabilityCatalog>(sp => new CapabilityCatalog(
             sp.GetRequiredService<SkillRegistry>(),
             sp.GetRequiredService<Sovrant.Agents.Templates.AgentTemplateRegistry>(),

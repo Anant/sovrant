@@ -12,21 +12,24 @@
     <div class="detail-content" style="padding:0; height:100%;">
         <MarkdownEditor Value="@_editing.Source"
                         Title="@(_editing.IsNew ? "New skill" : _editing.Slug)"
-                        ReadOnly="@_editing.ReadOnly"
                         OnSave="HandleSave"
-                        OnCancel="@(() => { _editing = null; return Task.CompletedTask; })" />
+                        OnCancel="@(() => { _editing = null; _error = null; return Task.CompletedTask; })" />
+        @if (_error is not null)
+        {
+            <div class="text-danger" style="padding:8px 16px;">@_error</div>
+        }
     </div>
 }
 else
 {
+    <a class="skills-builtin" href="/help?view=builtin">Built into Sovrant →</a>
     <Gallery TItem="SkillItem" DrawerWide="true"
              Title="Skills" Noun="skill"
              Items="@_all"
              SearchText="@(s => $"{s.Name} {s.Description} {s.Trigger}")"
              SortKey="@(s => s.Name)"
-             CategoryOf="@CategoryOf"
              OnRefresh="Reload"
-             EmptyMessage="No skills registered."
+             EmptyMessage="No skills of your own yet. The ones Sovrant ships are in Help, under Built into Sovrant."
              DrawerTitle="@(s => s.Name)"
              DrawerSubtitle="@(s => string.IsNullOrEmpty(s.Trigger) ? null : s.Trigger)"
              DrawerSubtitleIsCode="true"
@@ -47,10 +50,6 @@ else
                         <div class="gsub">@context.Trigger</div>
                     }
                 </div>
-                @if (context.Tier != SkillTier.BuiltIn)
-                {
-                    <span class="tier-badge @(context.Tier == SkillTier.Project ? "tier-project" : "tier-user")">@(context.Tier == SkillTier.Project ? "project" : "yours")</span>
-                }
             </div>
             <div class="gdesc">@context.Description</div>
             <div class="gmeta">
@@ -83,7 +82,6 @@ else
                 <h5>Details</h5>
                 <dl class="gdkv">
                     <dt>Kind</dt><dd>Skill</dd>
-                    <dt>Source</dt><dd>@SourceText(context)</dd>
                 </dl>
             </div>
         </DrawerBody>
@@ -94,12 +92,9 @@ else
             }
             @if (Session.IsAdmin)
             {
-                <button class="btn-outline" type="button" @onclick="@(() => StartEdit(context, false))">Edit</button>
+                <button class="btn-outline" type="button" @onclick="@(() => StartEdit(context))">Edit</button>
                 <button class="btn-outline" type="button" @onclick="@(() => StartDuplicate(context))">Copy as new</button>
-                @if (context.SourcePath is not null)
-                {
-                    <button class="btn-outline" type="button" style="color:var(--status-fail);" @onclick="@(() => DeleteAsync(context))">Delete</button>
-                }
+                <button class="btn-outline" type="button" style="color:var(--status-fail);" @onclick="@(() => DeleteAsync(context))">Delete</button>
             }
             else
             {
@@ -114,6 +109,7 @@ else
 
     private List<SkillItem> _all = [];
     private EditorState? _editing;
+    private string? _error;
 
     private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder()
         .UseAdvancedExtensions().MakeSafe().Build();
@@ -133,42 +129,24 @@ else
 
     private void Reload()
     {
+        // Only the team's own skills; what Sovrant ships is read in Help.
         _all = SkillRegistry.All
+            .Where(s => s.Tier != "BuiltIn")
             .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(s =>
+            .Select(s => new SkillItem
             {
-                var src = SkillRegistry.TryGetSource(s.Name);
-                return new SkillItem
-                {
-                    Name = s.Name,
-                    Description = s.Description,
-                    Trigger = s.Trigger,
-                    Agents = s.Agents,
-                    Tools = s.Tools,
-                    AgentCount = s.Agents.Count,
-                    ToolCount = s.Tools.Count,
-                    Body = s.Body,
-                    Tier = src?.Tier ?? SkillTier.BuiltIn,
-                    SourcePath = src?.Path,
-                };
+                Name = s.Name,
+                Description = s.Description,
+                Trigger = s.Trigger,
+                Agents = s.Agents,
+                Tools = s.Tools,
+                AgentCount = s.Agents.Count,
+                ToolCount = s.Tools.Count,
+                Body = s.Body,
             }).ToList();
     }
 
-    private static string? CategoryOf(SkillItem s) => s.Tier switch
-    {
-        SkillTier.BuiltIn => "Built-in",
-        SkillTier.Project => "Project",
-        _ => "Yours",
-    };
-
     private static string Plural(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
-
-    private static string SourceText(SkillItem s) => s.Tier switch
-    {
-        SkillTier.BuiltIn => "Built in to Sovrant",
-        SkillTier.Project => "Project skill",
-        _ => "Managed by your admin",
-    };
 
     private void UseInChat(SkillItem s) =>
         Nav.NavigateTo($"/chat?prompt={Uri.EscapeDataString(s.Trigger + " ")}");
@@ -176,35 +154,24 @@ else
     private void StartNew()
     {
         if (!Session.IsAdmin) return;
-        _editing = new EditorState { Slug = string.Empty, Source = NewSkillTemplate, IsNew = true, ReadOnly = false };
+        _editing = new EditorState { Slug = string.Empty, Source = NewSkillTemplate, IsNew = true };
     }
 
-    private void StartEdit(SkillItem item, bool readOnly)
-    {
-        var source = item.SourcePath is not null && File.Exists(item.SourcePath)
-            ? File.ReadAllText(item.SourcePath)
-            : item.Body;
-        _editing = new EditorState
-        {
-            Slug = item.SourcePath is null ? item.Name : Path.GetFileNameWithoutExtension(item.SourcePath),
-            Source = source,
-            IsNew = false,
-            ReadOnly = readOnly,
-        };
-    }
+    private void StartEdit(SkillItem item) =>
+        _editing = new EditorState { Slug = item.Name, Source = ToMarkdown(item), IsNew = false };
 
-    private void StartDuplicate(SkillItem item)
+    private void StartDuplicate(SkillItem item) =>
+        _editing = new EditorState { Slug = item.Name, Source = ToMarkdown(item), IsNew = true };
+
+    private static string ToMarkdown(SkillItem s)
     {
-        var source = item.SourcePath is not null && File.Exists(item.SourcePath)
-            ? File.ReadAllText(item.SourcePath)
-            : item.Body;
-        _editing = new EditorState
-        {
-            Slug = item.SourcePath is null ? item.Name : Path.GetFileNameWithoutExtension(item.SourcePath),
-            Source = source,
-            IsNew = true,
-            ReadOnly = false,
-        };
+        var sb = new System.Text.StringBuilder("---\n");
+        sb.Append("name: ").Append(s.Name).Append('\n');
+        if (!string.IsNullOrWhiteSpace(s.Description)) sb.Append("description: ").Append(s.Description).Append('\n');
+        if (!string.IsNullOrWhiteSpace(s.Trigger)) sb.Append("trigger: ").Append(s.Trigger).Append('\n');
+        if (s.Agents.Count > 0) sb.Append("agents: [").Append(string.Join(", ", s.Agents)).Append("]\n");
+        if (s.Tools.Count > 0) sb.Append("tools: [").Append(string.Join(", ", s.Tools)).Append("]\n");
+        return sb.Append("---\n\n").Append(s.Body).ToString();
     }
 
     private Task HandleSave(string markdown)
@@ -213,7 +180,16 @@ else
         var slug = ExtractSlug(markdown) ?? _editing.Slug;
         if (string.IsNullOrWhiteSpace(slug)) return Task.CompletedTask;
 
-        SkillRegistry.SaveGlobal(slug, markdown);
+        try
+        {
+            SkillRegistry.SaveGlobal(slug, markdown);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _error = ex.Message;
+            return Task.CompletedTask;
+        }
+        _error = null;
         _editing = null;
         Reload();
         return Task.CompletedTask;
@@ -221,9 +197,8 @@ else
 
     private Task DeleteAsync(SkillItem item)
     {
-        if (item.SourcePath is null || !Session.IsAdmin) return Task.CompletedTask;
-        var slug = Path.GetFileNameWithoutExtension(item.SourcePath);
-        SkillRegistry.DeleteGlobal(slug);
+        if (!Session.IsAdmin) return Task.CompletedTask;
+        SkillRegistry.DeleteGlobal(item.Name);
         Reload();
         return Task.CompletedTask;
     }
@@ -267,8 +242,6 @@ else
         public int AgentCount { get; init; }
         public int ToolCount { get; init; }
         public string Body { get; init; } = string.Empty;
-        public SkillTier Tier { get; init; }
-        public string? SourcePath { get; init; }
     }
 
     private sealed class EditorState
@@ -276,6 +249,5 @@ else
         public string Slug { get; init; } = string.Empty;
         public string Source { get; init; } = string.Empty;
         public bool IsNew { get; init; }
-        public bool ReadOnly { get; init; }
     }
 }

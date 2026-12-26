@@ -47,6 +47,8 @@
                     <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource TextMuted}" FontSize="12" VerticalAlignment="Center">
                         <Run Text="{Binding Size}" /><Run Text=" · " /><Run Text="{Binding Updated}" />
                     </TextBlock>
+                    <Button DockPanel.Dock="Right" Classes="gsec" Content="Add to Library" Click="OnAddToLibrary" Margin="10,0,0,0"
+                            IsVisible="{Binding CanAddToLibrary}" />
                     <TextBlock Text="{Binding Path}" FontFamily="Consolas,Menlo,monospace" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource TextPrimary}" />
                 </DockPanel>

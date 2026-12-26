@@ -10,7 +10,11 @@
 <PageTitle>Help · Sovrant</PageTitle>
 
 <div class="hp">
-    @if (Current is { } topic)
+    @if (ViewQuery == "builtin")
+    {
+        <BuiltInPage Tab="@TabQuery" />
+    }
+    else if (Current is { } topic)
     {
         <a class="hp-back" href="/help">← All help topics</a>
         <div class="hp-art">
@@ -105,6 +109,13 @@
                     }
                 </div>
             }
+            <div class="hp-h">Reference</div>
+            <div class="hp-grid">
+                <a class="hp-card" href="/help?view=builtin">
+                    <span class="ct"><SovrantIcon Name="@IconNames.Knowledge" Size="16" StrokeWidth="2" />Built into Sovrant</span>
+                    <span class="d">Read the skills, tools and templates every agent starts with.</span>
+                </a>
+            </div>
             @if (!Session.IsAdmin)
             {
                 <div class="hp-none">Models, people and safety settings are managed by your admin.</div>
@@ -116,6 +127,7 @@
 @code {
     [SupplyParameterFromQuery(Name = "topic")] public string? TopicQuery { get; set; }
     [SupplyParameterFromQuery(Name = "view")] public string? ViewQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
 
     private string _query = "";
 
@@ -147,9 +159,7 @@
         HelpTarget.Orchestration => "/orchestration",
         HelpTarget.Workflows => "/workflows",
         HelpTarget.Skills => "/skills",
-        HelpTarget.Tools => "/tools",
-        HelpTarget.Documents => "/documents",
-        HelpTarget.CodeTemplates => "/guidelines",
+        HelpTarget.BuiltIn => "/help?view=builtin",
         HelpTarget.Artifacts => "/artifacts",
         HelpTarget.Memory => "/memory",
         HelpTarget.Settings => "/settings",

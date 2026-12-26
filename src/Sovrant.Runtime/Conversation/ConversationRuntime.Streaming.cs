@@ -259,6 +259,7 @@ public sealed partial class ConversationRuntime
         public Folders.WorkingFolder? Working { get; init; }
         public Folders.FolderInstructions? Instructions { get; init; }
         public string WorkNote { get; init; } = string.Empty;
+        public string LibraryNote { get; init; } = string.Empty;
 
         /// <summary>Phase 165: whether changed code is built and tested, also without a change when asked.</summary>
         public bool CheckChanges { get; init; }

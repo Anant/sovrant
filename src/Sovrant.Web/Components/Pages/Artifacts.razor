@@ -1,5 +1,7 @@
 @page "/artifacts"
 @using Sovrant.Runtime.Artifacts
+@using Sovrant.Runtime.Projects
+@using Sovrant.Web.Components.Shared
 @using Sovrant.Runtime.Workspaces
 @using Sovrant.Web.Services
 @using Markdig
@@ -46,6 +48,10 @@
                 <span class="gm">@context.Extension.TrimStart('.').ToUpperInvariant()</span>
             }
             <span class="gm">@context.SizeDisplay</span>
+            @if (context.ProjectName is not null)
+            {
+                <span class="gm">@context.ProjectName</span>
+            }
         </div>
     </CardTemplate>
     <DrawerBody>
@@ -68,6 +74,7 @@
                         <div class="artifact-file-row">
                             <span class="artifact-file-path">@f.ArtifactRelPath</span>
                             <span class="text-muted text-sm">@f.SizeDisplay</span>
+                            <AddToLibraryButton FileName="@f.FileName" Url="@f.AccessUrl" />
                             @if (!string.IsNullOrEmpty(f.AccessUrl))
                             {
                                 <a href="@f.AccessUrl" target="_blank" rel="noopener" class="btn-outline btn-sm">Open</a>
@@ -87,6 +94,7 @@
                 {
                     <div class="gmeta">
                         <a href="@context.AccessUrl" target="_blank" rel="noopener" class="btn-outline btn-sm">Open</a>
+                        <AddToLibraryButton FileName="@context.FileName" Url="@context.AccessUrl" />
                         <a href="@context.AccessUrl" target="_blank" rel="noopener" download="@context.FileName" class="btn-outline btn-sm">Download</a>
                         @if (!string.IsNullOrEmpty(context.ZipUrl))
                         {
@@ -130,6 +138,7 @@
 @code {
     [Inject] private IArtifactStore ArtifactStore { get; set; } = default!;
     [Inject] private IWorkspaceService WorkspaceService { get; set; } = default!;
+    [Inject] private Sovrant.Runtime.Projects.IProjectService Projects { get; set; } = default!;
     [Inject] private Sovrant.Web.Services.WebSessionService Session { get; set; } = default!;
 
     private List<ArtifactItem> _all = [];
@@ -177,18 +186,21 @@
 
             foreach (var ws in workspaces)
             {
-                // Projects-only: lists the default project's artifacts. Enumerating every
-                // real project's artifacts is deferred until multi-user web and
-                // project-level artifact display are built.
-                // A run's folder is named with the bare workspace id or with the id and name, depending on what
-                // saved it, so both are listed (as the project page does).
+                // A run's folder is named with the bare ids or with the ids and names, depending on what saved it,
+                // so both are listed (as the project page does). Then each project the person can open.
                 var bare = new ArtifactScope { WorkspaceId = ws.WorkspaceId };
+                var scopes = new List<(ArtifactScope Scope, string? Project)> { (bare, null), (bare with { WorkspaceName = ws.Name }, null) };
+                foreach (var project in await VisibleProjectsAsync(ws.WorkspaceId))
+                {
+                    foreach (var scope in await ProjectArtifacts.ScopesAsync(project, WorkspaceService))
+                        scopes.Add((scope, project.Name));
+                }
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                foreach (var scope in new[] { bare, bare with { WorkspaceName = ws.Name } })
+                foreach (var (scope, projectName) in scopes)
                 await foreach (var entry in ArtifactStore.ListAsync(scope))
                 {
-                    if (!seen.Add(entry.RelativePath)) continue;
+                    if (!seen.Add($"{scope.ProjectId}/{entry.RelativePath}")) continue;
                     var runId = entry.RunId ?? string.Empty;
                     if (string.IsNullOrEmpty(runId)) continue;
 
@@ -212,6 +224,8 @@
                     {
                         WorkspaceId = ws.WorkspaceId,
                         WorkspaceName = scope.WorkspaceName,
+                        ProjectId = scope.ProjectId,
+                        ProjectName = projectName,
                         RunId = runId,
                         FileName = fileName,
                         Extension = ext,
@@ -232,7 +246,7 @@
 
             // Group multi-file runs into folder items; single-file runs stay flat.
             var grouped = new List<ArtifactItem>();
-            foreach (var runGroup in items.GroupBy(a => $"{a.WorkspaceId}/{a.RunId}"))
+            foreach (var runGroup in items.GroupBy(a => $"{a.WorkspaceId}/{a.ProjectId}/{a.RunId}"))
             {
                 var files = runGroup.ToList();
                 if (files.Count > 1)
@@ -246,6 +260,8 @@
                     {
                         WorkspaceId = files[0].WorkspaceId,
                         WorkspaceName = files[0].WorkspaceName,
+                        ProjectId = files[0].ProjectId,
+                        ProjectName = files[0].ProjectName,
                         RunId = files[0].RunId,
                         IsFolder = true,
                         FolderName = folderName,
@@ -271,6 +287,18 @@
         }
     }
 
+    private async Task<IReadOnlyList<Sovrant.Runtime.Projects.Project>> VisibleProjectsAsync(string workspaceId)
+    {
+        try
+        {
+            return await Projects.ListVisibleAsync(workspaceId, Session.UserId ?? string.Empty, includeArchived: true);
+        }
+        catch (NotSupportedException)
+        {
+            return [];
+        }
+    }
+
     private async Task SelectItem(ArtifactItem item)
     {
         _selected = item;
@@ -285,6 +313,7 @@
                 {
                     WorkspaceId = item.WorkspaceId,
                     WorkspaceName = item.WorkspaceName,
+                    ProjectId = item.ProjectId,
                     RunId = item.RunId,
                 };
                 var handle = await ArtifactStore.CreateRunScopeAsync(scope);
@@ -368,6 +397,8 @@
     {
         public string WorkspaceId { get; init; } = string.Empty;
         public string? WorkspaceName { get; init; }
+        public string ProjectId { get; init; } = ArtifactScope.DefaultProjectId;
+        public string? ProjectName { get; init; }
         public string RunId { get; init; } = string.Empty;
         public string FileName { get; init; } = string.Empty;
         public string Extension { get; init; } = string.Empty;

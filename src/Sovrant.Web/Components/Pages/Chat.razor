@@ -314,7 +314,7 @@
         (IconNames.Agents, "Agents", "Your own assistants", "/agents"),
         (IconNames.Team, "Teams & Swarms", "Agents working together", "/orchestration"),
         (IconNames.Workflow, "Workflows", "Planned, scheduled work", "/workflows"),
-        (IconNames.Knowledge, "Knowledge", "Skills, memory, docs", "/skills"),
+        (IconNames.Knowledge, "Knowledge", "Library, skills, memory", "/library"),
         .. (Session.IsAdmin
             ? new[] { (IconNames.Integrations, "Integrations", "MCP tools and platforms", "/admin/integrations"),
                       (IconNames.Trust, "Trust Boundary", "Redaction and controls", "/trust-boundary") }
@@ -992,6 +992,8 @@
                 (await Sovrant.Runtime.Preferences.ChatDefaults.LoadAsync(Me, Prefs, WsSettings, WebSearch, ActiveContext.WorkspaceId, ct)).ApplyTo(pooled.Config);
                 _viewMode = IntegrationViews.ModeFrom(await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.IntegrationViews, ct));
                 pooled.Config.ReplyViews = _viewMode != IntegrationViewMode.Off;
+                // Which workspace's Library a chat that isn't saved yet reads from.
+                pooled.Config.WorkspaceId = ActiveContext.WorkspaceId;
             }
 
             // Phase 145: this user's permission mode applies to this conversation only. Applied when the

@@ -10,9 +10,8 @@
     <!-- Phase 153 - Skills as a card gallery; the selected skill opens in the side drawer. -->
     <ctrl:GalleryView Title="Skills" Subtitle="{Binding Subtitle}"
                       SearchText="{Binding SearchText, Mode=TwoWay}" SearchPlaceholder="Search skills…"
-                      Chips="{Binding Chips}" ChipCommand="{Binding SelectChipCommand}"
                       Items="{Binding FilteredSkills}" Paging="{Binding Paging}" IsEmpty="{Binding IsEmpty}"
-                      EmptyText="No skills match" RefreshCommand="{Binding RefreshCommand}"
+                      EmptyText="No skills of your own yet. The ones Sovrant ships are in Help, under Built into Sovrant." RefreshCommand="{Binding RefreshCommand}"
                       IsDrawerOpen="{Binding IsDrawerOpen}" CloseDrawerCommand="{Binding CloseDrawerCommand}"
                       DrawerWidth="{Binding DrawerWidth}"
                       DrawerTitle="{Binding SelectedSkill.Name}" DrawerSubtitle="{Binding SelectedSkill.Trigger}"
@@ -68,7 +67,7 @@
                 <!-- Edit view -->
                 <StackPanel Spacing="14" IsVisible="{Binding IsEditing}">
                     <TextBlock FontSize="12" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"
-                               Text="Saves as your override - the original is unchanged. Use Revert to restore it."
+                               Text="Changes apply to everyone who uses this skill."
                                IsVisible="{Binding EditingSlug, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <Border IsVisible="{Binding ActiveEditor.ValidationError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                             Background="#332d1b1b" BorderBrush="#c94a4a" BorderThickness="1" CornerRadius="6" Padding="12,8">
@@ -97,10 +96,8 @@
                 <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !IsEditing}">
                     <Button Classes="gpri" Content="Use in chat" Command="{Binding UseInChatCommand}" IsVisible="{Binding CanUseInChat}" />
                     <Button Classes="gsec" Content="Edit" Command="{Binding EditSkillCommand}" IsVisible="{Binding CanEdit}" />
-                    <Button Classes="gsec" Content="Revert to original" Command="{Binding RevertSkillCommand}"
-                            IsVisible="{Binding SelectedSkill.IsUserAuthored}" />
                     <Button Classes="gdanger" Content="Delete" Command="{Binding DeleteSkillCommand}"
-                            IsVisible="{Binding SelectedSkill.IsUserAuthored}" />
+                            IsVisible="{Binding CanEdit}" />
                     <TextBlock Text="Managed by your admin" FontSize="12" VerticalAlignment="Center"
                                Foreground="{DynamicResource TextMuted}"
                                IsVisible="{Binding !CanEdit}" />

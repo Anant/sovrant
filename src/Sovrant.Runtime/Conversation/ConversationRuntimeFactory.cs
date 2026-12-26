@@ -68,7 +68,8 @@ public static class ConversationRuntimeFactory
             folders: services.GetService<Folders.IFolderService>(),
             usageStore: services.GetService<Storage.ITokenUsageStore>(),
             engines: services.GetService<Engines.IAgentEngineSelector>(),
-            checkPlanner: services.GetService<Checks.ICheckPlanner>())
+            checkPlanner: services.GetService<Checks.ICheckPlanner>(),
+            library: services.GetService<Library.ILibraryService>())
         {
             UsesChatFolder = services.GetService<Folders.CommandLineWorkingDirectory>() is null,
             LoadsToolGroups = allowedTools is not { Count: > 0 },
@@ -110,7 +111,8 @@ public static class ConversationRuntimeFactory
             workspaceService: services.GetService<IWorkspaceService>(),
             folders: services.GetService<Folders.IFolderService>(),
             checkPlanner: services.GetService<Checks.ICheckPlanner>(),
-            usageStore: services.GetService<Storage.ITokenUsageStore>())
+            usageStore: services.GetService<Storage.ITokenUsageStore>(),
+            library: services.GetService<Library.ILibraryService>())
         {
             AgentModel = model,
             AlwaysOfferTools = true,

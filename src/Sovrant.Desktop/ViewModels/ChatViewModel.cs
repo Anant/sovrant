@@ -430,6 +430,9 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             // The person's Auto, On or Off choices for this chat.
             pooled.Config.ToolGroups = _activeContext.ToolGroupModes;
 
+            // Which workspace's Library a chat that isn't saved yet reads from.
+            pooled.Config.WorkspaceId = _activeContext.ActiveWorkspaceId;
+
             await ApplyChatDefaultsAsync(pooled.Config, token).ConfigureAwait(false);
 
             // "Try with another model" is for this one reply.
@@ -722,7 +725,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             new(IconNames.Agents, "Agents", "Your own assistants", "Agents"),
             new(IconNames.Team, "Teams & Swarms", "Agents working together", "Orchestration"),
             new(IconNames.Workflow, "Workflows", "Planned, scheduled work", "Workflows"),
-            new(IconNames.Knowledge, "Knowledge", "Skills, memory, docs", "Skills"),
+            new(IconNames.Knowledge, "Knowledge", "Library, skills, memory", "Library"),
         ];
         if (isAdmin)
         {

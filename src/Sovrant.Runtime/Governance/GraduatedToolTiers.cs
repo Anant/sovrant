@@ -48,6 +48,8 @@ public static class GraduatedToolTiers
         ["DocumentListTemplates"]   = ToolTier.Safe,
         ["DocumentSuggestTemplate"] = ToolTier.Safe,
         ["DocumentListPackages"]    = ToolTier.Safe,
+        ["LibrarySearch"]           = ToolTier.Safe,
+        ["LibraryRead"]             = ToolTier.Safe,
 
         // ── Moderate (writes/modifies state, but contained) ─────────
         ["WriteFile"]           = ToolTier.Moderate,
