@@ -6,6 +6,7 @@ using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Permissions;
 using Sovrant.Runtime.Session;
 using Sovrant.Server.Auth;
+using Sovrant.Server.ServerConfig;
 
 namespace Sovrant.Server.Hubs;
 
@@ -22,9 +23,11 @@ internal sealed class ChatHub : Hub
 
     private readonly ISessionStore _sessions;
     private readonly HubApprovals _approvals;
+    private readonly MutableServerConfig _serverConfig;
 
-    public ChatHub(IRuntimeSessionPool sessionPool, ISessionStore sessions, HubApprovals approvals, ILogger<ChatHub> logger)
+    public ChatHub(IRuntimeSessionPool sessionPool, ISessionStore sessions, HubApprovals approvals, MutableServerConfig serverConfig, ILogger<ChatHub> logger)
     {
+        _serverConfig = serverConfig;
         _sessionPool = sessionPool;
         _sessions = sessions;
         _approvals = approvals;
@@ -72,6 +75,13 @@ internal sealed class ChatHub : Hub
                 yield return Error($"Session '{sessionId}' not found.");
                 yield break;
             }
+        }
+
+        // The same rule as the REST route.
+        if (permissionMode is { } asked && (http is null || !http.CanUsePermissionMode(asked, _serverConfig.PermissionMode)))
+        {
+            yield return Error("Only an admin can turn off approval prompts.");
+            yield break;
         }
 
         PooledSession? pooled = null;

@@ -75,6 +75,8 @@ statusCmd.Add(statusJsonOpt);
 statusCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
     await using var sp = BuildServices(pr);
+    if (ReportLocalOnly(sp, "'sovrant status'"))
+        return;
     await InitAsync(sp, pr, ct).ConfigureAwait(false); // load the configured provider before pinging it
     var router = sp.GetRequiredService<ISmartRouter>();
     await router.InitializeAsync(ct).ConfigureAwait(false);
@@ -205,41 +207,28 @@ promptCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     var message = pr.GetValue(messageArg);
     var ciMode = pr.GetValue(ciOpt);
 
-    if (!ciMode && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SOVRANT_SERVER_URL")))
-    {
-        var config = ConfigLoader.Load();
-        var keyServices = new ServiceCollection();
-        keyServices.AddSovrantStorage(BootstrapConfigLoader.Load(args));
-        await using var keyProvider = keyServices.BuildServiceProvider();
-        await keyProvider.GetRequiredService<IStorageProvider>().InitializeAsync(ct).ConfigureAwait(false);
-        var storedKey = await keyProvider.GetRequiredService<ICredentialStore>().RetrieveAsync(CredentialKeys.LlmApiKey, ct).ConfigureAwait(false);
-        var keyError = ApiKeyValidator.Validate(config, storedKey);
-        if (keyError is not null)
-        {
-            AnsiConsole.MarkupLine("[red bold]Configuration Error[/]");
-            AnsiConsole.WriteLine();
-            AnsiConsole.WriteLine(keyError);
-            Environment.ExitCode = 1;
-            return;
-        }
-    }
+    if (!ciMode && !await CheckApiKeyAsync(ct).ConfigureAwait(false))
+        return;
 
     await using var sp = BuildServices(pr);
-    await InitAsync(sp, pr, ct).ConfigureAwait(false);
-    var runtime = sp.GetRequiredService<IConversationRuntime>();
     var sessionId = pr.GetValue(sessionOpt);
-    if (sessionId is not null)
-        await runtime.InitializeSessionAsync(sessionId, ownerUserId: null, ct).ConfigureAwait(false);
 
-    if (ciMode)
+    async Task RunAsync(IConversationRuntime runtime) =>
+        Environment.ExitCode = ciMode
+            ? await RunCiTurnAsync(runtime, message!, ct).ConfigureAwait(false)
+            : await RunTurnAsync(runtime, message!, ct).ConfigureAwait(false);
+
+    if (sp.GetService<SovrantRemoteOptions>() is { } remote)
     {
-        var exitCode = await RunCiTurnAsync(runtime, message!, ct).ConfigureAwait(false);
-        Environment.ExitCode = exitCode;
+        await RunConnectedAsync(sp, pr, remote, RunAsync, ct).ConfigureAwait(false);
+        return;
     }
-    else
-    {
-        Environment.ExitCode = await RunTurnAsync(runtime, message!, ct).ConfigureAwait(false);
-    }
+
+    await InitAsync(sp, pr, ct).ConfigureAwait(false);
+    var local = sp.GetRequiredService<IConversationRuntime>();
+    if (sessionId is not null)
+        await local.InitializeSessionAsync(sessionId, ownerUserId: null, ct).ConfigureAwait(false);
+    await RunAsync(local).ConfigureAwait(false);
 });
 root.Add(promptCmd);
 
@@ -336,6 +325,8 @@ swarmCmd.Add(swarmDryRunOpt);
 swarmCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
     await using var sp = BuildServices(pr);
+    if (ReportLocalOnly(sp, "'sovrant swarm'"))
+        return;
     await InitAsync(sp, pr, ct).ConfigureAwait(false);
 
     var swarmConfig = sp.GetRequiredService<Sovrant.Agents.Swarm.SwarmConfig>();
@@ -904,6 +895,11 @@ connectCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     await storage.InitializeAsync(ct).ConfigureAwait(false);
     var store = minSp.GetRequiredService<ICredentialStore>();
 
+    // A saved token is only for the server it came from.
+    var previousUrl = await store.RetrieveAsync(CredentialKeys.RemoteServerUrl, ct).ConfigureAwait(false);
+    if (token is null && !string.Equals(previousUrl?.TrimEnd('/'), url.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+        await store.DeleteAsync(CredentialKeys.RemoteApiToken, ct).ConfigureAwait(false);
+
     await store.StoreAsync(CredentialKeys.RuntimeMode, "remote", ct).ConfigureAwait(false);
     await store.StoreAsync(CredentialKeys.RemoteServerUrl, url, ct).ConfigureAwait(false);
     if (token is not null)
@@ -1120,36 +1116,39 @@ var wsListCmd = new Command("list", "List workspaces the current user belongs to
 wsListCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
     await using var sp = BuildServices(pr);
-    var storage = sp.GetRequiredService<IStorageProvider>();
-    await storage.InitializeAsync(ct).ConfigureAwait(false);
-
-    var wsSvc = sp.GetService<Sovrant.Runtime.Workspaces.IWorkspaceService>();
-    if (wsSvc is null)
+    await ExplainingAsync(sp.GetService<SovrantRemoteOptions>(), async () =>
     {
-        AnsiConsole.MarkupLine("[yellow]workspace commands are only available in embedded (local) mode.[/]");
-        Environment.ExitCode = 1;
-        return;
-    }
-    var userId = ResolveCliUserId(sp);
+        var storage = sp.GetRequiredService<IStorageProvider>();
+        await storage.InitializeAsync(ct).ConfigureAwait(false);
 
-    var list = await wsSvc.ListForUserAsync(userId, ct).ConfigureAwait(false);
-    if (list.Count == 0)
-    {
-        AnsiConsole.MarkupLine("[grey]No workspaces found.[/]");
-        return;
-    }
+        var wsSvc = sp.GetService<Sovrant.Runtime.Workspaces.IWorkspaceService>();
+        if (wsSvc is null)
+        {
+            AnsiConsole.MarkupLine("[yellow]workspace commands are only available in embedded (local) mode.[/]");
+            Environment.ExitCode = 1;
+            return;
+        }
+        var userId = ResolveCliUserId(sp);
 
-    var table = new Table().AddColumns("Name", "Slug", "Type", "ID", "Created");
-    foreach (var w in list)
-    {
-        table.AddRow(
-            Markup.Escape(w.Name),
-            Markup.Escape(w.Slug),
-            Markup.Escape(w.Type.ToString()),
-            Markup.Escape(w.WorkspaceId),
-            w.CreatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
-    }
-    AnsiConsole.Write(table);
+        var list = await wsSvc.ListForUserAsync(userId, ct).ConfigureAwait(false);
+        if (list.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[grey]No workspaces found.[/]");
+            return;
+        }
+
+        var table = new Table().AddColumns("Name", "Slug", "Type", "ID", "Created");
+        foreach (var w in list)
+        {
+            table.AddRow(
+                Markup.Escape(w.Name),
+                Markup.Escape(w.Slug),
+                Markup.Escape(w.Type.ToString()),
+                Markup.Escape(w.WorkspaceId),
+                w.CreatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        AnsiConsole.Write(table);
+    }).ConfigureAwait(false);
 });
 workspaceCmd.Add(wsListCmd);
 
@@ -1161,50 +1160,53 @@ wsMembersCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     var workspaceId = pr.GetValue(wsMembersWorkspaceIdArg)!;
 
     await using var sp = BuildServices(pr);
-    var storage = sp.GetRequiredService<IStorageProvider>();
-    await storage.InitializeAsync(ct).ConfigureAwait(false);
-
-    var wsSvc = sp.GetService<Sovrant.Runtime.Workspaces.IWorkspaceService>();
-    if (wsSvc is null)
+    await ExplainingAsync(sp.GetService<SovrantRemoteOptions>(), async () =>
     {
-        AnsiConsole.MarkupLine("[yellow]workspace commands are only available in embedded (local) mode.[/]");
-        Environment.ExitCode = 1;
-        return;
-    }
+        var storage = sp.GetRequiredService<IStorageProvider>();
+        await storage.InitializeAsync(ct).ConfigureAwait(false);
 
-    var workspace = await wsSvc.GetAsync(workspaceId, ct).ConfigureAwait(false);
-    if (workspace is null)
-    {
-        var userId = ResolveCliUserId(sp);
-        var all = await wsSvc.ListForUserAsync(userId, ct).ConfigureAwait(false);
-        workspace = all.FirstOrDefault(w =>
-            string.Equals(w.Slug, workspaceId, StringComparison.OrdinalIgnoreCase));
-    }
+        var wsSvc = sp.GetService<Sovrant.Runtime.Workspaces.IWorkspaceService>();
+        if (wsSvc is null)
+        {
+            AnsiConsole.MarkupLine("[yellow]workspace commands are only available in embedded (local) mode.[/]");
+            Environment.ExitCode = 1;
+            return;
+        }
 
-    if (workspace is null)
-    {
-        AnsiConsole.MarkupLine($"[red]Workspace '{Markup.Escape(workspaceId)}' not found.[/]");
-        Environment.ExitCode = 1;
-        return;
-    }
+        var workspace = await wsSvc.GetAsync(workspaceId, ct).ConfigureAwait(false);
+        if (workspace is null)
+        {
+            var userId = ResolveCliUserId(sp);
+            var all = await wsSvc.ListForUserAsync(userId, ct).ConfigureAwait(false);
+            workspace = all.FirstOrDefault(w =>
+                string.Equals(w.Slug, workspaceId, StringComparison.OrdinalIgnoreCase));
+        }
 
-    var members = await wsSvc.ListMembersAsync(workspace.WorkspaceId, ct).ConfigureAwait(false);
-    if (members.Count == 0)
-    {
-        AnsiConsole.MarkupLine("[grey]No members found.[/]");
-        return;
-    }
+        if (workspace is null)
+        {
+            AnsiConsole.MarkupLine($"[red]Workspace '{Markup.Escape(workspaceId)}' not found.[/]");
+            Environment.ExitCode = 1;
+            return;
+        }
 
-    AnsiConsole.MarkupLine($"[bold]{Markup.Escape(workspace.Name)}[/] [grey]({Markup.Escape(workspace.WorkspaceId)})[/]");
-    var wsTable = new Table().AddColumns("User ID", "Role", "Joined");
-    foreach (var m in members)
-    {
-        wsTable.AddRow(
-            Markup.Escape(m.UserId),
-            Markup.Escape(m.Role.ToString()),
-            m.JoinedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
-    }
-    AnsiConsole.Write(wsTable);
+        var members = await wsSvc.ListMembersAsync(workspace.WorkspaceId, ct).ConfigureAwait(false);
+        if (members.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[grey]No members found.[/]");
+            return;
+        }
+
+        AnsiConsole.MarkupLine($"[bold]{Markup.Escape(workspace.Name)}[/] [grey]({Markup.Escape(workspace.WorkspaceId)})[/]");
+        var wsTable = new Table().AddColumns("User ID", "Role", "Joined");
+        foreach (var m in members)
+        {
+            wsTable.AddRow(
+                Markup.Escape(m.UserId),
+                Markup.Escape(m.Role.ToString()),
+                m.JoinedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        AnsiConsole.Write(wsTable);
+    }).ConfigureAwait(false);
 });
 workspaceCmd.Add(wsMembersCmd);
 root.Add(workspaceCmd);
@@ -1212,37 +1214,23 @@ root.Add(workspaceCmd);
 // ── REPL (default handler) ────────────────────────────────────────────────────
 root.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
-    var config = ConfigLoader.Load();
-    // Skip API-key check in remote mode — the server handles LLM credentials.
-    var remoteUrl = Environment.GetEnvironmentVariable("SOVRANT_SERVER_URL");
-    if (string.IsNullOrEmpty(remoteUrl))
-    {
-        var bootstrap = BootstrapConfigLoader.Load(args);
-        var minSvc = new ServiceCollection();
-        minSvc.AddSovrantStorage(bootstrap);
-        await using var minSp2 = minSvc.BuildServiceProvider();
-        var st = minSp2.GetRequiredService<IStorageProvider>();
-        await st.InitializeAsync(ct).ConfigureAwait(false);
-        var cr = minSp2.GetRequiredService<ICredentialStore>();
-        var storedMode = await cr.RetrieveAsync(CredentialKeys.RuntimeMode, ct).ConfigureAwait(false);
-        if (!string.Equals(storedMode, "remote", StringComparison.OrdinalIgnoreCase))
-        {
-            var keyError = ApiKeyValidator.Validate(config, await cr.RetrieveAsync(CredentialKeys.LlmApiKey, ct).ConfigureAwait(false));
-            if (keyError is not null)
-            {
-                AnsiConsole.MarkupLine("[red bold]Configuration Error[/]");
-                AnsiConsole.WriteLine();
-                AnsiConsole.WriteLine(keyError);
-                Environment.ExitCode = 1;
-                return;
-            }
-        }
-    }
+    if (!await CheckApiKeyAsync(ct).ConfigureAwait(false))
+        return;
 
     await using var sp = BuildServices(pr);
+    var sessionId = pr.GetValue(sessionOpt);
+
+    if (sp.GetService<SovrantRemoteOptions>() is { } remote)
+    {
+        var pool = sp.GetRequiredService<IRuntimeSessionPool>();
+        Task<IConversationRuntime> NewChatAsync() => ConnectedMode.OpenAsync(pool, null, pr.GetValue(permModeOpt), ct);
+        await RunConnectedAsync(sp, pr, remote,
+            chat => RunReplAsync(chat, ConnectedMode.Commands(), null, ct, NewChatAsync), ct).ConfigureAwait(false);
+        return;
+    }
+
     await InitAsync(sp, pr, ct).ConfigureAwait(false);
     var runtime = sp.GetRequiredService<IConversationRuntime>();
-    var sessionId = pr.GetValue(sessionOpt);
     if (sessionId is not null)
         await runtime.InitializeSessionAsync(sessionId, ownerUserId: null, ct).ConfigureAwait(false);
     var dispatcher = sp.GetRequiredService<SlashCommandDispatcher>();
@@ -1257,6 +1245,78 @@ var parsed = await parseResult.InvokeAsync(parseResult.InvocationConfiguration, 
 return parsed != 0 ? parsed : Environment.ExitCode;
 
 // ── Local helpers ─────────────────────────────────────────────────────────────
+
+// A turn on this computer needs a model key. Connected to a server, the server has it.
+async Task<bool> CheckApiKeyAsync(CancellationToken ct)
+{
+    if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SOVRANT_SERVER_URL")))
+        return true;
+
+    var services = new ServiceCollection();
+    services.AddSovrantStorage(BootstrapConfigLoader.Load(args));
+    await using var provider = services.BuildServiceProvider();
+    await provider.GetRequiredService<IStorageProvider>().InitializeAsync(ct).ConfigureAwait(false);
+    var store = provider.GetRequiredService<ICredentialStore>();
+    var mode = await store.RetrieveAsync(CredentialKeys.RuntimeMode, ct).ConfigureAwait(false);
+    if (string.Equals(mode, "remote", StringComparison.OrdinalIgnoreCase))
+        return true;
+
+    var keyError = ApiKeyValidator.Validate(ConfigLoader.Load(), await store.RetrieveAsync(CredentialKeys.LlmApiKey, ct).ConfigureAwait(false));
+    if (keyError is null)
+        return true;
+
+    AnsiConsole.MarkupLine("[red bold]Configuration Error[/]");
+    AnsiConsole.WriteLine();
+    AnsiConsole.WriteLine(keyError);
+    Environment.ExitCode = 1;
+    return false;
+}
+
+// Connects, opens the chat and runs <paramref name="run"/> on it. A connection problem is reported in words.
+async Task RunConnectedAsync(ServiceProvider sp, ParseResult pr, SovrantRemoteOptions remote, Func<IConversationRuntime, Task> run, CancellationToken ct)
+{
+    // The server decides which model answers, so asking for another one must not be silently ignored.
+    if (pr.GetValue(modelOpt) is not null || pr.GetValue(providerOpt) is not null)
+    {
+        Fail(ConnectedMode.LocalOnly("Choosing a model or provider"));
+        return;
+    }
+
+    await ExplainingAsync(remote, async () =>
+    {
+        await InitAsync(sp, pr, ct).ConfigureAwait(false);
+        var pool = sp.GetRequiredService<IRuntimeSessionPool>();
+        await run(await ConnectedMode.OpenAsync(pool, pr.GetValue(sessionOpt), pr.GetValue(permModeOpt), ct).ConfigureAwait(false)).ConfigureAwait(false);
+    }).ConfigureAwait(false);
+}
+
+// Runs <paramref name="action"/>; when connected, a connection problem is reported in words.
+static async Task ExplainingAsync(SovrantRemoteOptions? remote, Func<Task> action)
+{
+    try
+    {
+        await action().ConfigureAwait(false);
+    }
+    catch (Exception ex) when (remote is not null && ConnectedMode.Explain(ex, remote.Url!) is not null)
+    {
+        Fail(ConnectedMode.Explain(ex, remote.Url!)!);
+    }
+}
+
+bool ReportLocalOnly(IServiceProvider sp, string what)
+{
+    if (sp.GetService<SovrantRemoteOptions>() is null)
+        return false;
+    Fail(ConnectedMode.LocalOnly(what));
+    return true;
+}
+
+static void Fail(string message)
+{
+    // stderr, so that --ci output stays JSON only.
+    Console.Error.WriteLine(message);
+    Environment.ExitCode = 1;
+}
 
 string ResolveCliUserId(IServiceProvider sp)
 {
@@ -1371,6 +1431,12 @@ ServiceProvider BuildServices(ParseResult pr)
     if (isRemote)
     {
         var remoteOptions = new SovrantRemoteOptions { Url = remoteServerUrl, ApiToken = remoteApiToken };
+        // Questions from the server are put to the person here. In --ci nobody is there, so they are refused.
+        if (!ciMode)
+        {
+            services.AddSingleton<Sovrant.Tools.Shell.ShellEnvironment>();
+            services.AddSingleton<IToolConfirmationHandler, InteractiveConfirmationHandler>();
+        }
         services.AddSovrantClient(remoteOptions);
         // Also register storage so login/logout/whoami can access the credential store.
         services.AddSovrantStorage(bootstrap);
@@ -1389,6 +1455,7 @@ ServiceProvider BuildServices(ParseResult pr)
             // CI mode uses CiPermissionPolicy — auto-approves edits and shell, denies unknown destructive ops.
             if (CliPermissions.ForCi(config.PermissionMode) is { } ciPolicy)
                 services.AddSingleton(ciPolicy);
+            services.AddSingleton(new Sovrant.Runtime.Folders.CommandLineWriteLimit(Directory.GetCurrentDirectory()));
             // No interactive input in CI — use a no-op provider that returns empty strings.
             services.AddSingleton<IUserInputProvider, CiUserInputProvider>();
         }

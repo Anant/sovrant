@@ -10,7 +10,7 @@ The `--ci` flag switches the CLI to machine-readable mode:
 
 - **JSON output** — a single JSON object on stdout with the agent's response, tool calls, errors, and token counts.
 - **Non-zero exit** — returns exit code `1` if any tool errors or runtime errors occurred.
-- **CI permission policy** — auto-approves file edits and shell commands; denies unknown destructive operations.
+- **CI permission policy** — auto-approves file edits and shell commands inside the folder you run it in; denies unknown destructive operations.
 - **No interactive prompts** — `AskUserQuestion` returns empty; no console input is expected.
 - **Silent logging** — console log output is suppressed; file logging still writes to the configured path.
 
@@ -60,15 +60,18 @@ In `--ci` mode, Sovrant uses `CiPermissionPolicy` instead of the normal mode-bas
 | Tool category | Decision |
 |---|---|
 | Read-only tools (read, glob, grep, ls, web_fetch, etc.) | Allow |
-| File edits (write, edit, create, delete) | Allow |
-| Shell commands (bash, powershell) | Allow |
+| File edits (write, edit, create, delete) inside the current folder | Allow |
+| File edits outside the current folder | **Deny** |
+| Shell commands (bash, powershell) | Allow, unless they name a path outside the current folder |
 | Worktree tools (enter/exit) | Allow |
 | Unknown destructive tools | **Deny** |
 | Unknown non-destructive tools | Allow |
 
-The CI runner owns the checkout, so file and shell operations are safe. Unknown destructive operations are denied as a safety net.
+Run `--ci` from the checkout: that folder is where changes may happen. Unknown destructive operations are denied as a safety net.
 
-> **Graduated Tool Tiers:** Built-in tools are classified into four tiers (Safe, Moderate, Dangerous, Escalation) via `GraduatedToolTiers`; tools with no explicit entry default to Moderate. The `CiPermissionPolicy` allows Safe, Moderate, and Dangerous tools (Bash/PowerShell are expected in CI). Escalation-tier tools (Agent, Team, Swarm, Workflow) are denied by default in CI — they spawn sub-processes or long-running orchestrations not suitable for headless CI runs. The Trust Boundary is active in CI mode: PII/corporate data sanitization applies to all outbound LLM calls, and the ethical harness blocks harmful content generation.
+> **This is not a sandbox.** The check reads the paths a command names. A script, a variable or a program the command starts can still write elsewhere, so run untrusted work in a disposable runner.
+
+> **Graduated Tool Tiers:** Built-in tools are classified into four tiers (Safe, Moderate, Dangerous, Escalation) via `GraduatedToolTiers`; tools with no explicit entry default to Moderate. The `CiPermissionPolicy` does not use these tiers: it decides by tool name, as in the table above. The Trust Boundary is active in CI mode: PII/corporate data sanitization applies to all outbound LLM calls, and the ethical harness blocks harmful content generation.
 
 > **Tip:** For read-only CI runs (e.g. code review), combine `--ci` with `--permission-mode plan` to block all write operations.
 

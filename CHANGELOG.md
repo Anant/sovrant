@@ -19,6 +19,8 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Command line: chat works when connected to a server.** `prompt`, `--ci` and the interactive chat failed or crashed after `sovrant connect`. They now run on the server and ask you here before anything that needs approval; `--ci` refuses those. While connected, the chat has `/help`, `/clear`, `/exit` and your project commands, and `status`, `swarm`, `--model` and `--provider` say they need local mode.
+- **Command line: `--ci` stays in its folder.** File changes outside the folder you run it in are now refused, as are commands that name a path outside it. This is not a sandbox: a script can still write elsewhere.
 - **Command line: a reply with `{` or `}` no longer crashes it.** Most replies containing code did.
 - **Command line: `logout` signs out of a server.** It said "Logged out" and kept you signed in. It now ends the session on the server and removes the stored token.
 - **Command line: `--ci --permission-mode plan` is read-only.** `--ci` replaced plan mode, so commands and edits still ran.

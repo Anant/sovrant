@@ -16,6 +16,7 @@ using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Users;
 using Sovrant.Runtime.Workspaces;
+using Sovrant.Server.ServerConfig;
 
 namespace Sovrant.Server.Tests.Hubs;
 
@@ -258,6 +259,27 @@ public sealed class ConnectedAppTests : IClassFixture<SovrantWebAppFactory>, IDi
         Assert.Equal(PermissionMode.AcceptEdits, await SendWithAsync(PermissionMode.AcceptEdits));
         Assert.Null(await SendWithAsync(PermissionMode.AcceptEdits)); // Unchanged, so the server keeps what it has.
         Assert.Equal(PermissionMode.Default, await SendWithAsync(PermissionMode.Default));
+    }
+
+    [Theory]
+    [InlineData("user", PermissionMode.BypassPermissions, false)]
+    [InlineData("user", PermissionMode.DontAsk, false)]
+    [InlineData("user", PermissionMode.AcceptEdits, true)]
+    [InlineData("admin", PermissionMode.BypassPermissions, true)]
+    public async Task OnlyAnAdmin_TurnsOffApprovalPrompts(string role, PermissionMode mode, bool allowed)
+    {
+        _server.Services.GetRequiredService<MutableServerConfig>().PermissionMode = PermissionMode.Default;
+        await using var app = await ConnectAsync(role);
+        _pool.Ask = (_, _) => Task.FromResult("ran");
+        var pooled = await app.Pool.GetOrCreateAsync($"chat-{Guid.NewGuid():N}", ownerUserId: app.UserId);
+        pooled.Config.PermissionMode = mode;
+
+        var reply = string.Empty;
+        await foreach (var ev in pooled.Runtime.RunTurnAsync("hello"))
+            reply += ev switch { RuntimeEvent.TextChunk t => t.Text, RuntimeEvent.RuntimeError e => e.Message, _ => string.Empty };
+
+        Assert.Equal(allowed ? "ran" : "Only an admin can turn off approval prompts.", reply);
+        Assert.Equal(allowed ? mode : null, _pool.LastConfig?.PermissionMode);
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
