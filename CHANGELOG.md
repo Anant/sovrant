@@ -20,6 +20,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **A chat with an agent follows it on a server too.** A Sovrant Server ignored the agent of a conversation, so connected Web and Desktop apps, and API clients, got a plain chat. The server now applies its own agent of that name, instructions and tools, on every way to send a message. `PATCH /v1/sessions/{id}` takes `agent_name` for a new conversation and `GET` returns it.
 - **A chat with an agent uses only that agent's tools.** The tools on an agent's list now apply when you chat as that agent, as they already did when it runs a task. An agent with no list still has every tool, and integrations you tick in the chat stay available. On Desktop, a reopened chat also keeps following its agent.
 - **Desktop: approving a command or folder works again.** The card for an action already listed in the reply showed no command and its buttons did nothing.
 - **Web: "Chat as" an agent uses that agent.** The new chat dropped the agent and answered as a plain chat.

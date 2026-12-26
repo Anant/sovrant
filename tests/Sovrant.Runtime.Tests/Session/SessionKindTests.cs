@@ -86,6 +86,17 @@ public sealed class SessionKindTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AnAgent_CanBeChosenBeforeTheFirstMessage_ButNotInSomeoneElsesChat()
+    {
+        await _sessions.SetAgentNameAsync("new", "researcher", Alex);
+        await _sessions.SetAgentNameAsync("new", "coder", "someone-else@example.com");
+        await Say("new");
+
+        Assert.Equal("researcher", await _sessions.GetAgentNameAsync("new"));
+        Assert.Equal(SessionKind.Agent, (await Row("new")).Kind);
+    }
+
+    [Fact]
     public async Task SetKind_CreatesTheRow_StampsStatus_AndIgnoresAnotherOwner()
     {
         await _sessions.SetKindAsync("run1", SessionKind.Swarm, SessionRunStatus.Running, Alex);

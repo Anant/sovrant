@@ -302,10 +302,15 @@ public sealed class FakeSessionStore : ISessionStore
         return Task.FromResult<bool?>(null);
     }
 
+    private readonly Dictionary<string, string> _agents = new(StringComparer.OrdinalIgnoreCase);
+
     public Task SetAgentNameAsync(string sessionId, string agentName, string? ownerUserId = null, CancellationToken ct = default)
-        => Task.CompletedTask;
-    public Task<string?> GetAgentNameAsync(string sessionId, CancellationToken ct = default)
-        => Task.FromResult<string?>(null);
+    {
+        _agents[sessionId] = agentName;
+        return Task.CompletedTask;
+    }
+
+    public Task<string?> GetAgentNameAsync(string sessionId, CancellationToken ct = default) => Task.FromResult(_agents.GetValueOrDefault(sessionId));
 }
 
 /// <summary>Fake smart router that returns a canned provider list.</summary>

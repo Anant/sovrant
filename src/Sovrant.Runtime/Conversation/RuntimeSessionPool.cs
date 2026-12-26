@@ -57,6 +57,10 @@ internal sealed class RuntimeSessionPool : IRuntimeSessionPool
 
         // Slow path — create, initialise, and race to insert.
         IConversationRuntime runtime;
+        var persistenceId = IRuntimeSessionPool.PersistenceId(sessionId); // without the composite key suffix
+        // Someone who doesn't name an agent, such as a server's client, gets the one saved with the conversation.
+        if (agentName is null && _services.GetService<ISessionStore>() is { } sessions)
+            agentName = await sessions.GetAgentNameAsync(persistenceId, ct).ConfigureAwait(false);
         var agent = string.IsNullOrEmpty(agentName) ? null : _services.GetService<IAgentProfiles>()?.Find(agentName);
         agentSystemPrompt ??= agent?.SystemPrompt; // a reopened chat may know only the name
         if (scopedRouterOverride is not null || agentSystemPrompt is not null)
@@ -67,9 +71,6 @@ internal sealed class RuntimeSessionPool : IRuntimeSessionPool
         {
             runtime = _services.GetRequiredService<IConversationRuntime>();
         }
-
-        // Strip the composite key suffix for JSONL persistence.
-        var persistenceId = IRuntimeSessionPool.PersistenceId(sessionId);
 
         await runtime.InitializeSessionAsync(persistenceId, ownerUserId, ct).ConfigureAwait(false);
 

@@ -49,10 +49,22 @@ public sealed class AgentChatToolsTests
         Assert.Equal(["Read", "Write", "crm_find"], Offered(model));
     }
 
+    /// <summary>A server isn't told the agent with each message: it goes by the one saved with the conversation.</summary>
+    [Fact]
+    public async Task The_Saved_Agent_Applies_When_None_Is_Named()
+    {
+        var model = new ScriptedProvider(new Reply().Says("done"));
+
+        await Ask(model, microsoft: false, agent: null, saved: "reviewer");
+
+        Assert.Equal(["Read", "crm_find"], Offered(model));
+        Assert.Contains("You review code.", JsonSerializer.Serialize(model.Requests[0]), StringComparison.Ordinal);
+    }
+
     private static IEnumerable<string> Offered(ScriptedProvider model) =>
         model.Requests[0].Tools!.Select(t => t.Name).Order(StringComparer.Ordinal);
 
-    private async Task<List<string>> Ask(ScriptedProvider model, bool microsoft, string? agent)
+    private async Task<List<string>> Ask(ScriptedProvider model, bool microsoft, string? agent, string? saved = null)
     {
         var tools = new InMemoryToolRegistry();
         foreach (var name in new[] { "Read", "Write", "crm_find" })
@@ -60,11 +72,13 @@ public sealed class AgentChatToolsTests
         var integrations = new McpClientRegistry();
         integrations.MapTool("crm_find", "crm");
 
+        var sessions = new ToolCountCapTests.InMemorySessionStore();
+        if (saved is not null) await sessions.SetAgentNameAsync("s1", saved);
         var services = new ServiceCollection()
             .AddSingleton<ISmartRouter>(model)
             .AddSingleton<IToolExecutor>(new Recorder(_ran))
             .AddSingleton<IToolRegistry>(tools)
-            .AddSingleton<ISessionStore>(new ToolCountCapTests.InMemorySessionStore())
+            .AddSingleton<ISessionStore>(sessions)
             .AddSingleton(new SovrantConfig { Model = "test-model" })
             .AddSingleton<ILogger<ConversationRuntime>>(NullLogger<ConversationRuntime>.Instance)
             .AddSingleton(integrations)

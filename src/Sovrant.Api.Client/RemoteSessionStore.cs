@@ -225,27 +225,40 @@ public sealed class RemoteSessionStore : ISessionStore
         return results.Take(limit).ToList();
     }
 
-    public Task SetAgentNameAsync(string sessionId, string agentName, string? ownerUserId = null, CancellationToken ct = default)
-        => Task.CompletedTask;
-
-    public Task<string?> GetAgentNameAsync(string sessionId, CancellationToken ct = default)
-        => Task.FromResult<string?>(null);
-
-    public async Task SetEngineAsync(string sessionId, string engine, string? ownerUserId = null, CancellationToken ct = default)
+    /// <summary>The server applies its own agent of that name, so one it doesn't have is refused here instead of ignored.</summary>
+    public async Task SetAgentNameAsync(string sessionId, string agentName, string? ownerUserId = null, CancellationToken ct = default)
     {
-        using var content = new StringContent(JsonSerializer.Serialize(new { engine }), System.Text.Encoding.UTF8, "application/json");
-        using var response = await _http.PatchAsync(new Uri($"/v1/sessions/{Uri.EscapeDataString(sessionId)}", UriKind.Relative), content, ct);
+        using var response = await PatchAsync(sessionId, new { agent_name = agentName }, ct);
+        if (response.StatusCode is System.Net.HttpStatusCode.BadRequest)
+            throw new InvalidOperationException($"The server has no agent called '{agentName}'.");
         response.EnsureSuccessStatusCode();
     }
 
-    public async Task<string?> GetEngineAsync(string sessionId, CancellationToken ct = default)
+    public Task<string?> GetAgentNameAsync(string sessionId, CancellationToken ct = default) => GetDetailAsync(sessionId, "agent_name", ct);
+
+    public async Task SetEngineAsync(string sessionId, string engine, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        using var response = await PatchAsync(sessionId, new { engine }, ct);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private async Task<HttpResponseMessage> PatchAsync(string sessionId, object change, CancellationToken ct)
+    {
+        using var content = new StringContent(JsonSerializer.Serialize(change), System.Text.Encoding.UTF8, "application/json");
+        return await _http.PatchAsync(new Uri($"/v1/sessions/{Uri.EscapeDataString(sessionId)}", UriKind.Relative), content, ct);
+    }
+
+    public Task<string?> GetEngineAsync(string sessionId, CancellationToken ct = default) => GetDetailAsync(sessionId, "engine", ct);
+
+    /// <summary>One text field of the conversation; null when the conversation, or the field on an older server, is missing.</summary>
+    private async Task<string?> GetDetailAsync(string sessionId, string name, CancellationToken ct)
     {
         using var response = await _http.GetAsync(new Uri($"/v1/sessions/{Uri.EscapeDataString(sessionId)}", UriKind.Relative), ct);
         if (!response.IsSuccessStatusCode)
             return null;
 
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-        return doc.RootElement.TryGetProperty("engine", out var e) ? e.GetString() : null;
+        return doc.RootElement.TryGetProperty(name, out var e) ? e.GetString() : null;
     }
 
     public async Task<SessionVersionState> GetVersionsAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)

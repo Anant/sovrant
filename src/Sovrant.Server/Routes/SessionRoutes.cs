@@ -144,15 +144,18 @@ internal static class SessionRoutes
             TotalInputTokens = totalInput,
             TotalOutputTokens = totalOutput,
             Engine = await store.GetEngineAsync(id, ct).ConfigureAwait(false),
+            AgentName = await store.GetAgentNameAsync(id, ct).ConfigureAwait(false),
         });
     }
 
-    /// <summary>Renames the caller's own conversation.</summary>
+    /// <summary>Changes the caller's own conversation: its title, its engine, or the agent of a new one.</summary>
     private static async Task<IResult> UpdateSession(
         string id,
         SessionUpdateRequest req,
         HttpContext ctx,
         ISessionStore store,
+        IRuntimeSessionPool pool,
+        IAgentProfiles agents,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(req);
@@ -161,12 +164,24 @@ internal static class SessionRoutes
         // Only an admin chooses another engine; a conversation can always go back to Sovrant's own.
         if (req.Engine is not (null or AgentEngines.Sovrant))
             return Results.BadRequest(new { error = $"engine can only be '{AgentEngines.Sovrant}'." });
-        if ((req.Engine is null && string.IsNullOrWhiteSpace(req.Title)) || req.Title?.Length > 200)
+        if (req.AgentName is not null && agents.Find(req.AgentName) is null)
+            return Results.BadRequest(new { error = $"Agent '{req.AgentName}' not found." });
+        if ((req.Engine is null && req.AgentName is null && string.IsNullOrWhiteSpace(req.Title)) || req.Title?.Length > 200)
             return Results.BadRequest(new { error = "title must be 1 to 200 characters." });
         // A conversation can get its title before its first message, so it may not exist yet.
         if (ctx.GetUserId() is not { } me || (await store.GetOwnerAsync(id, ct).ConfigureAwait(false) ?? me) != me)
             return Results.NotFound(new { error = $"Session '{id}' not found." });
+        if (req.AgentName is not null
+            && req.AgentName != await store.GetAgentNameAsync(id, ct).ConfigureAwait(false)
+            && (await store.LoadAsync(id, me, ct).ConfigureAwait(false)).Count > 0)
+            return Results.Conflict(new { error = "An agent is chosen before the first message." });
 
+        if (req.AgentName is not null)
+        {
+            await store.SetAgentNameAsync(id, req.AgentName, me, ct).ConfigureAwait(false);
+            if (pool.TryGetConfig(id, me) is { } live && live.AgentName != req.AgentName)
+                pool.Evict(id, me); // an earlier turn that failed left a plain chat in memory
+        }
         if (!string.IsNullOrWhiteSpace(req.Title))
             await store.SetTitleAsync(id, req.Title.Trim(), me, ct).ConfigureAwait(false);
         if (req.Engine is not null)
@@ -437,7 +452,8 @@ internal sealed record VersionChangeRequest(
 
 internal sealed record SessionUpdateRequest(
     [property: JsonPropertyName("title")] string? Title,
-    [property: JsonPropertyName("engine")] string? Engine);
+    [property: JsonPropertyName("engine")] string? Engine,
+    [property: JsonPropertyName("agent_name")] string? AgentName);
 
 internal sealed class SessionDetailDto
 {
@@ -456,6 +472,10 @@ internal sealed class SessionDetailDto
     /// <summary>The engine the conversation runs on, or null when none was saved, which means Sovrant's own.</summary>
     [JsonPropertyName("engine")]
     public string? Engine { get; init; }
+
+    /// <summary>The agent the conversation is with, or null for a plain chat.</summary>
+    [JsonPropertyName("agent_name")]
+    public string? AgentName { get; init; }
 }
 
 internal sealed class SessionSummaryDto

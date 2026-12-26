@@ -362,12 +362,13 @@
         // Agent-scoped session: ?agent=<name> scopes this chat to the named agent's system prompt.
         if (query.TryGetValue("agent", out var agentParam) && !string.IsNullOrWhiteSpace(agentParam))
         {
+            // While connected the agents are the server's: it says so with the first message when it has none of that name.
             var template = AgentRegistry.TryGet(agentParam.ToString());
-            if (template is not null)
+            if (template is not null || Program.IsRemoteMode)
             {
-                _agentName = template.Name;
-                _agentSystemPrompt = template.SystemPrompt;
-                ActiveContext.SetActiveAgent(template.Name);
+                _agentName = template?.Name ?? agentParam.ToString();
+                _agentSystemPrompt = template?.SystemPrompt;
+                ActiveContext.SetActiveAgent(_agentName);
             }
         }
 
@@ -820,9 +821,23 @@
             return;
         }
 
-        _isSending = true;
-        _stopRequested = false;
         var isFirstMessage = !newVersion && _messages.All(m => m.Role != "user");
+        _isSending = true;
+        if (isFirstMessage && _agentName is not null)
+        {
+            try
+            {
+                await SessionStore.SetAgentNameAsync(_sessionId, _agentName, ownerUserId: Me);
+            }
+            catch (Exception ex)
+            {
+                _isSending = false;
+                _inputText = text;
+                ShowPageError($"Couldn't start a chat with {_agentName}: {ex.Message}");
+                return;
+            }
+        }
+        _stopRequested = false;
 
         if (_messages.Count == 0 || _messages[^1].Role != "user" || _messages[^1].Text != text)
             _messages.Add(new ChatMessageModel { Role = "user", Text = text, IsComplete = true, UserDisplayName = _userDisplayName });
@@ -839,8 +854,6 @@
         {
             title = text.Length > 60 ? text[..60] + "..." : text;
             await SessionStore.SetTitleAsync(_sessionId, title, ownerUserId: Me);
-            if (_agentName is not null)
-                await SessionStore.SetAgentNameAsync(_sessionId, _agentName, ownerUserId: Me);
             await FileInCurrentProjectAsync();
             ActiveContext.NotifyDataChanged();
         }
