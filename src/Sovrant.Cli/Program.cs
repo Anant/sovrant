@@ -78,6 +78,11 @@ statusCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     if (ReportLocalOnly(sp, "'sovrant status'"))
         return;
     await InitAsync(sp, pr, ct).ConfigureAwait(false); // load the configured provider before pinging it
+    if (sp.GetRequiredService<SovrantConfig>().InactiveProviderReason is { } inactive)
+    {
+        Fail(inactive); // no provider to ping
+        return;
+    }
     var router = sp.GetRequiredService<ISmartRouter>();
     await router.InitializeAsync(ct).ConfigureAwait(false);
     var statuses = router.GetStatus();
@@ -290,7 +295,7 @@ mcpCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     // Some tools read the database as they are built, so it has to exist first (as in the Server).
     await host.Services.GetRequiredService<IStorageProvider>().InitializeAsync(ct).ConfigureAwait(false);
     host.Services.GetRequiredService<ToolRegistrar>().RegisterAll();
-    await host.Services.InitializeRuntimeAsync(ct).ConfigureAwait(false);
+    await CliProviderSettings.InitializeAsync(host.Services, ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false);
 
     // Pin to a specific provider if requested.
     var providerName = pr.GetValue(providerOpt);
@@ -1515,15 +1520,17 @@ async Task InitAsync(ServiceProvider sp, ParseResult pr, CancellationToken ct)
     }
 
     // Load the configured provider and connect MCP servers first, so the ping goes to that provider.
-    await sp.InitializeRuntimeAsync(ct).ConfigureAwait(false);
+    await CliProviderSettings.InitializeAsync(sp, ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false);
 
     // --model wins over the saved and environment defaults that loading just applied.
     if (pr.GetValue(modelOpt) is { } chosenModel)
         sp.GetRequiredService<SovrantConfig>().Model = chosenModel;
 
-    // Local mode: ping all providers, populate health and latency data.
+    // Local mode: ping all providers, populate health and latency data. Not with the provider
+    // switched off, when there is no address to ping.
     var router = sp.GetRequiredService<ISmartRouter>();
-    await router.InitializeAsync(ct).ConfigureAwait(false);
+    if (sp.GetRequiredService<SovrantConfig>().InactiveProviderReason is null)
+        await router.InitializeAsync(ct).ConfigureAwait(false);
 
     // Pin to a specific provider if requested.
     var providerName = pr.GetValue(providerOpt);

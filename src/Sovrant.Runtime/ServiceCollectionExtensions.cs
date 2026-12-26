@@ -515,8 +515,18 @@ public static class ServiceCollectionExtensions
     /// Initializes the runtime after the service provider is built:
     /// connects to MCP servers and seeds their tools into the registry.
     /// </summary>
+    public static Task InitializeRuntimeAsync(
+        this IServiceProvider services,
+        CancellationToken ct = default)
+        => services.InitializeRuntimeAsync(preferenceUserId: null, ct);
+
+    /// <summary>
+    /// <see cref="InitializeRuntimeAsync(IServiceProvider, CancellationToken)"/>, applying the saved
+    /// preferences and provider of <paramref name="preferenceUserId"/> rather than the computer user's.
+    /// </summary>
     public static async Task InitializeRuntimeAsync(
         this IServiceProvider services,
+        string? preferenceUserId,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -559,7 +569,7 @@ public static class ServiceCollectionExtensions
 #pragma warning disable CA1848 // ILoggerFactory may not be registered yet; inline call is intentional fallback
         try
         {
-            await ApplyUserPreferencesAsync(services, sovrantUserId, ct).ConfigureAwait(false);
+            await ApplyUserPreferencesAsync(services, preferenceUserId ?? sovrantUserId, ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
