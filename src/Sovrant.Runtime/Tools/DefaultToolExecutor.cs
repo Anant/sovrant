@@ -110,6 +110,8 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard, IVi
             return new(block, MustAsk: verdict.Action == GovernanceAction.Ask);
 
         var folders = await _folderGate.CheckAsync(toolName, input, mayAsk: false, ct).ConfigureAwait(false);
+        if (folders.Refusal is { } refusal)
+            return new(new ToolExecutionResult(false, refusal, IsError: true), MustAsk: false);
         return new(null, MustAsk: folders.MustAsk || verdict.Action == GovernanceAction.Ask, folders.Scope);
     }
 

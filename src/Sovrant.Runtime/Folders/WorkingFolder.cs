@@ -71,7 +71,7 @@ public sealed class WorkingFolder
 public sealed class CommandLineWorkingDirectory;
 
 /// <summary>
-/// Registered by the command line in <c>--ci</c>, where nobody can be asked: no file is changed outside
+/// Registered by the command line in <c>--ci</c> and <c>mcp-server</c>, where nobody can be asked: no file is changed outside
 /// <paramref name="Folder"/>, and no command that names a path outside it is run.
 /// </summary>
 public sealed record CommandLineWriteLimit(string Folder);
