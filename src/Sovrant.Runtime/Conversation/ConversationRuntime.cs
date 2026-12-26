@@ -47,7 +47,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
 
     /// <summary>Shown when a turn starts and no model has been chosen.</summary>
     internal const string NoModelReason =
-        "No model is set. Pick one in the model menu, or set SOVRANT_MODEL (command line: --model).";
+        "No model is set. Pick one in the model menu. On the command line, use --model or set SOVRANT_MODEL.";
 
     /// <summary>The model an agent was given; it wins over the model of the conversation that started the agent.</summary>
     internal string? AgentModel { get; init; }

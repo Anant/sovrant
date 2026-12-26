@@ -2378,7 +2378,7 @@ function chatHeadHTML(){
 }
 
 /* ── Project page: Browse shell + a tab strip. Counts, last activity, pin / archive filters. ── */
-const PROJ_TABS = [['conversations','Sessions'],['artifacts','Artifacts'],['documents','Documents'],['memory','Memory'],['settings','Settings']];
+const PROJ_TABS = [['conversations','Sessions'],['artifacts','Artifacts'],['documents','Documents'],['memory','Memory'],['files','Files'],['settings','Settings']];
 const PROJ_DATA = {
   conversations:[
     {n:'Proposal draft v2',b:['You','in Proposals','2h ago'],tag:['Shared','b-ok'],own:1,folder:'Proposals',agent:'Agent · proposal-writer'},
@@ -2442,6 +2442,35 @@ function projSettingsHTML(){
       <div class="frowi"><div class="fl"><div class="ft">Delete project</div><div class="fd">Shows exactly what will be removed before anything is deleted.</div></div><button class="btn danger" onclick="setProjOverlay('delete')">${sv(I.trash,2)}Delete…</button></div></div>
   </div>`;
 }
+/* Phase 146 step 2: the files in a project's code folders, read only. filesState: list, big (too large to show), none (no code folder). */
+let filesState='list';
+function setFiles(v){ filesState=v; render(); }
+function projFilesHTML(){
+  if(filesState==='none') return `<div class="empty" style="padding:60px 20px">${sv(I.box,1.6)}<div class="h">No code folder</div><div class="p">An admin adds code folders in Governance and says which projects use them.</div></div>`;
+  const row=(n,meta,on,dir)=>`<div class="item${on?' on':''}"><div class="r1"><span class="nm mono">${dir?`<span style="display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px">${sv(I.folder,2)}</span>`:''}${n}</span></div><div class="meta"><span>${meta}</span></div></div>`;
+  const list=row('..','Up to web-app',false,true)+row('Controllers','6 files',false,true)+row('Program.cs','3.1 KB · today',filesState==='list')+row('appsettings.json','1.2 KB · Jun 3')+row('seed.db','48 MB · Jun 1',filesState==='big');
+  const bar=`<div class="frowi" style="border-bottom:1px solid var(--border);gap:10px"><select class="inpb sel" aria-label="Code folder"><option>/srv/code/web-app</option><option>/srv/code/shared</option></select><span class="mono" style="font-size:12px;color:var(--t2)">web-app / src</span><span class="sp" style="flex:1"></span><button class="btn">Download folder (.zip)</button></div>`;
+  const detail=filesState==='big'
+    ? `<h3 class="mono">seed.db</h3><p style="color:var(--t2)">Too large or not text, so it isn't shown here.</p><button class="btn pri">Download</button>`
+    : `<h3 class="mono">Program.cs</h3><pre class="mono" style="font-size:12px;white-space:pre-wrap">var builder = WebApplication.CreateBuilder(args);\nbuilder.Services.AddControllers();\n\nvar app = builder.Build();\napp.MapControllers();\napp.Run();</pre><button class="btn pri">Download</button>`;
+  return `${bar}<div class="split"><div class="list">${list}</div><div class="detail">${detail}</div></div>`;
+}
+/* Phase 146 step 2: files attached to a chat. */
+function fileCardHTML(n,m,extra){ return `<span class="chip mut" style="display:inline-flex;gap:8px;align-items:center;height:auto;padding:6px 10px">${sv(I.clip,2)}<span><b class="mono" style="font-size:12px">${n}</b><br><span style="font-size:11px;opacity:.75">${m}</span></span>${extra}</span>`; }
+function attachChatHTML(){
+  const x=n=>`<button class="ib" title="Remove ${n}" aria-label="Remove ${n}" style="width:24px;height:24px">×</button>`;
+  return `<div class="convo" style="position:relative">${chatHeadHTML()}
+    <div class="msgs">
+      <div class="msg u"><div class="who">AM</div><div><div class="bub">What changed between these two price lists?</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${fileCardHTML('prices-may.csv','12 KB','<button class="btn ghost">Download</button>')}${fileCardHTML('prices-june.csv','13 KB','<button class="btn ghost">Download</button>')}</div></div></div>
+      <div class="msg a"><div class="who">${sv(I.chat,2)}</div><div><div class="bub">Three prices went up in June and one item was added. The largest change is the team plan, from 40 to 48.</div></div></div>
+    </div>
+    <div class="composer"><div class="cbox">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;padding:4px 4px 8px">${fileCardHTML('contract.pdf','240 KB · ready',x('contract.pdf'))}${fileCardHTML('photos.zip','Uploading 60%',x('photos.zip'))}<span style="color:var(--fail)">${fileCardHTML('backup.tar','Not added: over 25 MB',x('backup.tar'))}</span></div>
+      <div class="ta">Type a message or / for commands…</div>
+      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span><button class="send">${sv(I.send,2)}</button></div></div></div>
+  </div>`;
+}
 function projectHTML(s){
   const p = projById('q3'), priv = p.vis==='private';
   const counts = {conversations:PROJ_DATA.conversations.length,artifacts:PROJ_DATA.artifacts.length,documents:PROJ_DATA.documents.length,memory:PROJ_DATA.memory.length};
@@ -2451,6 +2480,7 @@ function projectHTML(s){
       <div class="sub">Lead ${p.lead} · ${counts.conversations} sessions (7 yours) · last activity ${p.last}</div></div>
     <div class="acts"><button class="btn pri" onclick="go('chat')">${sv(I.plus,2.4)}New conversation</button><button class="btn ghost" title="Project menu" aria-label="Project menu" onclick="setProjOverlay('menu')">${sv(I.dots,2.4)}</button>${menu}</div></div>`;
   if(projTab==='settings') return head + tabs + projSettingsHTML();
+  if(projTab==='files') return head + tabs + projFilesHTML();
   const items = PROJ_DATA[projTab];
   const list = items.map((it,i)=>`<div class="item${i===0?' on':''}"><div class="r1"><span class="nm${it.mono?' mono':''}">${it.agent&&projTab==='conversations'?`<span class="ai" style="display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;color:var(--brand)">${sv(ICONS.agents,2)}</span>`:''}${it.n}</span>${it.tag?`<span class="badge ${it.tag[1]}">${it.tag[0]}</span>`:''}</div>
      <div class="meta">${it.b.map(b=>`<span>${b}</span>`).join('')}</div></div>`).join('');
@@ -2537,6 +2567,7 @@ function chatHTML(s){
   if(cxIs(chatState)) return cxHTML();
   if(chatState==='toolsload'||chatState==='toolsoff') return toolChatHTML();
   if(chatState==='empty') return onboardingHTML();
+  if(chatState==='attach') return attachChatHTML();
   if(chatState==='welcome') return `<div class="convo">${welcomeHTML()}
     <div class="composer"><div class="cbox"><div class="ta">Type a message or / for commands…</div>
       <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span><button class="send">${sv(I.send,2)}</button></div></div></div>
@@ -2753,13 +2784,14 @@ function renderInner(){
       +`<button class="cbtn${diskPop?' on':''}" onclick="diskPop=!diskPop;render()">Folders popover</button><button class="cbtn${hdrMenu?' on':''}" onclick="hdrMenu=!hdrMenu;diskPop=false;render()">More menu</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No admin limit</button><button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">Project: no folders</button><button class="cbtn${sysPick?' on':''}" onclick="sysPick=!sysPick;render()">System folder chosen</button><button class="cbtn${welcomeRole==='member'?' on':''}" onclick="setWelcomeRole(welcomeRole==='admin'?'member':'admin')">Member view</button>`+sep
       +'<b style="font-size:11.5px;align-self:center">Replies</b>'+CX_STATES.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Charts, forms and views</b>'+CX_STATES2.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Engine</b>'+CX_STATES3.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Your folder</b>'+CX_STATES4.map(([k,t])=>cb(k,t)).join('')+sep
       +`<b style="font-size:11.5px;align-self:center">Tools</b><button class="cbtn${mcpMenu?' on':''}" onclick="toggleMcpMenu()">Tools menu</button>${[['toolsload','Group loaded'],['toolsoff','Group off']].map(([k,t])=>`<button class="cbtn${chatState===k?' on':''}" onclick="showTools('${k}')">${t}</button>`).join('')}<span class="tsep"></span>`
-      +`<button class="cbtn${multiWs?'':' on'}" onclick="toggleMultiWs()">Single workspace</button><button class="cbtn${convPriv?' on':''}" onclick="toggleConvPriv()">Private conversation</button><button class="cbtn${plusMenu?' on':''}" onclick="togglePlusMenu()">Add menu</button>`;
+      +cb('attach','Attached files')+`<button class="cbtn${multiWs?'':' on'}" onclick="toggleMultiWs()">Single workspace</button><button class="cbtn${convPriv?' on':''}" onclick="toggleConvPriv()">Private conversation</button><button class="cbtn${plusMenu?' on':''}" onclick="togglePlusMenu()">Add menu</button>`;
   } else if(cur==='projects'){
     ct.style.display='flex';
     const po=(k,t)=>`<button class="cbtn${projOverlay===k?' on':''}" onclick="setProjOverlay('${k}')">${t}</button>`;
     ct.innerHTML=[['lead','Lead'],['contrib','Contributor']].map(([k,t])=>`<button class="cbtn${projRole===k?' on':''}" onclick="setProjRole('${k}')">${t}</button>`).join('')
       +'<span class="tsep"></span>'+[['team','Team project'],['private','Private project']].map(([k,t])=>`<button class="cbtn${projById('q3').vis===k?' on':''}" onclick="setProjVis('${k}')">${t}</button>`).join('')
       +'<span class="tsep"></span>'+`<button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">No folders set</button><button class="cbtn${sysPick?' on':''}" onclick="sysPick=!sysPick;render()">System folder chosen</button>`
+      +'<span class="tsep"></span>'+[['list','Files'],['big','Files: not shown'],['none','Files: no code folder']].map(([k,t])=>`<button class="cbtn${projTab==='files'&&filesState===k?' on':''}" onclick="projTab='files';setFiles('${k}')">${t}</button>`).join('')
       +'<span class="tsep"></span>'+po('menu','Project menu')+po('confirm','Team → Private confirm')+po('delete','Delete confirm')+po('create','New project');
   } else if(cur==='orchestration'){
     ct.style.display='flex';
