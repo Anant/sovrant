@@ -131,6 +131,8 @@ authSetCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     }
     else
     {
+        if (!CliFailures.CanAsk("Pipe the value in with --stdin."))
+            return;
         value = AnsiConsole.Prompt(new TextPrompt<string>($"Enter value for [bold]{Markup.Escape(name)}[/]:")
             .PromptStyle("yellow")
             .Secret());
@@ -218,10 +220,15 @@ promptCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     await using var sp = BuildServices(pr);
     var sessionId = pr.GetValue(sessionOpt);
 
-    async Task RunAsync(IConversationRuntime runtime) =>
-        Environment.ExitCode = ciMode
+    async Task RunAsync(IConversationRuntime runtime)
+    {
+        var exitCode = ciMode
             ? await RunCiTurnAsync(runtime, message!, ct).ConfigureAwait(false)
             : await RunTurnAsync(runtime, message!, ct).ConfigureAwait(false);
+        // Not overwritten on success: a tool nobody could be asked about has already failed the command.
+        if (exitCode != 0)
+            Environment.ExitCode = exitCode;
+    }
 
     if (sp.GetService<SovrantRemoteOptions>() is { } remote)
     {
@@ -450,7 +457,8 @@ swarmCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         ? await qualityGate.ReviewAsync(result.SwarmId, task, result.CombinedOutput, ct).ConfigureAwait(false)
         : null;
     Console.Write(SwarmReport.Format(result, verdict));
-    Environment.ExitCode = SwarmReport.ExitCode(result);
+    if (SwarmReport.ExitCode(result) is var swarmExit and not 0)
+        Environment.ExitCode = swarmExit;
 });
 root.Add(swarmCmd);
 
@@ -798,6 +806,8 @@ dbResetCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     if (!pr.GetValue(resetConfirmOpt))
     {
         AnsiConsole.MarkupLine($"[yellow bold]WARNING:[/] This will permanently delete [bold]{Markup.Escape(dbPath)}[/] and all data in it.");
+        if (!CliFailures.CanAsk("Add --yes to reset without asking."))
+            return;
         if (!await AnsiConsole.ConfirmAsync("Are you sure you want to reset the database?", defaultValue: false, ct).ConfigureAwait(false))
         {
             AnsiConsole.MarkupLine("[grey]Cancelled.[/]");
@@ -866,6 +876,8 @@ uninstallCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 
     if (!pr.GetValue(uninstallYesOpt))
     {
+        if (!CliFailures.CanAsk("Add --yes to uninstall without asking."))
+            return;
         if (!await AnsiConsole.ConfirmAsync("Proceed?", defaultValue: false, ct).ConfigureAwait(false))
         {
             AnsiConsole.MarkupLine("[grey]Cancelled.[/]");
@@ -899,7 +911,7 @@ uninstallCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 root.Add(uninstallCmd);
 
 // ── 'document' subcommand group ──────────────────────────────────────────────
-root.Add(DocumentCommand.Build(BuildServices));
+root.Add(DocumentCommand.Build(BuildServices, sp => ReportLocalOnly(sp, "'sovrant document'")));
 
 // ── 'connect' subcommand ─────────────────────────────────────────────────────
 var connectUrlArg = new Argument<string>("url") { Description = "Base URL of the Sovrant server (e.g. https://my-server:5443 or http://localhost:5200)." };
@@ -912,6 +924,15 @@ connectCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     var url = pr.GetValue(connectUrlArg)!;
     var token = pr.GetValue(connectTokenOpt);
     var bootstrap = BootstrapConfigLoader.Load(args);
+
+    using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
+    {
+        if (await ServerAddress.CheckAsync(url, http, ct).ConfigureAwait(false) is { } problem)
+        {
+            Fail(problem);
+            return;
+        }
+    }
 
     var minServices = new ServiceCollection();
     minServices.AddSovrantStorage(bootstrap);
@@ -964,6 +985,12 @@ loginCmd.Add(loginEmailOpt);
 loginCmd.Add(loginPasswordOpt);
 loginCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
+    if ((pr.GetValue(loginEmailOpt) is null || pr.GetValue(loginPasswordOpt) is null)
+        && !CliFailures.CanAsk("Pass --email and --password."))
+    {
+        return;
+    }
+
     var email = pr.GetValue(loginEmailOpt)
         ?? AnsiConsole.Prompt(new TextPrompt<string>("Email:").PromptStyle("cyan"));
     var password = pr.GetValue(loginPasswordOpt)
@@ -981,7 +1008,16 @@ loginCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         using var http = new HttpClient { BaseAddress = new Uri(remoteOpts.Url!.TrimEnd('/')) };
         var body = JsonSerializer.Serialize(new { email, password });
         using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
-        var resp = await http.PostAsync(new Uri("/v1/auth/login", UriKind.Relative), content, ct).ConfigureAwait(false);
+        HttpResponseMessage resp;
+        try
+        {
+            resp = await http.PostAsync(new Uri("/v1/auth/login", UriKind.Relative), content, ct).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            Fail(ConnectedMode.Explain(ex, remoteOpts.Url!)!);
+            return;
+        }
         if (!resp.IsSuccessStatusCode)
         {
             AnsiConsole.MarkupLine($"[red]Login failed ({(int)resp.StatusCode}). Check your credentials.[/]");
@@ -1264,8 +1300,20 @@ root.SetAction(async (ParseResult pr, CancellationToken ct) =>
 });
 
 var parseResult = root.Parse(args);
-var parsed = await parseResult.InvokeAsync(parseResult.InvocationConfiguration, CancellationToken.None)
-    .ConfigureAwait(false);
+parseResult.InvocationConfiguration.EnableDefaultExceptionHandler = false;
+int parsed;
+#pragma warning disable CA1031 // The last stop: whatever a command didn't handle is reported in words.
+try
+{
+    parsed = await parseResult.InvokeAsync(parseResult.InvocationConfiguration, CancellationToken.None)
+        .ConfigureAwait(false);
+}
+catch (Exception ex)
+{
+    var debug = string.Equals(Environment.GetEnvironmentVariable("SOVRANT_LOG_LEVEL"), "Debug", StringComparison.OrdinalIgnoreCase);
+    return CliFailures.Report(ex, Console.Error, debug);
+}
+#pragma warning restore CA1031
 // The actions report failure through Environment.ExitCode, which a returned 0 would override.
 return parsed != 0 ? parsed : Environment.ExitCode;
 

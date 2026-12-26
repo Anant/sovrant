@@ -23,18 +23,18 @@ internal static class DocumentCommand
 {
     private static readonly JsonSerializerOptions s_jsonOpts = new() { WriteIndented = true };
 
-    public static Command Build(Func<ParseResult, ServiceProvider> buildServices)
+    public static Command Build(Func<ParseResult, ServiceProvider> buildServices, Func<ServiceProvider, bool> reportLocalOnly)
     {
         var root = new Command("document", "Browse and render registered document templates.");
-        root.Add(BuildList(buildServices));
-        root.Add(BuildFields(buildServices));
-        root.Add(BuildRender(buildServices));
-        root.Add(BuildSuggest(buildServices));
-        root.Add(BuildLint(buildServices));
+        root.Add(BuildList(buildServices, reportLocalOnly));
+        root.Add(BuildFields(buildServices, reportLocalOnly));
+        root.Add(BuildRender(buildServices, reportLocalOnly));
+        root.Add(BuildSuggest(buildServices, reportLocalOnly));
+        root.Add(BuildLint(buildServices, reportLocalOnly));
         return root;
     }
 
-    private static Command BuildSuggest(Func<ParseResult, ServiceProvider> buildServices)
+    private static Command BuildSuggest(Func<ParseResult, ServiceProvider> buildServices, Func<ServiceProvider, bool> reportLocalOnly)
     {
         var promptArg = new Argument<string>("prompt")
         { Description = "Natural-language request, e.g. \"draft me an NDA between Acme and Globex\"." };
@@ -54,6 +54,8 @@ internal static class DocumentCommand
         cmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         {
             await using var sp = buildServices(pr);
+            if (reportLocalOnly(sp))
+                return;
             var registry = sp.GetRequiredService<ITemplateRegistry>();
 
             var prompt = pr.GetValue(promptArg) ?? string.Empty;
@@ -106,7 +108,7 @@ internal static class DocumentCommand
         return cmd;
     }
 
-    private static Command BuildList(Func<ParseResult, ServiceProvider> buildServices)
+    private static Command BuildList(Func<ParseResult, ServiceProvider> buildServices, Func<ServiceProvider, bool> reportLocalOnly)
     {
         var industryOpt = new Option<string?>("--industry")
         { Description = "Filter by industry (e.g. healthcare, finance, legal)." };
@@ -123,6 +125,8 @@ internal static class DocumentCommand
         cmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         {
             await using var sp = buildServices(pr);
+            if (reportLocalOnly(sp))
+                return;
             var registry = sp.GetRequiredService<ITemplateRegistry>();
 
             var industry = pr.GetValue(industryOpt);
@@ -174,7 +178,7 @@ internal static class DocumentCommand
         return cmd;
     }
 
-    private static Command BuildFields(Func<ParseResult, ServiceProvider> buildServices)
+    private static Command BuildFields(Func<ParseResult, ServiceProvider> buildServices, Func<ServiceProvider, bool> reportLocalOnly)
     {
         var idArg = new Argument<string>("template-id")
         { Description = "Template id, e.g. 'finance/invoice' or 'healthcare/hipaa-authorization'." };
@@ -188,6 +192,8 @@ internal static class DocumentCommand
         cmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         {
             await using var sp = buildServices(pr);
+            if (reportLocalOnly(sp))
+                return;
             var registry = sp.GetRequiredService<ITemplateRegistry>();
             var id = pr.GetValue(idArg) ?? string.Empty;
 
@@ -247,7 +253,7 @@ internal static class DocumentCommand
         }
     }
 
-    private static Command BuildRender(Func<ParseResult, ServiceProvider> buildServices)
+    private static Command BuildRender(Func<ParseResult, ServiceProvider> buildServices, Func<ServiceProvider, bool> reportLocalOnly)
     {
         var idArg = new Argument<string>("template-id")
         { Description = "Template id, e.g. 'finance/invoice'." };
@@ -279,6 +285,8 @@ internal static class DocumentCommand
         cmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         {
             await using var sp = buildServices(pr);
+            if (reportLocalOnly(sp))
+                return;
             var registry = sp.GetRequiredService<ITemplateRegistry>();
             var generators = sp.GetRequiredService<IDocumentGeneratorRegistry>();
             var store = sp.GetRequiredService<IArtifactStore>();
@@ -409,7 +417,7 @@ internal static class DocumentCommand
         return cmd;
     }
 
-    private static Command BuildLint(Func<ParseResult, ServiceProvider> buildServices)
+    private static Command BuildLint(Func<ParseResult, ServiceProvider> buildServices, Func<ServiceProvider, bool> reportLocalOnly)
     {
         var idOpt = new Option<string?>("--id")
         { Description = "Lint a single template by id (e.g. 'legal/nda'). Omit to lint all DB-backed templates." };
@@ -423,6 +431,8 @@ internal static class DocumentCommand
         cmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         {
             await using var sp = buildServices(pr);
+            if (reportLocalOnly(sp))
+                return;
             var store = sp.GetRequiredService<IKnowledgeStore>();
             var idFilter = pr.GetValue(idOpt);
             var asJson = pr.GetValue(jsonOpt);

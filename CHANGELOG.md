@@ -16,6 +16,9 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Command line: a step nobody could approve fails the command.** Without a terminal, a tool that needs approval says so and the exit code is 1.
+- **Command line: errors in words.** Common mistakes print a sentence instead of a stack trace (`SOVRANT_LOG_LEVEL=Debug` shows the trace), and `document` says it isn't available while connected.
+- **Command line: `connect` checks the address.** It switches only when a Sovrant server answers there.
 - **Command line: uses the provider set up in Desktop or Web.** It takes the account signed in with `sovrant login`, or the only account that has a provider. With several and no sign-in, it asks you to sign in.
 - **Server: saved files are listed and downloaded.** The artifacts API came back empty for files a chat had just saved.
 - **Server: a failed chat reply says so.** Without streaming, a failed turn answered `200` with no text; it now answers `502` with the error.
