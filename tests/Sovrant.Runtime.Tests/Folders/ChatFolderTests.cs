@@ -97,6 +97,22 @@ public sealed class ChatFolderTests : IAsyncLifetime
         Assert.Equal(allowed, !result.IsError);
     }
 
+    // The check mcp-server and the swarm make before they run a tool themselves.
+    [Theory]
+    [InlineData("site/a.txt", false)]
+    [InlineData("other/a.txt", true)]
+    public async Task CheckingACall_BlocksWhatTheLimitRefuses(string file, bool blocked)
+    {
+        await StartChatAsync(Lead);
+        var executor = Executor(new InMemoryToolRegistry(), PermissionMode.BypassPermissions, In("site"));
+        var input = JsonSerializer.SerializeToElement(new { file_path = In(file) });
+
+        var check = await executor.CheckAsync("Write", input);
+
+        Assert.Equal(blocked, check.Block is not null);
+        Assert.False(check.MustAsk);
+    }
+
     [Fact]
     public async Task ProjectMadeBeforeThisFeature_HasNoLimit()
     {
@@ -443,15 +459,21 @@ public sealed class ChatFolderTests : IAsyncLifetime
             onRun?.Invoke();
             return Task.FromResult("done");
         });
-        var live = LiveSettings.Static(_governance);
-        var monitor = new GovernanceMonitor(live, Governance.NullAuditStore.Instance, NullLogger<GovernanceMonitor>.Instance);
-        var executor = new DefaultToolExecutor(registry, new ModeAwarePermissionPolicy(mode), monitor, _person,
-            NullLogger<DefaultToolExecutor>.Instance, null, null, null, null, null, new FolderGate(Service(), _projects, _person, limit is null ? null : new CommandLineWriteLimit(limit)));
+        var executor = Executor(registry, mode, limit);
         var property = tool switch { "Bash" => "command", "Glob" => "path", _ => "file_path" };
         var arguments = JsonSerializer.SerializeToElement(new Dictionary<string, string> { [property] = target });
 
         using var session = SessionContext.Push(new SessionConfig { SessionId = Chat, OwnerUserId = user });
         return await executor.ExecuteAsync(tool, arguments);
+    }
+
+    private DefaultToolExecutor Executor(InMemoryToolRegistry registry, PermissionMode mode, string? limit)
+    {
+        var monitor = new GovernanceMonitor(
+            LiveSettings.Static(_governance), Governance.NullAuditStore.Instance, NullLogger<GovernanceMonitor>.Instance);
+        var gate = new FolderGate(Service(), _projects, _person, limit is null ? null : new CommandLineWriteLimit(limit));
+        return new DefaultToolExecutor(registry, new ModeAwarePermissionPolicy(mode), monitor, _person,
+            NullLogger<DefaultToolExecutor>.Instance, null, null, null, null, null, gate);
     }
 
     private void Run(string sql)

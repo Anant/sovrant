@@ -2,7 +2,7 @@ namespace Sovrant.Runtime.Permissions;
 
 /// <summary>
 /// Permission policy for CI/CD environments. Auto-approves file edits and shell commands and denies all other
-/// destructive operations. It looks at tool names only; <c>--ci</c> keeps changes inside the folder with
+/// destructive operations. It looks at tool names only; the command line keeps changes inside the folder with
 /// <see cref="Folders.CommandLineWriteLimit"/>.
 /// </summary>
 public sealed class CiPermissionPolicy : IPermissionPolicy
