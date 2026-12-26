@@ -27,7 +27,14 @@ internal sealed class InteractiveConfirmationHandler : IToolConfirmationHandler
     public async Task<ConfirmationDecision> RequestConfirmationAsync(string toolName, JsonElement input, CancellationToken ct)
     {
         if (Console.IsInputRedirected)
+        {
+            // Said here, and the command fails: a script must not read a skipped step as done.
+            var why = $"{toolName} needs approval and there's no terminal to ask at, so it did not run. "
+                + "Use --permission-mode acceptEdits for file edits, or --ci.";
+            await Console.Error.WriteLineAsync(why.AsMemory(), ct).ConfigureAwait(false);
+            Environment.ExitCode = 1;
             return ConfirmationDecision.Deny;
+        }
 
         await s_gate.WaitAsync(ct).ConfigureAwait(false);
         try
