@@ -25,6 +25,7 @@ import type {
   RegisterRequest,
   RegisterResponse,
   RegistrationStatus,
+  SignInOptions,
   UseResetTokenRequest,
   ChatCallOptions,
   ChatCompletionChunk,
@@ -564,6 +565,12 @@ export class SovrantClient {
     return (await res.json()) as RegistrationStatus;
   }
 
+  /** What a sign-in page needs before anyone is signed in (GET /v1/auth/sign-in-options). */
+  async getSignInOptions(): Promise<SignInOptions> {
+    const res = await this.fetchWithRetry("/v1/auth/sign-in-options");
+    return (await res.json()) as SignInOptions;
+  }
+
   /** Admin: open registration (POST /v1/auth/registration/open). */
   async openRegistration(): Promise<RegistrationStatus> {
     const res = await this.fetchWithRetry("/v1/auth/registration/open", {
@@ -675,6 +682,13 @@ export class SovrantClient {
   /** Deactivate a user (admin only). Soft-delete — sets status to inactive. */
   async deactivateUser(userId: string): Promise<void> {
     await this.fetchWithRetry(`/v1/users/${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+    });
+  }
+
+  /** Delete a user for good (admin only). Not your own account. */
+  async deleteUser(userId: string): Promise<void> {
+    await this.fetchWithRetry(`/v1/users/${encodeURIComponent(userId)}?permanent=true`, {
       method: "DELETE",
     });
   }

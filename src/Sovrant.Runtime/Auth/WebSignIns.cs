@@ -218,6 +218,12 @@ public interface IWebSignInService
     Task<(WebSignIn SignIn, string Token)> CreateAsync(string userId, bool remember, string? userAgent, string? ipAddress, WebSignInPolicy policy, CancellationToken ct = default);
 
     /// <summary>
+    /// For a Web connected to a server, which holds the accounts: keeps the little a sign-in needs
+    /// (who, and their role) in this app's database. Never stores or changes a password.
+    /// </summary>
+    Task SaveAccountAsync(string userId, string role, CancellationToken ct = default);
+
+    /// <summary>
     /// Checks a token. When <paramref name="touch"/> is true and the sign-in is valid, records activity
     /// (at most once a minute), which renews the idle timeout.
     /// </summary>
@@ -285,6 +291,23 @@ internal sealed class SqliteWebSignInService(ISqliteConnectionFactory connection
         cmd.Parameters.AddWithValue("$expires", Ts(signIn.ExpiresAt));
         await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         return (signIn, token);
+    }
+
+    public async Task SaveAccountAsync(string userId, string role, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(userId);
+        ArgumentException.ThrowIfNullOrEmpty(role);
+        using var connection = connectionFactory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO users (user_id, email, role, status, created_at, updated_at)
+            VALUES ($id, $id, $role, 'active', $now, $now)
+            ON CONFLICT(user_id) DO UPDATE SET role = $role, status = 'active', updated_at = $now
+            """;
+        cmd.Parameters.AddWithValue("$id", userId);
+        cmd.Parameters.AddWithValue("$role", role);
+        cmd.Parameters.AddWithValue("$now", Ts(_clock.GetUtcNow()));
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     public Task<WebSignInCheck> CheckAsync(string token, WebSignInPolicy policy, bool touch, CancellationToken ct = default)

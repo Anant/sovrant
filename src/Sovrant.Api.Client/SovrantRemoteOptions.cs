@@ -10,6 +10,15 @@ public sealed class SovrantRemoteOptions
     /// <summary>Bearer token for authenticating with the server.</summary>
     public string? ApiToken { get; set; }
 
+    /// <summary>
+    /// The browser a shared app is acting for, sent on so the server counts sign-in attempts per
+    /// browser. The server only believes it from a proxy it trusts (SOVRANT_TRUSTED_PROXIES).
+    /// </summary>
+    public string? ForwardedFor { get; set; }
+
+    /// <summary>Called when the server no longer accepts <see cref="ApiToken"/>.</summary>
+    public Action? TokenRefused { get; set; }
+
     /// <summary>SignalR-specific settings.</summary>
     public SignalROptions SignalR { get; set; } = new();
 }

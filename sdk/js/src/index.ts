@@ -65,6 +65,7 @@ export type {
   ChangePasswordRequest,
   UseResetTokenRequest,
   RegistrationStatus,
+  SignInOptions,
   ApprovalStatus,
   IssueResetTokenResponse,
   // Cost

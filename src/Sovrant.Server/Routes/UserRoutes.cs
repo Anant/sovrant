@@ -172,9 +172,11 @@ internal static class UserRoutes
     }
 
     private static async Task<IResult> DeactivateUser(
-        string id, HttpContext ctx, IUserService users, CancellationToken ct)
+        string id, bool? permanent, HttpContext ctx, IUserService users, CancellationToken ct)
     {
         if (!ctx.IsAdmin()) return Forbidden();
+        if (permanent == true && string.Equals(id, ctx.GetUserId(), StringComparison.Ordinal))
+            return Results.Conflict(new { error = "You can't delete your own account." });
         // Self-protection: refuse to deactivate the boot identity, otherwise
         // the server will be unable to seed sessions on its next restart.
         var bootIdentity = Environment.GetEnvironmentVariable("SOVRANT_USER_ID")
@@ -185,6 +187,13 @@ internal static class UserRoutes
             {
                 error = "Cannot deactivate the server boot identity (the SOVRANT_USER_ID / OS-username row).",
             });
+        }
+
+        if (permanent == true)
+        {
+            return await users.HardDeleteAsync(id, ct).ConfigureAwait(false)
+                ? Results.Ok(new { deleted = id })
+                : Results.NotFound(new { error = "User not found." });
         }
 
         var deactivated = await users.DeactivateAsync(id, ct).ConfigureAwait(false);

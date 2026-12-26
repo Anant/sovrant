@@ -3903,7 +3903,7 @@ Part B (the SDK's older gaps, safe retries, SDK checks in CI, request-field cons
 
 ## Phase 146 — Headless Server: Web in front of Server at scale
 
-**Status:** Planned. Rewritten 2026-12-26 after a Server audit; takes in Phase 143 Part B. Step 1 is designed (`docs/design`, "Sign in through a Server"). Steps 2 to 5 each get their own design before they are built.
+**Status:** Planned. Rewritten 2026-12-26 after a Server audit; takes in Phase 143 Part B. Step 1 is built (per-person sign-in; the automated Web + Server test in CI is still to do). Steps 2 to 5 each get their own design before they are built.
 
 ### Direction
 
@@ -3966,7 +3966,7 @@ Run an agent directly; manage agents, skills, knowledge, memory and integrations
 
 ### Acceptance criteria
 - [ ] Two browsers on one connected Web are two different Server users (identity, conversations, approvals, model)
-- [ ] No shared Server token in the Web process; sign-out and revoke also revoke the Server token
+- [x] No shared Server token in the Web process; sign-out and revoke also revoke the Server token
 - [ ] Automated Web + Server end-to-end test in CI, extended at each step
 - [ ] Every Web page works connected, or is listed here with the reason
 - [ ] Every Server route has an SDK call, checked in CI

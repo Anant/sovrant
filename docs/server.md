@@ -52,14 +52,14 @@ The server binds to `http://127.0.0.1:5200` by default, so only this machine can
 | `SOVRANT_UNSAFE_DONTASK` | No | `false` | Set to `true` to disable graduated tool tier enforcement in `DontAsk` mode (auto-approve all tools, including Dangerous/Escalation) |
 | `SOVRANT_RUNTIME_MODE` | No | `embedded` | Controls how `Sovrant.Web` connects to the runtime. `embedded` runs the agentic loop in-process; `remote` connects to a `Sovrant.Server` instance via SignalR + REST. |
 | `SOVRANT_SERVER_URL` | No | `http://localhost:5200` | Base URL of the remote `Sovrant.Server` instance. Required when `SOVRANT_RUNTIME_MODE=remote`. |
-| `SOVRANT_API_TOKEN` | No | — | Bearer token sent to the remote server for auth. Required when `SOVRANT_RUNTIME_MODE=remote`. |
+| `SOVRANT_API_TOKEN` | No | — | Bearer token Desktop and the CLI send to the remote server. Web does not read it: each person signs in with their own password. |
 | `SOVRANT_COST_PROVIDER` | No | `openrouter` | Cost tracking provider. Set to `none` to disable cost tracking. |
 
 ---
 
 ## Authentication
 
-Every request (except `GET /health`, CORS preflight `OPTIONS`, and the auth endpoints — `/v1/auth/login`, `/v1/auth/register`, `/v1/auth/use-reset-token`, `/v1/auth/registration/status`) must include:
+Every request (except `GET /health`, CORS preflight `OPTIONS`, and the auth endpoints — `/v1/auth/login`, `/v1/auth/register`, `/v1/auth/use-reset-token`, `/v1/auth/registration/status`, `/v1/auth/sign-in-options`) must include:
 
 ```
 Authorization: Bearer <token>
@@ -652,7 +652,7 @@ sovrant db import-swarm [--dir <path>] [--delete-source]
 
 CRUD over the `users` table plus per-user data views. **Auth model:** these endpoints require an **admin** bearer token — an `svt_*` token belonging to a user with `users.role = 'admin'`. Non-admin callers receive `403 Forbidden`. Self-service profile and token routes that don't require admin live under `/v1/users/me/*` (see [Self-Service](#self-service) below).
 
-**Soft-delete only.** `DELETE /v1/users/{id}` flips `status='inactive'`; the row is preserved so all FK references (workspaces, projects, sessions, audit) remain valid. Hard-delete is intentionally not exposed.
+`DELETE /v1/users/{id}` flips `status='inactive'`; the row is preserved so all FK references (workspaces, projects, sessions, audit) remain valid. An admin can delete someone for good with `?permanent=true` (not their own account).
 
 **Mass-assignment protection.** Request bodies only accept client-writable fields (`username`, `email`, `role`, `team`, `status`). `user_id`, `created_at`, and `updated_at` are server-controlled and cannot be set via JSON.
 
@@ -1343,4 +1343,12 @@ The question goes only to the turn that raised it. It counts as declined when th
 `Sovrant.Web` supports two runtime modes controlled by `SOVRANT_RUNTIME_MODE`:
 
 - **`embedded`** (default) — The agentic loop runs in-process via `AddSovrantRuntime()`. The web app is self-contained with its own SQLite database.
-- **`remote`** — The web app connects to an external `Sovrant.Server` via SignalR + REST using `AddSovrantClient()`. All Blazor components depend on interfaces (`IRuntimeSessionPool`, `ISessionStore`, `IToolRegistry`, `IArtifactStore`, `IToolConfirmationHandler`), so the same pages work in both. Pages that still read the app's own database (Home, Knowledge, Agents, Admin) say **Not available while connected**; Chat, Projects, Settings and Help work. `Sovrant.Desktop` connects the same way (Settings > Connection, or `SOVRANT_SERVER_URL`). Bringing the rest over is Phase 146.
+- **`remote`** — The web app connects to an external `Sovrant.Server` via SignalR + REST using `AddSovrantClient()`. All Blazor components depend on interfaces (`IRuntimeSessionPool`, `ISessionStore`, `IToolRegistry`, `IArtifactStore`, `IToolConfirmationHandler`), so the same pages work in both. Pages that still read the app's own database (Home, Knowledge, Agents and the Admin pages other than Users) say **Not available while connected**; Chat, Projects, Settings, Users and Help work. `Sovrant.Desktop` connects the same way (Settings > Connection, or `SOVRANT_SERVER_URL`). Bringing the rest over is Phase 146.
+
+### Web in front of a Server
+
+Set `SOVRANT_RUNTIME_MODE=remote` and `SOVRANT_SERVER_URL` on Web. Each browser signs in with its own email and password, which the server checks. Web keeps that person's server token encrypted in its own store and ends it when the sign-in ends (signing out, an admin's revoke, or a timeout). A person disabled on the server is signed out of Web.
+
+- Set `SOVRANT_TRUSTED_PROXIES` on the server to Web's address. Without it, everyone's sign-in attempts count against Web's one address and share the server's rate limit (`SOVRANT_AUTH_RATE_LIMIT_RPM`, default 20 a minute).
+- Set `SOVRANT_BIND` on the server if Web runs on another machine, and use `https://` between them ([ssl.md](ssl.md)).
+- Run one Web. Several Web or Server instances are Phase 146 step 5.

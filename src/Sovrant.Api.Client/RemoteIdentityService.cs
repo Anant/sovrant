@@ -23,7 +23,7 @@ public sealed class RemoteIdentityService : IIdentityService
     {
         var body = JsonSerializer.Serialize(new { email, password });
         using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
-        var resp = await _http.PostAsync(new Uri("/v1/auth/login", UriKind.Relative), content, ct).ConfigureAwait(false);
+        var resp = await _http.PostAsync(new Uri(LoginPath, UriKind.Relative), content, ct).ConfigureAwait(false);
 
         if (!resp.IsSuccessStatusCode)
         {
@@ -71,25 +71,28 @@ public sealed class RemoteIdentityService : IIdentityService
         return new RegisterResult(true, token, userId, role, null, isPending);
     }
 
-    public async Task<bool> IsRegistrationOpenAsync(CancellationToken ct = default)
+    public async Task<bool> IsRegistrationOpenAsync(CancellationToken ct = default) =>
+        (await SignInOptionsAsync(ct).ConfigureAwait(false)).RegistrationOpen;
+
+    public async Task<bool> IsFirstRunAsync(CancellationToken ct = default) =>
+        (await SignInOptionsAsync(ct).ConfigureAwait(false)).FirstRun;
+
+    /// <summary>What the sign-in page shows before anyone is signed in.</summary>
+    private async Task<(bool FirstRun, bool RegistrationOpen, bool ApprovalRequired)> SignInOptionsAsync(CancellationToken ct)
     {
-        var resp = await _http.GetAsync(new Uri("/v1/auth/registration/status", UriKind.Relative), ct).ConfigureAwait(false);
-        if (!resp.IsSuccessStatusCode) return false;
-        var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        var doc = JsonDocument.Parse(json);
-        return doc.RootElement.TryGetProperty("registration_open", out var o) && o.GetBoolean();
+        using var resp = await _http.GetAsync(new Uri("/v1/auth/sign-in-options", UriKind.Relative), ct).ConfigureAwait(false);
+        resp.EnsureSuccessStatusCode();
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+        bool Read(string name) => doc.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+        return (Read("first_run"), Read("registration_open"), Read("approval_required"));
     }
 
-    public async Task<bool> IsFirstRunAsync(CancellationToken ct = default)
+    /// <summary>Ends the token this client holds. The id is the server's business, so it isn't needed.</summary>
+    public async Task LogoutAsync(string tokenId, CancellationToken ct = default)
     {
-        // Server doesn't expose first-run state directly; treat open registration as first-run proxy.
-        return await IsRegistrationOpenAsync(ct).ConfigureAwait(false);
-    }
-
-    public Task LogoutAsync(string tokenId, CancellationToken ct = default)
-    {
+        if (string.IsNullOrEmpty(_options.ApiToken)) return;
+        using var resp = await _http.PostAsync(new Uri("/v1/auth/logout", UriKind.Relative), content: null, ct).ConfigureAwait(false);
         _options.ApiToken = null;
-        return Task.CompletedTask;
     }
 
     /// <summary>Changes the signed-in person's password on the server, which then ends their sign-ins.</summary>
@@ -113,14 +116,54 @@ public sealed class RemoteIdentityService : IIdentityService
     }
 
     internal const string ChangePasswordPath = "/v1/auth/change-password";
+    internal const string LoginPath = "/v1/auth/login";
 
-    // Admin-only methods not needed in remote client context.
-    public Task<bool> IsApprovalRequiredAsync(CancellationToken ct = default) => Task.FromResult(false);
-    public Task SetApprovalRequiredAsync(bool required, CancellationToken ct = default) => Task.CompletedTask;
-    public Task<bool> ApproveUserAsync(string userId, CancellationToken ct = default) => Task.FromResult(false);
-    public Task<string> GenerateResetTokenAsync(string targetUserId, CancellationToken ct = default) => Task.FromResult(string.Empty);
-    public Task<ResetPasswordResult> UseResetTokenAsync(string plaintextToken, string newPassword, CancellationToken ct = default) => Task.FromResult(new ResetPasswordResult(false, "Not available in remote mode."));
-    public Task SetRegistrationOpenAsync(bool open, CancellationToken ct = default) => Task.CompletedTask;
+    // For admins. The server checks who is asking.
+    public async Task<bool> IsApprovalRequiredAsync(CancellationToken ct = default)
+    {
+        using var resp = await _http.GetAsync(new Uri("/v1/auth/approval/status", UriKind.Relative), ct).ConfigureAwait(false);
+        if (!resp.IsSuccessStatusCode)
+            return (await SignInOptionsAsync(ct).ConfigureAwait(false)).ApprovalRequired;
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+        return doc.RootElement.TryGetProperty("approval_required", out var v) && v.ValueKind == JsonValueKind.True;
+    }
+
+    public async Task SetApprovalRequiredAsync(bool required, CancellationToken ct = default) =>
+        (await PostAsync(required ? "/v1/auth/approval/enable" : "/v1/auth/approval/disable", ct).ConfigureAwait(false))
+            .EnsureSuccessStatusCode().Dispose();
+
+    public async Task SetRegistrationOpenAsync(bool open, CancellationToken ct = default) =>
+        (await PostAsync(open ? "/v1/auth/registration/open" : "/v1/auth/registration/close", ct).ConfigureAwait(false))
+            .EnsureSuccessStatusCode().Dispose();
+
+    public async Task<bool> ApproveUserAsync(string userId, CancellationToken ct = default)
+    {
+        using var resp = await PostAsync(ServerApi.Path($"/v1/users/{userId}/approve"), ct).ConfigureAwait(false);
+        return resp.IsSuccessStatusCode;
+    }
+
+    public async Task<string> GenerateResetTokenAsync(string targetUserId, CancellationToken ct = default)
+    {
+        using var resp = await PostAsync(ServerApi.Path($"/v1/users/{targetUserId}/reset-password"), ct).ConfigureAwait(false);
+        var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        if (!resp.IsSuccessStatusCode)
+            throw new InvalidOperationException(TryExtractError(body) ?? $"The server answered {(int)resp.StatusCode}.");
+        using var doc = JsonDocument.Parse(body);
+        return doc.RootElement.GetProperty("reset_token").GetString() ?? string.Empty;
+    }
+
+    public async Task<ResetPasswordResult> UseResetTokenAsync(string plaintextToken, string newPassword, CancellationToken ct = default)
+    {
+        var body = JsonSerializer.Serialize(new { token = plaintextToken, newPassword });
+        using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+        using var resp = await _http.PostAsync(new Uri("/v1/auth/use-reset-token", UriKind.Relative), content, ct).ConfigureAwait(false);
+        return resp.IsSuccessStatusCode
+            ? new ResetPasswordResult(true, null)
+            : new ResetPasswordResult(false, TryExtractError(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false)) ?? "That reset link didn't work.");
+    }
+
+    private Task<HttpResponseMessage> PostAsync(string path, CancellationToken ct) =>
+        _http.PostAsync(new Uri(path, UriKind.Relative), content: null, ct);
 
     private static string? TryExtractError(string body)
     {
