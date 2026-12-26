@@ -11,6 +11,9 @@ using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Governance;
 using Sovrant.Runtime.Storage;
+using Sovrant.Runtime.Workspaces;
+using Sovrant.Runtime.Providers;
+using Microsoft.Extensions.Hosting;
 
 namespace Sovrant.Server.Tests;
 
@@ -66,6 +69,32 @@ public sealed class SovrantWebAppFactory : WebApplicationFactory<Program>
             }
             return _testAdminToken!;
         }
+    }
+
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        var host = base.CreateHost(builder);
+        AllowServerProvider(host.Services).GetAwaiter().GetResult();
+        return host;
+    }
+
+    /// <summary>
+    /// Members may only run on a provider their workspace allows, so the fixture offers the server's own
+    /// provider to every personal workspace, as a configured install does.
+    /// </summary>
+    private static async Task AllowServerProvider(IServiceProvider services)
+    {
+        const string owner = "provider-owner@example.test";
+        var users = services.GetRequiredService<Sovrant.Runtime.Users.IUserService>();
+        if (await users.GetAsync(owner) is null)
+            await users.CreateAsync(role: "admin", userId: owner);
+        var profiles = services.GetRequiredService<IProviderProfileStore>();
+        var now = DateTimeOffset.UtcNow;
+        if (await profiles.GetAsync("test-shared") is null)
+            await profiles.CreateAsync(new ProviderProfile("test-shared", owner, "Shared", "OpenAI-compatible",
+                "https://api.example.com/v1", null, null, "none", now, now));
+        await services.GetRequiredService<IWorkspaceSettingsStore>().SetAsync(
+            WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.PersonalDefaultProfileIds, "test-shared");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -383,6 +412,9 @@ public sealed class FakeConversationRuntime : IConversationRuntime
     public string SessionId => "fake-session";
     public string NextResponse { get; set; } = "Hello from fake runtime.";
 
+    /// <summary>When set, the turn fails with this message.</summary>
+    public string? Failure { get; set; }
+
     public Task InitializeSessionAsync(string? sessionId, string? ownerUserId = null, CancellationToken ct = default) =>
         Task.CompletedTask;
 
@@ -390,6 +422,11 @@ public sealed class FakeConversationRuntime : IConversationRuntime
         string userMessage,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
     {
+        if (Failure is { } failure)
+        {
+            yield return new RuntimeEvent.RuntimeError(failure);
+            yield break;
+        }
         yield return new RuntimeEvent.TextChunk(NextResponse);
         yield return new RuntimeEvent.TurnComplete(null, 10, 20);
         await Task.CompletedTask;

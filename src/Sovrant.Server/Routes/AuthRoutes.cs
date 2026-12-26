@@ -48,6 +48,12 @@ internal static class AuthRoutes
         if (!result.Success)
             return Results.Json(new { error = result.Error }, statusCode: 403);
 
+        // The first admin now exists: offer the environment's provider to members without waiting for
+        // a restart, as Web does at sign-up.
+        if (string.Equals(result.Role, "admin", StringComparison.OrdinalIgnoreCase))
+            await Sovrant.Runtime.Config.EnvCredentialSeeder.EnsureSharedProfileAsync(
+                ctx.RequestServices, Environment.GetEnvironmentVariable, ctx.RequestAborted).ConfigureAwait(false);
+
         if (result.IsPendingApproval)
             return Results.Accepted(value: new
             {

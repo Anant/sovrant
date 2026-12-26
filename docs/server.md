@@ -15,7 +15,7 @@ dotnet run --project src/Sovrant.Server
 
 On first run, register an admin user via `POST /v1/auth/register` (or use the desktop/web setup wizard). All subsequent API calls authenticate with that user's `svt_*` bearer token.
 
-The server binds to `http://127.0.0.1:5200` by default.
+The server binds to `http://127.0.0.1:5200` by default, so only this machine can reach it. Set `SOVRANT_BIND=*` for every network interface, or to one IP address, when apps connect from elsewhere (including through a container's published port).
 
 > **Port:** Server listens on `SOVRANT_PORT` (default `5200`); the `dotnet run` launch profile uses the same port. A second instance on the same port fails with `SocketException (10048): address already in use` — stop the first one (`pkill -f Sovrant.Server` on Linux/macOS; on Windows stop the `Sovrant.Server` process, e.g. `Stop-Process -Name Sovrant.Server`, not every `dotnet` process) or give the second instance its own `SOVRANT_PORT`.
 
@@ -28,6 +28,7 @@ The server binds to `http://127.0.0.1:5200` by default.
 | `LLM_API_KEY` | Yes | — | API key forwarded to the LLM provider. Aliases: `OPENAI_API_KEY`, `PROVIDER_API_KEY` (checked in order) |
 | `LLM_BASE_URL` | No | `https://api.openai.com/v1` | LLM provider base URL. Alias: `OPENAI_BASE_URL` |
 | `SOVRANT_PORT` | No | `5200` | TCP port Kestrel listens on |
+| `SOVRANT_BIND` | No | `localhost` | Where Server listens: `localhost`, `*` (every interface) or one IP address |
 | `PROVIDER_BASE_URL` | No | — | Enables the native messages API provider (`/v1/messages` format, e.g. Anthropic direct) |
 | `PROVIDER_API_KEY` | No | — | API key for the native messages API provider |
 | `OLLAMA_BASE_URL` | No | — | Enables the local Ollama provider when set (e.g. `http://localhost:11434/v1`) |
@@ -124,7 +125,7 @@ X-LLM-Base-Url: https://api.openai.com/v1
 
 - `model` — overrides server default for this request
 - `session_id` — if supplied the server resumes that session from the SQLite database
-- `stream` — defaults to `true`; set `false` for a single JSON response
+- `stream` — defaults to `false`, a single JSON response; set `true` for server-sent events. A turn that fails with no text answers `502 {"error": "..."}`
 - `X-LLM-Api-Key` header — per-request LLM API key; overrides the server's global `LLM_API_KEY` for this call only. The server never logs, persists, or includes this value in error responses.
 - `X-LLM-Base-Url` header — per-request LLM base URL; overrides the server's global `LLM_BASE_URL` for this call only. When combined with `X-LLM-Api-Key`, creates a request-scoped provider.
 
@@ -202,6 +203,12 @@ Mutates configuration without restarting the server. All fields are optional.
 ```
 
 Returns `200 {"updated": true}` on success, or `400 {"error": "..."}` if the provider name is unknown.
+
+Changes are saved and survive a restart. A saved value wins over the environment and the settings file.
+
+### Who may run a model
+
+Server sends every turn to its own configured provider. A member's chat, webhook, workflow, swarm or team run is refused (`403`) unless their workspace allows a provider at that address. Admins are not limited.
 
 ---
 
