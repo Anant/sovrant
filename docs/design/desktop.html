@@ -1263,7 +1263,7 @@ function buildIndex(){
   ).join('');
 }
 
-function go(k){ cur=k; helpBuilt=false; libSel=-1; libAdd=null; helpTopic=null; helpQ=''; helpAll=false; gSel=-1; gCat='All'; gPage=1; gNew=false; navOpen=null; agentMenu=null; projOverlay=null; const g=S[k].g; if(g==='agents') sbMode='agents'; else if(g==='chat'||g==='projects') sbMode='chat'; buildIndex(); render(); }
+function go(k){ artAdd=false; cur=k; helpBuilt=false; libSel=-1; libAdd=null; helpTopic=null; helpQ=''; helpAll=false; gSel=-1; gCat='All'; gPage=1; gNew=false; navOpen=null; agentMenu=null; projOverlay=null; const g=S[k].g; if(g==='agents') sbMode='agents'; else if(g==='chat'||g==='projects') sbMode='chat'; buildIndex(); render(); }
 function toggleAgentMenu(e){ if(e) e.stopPropagation(); const open = agentMenu===null ? S[cur].g==='agents' : agentMenu; agentMenu = !open; render(); }
 function toggleGroup(k){ const open = navOpen===null ? S[cur].g : navOpen; navOpen = open===k ? '' : k; render(); }
 function toggleTall(){ const on=document.body.classList.toggle('tall'); document.getElementById('tallBtn').classList.toggle('on',on); render(); }
@@ -1727,7 +1727,7 @@ function galleryHTML(s){
   const head = `<div class="ph"><div><h2>${s.t}</h2><div class="sub">${sub}</div></div><div class="acts">${acts.map(([t,p])=>`<button class="btn${p?' pri':''}" ${p?'onclick="openGNew()"':''}>${p?sv(I.plus,2.4):''}${t}</button>`).join('')}<button class="btn ghost">${sv(I.refresh,2)}Refresh</button></div></div>`;
   const tabs = s.t==='Workspaces' ? wsTabsHTML() : '';
   return `${head}${tabs}<div class="gwrap"><div class="gtools"><div class="search">${sv(I.search,2)}<input placeholder="Search ${s.t.toLowerCase()}…"></div><div class="gchips">${chips}</div><span class="gsp"></span>${g.cats.length?`<span class="gsort">${sv(ICONS['sort-asc'],2)}Name</span>`:''}</div>
-    <div class="ggrid">${cards||empty}</div>${all.length?pagerHTML(from,cnt,catTotal,pages):''}${drawer}</div>`;
+    <div class="ggrid">${cards||empty}</div>${all.length?pagerHTML(from,cnt,catTotal,pages):''}${drawer}${artAddHTML()}</div>`;
 }
 function browseHTML(s){
   if(s.t==='Library') return libHTML();
@@ -2028,9 +2028,15 @@ function runsTable(rows){
 /* ---- Phase 153: Knowledge detail uses the same wide tabbed panel ---- */
 Object.assign(RICH,{skills:['Overview','Instructions','Used by','History'],tools:['Overview','Parameters','Used by'],templates:['Preview','Variables','Used by'],documents:['Preview','Details','Used by'],memory:['Content','Details'],artifacts:['Preview','Versions','Details']});
 const KRICH=new Set(['skills','tools','templates','documents','memory','artifacts']);
+let artAdd=false;
+/* Phase 169: an artifact becomes knowledge only when a person adds it. */
+function artAddHTML(){
+  if(!artAdd || cur!=='artifacts') return '';
+  return `<div class="sfscrim" style="z-index:40"><div class="sfdlg wide" role="dialog" aria-label="Add to Library"><h3>Add “launch-plan.md” to Library</h3><div class="sd">Agents will be able to search it.</div><div class="dlg-b"><h5 style="margin:0 0 6px">Who can use it</h5><div class="visopts"><div class="vopt on"><b>Just me</b>Only your chats and runs.</div><div class="vopt"><b>This project</b>People in Q3 launch.</div>${welcomeRole==='member'?'':'<div class="vopt"><b>Team</b>Everyone in Engineering.</div>'}</div><div class="cx-note" style="margin:12px 0 0">${sv(ICONS.warning,2)}<span>The Library gets a copy. If the artifact changes later, add it again to update the copy.</span></div></div><div class="ft"><span style="flex:1"></span><button class="btn" onclick="artAdd=false;render()">Cancel</button><button class="btn pri" onclick="artAdd=false;render()">Add to Library</button></div></div></div>`;
+}
 function knowFoot(key,x){
   if(key==='memory') return `<button class="btn pri">Save</button><button class="btn">Delete</button>`;
-  if(key==='artifacts') return `<button class="btn pri">Open</button><button class="btn">Download</button><button class="btn">Share…</button>`;
+  if(key==='artifacts') return `<button class="btn pri">Open</button><button class="btn" onclick="artAdd=true;render()">Add to Library</button><button class="btn">Download</button><button class="btn">Share…</button>`;
   if(key==='documents') return `<button class="btn pri">Use in chat</button>${gMember?'<span class="note">Managed by your admin</span>':'<button class="btn">Replace file</button><button class="btn">Re-index</button>'}`;
   return `<button class="btn pri">Use in chat</button>${gMember||key==='tools'?'<span class="note">'+(key==='tools'?'Built in to Sovrant':'Managed by your admin')+'</span>':'<button class="btn">Edit</button><button class="btn">Copy as new</button>'}`;
 }

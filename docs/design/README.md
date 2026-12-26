@@ -814,7 +814,7 @@ Ask who made it, and whether it is a project's source.
 | **Code folders** | A project's source on disk, ideally a Git checkout | Sovrant (with approval) and people | As set today (Phase 161, Web 167) | Only chats working in that folder |
 
 - Project and conversation folders stay virtual. They organise and hold nothing on disk.
-- An artifact becomes knowledge only when a person chooses **Add to Library** and who can use it. That takes a copy; later changes to the artifact don't change it until it is added again.
+- An artifact becomes knowledge only when a person chooses **Add to Library** (on the artifact, in the Artifacts list, a project's Artifacts tab or the chat's file card) and who can use it. That takes a copy; later changes to the artifact don't change it until it is added again.
 - Source changed in a code folder is never also an artifact.
 - A file attached to a chat belongs to that chat until a person adds it to the Library.
 - An artifact belongs to the project of its conversation, and moves with the conversation.
