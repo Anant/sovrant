@@ -3903,7 +3903,7 @@ Part B (the SDK's older gaps, safe retries, SDK checks in CI, request-field cons
 
 ## Phase 146 — Headless Server: Web in front of Server at scale
 
-**Status:** Planned. Rewritten 2026-12-26 after a Server audit; takes in Phase 143 Part B. Step 1 is built (per-person sign-in; the automated Web + Server test in CI is still to do). Steps 2 to 5 each get their own design before they are built.
+**Status:** Planned. Rewritten 2026-12-26 after a Server audit; takes in Phase 143 Part B. Step 1 is built (per-person sign-in; the automated Web + Server test in CI is still to do). Step 2 is designed ("Files and folders through a Server"). Steps 3 to 5 each get their own design before they are built.
 
 ### Direction
 
