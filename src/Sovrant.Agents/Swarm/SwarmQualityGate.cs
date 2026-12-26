@@ -91,7 +91,9 @@ public sealed partial class SwarmQualityGate : ISwarmQualityGate
         {
             try
             {
-                return JsonSerializer.Deserialize<QualityVerdict>(json, s_jsonOptions);
+                // Some other object in the reply would deserialize too, with no verdict in it.
+                if (JsonSerializer.Deserialize<QualityVerdict>(json, s_jsonOptions) is { Verdict.Length: > 0 } parsed)
+                    return parsed;
             }
             catch (JsonException) { /* fall through to regex */ }
         }
