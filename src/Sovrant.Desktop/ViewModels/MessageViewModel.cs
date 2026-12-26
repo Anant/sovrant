@@ -28,6 +28,13 @@ public partial class MessageViewModel : ViewModelBase
     private DispatcherTimer? _elapsedTimer;
     private readonly Stopwatch _stopwatch = new();
 
+    /// <summary>The files sent with the message (Phase 146 step 2).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFiles))]
+    private IReadOnlyList<Sovrant.Runtime.ChatFiles.ChatFile> _files = [];
+
+    public bool HasFiles => Files.Count > 0;
+
     [ObservableProperty]
     private string _role = "user";
 

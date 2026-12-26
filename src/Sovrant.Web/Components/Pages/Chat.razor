@@ -108,6 +108,7 @@
                              Answer="@(msg.IsUser ? null : answers.GetValueOrDefault(msg))"
                              Conversation="@_sessionId"
                              OnSendForm="SendFormAsync"
+                             OnDownloadFile="DownloadFileAsync"
                              OnAsk="SendFormAsync"
                              OnShowView="ShowViewAsync"
                              OnViewCall="CallViewToolAsync"
@@ -196,6 +197,7 @@
        focus and Esc can stop the turn. *@
     <div class="chat-input-bar">
         <div class="composer-box @(_isSending ? "busy" : "")">
+            <ChatAttachments @ref="_attachments" SessionId="@_sessionId" OnChanged="StateHasChanged" />
             <textarea @ref="_inputRef"
                       @bind="_inputText"
                       @bind:event="oninput"
@@ -207,6 +209,7 @@
                 @if (Program.IsRemoteMode)
                 {
                     @* The server picks these and keeps the memory; this app's own would have no effect. *@
+                    <ChatAddMenu FilesOnly="true" />
                     <span class="composer-note">The server picks the model and tools</span>
                 }
                 else
@@ -234,6 +237,11 @@
 
 @code {
     private ChatContextChips? _chips;
+    private ChatAttachments? _attachments;
+    [Inject] private Sovrant.Runtime.ChatFiles.IChatFiles ChatFileStore { get; set; } = default!;
+
+    /// <summary>Files of a message being sent again, which go with the new copy.</summary>
+    private IReadOnlyList<Sovrant.Runtime.ChatFiles.ChatFile> _filesAgain = [];
 
     /// <summary>The user signed in on this browser tab (Phase 145).</summary>
     private string Me => Session.UserId ?? string.Empty;
@@ -327,7 +335,7 @@
 
     private DotNetObjectReference<Chat>? _selfRef;
 
-    private bool CanSend => !_isSending && !string.IsNullOrWhiteSpace(_inputText);
+    private bool CanSend => !_isSending && !string.IsNullOrWhiteSpace(_inputText) && _attachments?.Uploading != true;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -699,7 +707,7 @@
     private async Task SendAsync()
     {
         var text = _inputText.Trim();
-        if (string.IsNullOrEmpty(text) || _isSending) return;
+        if (string.IsNullOrEmpty(text) || _isSending || _attachments?.Uploading == true) return;
         // Phase 145: a tab whose sign-in has ended can't start work as that user.
         if (!Session.IsAuthenticated)
         {
@@ -716,7 +724,27 @@
             return;
         }
 
-        await SendToRuntimeAsync(text);
+        var files = _attachments?.TakeReady() ?? [];
+        await SendToRuntimeAsync(text, files: [.. _filesAgain, .. files]);
+    }
+
+    private async Task DownloadFileAsync(Sovrant.Runtime.ChatFiles.ChatFile file)
+    {
+        try
+        {
+            await using var content = await ChatFileStore.OpenAsync(_sessionId, file.Id);
+            if (content is null)
+            {
+                ShowPageError($"'{file.Name}' is no longer there.");
+                return;
+            }
+            using var reference = new DotNetStreamReference(content);
+            await JS.InvokeVoidAsync("sovrantInterop.downloadStream", file.Name, reference);
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException or JSException)
+        {
+            ShowPageError($"Couldn't download '{file.Name}': {ex.Message}");
+        }
     }
 
     /// <summary>For each reply, the next message the person sent: a form in the reply may have been answered there.</summary>
@@ -827,8 +855,11 @@
         await FocusInput();
     }
 
-    private async Task SendToRuntimeAsync(string text, Sovrant.Runtime.Providers.ModelPick? model = null, bool newVersion = false)
+    private async Task SendToRuntimeAsync(
+        string text, Sovrant.Runtime.Providers.ModelPick? model = null, bool newVersion = false,
+        IReadOnlyList<Sovrant.Runtime.ChatFiles.ChatFile>? files = null)
     {
+        _filesAgain = [];
         const int maxActive = 5;
         if (ActiveSessions.RunningCount() >= maxActive)
         {
@@ -863,6 +894,11 @@
         if (_messages.Count == 0 || _messages[^1].Role != "user" || _messages[^1].Text != text)
             _messages.Add(new ChatMessageModel { Role = "user", Text = text, IsComplete = true, UserDisplayName = _userDisplayName });
 
+        var sent = _messages[^1];
+        if (files is { Count: > 0 })
+            sent.Files = files;
+        var fileIds = sent.Files.Select(f => f.Id).ToList();
+
         var assistantMsg = new ChatMessageModel { Role = "assistant", ModelName = string.Empty, TurnIndex = _nextTurnIndex++ };
         assistantMsg.StartThinking(text);
         _messages.Add(assistantMsg);
@@ -885,7 +921,7 @@
         ActiveSessions.BeginTurn(sessionId, title, turnCts);
         ActiveSessions.Attach(sessionId, evt => InvokeAsync(() => ShowEvent((RuntimeEvent)evt, assistantMsg)));
 
-        _ = Task.Run(async () => await RunTurnCoreAsync(text, assistantMsg, sessionId, turnCts, model));
+        _ = Task.Run(async () => await RunTurnCoreAsync(text, fileIds, assistantMsg, sessionId, turnCts, model));
     }
 
     // ── Phase 149: first-project explainer ───────────────────────────────────
@@ -963,7 +999,7 @@
         }
     }
 
-    private async Task RunTurnCoreAsync(string text, ChatMessageModel assistantMsg, string sessionId, CancellationTokenSource turn,
+    private async Task RunTurnCoreAsync(string text, IReadOnlyList<string> fileIds, ChatMessageModel assistantMsg, string sessionId, CancellationTokenSource turn,
         Sovrant.Runtime.Providers.ModelPick? model = null)
     {
         var ct = turn.Token;
@@ -1037,6 +1073,7 @@
             pooled.Config.ToolGroups = ActiveContext.ToolGroups;
 
             using var _scope = SessionContext.Push(pooled.Config);
+            using var _attached = Sovrant.Runtime.ChatFiles.TurnFiles.Begin(fileIds);
             await foreach (var ev in pooled.Runtime.RunTurnAsync(text, ct))
             {
                 ActiveSessions.PushEvent(sessionId, ev, turn);
@@ -1318,9 +1355,14 @@
             var asked = _messages.Where(m => m.IsUser).ToList();
             var ids = VersionActions.Match(asked.Select(m => m.Text).ToList(), entries);
             var versions = state.Messages.ToDictionary(v => v.EntryId, StringComparer.Ordinal);
+            var files = await ChatFileStore.ListAsync(sessionId);
+            if (!Sovrant.Web.Program.IsRemoteMode)
+                files = Sovrant.Runtime.ChatFiles.ChatFileVisibility.For(files, await SessionStore.GetOwnerAsync(sessionId), Me);
             for (var i = 0; i < asked.Count; i++)
             {
                 asked[i].EntryId = ids[i];
+                if (ids[i] is { } saved)
+                    asked[i].Files = [.. files.Where(f => f.MessageIds.Contains(saved))];
                 asked[i].Version = ids[i] is { } id ? versions.GetValueOrDefault(id) : null;
                 asked[i].ReplyChanged = ids[i] is { } replied ? ReplyChanges.Describe(entries, replied) : null;
                 asked[i].LaterChanged = ids[i] is { } later ? ReplyChanges.Describe(entries, later, andLater: true) : null;
@@ -1363,7 +1405,7 @@
         }
 
         _messages.RemoveRange(at, _messages.Count - at);
-        await SendToRuntimeAsync(text, model, newVersion: true);
+        await SendToRuntimeAsync(text, model, newVersion: true, files: question.Files);
     }
 
     private async Task ShowVersionAsync(string entryId)
@@ -1383,14 +1425,16 @@
     private async Task RetryLast()
     {
         string? lastUserText = null;
+        IReadOnlyList<Sovrant.Runtime.ChatFiles.ChatFile> lastFiles = [];
         for (var i = _messages.Count - 1; i >= 0; i--)
         {
             if (_messages[i].Role == "assistant") { _messages.RemoveAt(i); continue; }
-            if (_messages[i].Role == "user") { lastUserText = _messages[i].Text; _messages.RemoveAt(i); break; }
+            if (_messages[i].Role == "user") { (lastUserText, lastFiles) = (_messages[i].Text, _messages[i].Files); _messages.RemoveAt(i); break; }
         }
         if (lastUserText is not null)
         {
             _inputText = lastUserText;
+            _filesAgain = lastFiles;
             await SendAsync();
         }
     }

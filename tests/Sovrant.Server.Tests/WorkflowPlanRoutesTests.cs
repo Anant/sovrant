@@ -113,7 +113,7 @@ public sealed class WorkflowPlanRoutesTests : IClassFixture<SovrantWebAppFactory
             s.RemoveAll<Sovrant.Runtime.Session.ISessionStore>();
             s.AddSingleton<Sovrant.Runtime.Session.ISessionStore>(sp => (Sovrant.Runtime.Session.ISessionStore)Activator.CreateInstance(
                 typeof(Sovrant.Runtime.Session.ISessionStore).Assembly.GetType("Sovrant.Runtime.Storage.SqliteSessionStore", throwOnError: true)!,
-                sp.GetRequiredService<Sovrant.Runtime.Storage.SqliteStorageProvider>())!);
+                sp.GetRequiredService<Sovrant.Runtime.Storage.SqliteStorageProvider>(), null)!);
         }));
         using var client = app.CreateClient();
         var users = app.Services.GetRequiredService<IUserService>();

@@ -425,6 +425,25 @@ Returns `404` if the session does not exist or is not visible to the caller.
 
 ---
 
+### Files attached to a chat — `/v1/sessions/{id}/files`
+
+Phase 146. Add a file to a chat, then send it with a message. The files belong to the chat: whoever can read the chat can read them, and deleting the chat deletes them.
+
+| Method and path | What it does |
+|---|---|
+| `POST /v1/sessions/{id}/files` | Adds a file, sent as `multipart/form-data` in a field named `file`. Answers `{ "id", "name", "size", "added_at", "message_ids" }`. `413` when it is larger than the limit |
+| `GET /v1/sessions/{id}/files` | `{ "files": [ … ], "max_file_bytes": … }` |
+| `GET /v1/sessions/{id}/files/{fileId}` | Downloads it |
+| `DELETE /v1/sessions/{id}/files/{fileId}` | Removes a file that has not been sent. `409` once it has |
+
+To send files with a message, name their ids: `"files": ["…"]` on `POST /v1/chat/completions` (with `session_id`), `StreamTurnWithFiles` on the live connection, or `forwardedProps.files` on `/v1/ag-ui`. A chat with no message yet shows each person only the files they added.
+
+The limit is 10 files a message and 25 MB a file. `SOVRANT_CHAT_FILE_MAX_MB` lowers the size. Files are kept under `~/.sovrant/chat-files` (`SOVRANT_CHAT_FILES_ROOT`); back it up with the database, and give every Server that shares a database the same folder.
+
+The agent reads them with a tool of its own, `ReadAttachment`, which can open nothing but this chat's files, so it works where the file and shell tools are off. It reads text, code, Markdown, CSV, PDF, Word (`.docx`), PowerPoint (`.pptx`) and Excel (`.xlsx`) files; pictures, archives and the older Office formats can be attached and downloaded but not read.
+
+---
+
 ### Session Config — `GET /v1/sessions/{id}/config`
 
 Returns the effective configuration for an active session (model, permission mode).
@@ -1324,6 +1343,7 @@ Standard WebSocket upgrades cannot send `Authorization` headers. The `BearerToke
 |---|---|---|
 | `StreamTurn(sessionId, userMessage)` | Client → Server | Streams an agentic turn as `IAsyncEnumerable<RuntimeEventDto>` |
 | `StreamTurnWithApprovals(sessionId, userMessage, permissionMode?)` | Client → Server | The same, for a client that can ask a person. Questions arrive in the stream as `approval_requested`. `permissionMode` changes the conversation's mode; leave it null to keep it |
+| `StreamTurnWithFiles(sessionId, userMessage, permissionMode, files)` | Client → Server | `StreamTurnWithApprovals` for a message with attached files; `files` is their ids |
 | `AnswerApproval(questionId, answer)` | Client → Server | Answers a question from this connection |
 | `ConfirmTool(questionId)` / `DenyTool(questionId)` | Client → Server | Short forms: allow once, or decline |
 | `CancelTurn` | Client → Server | Cancels the current turn |

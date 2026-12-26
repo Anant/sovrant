@@ -40,6 +40,7 @@ export interface ChatCompletionRequest {
   stream?: boolean;
   max_tokens?: number;
   session_id?: string;
+  files?: string[];
 }
 
 /** Non-streaming response from POST /v1/chat/completions. */
@@ -153,6 +154,8 @@ export interface ChatCallOptions {
   sessionId?: string;
   llmApiKey?: string;
   llmBaseUrl?: string;
+  /** Ids of files added to the chat that go with this message. Needs a session id. */
+  files?: string[];
 }
 
 /** Response from GET /v1/models. */
@@ -1262,4 +1265,19 @@ export interface McpServerEntry {
 export interface KnowledgeSaveResponse {
   slug: string;
   path: string;
+}
+
+/** A file attached to a chat. */
+export interface SessionFile {
+  id: string;
+  name: string;
+  size: number;
+  added_at: string;
+  /** The messages it was sent with; empty while it waits to be sent. */
+  message_ids: string[];
+}
+
+export interface SessionFileList {
+  files: SessionFile[];
+  max_file_bytes: number;
 }

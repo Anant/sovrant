@@ -7,6 +7,8 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Platform.Storage;
+using Sovrant.Runtime.ChatFiles;
 using Sovrant.Desktop.ViewModels;
 
 namespace Sovrant.Desktop.Views;
@@ -21,6 +23,9 @@ public partial class ChatView : UserControl
         // Tunnel phase fires before the TextBox's own AcceptsReturn processing,
         // ensuring Enter sends and Shift+Enter inserts a newline.
         InputBox.AddHandler(KeyDownEvent, OnInputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, OnFileDragOver);
+        AddHandler(DragDrop.DropEvent, OnFileDrop);
     }
 
     /// <summary>A row of the composer's "+" menu was chosen: close the menu (the row's own command still runs).</summary>
@@ -38,6 +43,61 @@ public partial class ChatView : UserControl
         ComposerPlus.Flyout?.Hide();
         if (ComposerChips.DataContext is SidebarViewModel { IsMcpDropdownOpen: false } chips)
             chips.ToggleMcpDropdownCommand.Execute(null);
+    }
+
+    // Phase 146 step 2: "+ → Attach files", files dropped on the chat, and Download on a sent file.
+    private async void OnAttachClick(object? sender, RoutedEventArgs e)
+    {
+        ComposerPlus.Flyout?.Hide();
+        if (DataContext is not ChatViewModel vm || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        var picked = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Attach files", AllowMultiple = true });
+        await AttachAsync(vm, picked);
+    }
+
+    private static void OnFileDragOver(object? sender, DragEventArgs e)
+    {
+        if (e.DataTransfer.Contains(DataFormat.File))
+            e.DragEffects = DragDropEffects.Copy;
+    }
+
+    private async void OnFileDrop(object? sender, DragEventArgs e)
+    {
+        if (DataContext is ChatViewModel vm && e.DataTransfer.TryGetFiles() is { } dropped)
+        {
+            e.Handled = true;
+            await AttachAsync(vm, dropped.OfType<IStorageFile>().ToList());
+        }
+    }
+
+    private static async Task AttachAsync(ChatViewModel vm, IReadOnlyList<IStorageFile> files)
+    {
+        var picked = new List<(string, long, Func<Task<Stream>>)>();
+        foreach (var file in files)
+        {
+            var size = (long)((await file.GetBasicPropertiesAsync()).Size ?? 0);
+            picked.Add((file.Name, size, file.OpenReadAsync));
+        }
+        if (picked.Count > 0)
+            await vm.AttachAsync(picked);
+    }
+
+    private async void OnDownloadFileClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: ChatFile file } || DataContext is not ChatViewModel vm
+            || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        var target = await storage.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = file.Name, ShowOverwritePrompt = true });
+        if (target is null) return;
+        try
+        {
+            await using var content = await vm.OpenFileAsync(file);
+            if (content is null) return;
+            await using var copy = await target.OpenWriteAsync();
+            await content.CopyToAsync(copy);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException)
+        {
+            vm.AttachProblem = $"Couldn't save '{file.Name}': {ex.Message}";
+        }
     }
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)

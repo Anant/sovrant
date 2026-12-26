@@ -66,6 +66,8 @@ export type {
   UseResetTokenRequest,
   RegistrationStatus,
   SignInOptions,
+  SessionFile,
+  SessionFileList,
   ApprovalStatus,
   IssueResetTokenResponse,
   // Cost

@@ -35,7 +35,7 @@ public sealed class ProjectVisibilityRoutesTests : IClassFixture<SovrantWebAppFa
             // The real SQLite store (internal to Sovrant.Runtime), so a move reads the conversation's project and owner from the database.
             services.AddSingleton<ISessionStore>(sp => (ISessionStore)Activator.CreateInstance(
                 typeof(ISessionStore).Assembly.GetType("Sovrant.Runtime.Storage.SqliteSessionStore", throwOnError: true)!,
-                sp.GetRequiredService<SqliteStorageProvider>())!);
+                sp.GetRequiredService<SqliteStorageProvider>(), null)!);
         }));
         _client = _factory.CreateClient();
     }

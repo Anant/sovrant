@@ -803,14 +803,14 @@ Web in front of a Server looks and behaves like Web on its own. The Sign in page
 
 ## Files and folders through a Server (design-only, 2026-12-26)
 
-Roadmap Phase 146 step 2. No `src/` changes yet. Everything here is the same in all-in-one Web, Web in front of a Server, and Desktop, and everything Web does is a public API call.
+Roadmap Phase 146 step 2. Attaching files is built; the Files tab and the connected screens are not yet. Everything here is the same in all-in-one Web, Web in front of a Server, and Desktop, and everything Web does is a public API call.
 
 **Attach files to a chat** (Chat, toggle: *Attached files*)
 
 - **+ → Attach files**, or drop files on the chat. Each shows above the message box with its size, then *Uploading*, *ready*, or why it was not added. **×** removes it before sending.
 - Up to 10 files a message, 25 MB each. The admin can lower the size.
 - A sent message keeps its files, each with **Download**. The files belong to the chat: whoever can read the chat can read them, and deleting the chat deletes them.
-- The agent reads them with its normal reading tools. Text, code, Markdown and CSV first. PDF and Office files use the Library's text reader (Phase 169) once that is merged; until then they upload and download but the reply says it can't read them.
+- The agent reads them with a reading tool of their own, which opens nothing but this chat's files, so it works on a shared server where the file tools are off. Text, code, Markdown and CSV first. PDF and Office files use the Library's text reader (Phase 169).
 - Attaching does not put a file in a code folder or the Library.
 
 **Files in code folders** (Project page, new **Files** tab; toggles: *Files*, *not shown*, *no code folder*)

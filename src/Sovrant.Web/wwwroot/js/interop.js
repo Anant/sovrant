@@ -1,4 +1,14 @@
 window.sovrantInterop = {
+    downloadStream: async function (name, stream) {
+        const url = URL.createObjectURL(new Blob([await stream.arrayBuffer()], { type: 'application/octet-stream' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    },
     downloadText: function (name, text, type) {
         const url = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
         const link = document.createElement('a');
@@ -377,3 +387,26 @@ document.addEventListener('keydown', function (e) {
         e.preventDefault();
     }
 }, true);
+
+// Files dropped on a chat go to its file picker (Phase 146 step 2). Elsewhere a dropped file keeps its usual effect.
+(function () {
+    const target = function (e) {
+        return e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')
+            && e.target.closest && e.target.closest('.chat-page') && document.getElementById('chat-file-input');
+    };
+    document.addEventListener('dragover', function (e) { if (target(e)) e.preventDefault(); });
+    document.addEventListener('drop', function (e) {
+        const input = target(e);
+        if (!input) return;
+        e.preventDefault();
+        input.files = e.dataTransfer.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    // The menu row is a label, which the keyboard does not open by itself.
+    document.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('label.add-menu-row')) {
+            e.preventDefault();
+            e.target.click();
+        }
+    });
+})();

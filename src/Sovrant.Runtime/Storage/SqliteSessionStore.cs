@@ -13,7 +13,8 @@ namespace Sovrant.Runtime.Storage;
 /// column. When <c>ownerUserId</c> is passed to read/delete methods, queries
 /// are scoped to that user. When null, no filter is applied (admin/system).</para>
 /// </summary>
-internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFactory) : ISessionStore
+internal sealed class SqliteSessionStore(
+    ISqliteConnectionFactory connectionFactory, ChatFiles.LocalChatFileStore? chatFiles = null) : ISessionStore
 {
     /// <summary>
     /// Fallback owner recorded on session rows created from a code path that
@@ -310,6 +311,8 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
         delSession.CommandText = "DELETE FROM sessions WHERE session_id = $sid";
         delSession.Parameters.AddWithValue("$sid", sessionId);
         var rows = await delSession.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        // A chat that has no message yet has no row, but may already have files waiting.
+        chatFiles?.DeleteChat(sessionId);
 
         return rows > 0;
     }
@@ -324,7 +327,9 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
 
         using var delSessions = connection.CreateCommand();
         delSessions.CommandText = "DELETE FROM sessions";
-        return await delSessions.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        var rows = await delSessions.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        chatFiles?.DeleteAll();
+        return rows;
     }
 
     public async Task<string?> GetOwnerAsync(string sessionId, CancellationToken ct = default)

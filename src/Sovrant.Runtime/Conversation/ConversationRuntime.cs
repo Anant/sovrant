@@ -78,6 +78,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     private CompactionPins _compactionPins = CompactionPins.None;
     private string _systemPrompt;
     private readonly Folders.IFolderService? _folders;
+    private readonly ChatFiles.LocalChatFileStore? _chatFiles;
     /// <summary>Once true, all subsequent turns expose tools (session used tools at least once).</summary>
     private bool _sessionHasUsedTools;
     /// <summary>1 once the MCP hint has been baked into _systemPrompt; 0 until then. Int for Interlocked.</summary>
@@ -173,8 +174,10 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         Engines.IAgentEngineSelector? engines = null,
         Checks.ICheckPlanner? checkPlanner = null,
         ITokenUsageStore? usageStore = null,
+        ChatFiles.LocalChatFileStore? chatFiles = null,
         Library.ILibraryService? library = null)
     {
+        _chatFiles = chatFiles;
         _library = library;
         _usageStore = usageStore;
         _engines = engines;
@@ -383,7 +386,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         var firstTurn = _history.Count == 0;
         var requestMessage = InputMessage.UserText(userMessage);
         _history.Add(requestMessage);
-        await AppendSessionEntryAsync("user", userMessage, ct).ConfigureAwait(false);
+        var messageId = await AppendSessionEntryAsync("user", userMessage, ct).ConfigureAwait(false);
+        var (fileNote, attached) = await AttachFilesAsync(messageId, ct).ConfigureAwait(false);
+        using var fileAccess = attached.Count > 0 ? ChatFiles.AttachedFiles.Begin(attached, _chatFiles!.Extractors) : null;
         ApplyToolGroupChoices();
         await SaveToolGroupsAsync(ct).ConfigureAwait(false);
         if (firstTurn && _engine is not null)
@@ -416,7 +421,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             ? await _folders.GetForChatAsync(SessionContext.Current?.OwnerUserId ?? _ownerUserId,
                 SessionContext.Current?.SessionId ?? _sessionId, ct).ConfigureAwait(false)
             : null;
-        var folderNote = chat is null ? string.Empty : Folders.FolderNote.For(chat, _folders!.ServerManaged);
+        var folderNote = (chat is null ? string.Empty : Folders.FolderNote.For(chat, _folders!.ServerManaged)) + fileNote;
 
         // Phase 165: the chat works in its folder. An agent it starts works in the same one.
         var outer = Folders.WorkingFolder.Current;
@@ -449,6 +454,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             LibraryNote = libraryNote,
             CheckChanges = checks,
             ForceChecks = checks && userMessage == Checks.CodeCheckRequests.CheckAgain,
+            HasFiles = attached.Count > 0,
         };
         using var planMode = PlanModeForReply.Begin(SessionContext.Current);
         using var folderHold = _folders?.BeginReply(SessionContext.Current?.SessionId ?? _sessionId);
@@ -593,6 +599,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         {
             tools = FilterToolsForModel(allTools, turn.McpToolFilter);
         }
+        tools = WithAttachmentTool(tools, turn.HasFiles);
         // Inject the MCP hint into _systemPrompt exactly once per session the
         // first time MCP servers are active. Baking it in (rather than
         // appending per-turn) keeps the system prompt stable so the provider
@@ -1233,7 +1240,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     // the Artifact tool.
     private const int ContentDisciplineFenceThreshold = 30;
 
-    private async Task AppendSessionEntryAsync(
+    private async Task<string> AppendSessionEntryAsync(
         string role,
         string content,
         CancellationToken ct,
@@ -1261,6 +1268,33 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         };
 
         await _sessionStore.AppendAsync(SessionId, entry, _ownerUserId, ct).ConfigureAwait(false);
+        return entry.Id;
+    }
+
+    /// <summary>
+    /// Sends the waiting files that go with this message, and lists every file of the chat for the model
+    /// (Phase 146 step 2).
+    /// </summary>
+    private async Task<(string Note, List<ChatFiles.AttachedFile> Files)> AttachFilesAsync(string messageId, CancellationToken ct)
+    {
+        if (_chatFiles is null)
+            return (string.Empty, []);
+        var chatId = SessionContext.Current?.SessionId ?? _sessionId;
+        var withMessage = ChatFiles.TurnFiles.Current;
+        if (withMessage.Count > 0)
+            await _chatFiles.MarkSentAsync(chatId, withMessage, messageId, ct).ConfigureAwait(false);
+        var files = (await _chatFiles.ListAsync(chatId, ct).ConfigureAwait(false))
+            .Where(f => f.Sent)
+            .Select((f, i) => new ChatFiles.AttachedFile(i + 1, f, _chatFiles.PathOf(chatId, f)))
+            .ToList();
+        return (ChatFiles.AttachedFiles.Note(files, withMessage, _chatFiles.Extractors), files);
+    }
+
+    /// <summary>The reading tool for attached files is offered in a chat that has some, whatever else is offered, and nowhere else.</summary>
+    private static IReadOnlyList<ToolDefinition> WithAttachmentTool(IReadOnlyList<ToolDefinition> tools, bool hasFiles)
+    {
+        var others = tools.Where(t => t.Name != ChatFiles.AttachedFiles.ToolName);
+        return hasFiles ? [.. others, ChatFiles.AttachedFiles.Definition] : [.. others];
     }
 
     /// <summary>Records what the turn used, once. Null when there is no cost to show.</summary>
