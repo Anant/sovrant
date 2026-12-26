@@ -3961,6 +3961,8 @@ Run an agent directly; manage agents, skills, knowledge, memory and integrations
 - Retry only idempotent methods, or use an idempotency key on POSTs.
 - CI fails when a Server route has no SDK call.
 - Request records use one field naming (privacy's `isPrivate` also accepted as `is_private` during a transition).
+- The SDK is out of date: bring it up to the current API, and update its packages.
+- Security review of the SDK and its packages, including what it exposes, before it is promoted for wider use.
 
 ### Acceptance criteria
 - [ ] Two browsers on one connected Web are two different Server users (identity, conversations, approvals, model)
@@ -3968,6 +3970,7 @@ Run an agent directly; manage agents, skills, knowledge, memory and integrations
 - [ ] Automated Web + Server end-to-end test in CI, extended at each step
 - [ ] Every Web page works connected, or is listed here with the reason
 - [ ] Every Server route has an SDK call, checked in CI
+- [ ] SDK packages updated and the SDK security review done
 - [ ] Later, with step 5: two Servers on one database run each scheduled job once and share files
 - [ ] Deployment guide for Web in front of Server (ports, proxies, TLS, tokens)
 
