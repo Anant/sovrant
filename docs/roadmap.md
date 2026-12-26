@@ -17,7 +17,7 @@ What we are actively working on and shipping next, in priority order.
 | **v1.3 — done** | Phase 91 *(partial)* | Knowledge Authoring — admin edit/revert on Skills and Document Templates pages; Monaco editor for prompt + JSON editing; Knowledge sub-nav sorted alphabetically (Web + Desktop); Avalonia 11 → 12 desktop migration ✅ (AvaloniaEdit Desktop fixes deferred) |
 | **Part A done (2.0)** | Phase 143 | SDK & API parity — Part A done for 2.0 (workflow plan / edit / cancel routes, MCP status + retry over HTTP, SDK privacy setters, snake_case create fix); Part B moved into Phase 146 |
 | **Partly done** | Phase 134 | Postgres / Supabase — every known Postgres and Supabase issue in one phase: privacy flag missing from Postgres conversation lists (admins see private titles in Command Center), migrator copies only conversations + credentials, no Postgres test run, split SQLite/Postgres backend, Supabase RLS (was Phase 127) |
-| **Next** | Phase 146 | Headless Server: Web in front of Server at scale - Web does everything it does today through Server's public API, the same one the SDK and people's own code use; per-person sign-in, then files and folders, models and Governance, agents and approvals, and several Servers. Web all in one stays for small teams |
+| **Next** | Phase 146 | Headless Server: Web in front of Server at scale - Web does everything it does today through Server's public API, the same one the SDK and people's own code use; per-person sign-in, then files and folders, models and Governance, agents and approvals, and, later, several Servers. One Web and one Server for now; Web all in one stays for small teams |
 | **Later** | Phase 147 | Sandboxed code execution for hosted Web — when hosted users need Bash or file tools, they run in an isolated container per workspace or conversation (never on the server), like Claude Code's cloud sandboxes and claude.ai's code execution |
 | **In progress (charts, forms, follow-ups and usage charts built)** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers in Web and Desktop, charts by OxyPlot in both |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
@@ -3914,11 +3914,13 @@ Server is the product on its own. People use it through the SDK, through their o
 
 The same screens behave the same way in both.
 
+**For now the work is for one Web and one Server.** Steps 1 to 4 are built and tested that way. Several Servers (step 5) is later.
+
 **Rules for every step**
 
 - Web in front of Server uses only Server's public API. If Web can't do something, neither can anyone else.
 - A step ships its API routes, SDK calls, docs and tests together, and turns on the matching Web pages.
-- A step must not have to be redone when several Servers run (step 5): nothing new is kept in one Server's memory or on its own disk without a way to share it.
+- Where it costs little, avoid choices that would have to be redone for several Servers later.
 
 ### Where it starts
 
@@ -3933,8 +3935,6 @@ Server has chat, sessions, projects, workspaces, teams, users, workflows, swarm 
 - Admin, Users works connected, with each person's sign-ins.
 - Server's sign-in rate limit counts each person's browser, not the Web server's one address (`SOVRANT_TRUSTED_PROXIES`).
 
-Step 1 runs one Web. Step 5 covers more than one.
-
 ### Step 2: files and folders
 
 Upload and attach files; browse and download a folder's files and saved artifacts; admins add folders and say which projects and people work in them (Phase 167) through the API.
@@ -3947,7 +3947,7 @@ Add providers and keys, choose what each workspace allows, a member's own model 
 
 Run an agent directly; manage agents, skills, knowledge, memory and integrations; answer approvals and questions on the plain chat API as well as SignalR and AG-UI. Then walk every Web page connected and fix or roadmap what is left.
 
-### Step 5: several Servers
+### Step 5 (later): several Servers
 
 - A shared database for everything (Phase 134 Part B), so no Server needs its own SQLite file.
 - Shared storage for saved files and folders, and a shared credential key.
@@ -3968,8 +3968,8 @@ Run an agent directly; manage agents, skills, knowledge, memory and integrations
 - [ ] Automated Web + Server end-to-end test in CI, extended at each step
 - [ ] Every Web page works connected, or is listed here with the reason
 - [ ] Every Server route has an SDK call, checked in CI
-- [ ] Two Servers on one database run each scheduled job once and share files
-- [ ] Deployment guide for Web in front of one or more Servers (ports, proxies, TLS, tokens)
+- [ ] Later, with step 5: two Servers on one database run each scheduled job once and share files
+- [ ] Deployment guide for Web in front of Server (ports, proxies, TLS, tokens)
 
 ### Relationship to other phases
 - **Phase 145** — all-in-one multi-user Web; this phase brings the same guarantees to Web in front of Server.
