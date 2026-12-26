@@ -84,9 +84,7 @@ internal static class ResponsesFormatConverter
 
         var hasToolUse = content.Exists(c => c is OutputContentBlock.ToolUseBlock);
         var stopReason = hasToolUse ? "tool_use" : "end_turn";
-        var usage = new Usage(
-            InputTokens: resp.Usage?.InputTokens ?? 0,
-            OutputTokens: resp.Usage?.OutputTokens ?? 0);
+        var usage = resp.Usage?.ToUsage() ?? new Usage(0);
 
         return new MessageResponse(resp.Id, "message", "assistant", content, resp.Model ?? string.Empty, usage)
         {

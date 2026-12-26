@@ -39,6 +39,7 @@ public static class UsageCharts
                 [
                     new("Estimated cost", Money(report.CostUsd)),
                     new("Tokens", Count(report.Tokens)),
+                    new("Read from cache", report.CachedTokens == 0 ? "–" : Count(report.CachedTokens)),
                     new("Runs", report.Runs.ToString("#,0", CultureInfo.InvariantCulture)),
                     new("Runs that succeeded", report.Runs == 0 ? "–" : $"{Math.Round(100.0 * report.Succeeded / report.Runs)}%"),
                     new("Typical run time", report.RunSeconds == 0 ? "–" : Duration(report.RunSeconds)),

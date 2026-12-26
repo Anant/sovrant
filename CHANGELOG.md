@@ -15,10 +15,12 @@ Versions correspond to tags on the `main` branch.
 
 ### Added
 
+- **Prompt caching for Claude and Qwen.** Requests that carry tools now ask OpenRouter (and Anthropic, when connected directly) to cache what repeats, so tool rounds cost less. Writing the cache costs a quarter more than plain input, reading it about a tenth. The **Usage** tab shows how many tokens were read from the cache.
 - **Usage charts.** A **Usage** tab on **Home** (your own chats and runs) and, for admins, on **Command Center** (everyone, totals only): estimated cost, tokens, runs and how many succeeded, typical run time, and a table by model, over 7, 30 or 90 days, in Web and Desktop. Each chat turn's usage is now saved with its person, so tokens and cost count from this version on.
 
 ### Fixed
 
+- **Integrations are opt-in in chat.** With none ticked, a chat was still sent every connected server's tools. Now it gets none until you tick one, and the general tools that reach a server by name respect the same choice. If you relied on the old behaviour, tick your integrations once.
 - **Command line: chat works when connected to a server.** `prompt`, `--ci` and the interactive chat failed or crashed after `sovrant connect`. They now run on the server and ask you here before anything that needs approval; `--ci` refuses those. While connected, the chat has `/help`, `/clear`, `/exit` and your project commands, and `status`, `swarm`, `--model` and `--provider` say they need local mode.
 - **Command line: `--ci` stays in its folder.** File changes outside the folder you run it in are now refused, as are commands that name a path outside it. This is not a sandbox: a script can still write elsewhere.
 - **Command line: a reply with `{` or `}` no longer crashes it.** Most replies containing code did.
