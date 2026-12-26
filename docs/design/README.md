@@ -784,3 +784,19 @@ Starting with the basic tools and one small loader is about 71% less than today.
 
 **Still to check:** small models may not think to load a group, so this needs real-model testing. Loading a group changes the tool list, which starts the prompt cache over once.
 
+## Sign in through a Server (design-only, 2026-12-26)
+
+Roadmap Phase 146 step 1. No `src/` changes yet.
+
+Web in front of a Server looks and behaves like Web on its own. The Sign in page, "Keep me signed in", the timed-out and revoked notices, the account menu and Admin → Users with each person's sign-ins are the screens already drawn (Phase 145). What changes is who answers: the Server checks the password, and each browser is its own person.
+
+**One new state** (Login, toggle: *No server*): "Can't reach the Sovrant server at <address>. Check that it's running, then try again." The fields are disabled and the button reads **Try again**. It is never shown as a wrong password.
+
+**Rules**
+
+- The first account, open registration and admin approval show the same states as Web on its own, taken from the Server.
+- A person disabled or signed out on the Server is signed out of Web at their next action, and sees the Sign in page with the usual notice.
+- Signing out, revoking or timing out on Web ends that browser's access to the Server too.
+- If the Server goes away while someone is working, the app says so instead of closing, as it does today.
+- How long a sign-in lasts is set under Admin → Users → Registration & sign-in, as now.
+- Desktop is one person per app and keeps its own Server token. It only shares the *No server* state.

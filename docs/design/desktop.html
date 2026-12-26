@@ -2557,17 +2557,19 @@ function entryHTML(){
     : `<div class="lhead"><div class="lw">Sovrant</div><div class="ls">Sign in to continue.</div></div>`;
   const ok=st==='approval'?`<div class="lok">${sv(ICONS.done,2)}<span>Account created. An administrator must approve it before you can sign in.</span></div>`
     : st==='expired'?`<div class="lwarn">${sv(ICONS.warning,2)}<span>You were signed out after an hour without activity. Sign in again to pick up where you left off.</span></div>`
-    : st==='revoked'?`<div class="lwarn">${sv(ICONS.warning,2)}<span>An administrator signed you out of this browser. Sign in again, or ask them if you didn't expect this.</span></div>`:'';
+    : st==='revoked'?`<div class="lwarn">${sv(ICONS.warning,2)}<span>An administrator signed you out of this browser. Sign in again, or ask them if you didn't expect this.</span></div>`
+    : st==='unreachable'?`<div class="lwarn">${sv(ICONS.warning,2)}<span>Can't reach the Sovrant server at sovrant.example.com. Check that it's running, then try again.</span></div>`:'';
   /* Phase 145 — signed out after 1 h idle (renewed by activity, 12 h at most); "Keep me signed in" makes it 14 days on this browser.
      A7: admins set all of this under Users → Registration & sign-in (the SOVRANT_WEB_* variables are only the starting values);
      with "Keep me signed in" turned off there, the checkbox isn't shown. The text always uses the current settings. */
-  const remember=first?'':`<label class="lrem"><input type="checkbox"> Keep me signed in on this browser for 14 days</label>
+  const remember=first||st==='unreachable'?'':`<label class="lrem"><input type="checkbox"> Keep me signed in on this browser for 14 days</label>
     <div class="lhint">Otherwise you're signed out after 1 hour without activity, or 12 hours at most. Leave this off on a shared computer.</div>`;
-  const dis=working?' disabled':'';
+  const dis=working||st==='unreachable'?' disabled':'';
   const fields=`<div class="fld"><label>Email</label><input class="li" placeholder="you@example.com"${working?' value="alex@example.com"':''}${dis}></div>
     <div class="fld"><label>Password</label><input class="li" type="password" placeholder="${first?'Choose a password':'Password'}"${working?' value="password123"':''}${dis}></div>`;
   const actions=first
     ? `<button class="lbtn"${dis}>Create administrator account</button>${working?`<div class="lbusy"><span class="spin"></span>Creating your administrator account…</div>`:''}`
+    : st==='unreachable'?`<button class="lbtn">Try again</button>`
     : `<button class="lbtn">Sign in</button>
        <div class="lrule">Don't have an account?</div>
        <button class="lbtn sec">Create account</button>${st==='approval'?`<div class="lnote">New accounts need administrator approval before first sign-in.</div>`:''}`;
@@ -2762,7 +2764,7 @@ function renderInner(){
     ct.innerHTML=`<button class="cbtn${myNone?' on':''}" onclick="myNone=!myNone;render()">No folders set</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No admin limit</button><button class="cbtn${pwDlg==='open'?' on':''}" onclick="setPw('open')">Change password</button><button class="cbtn${pwDlg==='wrong'?' on':''}" onclick="setPw('wrong')">Wrong password</button>`;
   } else if(cur==='login'){
     ct.style.display='flex';
-    ct.innerHTML=[['signin','Sign in'],['firstrun','First run'],['approval','Approval'],['working','Working'],['expired','Timed out'],['revoked','Revoked']].map(([k,t])=>`<button class="cbtn${loginState===k?' on':''}" onclick="setLoginState('${k}')">${t}</button>`).join('');
+    ct.innerHTML=[['signin','Sign in'],['firstrun','First run'],['approval','Approval'],['working','Working'],['expired','Timed out'],['revoked','Revoked'],['unreachable','No server']].map(([k,t])=>`<button class="cbtn${loginState===k?' on':''}" onclick="setLoginState('${k}')">${t}</button>`).join('');
   } else if(cur==='workspaces'){
     ct.style.display='flex';
     ct.innerHTML=[['personal','Default set'],['team','Team workspace']].map(([k,t])=>`<button class="cbtn${wsSel===k?' on':''}" onclick="setWsSel('${k}')">${t}</button>`).join('');
