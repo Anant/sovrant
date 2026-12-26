@@ -69,7 +69,13 @@ public sealed class CostCommand : ISlashCommand
         sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| Total | {total:N0} |"));
         sb.AppendLine();
 
-        if (_costModel is not null and not NullCostModel)
+        if (_costModel is not null and not NullCostModel && total > 0)
+        {
+            sb.Append(_tracker.CostUsd is { } cost
+                ? string.Create(CultureInfo.InvariantCulture, $"**Estimated cost: ${cost:F4} USD** (via OpenRouter pricing)")
+                : "Estimated cost: not known for this model.");
+        }
+        else if (_costModel is not null and not NullCostModel)
         {
             // Use live pricing — the accumulated cost comes from the JSONL log via dashboard
             if (_dashboard is not null)

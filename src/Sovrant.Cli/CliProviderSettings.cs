@@ -37,9 +37,9 @@ internal static class CliProviderSettings
         var permissionMode = config.PermissionMode;
         await services.InitializeRuntimeAsync(account, ct).ConfigureAwait(false);
 
-        // Only the provider settings follow another account: how much to ask before acting stays as it was.
-        if (!string.Equals(account, computerUser, StringComparison.Ordinal))
-            config.PermissionMode = permissionMode;
+        // How much to ask before acting comes from --permission-mode and the config, which the permission
+        // policy was built with. A mode saved in the apps would only change what is reported.
+        config.PermissionMode = permissionMode;
 
         // With no address chosen, a request goes to OpenAI. A key saved for another provider must not.
         if (config.BaseUrl is null

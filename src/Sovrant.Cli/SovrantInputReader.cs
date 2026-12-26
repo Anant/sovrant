@@ -26,7 +26,7 @@ internal sealed class SovrantInputReader
 
     private const string AnsiDim = "\x1b[2m";
     private const string AnsiReset = "\x1b[0m";
-    private const string AnsiBoldCyan = "\x1b[1;36m";
+    private static string AnsiBoldCyan => CliColor.Code("\x1b[1;36m");
     private const string AnsiClearLine = "\x1b[2K\r";
 
     private static readonly List<string> s_history = [];
@@ -326,7 +326,7 @@ internal sealed class SovrantInputReader
                     label = label[..(width - 2)];
 
                 if (i == acIndex)
-                    fb.Append("\x1b[7m\x1b[36m").Append(label).Append("\x1b[K").Append(AnsiReset);
+                    fb.Append("\x1b[7m").Append(CliColor.Code("\x1b[36m")).Append(label).Append("\x1b[K").Append(AnsiReset);
                 else
                     fb.Append(AnsiDim).Append(label).Append("\x1b[K").Append(AnsiReset);
 

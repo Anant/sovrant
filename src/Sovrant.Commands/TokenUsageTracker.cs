@@ -8,6 +8,7 @@ public sealed class TokenUsageTracker
 {
     private long _inputTokens;
     private long _outputTokens;
+    private decimal? _costUsd;
 
     /// <summary>Records tokens consumed by one turn.</summary>
     public void Record(int inputTokens, int outputTokens)
@@ -16,11 +17,22 @@ public sealed class TokenUsageTracker
         Interlocked.Add(ref _outputTokens, outputTokens);
     }
 
+    /// <summary>Adds one turn's estimated cost; null when no price is known for it.</summary>
+    public void RecordCost(decimal? usd)
+    {
+        if (usd is { } value)
+            _costUsd = (_costUsd ?? 0) + value;
+    }
+
+    /// <summary>The session's estimated cost, or null when no turn had a known price.</summary>
+    public decimal? CostUsd => _costUsd;
+
     /// <summary>Resets counters to zero (e.g. after /clear or /compact).</summary>
     public void Reset()
     {
         Interlocked.Exchange(ref _inputTokens, 0);
         Interlocked.Exchange(ref _outputTokens, 0);
+        _costUsd = null;
     }
 
     /// <summary>Total input tokens consumed in this session.</summary>
