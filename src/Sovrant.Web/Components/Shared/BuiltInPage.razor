@@ -2,6 +2,7 @@
 @using Sovrant.Tools.Help
 @using Sovrant.Web.Services
 @inject BuiltInCatalog Catalog
+@inject IServiceProvider Services
 @inject ChatSeedService ChatSeed
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -69,6 +70,9 @@
         _section = section;
         _items = null;
         _open = null;
+        // Connected to a Server, the tools are the server's and have to be asked for.
+        if (section == BuiltInSection.Tools && Services.GetService<Sovrant.Client.Remote.RemoteToolRegistry>() is { } remote)
+            await remote.RefreshAsync();
         var items = await Catalog.ListAsync(section);
         if (section == _section) _items = items;
     }
