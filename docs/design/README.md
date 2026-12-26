@@ -802,3 +802,20 @@ Mocked in `web.html` and `desktop.html`: **Library** (toggles *Item*, *Add*, *Up
 **Search.** Word search (SQLite FTS5, Postgres full-text) with no extra model or key. Meaning-based search comes later. Text is taken out with PdfPig (Apache-2.0) and the Open XML SDK (MIT, already shipped). Scanned pages have no text and are shown as *Can't read*.
 
 **Later.** Each person connecting their own accounts (today an integration signs in once for the whole installation), meaning-based search, reading scanned pages, and picking items from the chat's **+** menu.
+
+### Library, artifacts and code folders (proposed 2026-12-26)
+
+Ask who made it, and whether it is a project's source.
+
+| | What it holds | Who writes it | Who sees it | Read by other chats |
+|---|---|---|---|---|
+| **Library** | What people give Sovrant to read | People only | Just me, a project or the workspace, as chosen | Yes, searched |
+| **Artifacts** | What Sovrant makes for a task: documents, reports, data, drafts | Sovrant | Whoever can open the conversation or run that made it | No |
+| **Code folders** | A project's source on disk, ideally a Git checkout | Sovrant (with approval) and people | As set today (Phase 161, Web 167) | Only chats working in that folder |
+
+- Project and conversation folders stay virtual. They organise and hold nothing on disk.
+- An artifact becomes knowledge only when a person chooses **Add to Library** and who can use it. That takes a copy; later changes to the artifact don't change it until it is added again.
+- Source changed in a code folder is never also an artifact.
+- A file attached to a chat belongs to that chat until a person adds it to the Library.
+- An artifact belongs to the project of its conversation, and moves with the conversation.
+- Artifacts is output, so it leaves the Knowledge menu (awaiting the pick).
