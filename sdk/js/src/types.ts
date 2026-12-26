@@ -173,6 +173,8 @@ export interface SessionDetail {
   messages: SessionMessage[];
   total_input_tokens: number;
   total_output_tokens: number;
+  /** The agent the conversation is with; null for a plain chat. Older servers omit it. */
+  agent_name?: string | null;
 }
 
 export interface SessionMessage {

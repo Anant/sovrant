@@ -123,8 +123,8 @@ public interface ISessionStore
         throw new NotSupportedException("Project-scoped conversations aren't available on this storage provider yet.");
 
     /// <summary>
-    /// Phase 106 — records the agent name bound to this session (set on first
-    /// message; owner-scoped so a mismatch is a silent no-op).
+    /// Phase 106 — records the agent name bound to this session (set just before the first
+    /// message, creating the session if needed; owner-scoped so a mismatch is a silent no-op).
     /// </summary>
     Task SetAgentNameAsync(string sessionId, string agentName, string? ownerUserId = null, CancellationToken ct = default);
 

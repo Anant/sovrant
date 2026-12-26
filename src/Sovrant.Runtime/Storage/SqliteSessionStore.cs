@@ -707,6 +707,16 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
         }
         else
         {
+            // As with the title: a chat gets its agent before its first message, so it may not exist yet.
+            using var ensureCmd = connection.CreateCommand();
+            ensureCmd.CommandText = """
+                INSERT OR IGNORE INTO sessions (session_id, user_id, started_at, updated_at, is_private, kind)
+                VALUES ($sid, $uid, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), 1, 'chat')
+                """;
+            ensureCmd.Parameters.AddWithValue("$sid", sessionId);
+            ensureCmd.Parameters.AddWithValue("$uid", ownerUserId);
+            await ensureCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
             cmd.CommandText = "UPDATE sessions SET agent_name = $name, kind = CASE WHEN kind = 'chat' THEN 'agent' ELSE kind END WHERE session_id = $sid AND user_id = $owner";
             cmd.Parameters.AddWithValue("$name", agentName);
             cmd.Parameters.AddWithValue("$sid", sessionId);

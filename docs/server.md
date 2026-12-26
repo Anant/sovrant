@@ -389,7 +389,8 @@ Returns the user/assistant message history for a session. Non-admin callers atte
       "input_tokens": 5,
       "output_tokens": 0
     }
-  ]
+  ],
+  "agent_name": null
 }
 ```
 
@@ -397,9 +398,11 @@ Returns `404` if the session does not exist.
 
 ---
 
-### Rename — `PATCH /v1/sessions/{id}`
+### Rename, or choose the agent — `PATCH /v1/sessions/{id}`
 
 Body `{ "title": "Proposal draft v3" }`. The title can have up to 200 characters. Returns `{ "updated": true }`, or `404` when the conversation is someone else's.
+
+`{ "agent_name": "…" }` makes a new conversation one with that agent: every message sent with this session id then follows the server's own agent of that name, its instructions and its tools. Send it before the first message. `400` means the server has no such agent, and `409` that the conversation has already started. `GET /v1/agents/templates` lists the agents.
 
 ---
 

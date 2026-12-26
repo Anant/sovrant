@@ -495,6 +495,17 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
         }
         else
         {
+            // A chat gets its agent before its first message, so it may not exist yet.
+            using var ensureCmd = conn.CreateCommand();
+            ensureCmd.CommandText = $"""
+                INSERT INTO sessions (session_id, user_id, started_at, updated_at, is_private)
+                VALUES ($1, $2, {UtcNow}, {UtcNow}, 1)
+                ON CONFLICT (session_id) DO NOTHING
+                """;
+            ensureCmd.Parameters.AddWithValue(sessionId);
+            ensureCmd.Parameters.AddWithValue(ownerUserId);
+            await ensureCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
             cmd.CommandText = "UPDATE sessions SET agent_name = $1, kind = CASE WHEN kind = 'chat' THEN 'agent' ELSE kind END WHERE session_id = $2 AND user_id = $3";
             cmd.Parameters.AddWithValue(agentName);
             cmd.Parameters.AddWithValue(sessionId);

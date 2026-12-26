@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Sovrant.Agents.Templates;
 using Sovrant.Api.Routing;
 using Sovrant.Client.Remote;
 using Sovrant.Runtime.Auth;
@@ -238,6 +239,28 @@ public sealed class ConnectedAppTests : IClassFixture<SovrantWebAppFactory>, IDi
         Assert.Equal([mine], (await admin.Sessions.SearchAsync("kestrel", admin.UserId)).Select(s => s.SessionId));
         Assert.Equal("find the kestrel", Assert.Single(await admin.Sessions.LoadAsync(mine)).Content);
         Assert.Empty(await app.Sessions.LoadAsync(mine));
+    }
+
+    [Fact]
+    public async Task TheAgentOfANewChat_IsTheServers()
+    {
+        await using var app = await ConnectAsync();
+        await using var stranger = await ConnectAsync();
+        var agent = _server.Services.GetRequiredService<AgentTemplateRegistry>().All.First().Name;
+        var chat = $"chat-{Guid.NewGuid():N}";
+
+        await app.Sessions.SetAgentNameAsync(chat, agent);
+        InsertSession(chat, app.UserId, new SessionEntry("1", DateTimeOffset.UtcNow, "user", "hello"));
+
+        Assert.Equal(agent, await app.Sessions.GetAgentNameAsync(chat));
+        Assert.Null(await stranger.Sessions.GetAgentNameAsync(chat));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => app.Sessions.SetAgentNameAsync($"chat-{Guid.NewGuid():N}", "nobody"));
+        await Assert.ThrowsAsync<HttpRequestException>(() => stranger.Sessions.SetAgentNameAsync(chat, agent));
+
+        // A conversation that has started keeps its agent.
+        var other = _server.Services.GetRequiredService<AgentTemplateRegistry>().All.Last().Name;
+        Assert.NotEqual(agent, other);
+        await Assert.ThrowsAsync<HttpRequestException>(() => app.Sessions.SetAgentNameAsync(chat, other));
     }
 
     [Fact]

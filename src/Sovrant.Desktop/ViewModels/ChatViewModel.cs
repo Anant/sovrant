@@ -321,6 +321,24 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         }
 
         var isFirstMessage = !newVersion && Messages.All(m => m.Role != "user");
+        if (isFirstMessage && AgentName is not null)
+        {
+            try
+            {
+                await _sessionStore.SetAgentNameAsync(SessionId, AgentName, ownerUserId: App.SovrantUserId, ct: CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
+            {
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    InputText = text;
+                    HasMessages = true;
+                    Messages.Add(new MessageViewModel { Role = "assistant", Text = $"Couldn't start a chat with {AgentName}: {ex.Message}", IsComplete = true });
+                });
+                return;
+            }
+        }
         // Phase 116 H — turn index = number of assistant messages already in the list.
         var turnIndex = Messages.Count(m => !m.IsUser);
         var assistantMsg = new MessageViewModel { Role = "assistant", ModelName = model?.Model ?? _config.Model, TurnIndex = turnIndex };
@@ -341,9 +359,6 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             title = text.Length > 60 ? text[..60] + "..." : text;
             await _sessionStore.SetTitleAsync(SessionId, title, ownerUserId: App.SovrantUserId, ct: CancellationToken.None)
                 .ConfigureAwait(false);
-            if (AgentName is not null)
-                await _sessionStore.SetAgentNameAsync(SessionId, AgentName, ownerUserId: App.SovrantUserId, ct: CancellationToken.None)
-                    .ConfigureAwait(false);
             // File it in the selected project before the sidebar refreshes, so the chat never shows up under "No project" first.
             await FileInSelectedProjectAsync().ConfigureAwait(false);
             await Dispatcher.UIThread.InvokeAsync(() => TurnCompleted?.Invoke());
