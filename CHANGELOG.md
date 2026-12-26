@@ -23,6 +23,11 @@ Versions correspond to tags on the `main` branch.
 - **Command line: `logout` signs out of a server.** It said "Logged out" and kept you signed in. It now ends the session on the server and removes the stored token.
 - **Command line: `--ci --permission-mode plan` is read-only.** `--ci` replaced plan mode, so commands and edits still ran.
 - **Command line: piped input ends, and a pasted block stays whole.** `echo hi | sovrant` never exited, and pasting several lines sent only the first.
+- **Small screen faults.** A refused action no longer shows stray asterisks, an approved action counts once, the model menu shows a custom provider by its name, Desktop says Workflows, and Escape closes the Export window.
+- **Approval cards are readable.** Approving a document showed the raw input with internal ids. Web and Desktop now show labelled lines such as the format, file name and the start of the text.
+- **A clarifying question stands on its own.** For an unclear first message the model was still called, and its reply ran into the question. Now only the question is shown, and your answer goes to the model.
+- **The API server no longer streams unless asked.** A `/v1/chat/completions` request without `stream` got a stream; it now gets one JSON reply, as in the OpenAI API. Send `"stream": true` to keep streaming.
+- **The command line reports failure.** A failed command or request exited with code 0, also with `--ci`, and log lines were mixed into the output. Failures now exit non-zero and logs go to stderr.
 - **A new Web install shows its provider straight away.** With `LLM_API_KEY` set, the first admin saw no providers until the server was restarted.
 - **Plain requests get tools.** The first message of a chat only got tools if it matched certain keywords, so "What is in notes.txt?" or "Make me a PDF invoice" could not be carried out. Tools are now offered for every message except a greeting or thanks.
 - **Web: document links open, and Artifacts lists saved files.** A file's link from a chat or tool result returned not found, and the Artifacts page showed none of them.

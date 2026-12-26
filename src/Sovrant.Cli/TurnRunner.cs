@@ -229,11 +229,12 @@ internal static class TurnRunner
         }
     }
 
-    internal static async Task RunTurnAsync(IConversationRuntime runtime, string message, CancellationToken ct)
+    internal static async Task<int> RunTurnAsync(IConversationRuntime runtime, string message, CancellationToken ct)
     {
         using var spinner = new ThinkingSpinner();
         spinner.Start();
         var firstToken = true;
+        var exitCode = 0;
 
         await foreach (var ev in runtime.RunTurnAsync(message, ct).ConfigureAwait(false))
         {
@@ -289,6 +290,7 @@ internal static class TurnRunner
                         firstToken = false;
                     }
                     AnsiConsole.MarkupLine($"[red bold]Error:[/] [red]{Markup.Escape(msg)}[/]");
+                    exitCode = 1;
                     break;
 
                 // ── Phase 59 events ─────────────────────────────────────────
@@ -312,6 +314,8 @@ internal static class TurnRunner
                     break;
             }
         }
+
+        return exitCode;
     }
 
     // Spectre's Write(string) reads its argument as a format string, so a brace in a reply would throw.

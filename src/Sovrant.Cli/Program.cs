@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using Sovrant.Engine.Microsoft;
 using Sovrant.Api.Auth;
 using Sovrant.Api.Routing;
@@ -237,7 +238,7 @@ promptCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     }
     else
     {
-        await RunTurnAsync(runtime, message!, ct).ConfigureAwait(false);
+        Environment.ExitCode = await RunTurnAsync(runtime, message!, ct).ConfigureAwait(false);
     }
 });
 root.Add(promptCmd);
@@ -1250,8 +1251,10 @@ root.SetAction(async (ParseResult pr, CancellationToken ct) =>
 });
 
 var parseResult = root.Parse(args);
-return await parseResult.InvokeAsync(parseResult.InvocationConfiguration, CancellationToken.None)
+var parsed = await parseResult.InvokeAsync(parseResult.InvocationConfiguration, CancellationToken.None)
     .ConfigureAwait(false);
+// The actions report failure through Environment.ExitCode, which a returned 0 would override.
+return parsed != 0 ? parsed : Environment.ExitCode;
 
 // ── Local helpers ─────────────────────────────────────────────────────────────
 
@@ -1360,7 +1363,9 @@ ServiceProvider BuildServices(ParseResult pr)
         var explicitLevel = Environment.GetEnvironmentVariable("SOVRANT_LOG_LEVEL");
         services.AddLogging(b => b.AddSovrantLogging(
             consoleMinOverride: string.IsNullOrEmpty(explicitLevel) ? LogLevel.Warning : null,
-            logFileOverride: bootstrap.LogFile));
+            logFileOverride: bootstrap.LogFile)
+            // stdout is for the reply, so log lines go to stderr.
+            .Services.Configure<ConsoleLoggerOptions>(o => o.LogToStandardErrorThreshold = LogLevel.Trace));
     }
 
     if (isRemote)

@@ -9,7 +9,7 @@
 @if (_sessionId is not null)
 {
     <div class="palette-backdrop" @onclick="Close"></div>
-    <div class="sf-dialog export-dialog" role="dialog" aria-modal="true" aria-label="Export conversation" @onkeydown="CloseOnEscape">
+    <div class="sf-dialog export-dialog" role="dialog" aria-modal="true" aria-label="Export conversation" tabindex="-1" @ref="_dialog" @onkeydown="CloseOnEscape">
         <h3>Export “@_title”</h3>
         <p class="sf-dialog-sub">Saves the version of the conversation you are looking at.</p>
         <div class="sf-dialog-body">
@@ -51,6 +51,8 @@
     private ExportFormat _format;
     private bool _includeWork;
     private string? _error;
+    private ElementReference _dialog;
+    private bool _focus;
 
     public async Task ShowAsync(string sessionId, string? owner)
     {
@@ -60,7 +62,15 @@
         _format = ExportFormat.Markdown;
         _includeWork = false;
         _error = null;
+        _focus = true;
         StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focus || _sessionId is null) return;
+        _focus = false;
+        await _dialog.FocusAsync();
     }
 
     private void Close() => _sessionId = null;
