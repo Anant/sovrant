@@ -1111,7 +1111,8 @@ const GROUPS = {
   chat:{icon:I.chat,label:'Chat',subs:null},
   projects:{icon:I.proj,label:'Projects',subs:['projects']},
   agents:{icon:I.agents,label:'Agents',subs:['agentlib','orchestration','workflows']},
-  knowledge:{icon:I.know,label:'Knowledge',subs:['library','memory','artifacts']},
+  knowledge:{icon:I.know,label:'Knowledge',subs:['library','memory']},
+  artifacts:{icon:ICONS.file,label:'Artifacts',subs:[]},
   help:{icon:I.help,label:'Help',subs:[]},
   admin:{icon:I.admin,label:'Admin',subs:['command','users','workspaces','providers','governance','trust','diagnostics','platformint','systemint']}
 };
@@ -1125,7 +1126,7 @@ const S = {
     note:'Phase 142 — Home has two tabs: Overview (opens first; the guide, centred like the chat welcome, sized for a laptop screen) and Activity (the stats and activity table). Toggles: Admin / Member, First visit / Returning / All set / Dismissed, Overview / Activity, and At a glance (a compact stats row on Overview, still undecided). Command Center keeps the plain Overview pattern.'},
   chat:{g:'chat',p:'Conversation',t:'Chat',url:'/',note:'The one genuinely bespoke shape. Welcome state until the first message, then thread + collapsed work strips (Phase 126) + composer. Phase 149 — the rail is a Chat | Agents toggle, then Home with New chat (Studio in Agents mode) under it; the top bar is a workspace picker (only for people in more than one workspace) followed by a global search; the model and integrations chips sit in the composer, then Home / Knowledge / Admin and the list for the chosen mode. Chat mode lists projects with their conversations (+ starts one in that project), per-person folders inside each project (Phase 133, collapsed unless they hold the open conversation), and date-grouped recents for "No project". Use the toggles above for the workspace picker, project menu, folder menu, bulk select, drag-and-drop, the first-project empty state, and the New project, Move (with the access-widening confirm), command palette and shortcut dialogs.'},
   library:{g:'knowledge',p:'Browse',t:'Library',url:'/knowledge',sub:'',items:[],note:'Phase 169 (proposed). The workspace\'s own documents, pages, folders, web pages and connected apps. Toggles: Item, Add, Upload, Empty, Member view, Answer with sources, Built-ins in Help.'},
-  artifacts:{g:'knowledge',p:'Browse',t:'Artifacts',url:'/artifacts',sub:'1 artifact',
+  artifacts:{g:'artifacts',p:'Browse',t:'Artifacts',url:'/artifacts',sub:'1 artifact',
     items:[{n:'finance-chatbot-customization-plan.md',mono:1,b:['5.0 KB','text/markdown','2026-06-03'],tag:null}],
     acts:[['Download .zip',0]],
     note:'The Browse pattern at its simplest — file-ish rows, no badges, actions on the detail pane.'},
@@ -1255,7 +1256,7 @@ let navOpen=null, railFlyout=false, agentMenu=null; /* agentMenu: null = open wh
 function buildIndex(){
   const el=document.getElementById('index');
   const groups=[['Entry',['login']],['Overview',['dashboard','command']],['Conversation',['chat']],
-    ['Knowledge',['library','memory','artifacts']],
+    ['Knowledge',['library','memory']],['Artifacts',['artifacts']],
     ['Agents',['agentlib','orchestration','workflows']],['Projects',['projects']],['Help',['help']],
     ['Admin',['users','workspaces','providers','governance','trust','diagnostics','platformint','systemint']],
     ['Account',['settings']]];
@@ -1337,7 +1338,7 @@ function setOrchView(v){ orchView=v; render(); }
 
 /* Phase 149 — expanded rail: one switcher, a Chat | Agents toggle, then Home / Knowledge / Admin and the
    mode's own list (projects + recents, or the agent sessions; in Agents mode the Studio row folds the agent pages under it). Projects are no longer a nav group. */
-const NAVX = ['dashboard','knowledge','help','admin'];
+const NAVX = ['dashboard','knowledge','artifacts','help','admin'];
 function railHTML(s){
   if(!s.g) return '';
   const w = railOpen?270:76;
@@ -1396,6 +1397,7 @@ function colEntries(mode){
     {k:'dashboard', label:'Home', icon:I.dash, click:"go('dashboard')"},
     {k:'new', label: agents?'Studio':'New chat', icon: agents?I.agents:ICONS.compose, click: agents?"":"pickIn(scope)", fly:agents},
     {k:'knowledge', label:'Knowledge', icon:I.know, fly:true},
+    {k:'artifacts', label:'Artifacts', icon:ICONS.file, click:"go('artifacts')"},
     {k:'help', label:'Help', icon:I.help, click:"go('help')"},
     {k:'admin', label:'Admin', icon:I.admin, fly:true},
     {sep:true}];
@@ -1403,7 +1405,7 @@ function colEntries(mode){
   else list.push({k:'projects', label:'Projects', icon:I.proj, fly:true}, {k:'recent', label:'Recent conversations', icon:I.chat, fly:true});
   return list;
 }
-function colActiveKey(s){ return ({dashboard:'dashboard',knowledge:'knowledge',help:'help',admin:'admin',projects:'projects',chat:'recent',agents:'new'})[s.g] || null; }
+function colActiveKey(s){ return ({dashboard:'dashboard',knowledge:'knowledge',artifacts:'artifacts',help:'help',admin:'admin',projects:'projects',chat:'recent',agents:'new'})[s.g] || null; }
 function flyoutHTML(s, mode){
   const fk = colActiveKey(s);
   const ce = colEntries(mode);
@@ -2799,11 +2801,11 @@ function renderInner(){
     ct.style.display='flex';
     const lb=(on,f,t)=>`<button class="cbtn${on?' on':''}" onclick="${f}">${t}</button>`;
     ct.innerHTML=lb(libSel>=0,'libSet(()=>libSel=libSel>=0?-1:0)','Item')+lb(libAdd==='menu',"libSet(()=>libAdd=libAdd?null:'menu')",'Add')+lb(libAdd==='upload',"libSet(()=>libAdd=libAdd?null:'upload')",'Upload')+lb(libScope==='Empty',"libSet(()=>libScope=libScope==='Empty'?'All':'Empty')",'Empty')+lb(libMember(),"setWelcomeRole(libMember()?'admin':'member')",'Member view')+'<span class="tsep"></span>'+lb(false,"go('chat');setChatState('knowledge')",'Answer with sources')+lb(false,"go('help');helpBuilt=true;render()",'Built-ins in Help');
-  } else if(S[cur].g==='knowledge'){
+  } else if(S[cur].g==='knowledge'||cur==='artifacts'){
     ct.style.display='flex';
     ct.innerHTML=`<button class="cbtn${gSel>=0?' on':''}" onclick="gSel>=0?closeG():openG(0)">Drawer</button><button class="cbtn${gMember?' on':''}" onclick="toggleGMember()">Member view</button>`;
   } else { ct.style.display='none'; ct.innerHTML=''; }
-  if(GALMAP[S[cur].t] && S[cur].g!=='knowledge'){ ct.style.display='flex'; ct.innerHTML+=`<span class="tsep"></span><button class="cbtn${gSel>=0?' on':''}" onclick="gSel>=0?closeG():openG(0)">Drawer</button><button class="cbtn${gNew?' on':''}" onclick="gNew?closeG():openGNew()">New form</button><button class=\"cbtn${gFull?' on':''}\" onclick=\"toggleGFull()\">Full width</button>`+(S[cur].g==='agents'?`<button class="cbtn${gMember?' on':''}" onclick="toggleGMember()">Member view</button>`:''); }
+  if(GALMAP[S[cur].t] && S[cur].g!=='knowledge' && cur!=='artifacts'){ ct.style.display='flex'; ct.innerHTML+=`<span class="tsep"></span><button class="cbtn${gSel>=0?' on':''}" onclick="gSel>=0?closeG():openG(0)">Drawer</button><button class="cbtn${gNew?' on':''}" onclick="gNew?closeG():openGNew()">New form</button><button class=\"cbtn${gFull?' on':''}\" onclick=\"toggleGFull()\">Full width</button>`+(S[cur].g==='agents'?`<button class="cbtn${gMember?' on':''}" onclick="toggleGMember()">Member view</button>`:''); }
   if(cur==='users'){ ct.style.display='flex'; ct.innerHTML=`<button class="cbtn${gSel>=0?' on':''}" onclick="gSel>=0?closeG():openG(0)">Drawer</button><button class="cbtn${gNew?' on':''}" onclick="gNew?closeG():openGNew()">Invite form</button><button class=\"cbtn${gFull?' on':''}\" onclick=\"toggleGFull()\">Full width</button>`; }
   let inner='';
   if(s.p==='Entry') inner=entryHTML();

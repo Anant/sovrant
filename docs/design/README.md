@@ -789,7 +789,7 @@ Starting with the basic tools and one small loader is about 71% less than today.
 
 Mocked in `web.html` and `desktop.html`: **Library** (toggles *Item*, *Add*, *Upload*, *Empty*, *Member view*, *Answer with sources*, *Built-ins in Help*).
 
-**What moves.** Skills, Tools, Code Templates and Document Templates leave Knowledge. Help gains **Built into Sovrant**, a read-only page with *Read* and *Use in chat*. Nothing is edited there, and the Documents fill-in form goes: documents are asked for in chat. Knowledge is **Library**, **Memory** and **Artifacts**.
+**What moves.** Skills, Tools, Code Templates and Document Templates leave Knowledge. Help gains **Built into Sovrant**, a read-only page with *Read* and *Use in chat*. Nothing is edited there, and the Documents fill-in form goes: documents are asked for in chat. Knowledge is **Library** and **Memory**. **Artifacts** is its own menu item below it.
 
 **Admin edits.** A team's own skills and code standards become Library pages. Edits an admin made to a built-in are copied into Library as pages, so nothing is lost, and the built-in goes back to how it shipped.
 
@@ -818,4 +818,4 @@ Ask who made it, and whether it is a project's source.
 - Source changed in a code folder is never also an artifact.
 - A file attached to a chat belongs to that chat until a person adds it to the Library.
 - An artifact belongs to the project of its conversation, and moves with the conversation.
-- Artifacts is output, so it leaves the Knowledge menu (awaiting the pick).
+- Artifacts is output, so it is its own menu item, outside Knowledge (decided 2026-12-26).
