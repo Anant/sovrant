@@ -17,9 +17,11 @@ internal sealed class SovrantInputReader
         string Text,
         bool WasCancelled,
         bool WasPaste,
-        int PastedLineCount);
+        int PastedLineCount,
+        bool EndOfInput = false);
 
     private const int PasteThresholdMs = 50;
+    private const int PasteGapMs = 20;
     private const int MaxHistorySize = 100;
 
     private const string AnsiDim = "\x1b[2m";
@@ -45,14 +47,26 @@ internal sealed class SovrantInputReader
     internal static InputResult ReadLine(IReadOnlyList<string>? commandNames = null, CancellationToken ct = default)
     {
         if (Console.IsInputRedirected)
-        {
-            var line = Console.ReadLine();
-            return line is null
-                ? new InputResult(string.Empty, true, false, 0)
-                : new InputResult(line, false, false, 0);
-        }
+            return ReadRedirected(Console.In);
 
         return ReadLineInteractive(commandNames, ct);
+    }
+
+    /// <summary>Reads the next line of piped input, saying so when there is none left.</summary>
+    internal static InputResult ReadRedirected(TextReader input)
+    {
+        var line = input.ReadLine();
+        return line is null
+            ? new InputResult(string.Empty, true, false, 0, EndOfInput: true)
+            : new InputResult(line, false, false, 0);
+    }
+
+    // The keys of a paste arrive together; nobody types the next one this soon after Enter.
+    private static bool MoreKeysArePending()
+    {
+        if (!Console.KeyAvailable)
+            Thread.Sleep(PasteGapMs);
+        return Console.KeyAvailable;
     }
 
     private static InputResult ReadLineInteractive(IReadOnlyList<string>? commandNames, CancellationToken ct)
@@ -62,6 +76,7 @@ internal sealed class SovrantInputReader
         var lineCount = 1;
         var lastKeyTime = Environment.TickCount64;
         var isPaste = false;
+        var lastWasReturn = false;
 
         // Autocomplete state
         var acIndex = -1;
@@ -94,8 +109,22 @@ internal sealed class SovrantInputReader
             var key = Console.ReadKey(intercept: true);
             var keyTime = Environment.TickCount64;
 
+            // A pasted CR LF pair is one line break.
+            var isLineFeedOfPair = lastWasReturn && key.KeyChar == '\n';
+            lastWasReturn = key.KeyChar == '\r';
+            if (isLineFeedOfPair)
+                continue;
+
             switch (key.Key)
             {
+                case ConsoleKey.Enter when MoreKeysArePending():
+                    // Enter inside a paste: keep the line break and go on reading.
+                    buffer.Insert(cursorPos, '\n');
+                    cursorPos++;
+                    lineCount++;
+                    isPaste = true;
+                    break;
+
                 case ConsoleKey.Enter:
                     // Clear autocomplete if visible
                     if (acVisible)

@@ -1,10 +1,8 @@
 namespace Sovrant.Runtime.Permissions;
 
 /// <summary>
-/// Permission policy for CI/CD environments. Auto-approves file edits and shell commands
-/// whose working directory stays within the allowed root. Denies shell commands that
-/// reference paths outside the root and all other destructive operations that are not
-/// file edits or shell commands.
+/// Permission policy for CI/CD environments. Auto-approves file edits and shell commands,
+/// wherever they point: the CI runner is the sandbox. Denies all other destructive operations.
 /// </summary>
 public sealed class CiPermissionPolicy : IPermissionPolicy
 {

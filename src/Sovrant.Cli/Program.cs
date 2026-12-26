@@ -934,7 +934,7 @@ disconnectCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 root.Add(disconnectCmd);
 
 // ── 'login' subcommand ────────────────────────────────────────────────────────
-const string CliTokenKey = "sovrant.cli.auth_token";
+const string CliTokenKey = ServerSignOut.SessionTokenKey;
 var loginEmailOpt = new Option<string?>("--email") { Description = "Account email address." };
 var loginPasswordOpt = new Option<string?>("--password") { Description = "Account password." };
 var loginCmd = new Command("login", "Authenticate with a Sovrant server and store a session token.");
@@ -1008,6 +1008,23 @@ logoutCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     await storage.InitializeAsync(ct).ConfigureAwait(false);
 
     var store = sp.GetRequiredService<ICredentialStore>();
+
+    // Remote mode: end the session on the server and forget both stored tokens.
+    var remoteOpts = sp.GetService<SovrantRemoteOptions>();
+    if (remoteOpts is not null)
+    {
+        using var server = new HttpClient { BaseAddress = new Uri(remoteOpts.Url!.TrimEnd('/')) };
+        var message = await ServerSignOut.RunAsync(store, server, ct).ConfigureAwait(false) switch
+        {
+            SignOutResult.SignedOut => "[green]Logged out.[/]",
+            SignOutResult.ForgottenOnly => "[yellow]Logged out here, but the server did not confirm it. The session stays valid there until it expires.[/]",
+            SignOutResult.TokenRemoved => "[green]Removed the token from this computer.[/] It still works on the server until it is revoked there.",
+            _ => "[yellow]No stored session token — already logged out.[/]",
+        };
+        AnsiConsole.MarkupLine(message);
+        return;
+    }
+
     var plaintext = await store.RetrieveAsync(CliTokenKey, ct).ConfigureAwait(false);
     if (string.IsNullOrEmpty(plaintext))
     {
@@ -1015,18 +1032,13 @@ logoutCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         return;
     }
 
-    // Remote mode: just delete the local token; server-side revocation is not required.
-    var remoteOpts = sp.GetService<SovrantRemoteOptions>();
-    if (remoteOpts is null)
+    // Local mode: revoke the token in the embedded database.
+    var tokens = sp.GetRequiredService<Sovrant.Runtime.Auth.ITokenService>();
+    var resolved = await tokens.ResolveAsync(plaintext, ct).ConfigureAwait(false);
+    if (resolved is not null)
     {
-        // Local mode: revoke the token in the embedded database.
-        var tokens = sp.GetRequiredService<Sovrant.Runtime.Auth.ITokenService>();
-        var resolved = await tokens.ResolveAsync(plaintext, ct).ConfigureAwait(false);
-        if (resolved is not null)
-        {
-            var identity = sp.GetRequiredService<Sovrant.Runtime.Auth.IIdentityService>();
-            await identity.LogoutAsync(resolved.Token.TokenId, ct).ConfigureAwait(false);
-        }
+        var identity = sp.GetRequiredService<Sovrant.Runtime.Auth.IIdentityService>();
+        await identity.LogoutAsync(resolved.Token.TokenId, ct).ConfigureAwait(false);
     }
 
     await store.DeleteAsync(CliTokenKey, ct).ConfigureAwait(false);
@@ -1370,7 +1382,8 @@ ServiceProvider BuildServices(ParseResult pr)
         if (ciMode)
         {
             // CI mode uses CiPermissionPolicy — auto-approves edits and shell, denies unknown destructive ops.
-            services.AddSingleton<IPermissionPolicy>(new CiPermissionPolicy());
+            if (CliPermissions.ForCi(config.PermissionMode) is { } ciPolicy)
+                services.AddSingleton(ciPolicy);
             // No interactive input in CI — use a no-op provider that returns empty strings.
             services.AddSingleton<IUserInputProvider, CiUserInputProvider>();
         }

@@ -20,6 +20,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Sovrant.Agents.Tests/Sovrant.Agents.Tests.csproj" />
     <Project Path="tests/Sovrant.Api.Tests/Sovrant.Api.Tests.csproj" />
+    <Project Path="tests/Sovrant.Cli.Tests/Sovrant.Cli.Tests.csproj" />
     <Project Path="tests/Sovrant.Commands.Tests/Sovrant.Commands.Tests.csproj" />
     <Project Path="tests/Sovrant.Integration.Tests/Sovrant.Integration.Tests.csproj" />
     <Project Path="tests/Sovrant.Runtime.Tests/Sovrant.Runtime.Tests.csproj" />

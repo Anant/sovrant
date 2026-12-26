@@ -43,6 +43,8 @@ internal static class TurnRunner
         while (!ct.IsCancellationRequested)
         {
             var input = SovrantInputReader.ReadLine(commandNames, ct);
+            if (input.EndOfInput)
+                break;
 
             if (input.WasCancelled)
             {
@@ -128,7 +130,7 @@ internal static class TurnRunner
                             AnsiConsole.MarkupLine("[bold teal]Sovrant:[/]");
                             firstToken = false;
                         }
-                        AnsiConsole.Write(text);
+                        WriteReplyText(text);
                         break;
 
                     case RuntimeEvent.ToolUseRequested { ToolName: var toolName, Input: var input }:
@@ -244,7 +246,7 @@ internal static class TurnRunner
                         AnsiConsole.MarkupLine("[bold teal]Sovrant:[/]");
                         firstToken = false;
                     }
-                    AnsiConsole.Write(text);
+                    WriteReplyText(text);
                     break;
 
                 case RuntimeEvent.ToolUseRequested { ToolName: var toolName, Input: var input }:
@@ -311,6 +313,9 @@ internal static class TurnRunner
             }
         }
     }
+
+    // Spectre's Write(string) reads its argument as a format string, so a brace in a reply would throw.
+    internal static void WriteReplyText(string text) => AnsiConsole.Write(System.Globalization.CultureInfo.InvariantCulture, "{0}", text);
 
     internal static string Truncate(string text, int maxLen) =>
         text.Length > maxLen ? string.Concat(text.AsSpan(0, maxLen), "...") : text;

@@ -19,6 +19,10 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **Command line: a reply with `{` or `}` no longer crashes it.** Most replies containing code did.
+- **Command line: `logout` signs out of a server.** It said "Logged out" and kept you signed in. It now ends the session on the server and removes the stored token.
+- **Command line: `--ci --permission-mode plan` is read-only.** `--ci` replaced plan mode, so commands and edits still ran.
+- **Command line: piped input ends, and a pasted block stays whole.** `echo hi | sovrant` never exited, and pasting several lines sent only the first.
 - **A new Web install shows its provider straight away.** With `LLM_API_KEY` set, the first admin saw no providers until the server was restarted.
 - **Plain requests get tools.** The first message of a chat only got tools if it matched certain keywords, so "What is in notes.txt?" or "Make me a PDF invoice" could not be carried out. Tools are now offered for every message except a greeting or thanks.
 - **Web: document links open, and Artifacts lists saved files.** A file's link from a chat or tool result returned not found, and the Artifacts page showed none of them.
