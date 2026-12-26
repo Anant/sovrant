@@ -57,9 +57,11 @@ internal sealed class RuntimeSessionPool : IRuntimeSessionPool
 
         // Slow path — create, initialise, and race to insert.
         IConversationRuntime runtime;
+        var agent = string.IsNullOrEmpty(agentName) ? null : _services.GetService<IAgentProfiles>()?.Find(agentName);
+        agentSystemPrompt ??= agent?.SystemPrompt; // a reopened chat may know only the name
         if (scopedRouterOverride is not null || agentSystemPrompt is not null)
         {
-            runtime = ConversationRuntimeFactory.CreateChat(_services, agentSystemPrompt, scopedRouterOverride);
+            runtime = ConversationRuntimeFactory.CreateChat(_services, agentSystemPrompt, scopedRouterOverride, agent?.AllowedTools);
         }
         else
         {

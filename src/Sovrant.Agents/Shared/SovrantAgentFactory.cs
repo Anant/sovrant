@@ -92,7 +92,7 @@ public sealed class SovrantAgentFactory
         if (allowedTools is { Count: > 0 })
         {
             tools = new FilteredToolRegistry(
-                tools ?? _services.GetRequiredService<IToolRegistry>(), new HashSet<string>(allowedTools, StringComparer.Ordinal));
+                tools ?? _services.GetRequiredService<IToolRegistry>(), new HashSet<string>(allowedTools, StringComparer.OrdinalIgnoreCase));
         }
         if (tools is not null)
             executor = new RestrictedToolExecutor(executor ?? GetDefaultExecutor(), tools);

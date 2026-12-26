@@ -580,7 +580,7 @@ So that code follows the project's own rules and "done" means it was built and t
 - Turning a workspace off stops *new* chats there from using the provider; existing conversations keep their history (to confirm at build time).
 
 ### Phase 153 – Agents and Admin (mock)
-- **Gallery + drawer** now also covers Agents (role-coloured cards, tool badges, *Chat as* / *Run…*), Orchestration (teams + starter templates), Workflows (status chips: Running / Needs you / Done), Providers (status cards; *Add provider* opens in the drawer), Workspaces and Platform/System Integrations (empty state offers *Add the first one*).
+- **Gallery + drawer** now also covers Agents (role-coloured cards, tool badges, *Chat as* / *Run…*; both use only the tools on the agent's list, and a chat adds the integrations ticked in it), Orchestration (teams + starter templates), Workflows (status chips: Running / Needs you / Done), Providers (status cards; *Add provider* opens in the drawer), Workspaces and Platform/System Integrations (empty state offers *Add the first one*).
 - **Users** is a table (person, role, status, signed-in, joined, "⋯" menu); a row opens the drawer, *Invite* opens an invite form.
 - **Settings screens** lay sections in a responsive grid; every setting saves immediately (decided 2026-12-13: no save bar, no Unsaved changes state); Diagnostics leads with a status summary.
 - **Command Center** adds a *Needs attention* panel beside the activity table.
