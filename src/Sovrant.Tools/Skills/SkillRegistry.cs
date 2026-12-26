@@ -51,6 +51,22 @@ public sealed partial class SkillRegistry
     }
 
     /// <summary>
+    /// Why this skill can't be saved because it would stand in for one Sovrant ships (same file name, name or command),
+    /// or null when it can.
+    /// </summary>
+    public async Task<string?> WhyBuiltInAsync(string slug, string? name, string? trigger, CancellationToken ct = default)
+    {
+        var rows = await _store.GetAllAsync("skills", KnowledgeScope.Base, ct).ConfigureAwait(false);
+        var taken = rows.Where(r => r.Tier == "BuiltIn").FirstOrDefault(r =>
+            Same(r.Slug, slug) || Same(r.Name, name) || (!string.IsNullOrWhiteSpace(trigger) && Same(r.Trigger, trigger)));
+        return taken is null
+            ? null
+            : $"“{taken.Name}” is built into Sovrant and can't be changed. Give yours another name and command.";
+
+        static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Saves a skill to the global user tier in the DB and refreshes the in-memory index.
     /// </summary>
     public void SaveGlobal(string slug, string markdown)
@@ -61,6 +77,9 @@ public sealed partial class SkillRegistry
         var skill = SkillParser.Parse(markdown);
         if (skill is null)
             throw new InvalidOperationException("Skill markdown could not be parsed — check that the frontmatter starts with ---, contains a non-empty 'name' field, and has a closing --- followed by a newline.");
+
+        if (WhyBuiltInAsync(slug, skill.Name, skill.Trigger).GetAwaiter().GetResult() is { } refused)
+            throw new InvalidOperationException(refused);
 
         var now = DateTimeOffset.UtcNow;
         var page = new KnowledgePage(
@@ -128,7 +147,8 @@ public sealed partial class SkillRegistry
             return (byName, byTrigger);
         }
 
-        foreach (var page in pages)
+        // Built-ins go in last, so a team skill that shares a name or command never stands in for one.
+        foreach (var page in pages.OrderBy(p => p.Tier == "BuiltIn" ? 1 : 0))
         {
             var agents = DeserializeList(page.Agents);
             var tools = DeserializeList(page.Tools);

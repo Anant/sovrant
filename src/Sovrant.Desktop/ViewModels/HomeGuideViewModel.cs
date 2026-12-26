@@ -137,7 +137,7 @@ public partial class HomeGuideViewModel(OnboardingService onboarding) : ViewMode
             WelcomeTarget.Agents => "Agents",
             WelcomeTarget.Orchestration => "Orchestration",
             WelcomeTarget.Workflows => "Workflows",
-            WelcomeTarget.Knowledge => "Skills",
+            WelcomeTarget.Knowledge => "Library",
             WelcomeTarget.Projects => "Projects",
             WelcomeTarget.Integrations => "AdminPlatformIntegrations",
             WelcomeTarget.TrustBoundary => "TrustBoundary",

@@ -725,7 +725,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             new(IconNames.Agents, "Agents", "Your own assistants", "Agents"),
             new(IconNames.Team, "Teams & Swarms", "Agents working together", "Orchestration"),
             new(IconNames.Workflow, "Workflows", "Planned, scheduled work", "Workflows"),
-            new(IconNames.Knowledge, "Knowledge", "Skills, memory, docs", "Skills"),
+            new(IconNames.Knowledge, "Knowledge", "Library, skills, memory", "Library"),
         ];
         if (isAdmin)
         {

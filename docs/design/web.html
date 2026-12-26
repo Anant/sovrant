@@ -1111,7 +1111,7 @@ const GROUPS = {
   chat:{icon:I.chat,label:'Chat',subs:null},
   projects:{icon:I.proj,label:'Projects',subs:['projects']},
   agents:{icon:I.agents,label:'Agents',subs:['agentlib','orchestration','workflows']},
-  knowledge:{icon:I.know,label:'Knowledge',subs:['library','memory']},
+  knowledge:{icon:I.know,label:'Knowledge',subs:['library','memory','skills']},
   artifacts:{icon:ICONS.file,label:'Artifacts',subs:[]},
   help:{icon:I.help,label:'Help',subs:[]},
   admin:{icon:I.admin,label:'Admin',subs:['command','users','workspaces','providers','governance','trust','diagnostics','platformint','systemint']}
@@ -1139,7 +1139,7 @@ const S = {
   memory:{g:'knowledge',p:'Browse',t:'Memory',url:'/memory',sub:'12 entries',
     items:[{n:'Prefers concise answers',b:['user','2026-08-02'],tag:['Private','b-mut']},{n:'Sovrant uses BSL 1.1',b:['project','2026-04-29'],tag:['Shared','b-ok']}],
     note:'Privacy is a badge on the row, per the per-record privacy toggles already in the product.'},
-  skills:{g:'knowledge',p:'Browse',t:'Skills',url:'/skills',sub:'32 built-in skills',
+  skills:{g:'knowledge',p:'Browse',t:'Skills',url:'/skills',sub:'Your own skills (the built-in ones are in Help)',
     items:[{n:'verification-loop',mono:1,b:['refactor-cleaner'],tag:['Built-in','b-mut']},{n:'search-first',mono:1,b:['researcher'],tag:['Built-in','b-mut']}],
     note:'Descriptions enriched in Phase 114 (V044) are what the detail pane shows.'},
   tools:{g:'knowledge',p:'Browse',t:'Tools',url:'/tools',sub:'58 runtime tools',
@@ -1256,7 +1256,7 @@ let navOpen=null, railFlyout=false, agentMenu=null; /* agentMenu: null = open wh
 function buildIndex(){
   const el=document.getElementById('index');
   const groups=[['Entry',['login']],['Overview',['dashboard','command']],['Conversation',['chat']],
-    ['Knowledge',['library','memory']],['Artifacts',['artifacts']],
+    ['Knowledge',['library','memory','skills']],['Artifacts',['artifacts']],
     ['Agents',['agentlib','orchestration','workflows']],['Projects',['projects']],['Help',['help']],
     ['Admin',['users','workspaces','providers','governance','trust','diagnostics','platformint','systemint']],
     ['Account',['settings']]];

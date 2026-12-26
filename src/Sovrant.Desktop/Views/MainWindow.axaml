@@ -107,13 +107,7 @@
         <DataTemplate DataType="vm:ArtifactsViewModel">
             <views:ArtifactsView />
         </DataTemplate>
-        <DataTemplate DataType="vm:DocumentsViewModel">
-            <views:DocumentsView />
-        </DataTemplate>
 
-        <DataTemplate DataType="vm:ToolsViewModel">
-            <views:ToolsView />
-        </DataTemplate>
         <DataTemplate DataType="vm:SkillsViewModel">
             <views:SkillsView />
         </DataTemplate>
@@ -122,9 +116,6 @@
         </DataTemplate>
         <DataTemplate DataType="vm:MemoryViewModel">
             <views:MemoryView />
-        </DataTemplate>
-        <DataTemplate DataType="vm:GuidelinesViewModel">
-            <views:GuidelinesView />
         </DataTemplate>
         <DataTemplate DataType="vm:GovernanceViewModel">
             <views:GovernanceView />

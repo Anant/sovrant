@@ -28,8 +28,8 @@ public partial class AppNavViewModel : ViewModelBase
             [new("Agents", "Agents"), new("Orchestration", "Orchestration"), new("Workflows", "Workflows")]),
         new("knowledge", "Knowledge", IconNames.Knowledge,
         [
-            new("Library", "Library"), new("Code Templates", "Guidelines"), new("Documents", "Documents"),
-            new("Memory", "Memory"), new("Skills", "Skills"), new("Tools", "Tools"),
+            new("Library", "Library"),
+            new("Memory", "Memory"), new("Skills", "Skills"),
         ]),
         new("artifacts", "Artifacts", IconNames.Folder, [new("Artifacts", "Artifacts")]),
         new("help", "Help", IconNames.Help, [new("Help", "Help")]),

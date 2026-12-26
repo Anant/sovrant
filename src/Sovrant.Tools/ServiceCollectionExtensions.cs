@@ -118,6 +118,8 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<Sovrant.Runtime.Knowledge.IKnowledgeStore>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SkillRegistry>>()));
         services.AddSingleton<SkillRunner>();
+        // Phase 169 - what Sovrant ships, for the read-only Help page. Resolved late: it lists the tool registry.
+        services.AddSingleton<Help.BuiltInCatalog>();
         services.AddSingleton<ICapabilityCatalog>(sp => new CapabilityCatalog(
             sp.GetRequiredService<SkillRegistry>(),
             sp.GetRequiredService<Sovrant.Agents.Templates.AgentTemplateRegistry>(),

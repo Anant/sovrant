@@ -47,7 +47,6 @@ public partial class SkillsViewModel : ViewModelBase
     public ObservableCollection<SkillItemViewModel> FilteredSkills { get; } = [];
 
     /// <summary>Phase 153 - the gallery's chips (All / Built-in / Yours) with counts.</summary>
-    public ObservableCollection<GalleryChip> Chips { get; } = [];
 
     public GalleryPaging Paging { get; } = new() { Noun = "skills" };
 
@@ -60,7 +59,6 @@ public partial class SkillsViewModel : ViewModelBase
     [ObservableProperty]
     private string _subtitle = string.Empty;
 
-    private string _category = "all";
 
     /// <summary>The drawer is wider while editing, to give the source box room.</summary>
     public double DrawerWidth => IsEditing ? 880 : 720;
@@ -92,15 +90,6 @@ public partial class SkillsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void SelectChip(GalleryChip chip)
-    {
-        if (chip is null) return;
-        _category = chip.Key;
-        foreach (var c in Chips) c.IsSelected = c.Key == chip.Key;
-        ApplyFilter(resetPage: true);
-    }
-
-    [RelayCommand]
     private void CloseDrawer()
     {
         if (IsEditing) CancelEdit();
@@ -127,19 +116,8 @@ public partial class SkillsViewModel : ViewModelBase
     {
         if (IsEditing) CancelEdit();
         SelectedSkill = skill;
-        CanEdit = skill.IsUserAuthored || _principal.IsAdmin;
+        CanEdit = _principal.IsAdmin;
         IsDrawerOpen = true;
-    }
-
-    [RelayCommand]
-    private void RevertSkill()
-    {
-        if (SelectedSkill is null || !SelectedSkill.IsUserAuthored) return;
-        _registry.DeleteGlobal(SelectedSkill.Name);
-        SelectedSkill = null;
-        IsDrawerOpen = false;
-        CanEdit = false;
-        LoadSkills();
     }
 
     [RelayCommand(CanExecute = nameof(IsAdmin))]
@@ -163,7 +141,7 @@ public partial class SkillsViewModel : ViewModelBase
     [RelayCommand]
     private void DeleteSkill()
     {
-        if (SelectedSkill is null || !SelectedSkill.IsUserAuthored) return;
+        if (SelectedSkill is null || !_principal.IsAdmin) return;
         _registry.DeleteGlobal(SelectedSkill.Name);
         SelectedSkill = null;
         IsDrawerOpen = false;
@@ -223,7 +201,7 @@ public partial class SkillsViewModel : ViewModelBase
         SelectedSkill = _allSkills.FirstOrDefault(s =>
             string.Equals(s.Name, savedName ?? resolvedSlug, StringComparison.OrdinalIgnoreCase));
         if (SelectedSkill is null) IsDrawerOpen = false;
-        else CanEdit = SelectedSkill.IsUserAuthored || _principal.IsAdmin;
+        else CanEdit = _principal.IsAdmin;
     }
 
     private static string? ExtractName(string markdown)
@@ -293,9 +271,9 @@ public partial class SkillsViewModel : ViewModelBase
     private void LoadSkills()
     {
         _allSkills.Clear();
-        foreach (var s in _registry.All.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
+        // Only the team's own skills; what Sovrant ships is read in Help.
+        foreach (var s in _registry.All.Where(s => s.Tier != "BuiltIn").OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
         {
-            var tier = s.Tier == "User" ? SkillTier.Global : SkillTier.BuiltIn;
             var item = new SkillItemViewModel
             {
                 Name = s.Name,
@@ -306,7 +284,7 @@ public partial class SkillsViewModel : ViewModelBase
                 Agents = s.Agents,
                 Tools = s.Tools,
                 Body = s.Body,
-                Tier = tier,
+                Tier = SkillTier.Global,
             };
             item.Markdown = BuildSkillMarkdown(item);
             _allSkills.Add(item);
@@ -314,17 +292,7 @@ public partial class SkillsViewModel : ViewModelBase
 
         TotalCount = _allSkills.Count;
         Subtitle = $"{TotalCount} skills";
-        RebuildChips();
         ApplyFilter(resetPage: false);
-    }
-
-    private void RebuildChips()
-    {
-        Chips.Clear();
-        Chips.Add(new GalleryChip("all", "All", _allSkills.Count));
-        Chips.Add(new GalleryChip("builtin", "Built-in", _allSkills.Count(s => !s.IsUserAuthored)));
-        Chips.Add(new GalleryChip("yours", "Yours", _allSkills.Count(s => s.IsUserAuthored)));
-        foreach (var c in Chips) c.IsSelected = c.Key == _category;
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter(resetPage: true);
@@ -339,8 +307,7 @@ public partial class SkillsViewModel : ViewModelBase
     {
         var query = SearchText.Trim();
         var matched = _allSkills.Where(skill =>
-            (_category == "all" || (_category == "builtin") != skill.IsUserAuthored)
-            && (query.Length == 0
+            (query.Length == 0
                 || skill.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
                 || skill.Description.Contains(query, StringComparison.OrdinalIgnoreCase))).ToList();
 

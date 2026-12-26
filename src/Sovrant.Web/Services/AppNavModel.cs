@@ -48,11 +48,8 @@ internal static class AppNavModel
             "/library",
             [
                 new("Library", "/library"),
-                new("Code Templates", "/guidelines"),
-                new("Documents", "/documents"),
                 new("Memory", "/memory"),
                 new("Skills", "/skills"),
-                new("Tools", "/tools"),
             ]),
         // Phase 169 - what agents produce, kept apart from the knowledge people give them.
         new("artifacts", "Artifacts",

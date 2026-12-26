@@ -50,6 +50,9 @@ public sealed class SkillCreateTool : ITool
         if (string.IsNullOrWhiteSpace(body))
             return "Error: body is required (workflow steps and instructions).";
 
+        if (await _registry.WhyBuiltInAsync(name, name, trigger, ct).ConfigureAwait(false) is { } refused)
+            return "Error: " + refused;
+
         var projectId = KnowledgeScope.ProjectIdFor(Directory.GetCurrentDirectory());
         var now = DateTimeOffset.UtcNow;
         var page = new KnowledgePage(

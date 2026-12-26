@@ -151,7 +151,7 @@ public sealed class OnboardingService(IServiceProvider services)
         new(IconNames.Agents, "Agents", "Build assistants with their own instructions, tools and knowledge.", "Open Agents", WelcomeTarget.Agents),
         new(IconNames.Team, "Teams & Swarms", "Put agents to work together: in sequence, in parallel, or as a swarm.", "Open Orchestration", WelcomeTarget.Orchestration),
         new(IconNames.Workflow, "Workflows", "Plan multi-step work, review the plan, then let it run on a schedule.", "Open Workflows", WelcomeTarget.Workflows),
-        new(IconNames.Knowledge, "Knowledge", "Skills, code templates, memory and documents your agents draw on.", "Open Knowledge", WelcomeTarget.Knowledge),
+        new(IconNames.Knowledge, "Knowledge", "Your Library, memory and skills, which your agents draw on.", "Open Knowledge", WelcomeTarget.Knowledge),
     ];
 
     /// <summary>Targets that are admin-only pages today; never offered to members.</summary>
@@ -238,7 +238,7 @@ public sealed class OnboardingService(IServiceProvider services)
             new("agent", "Try an agent",
                 agentCount > 0 ? $"Your workspace has {agentCount} agent{(agentCount == 1 ? "" : "s")} ready" : "Agents can research, write and build for you",
                 triedAgent, "Browse agents", WelcomeTarget.Agents),
-            new("knowledge", "Explore Knowledge", "Skills and templates your agents use", knowledgeVisited == "true", "Open Knowledge", WelcomeTarget.Knowledge),
+            new("knowledge", "Explore Knowledge", "What your agents read and remember", knowledgeVisited == "true", "Open Knowledge", WelcomeTarget.Knowledge),
         ];
     }
 

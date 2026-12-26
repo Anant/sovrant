@@ -1,0 +1,83 @@
+@using Markdig
+@using Sovrant.Tools.Help
+@using Sovrant.Web.Services
+@inject BuiltInCatalog Catalog
+@inject ChatSeedService ChatSeed
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@* Phase 169 - what Sovrant ships, read only, inside Help (docs/design/web.html#builtins). *@
+<a class="hp-back" id="help-built" href="/help">← All help topics</a>
+<div class="hp-main hp-built">
+    <h1>Built into Sovrant</h1>
+    <p class="hp-lead">What every agent starts with. You can read it here; it can’t be changed.</p>
+    <nav class="hp-views hp-tabs" aria-label="Kind">
+        @foreach (var (section, title) in BuiltInCatalog.Sections)
+        {
+            <a class="@(section == _section ? "on" : "")" aria-current="@(section == _section ? "page" : null)" href="/help?view=builtin&tab=@section">@title</a>
+        }
+    </nav>
+    @if (_items is null)
+    {
+        <div class="hp-none">Loading…</div>
+    }
+    else
+    {
+        <div class="hp-h">@BuiltInCatalog.CountText(_section, _items.Count)</div>
+        @foreach (var item in _items)
+        {
+            var open = _open == item.Name;
+            <section class="hp-how" @key="item.Name">
+                <h3>@item.Name @if (!string.IsNullOrEmpty(item.Command)) { <code>@item.Command</code> }</h3>
+                <p class="hp-about">@item.Description</p>
+                <button type="button" class="btn-outline" aria-expanded="@(open ? "true" : "false")" @onclick="() => Toggle(item)">@(open ? "Close" : "Read")</button>
+                @if (item.ChatSeed is not null)
+                {
+                    <button type="button" class="btn-outline" @onclick="() => UseInChat(item)">Use in chat</button>
+                }
+                @if (open)
+                {
+                    <div class="message-markdown hp-text">@((MarkupString)Markdown.ToHtml(item.Text, _pipeline))</div>
+                }
+            </section>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>The tab from the address; Skills when it is missing or unknown.</summary>
+    [Parameter] public string? Tab { get; set; }
+
+    private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().MakeSafe().Build();
+
+    private BuiltInSection _section;
+    private IReadOnlyList<BuiltInItem>? _items;
+    private string? _open;
+
+    // Following the card at the foot of Help would otherwise open this page part-way down.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { await JS.InvokeVoidAsync("sovrantInterop.scrollToElement", "help-built"); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException) { /* the circuit went away */ }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var section = Enum.TryParse<BuiltInSection>(Tab, ignoreCase: true, out var parsed) ? parsed : BuiltInSection.Skills;
+        if (_items is not null && section == _section) return;
+        _section = section;
+        _items = null;
+        _open = null;
+        var items = await Catalog.ListAsync(section);
+        if (section == _section) _items = items;
+    }
+
+    private void Toggle(BuiltInItem item) => _open = _open == item.Name ? null : item.Name;
+
+    private void UseInChat(BuiltInItem item)
+    {
+        ChatSeed.Set(item.ChatSeed!);
+        Nav.NavigateTo("/chat");
+    }
+}

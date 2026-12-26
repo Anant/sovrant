@@ -785,13 +785,15 @@ Starting with the basic tools and one small loader is about 71% less than today.
 **Still to check:** small models may not think to load a group, so this needs real-model testing. Loading a group changes the tool list, which starts the prompt cache over once.
 
 
-## Knowledge is the team's own material – Phase 169 (mock, proposed 2026-12-26, not approved)
+## Knowledge is the team's own material – Phase 169 (approved 2026-12-26)
 
 Mocked in `web.html` and `desktop.html`: **Library** (toggles *Item*, *Add*, *Upload*, *Empty*, *Member view*, *Answer with sources*, *Built-ins in Help*).
 
-**What moves.** Skills, Tools, Code Templates and Document Templates leave Knowledge. Help gains **Built into Sovrant**, a read-only page with *Read* and *Use in chat*. Nothing is edited there, and the Documents fill-in form goes: documents are asked for in chat. Knowledge is **Library** and **Memory**. **Artifacts** is its own menu item below it.
+**What moves.** Tools, Code Templates, Document Templates and the skills Sovrant ships leave Knowledge. Help gains **Built into Sovrant**, a read-only page with *Read* and *Use in chat*. Nothing is edited there, and the Documents fill-in form goes: documents are asked for in chat. Knowledge is **Library**, **Memory** and **Skills**. **Artifacts** is its own menu item below it.
 
-**Admin edits.** A team's own skills and code standards become Library pages. Edits an admin made to a built-in are copied into Library as pages, so nothing is lost, and the built-in goes back to how it shipped.
+**Skills.** The page stays and shows only the team's own, so for most teams it starts empty, with a line pointing to Help. Admins create, edit and delete them as before. Importing from a Git repository, pasting one in and adding skills to a chat are a later design (decided 2026-12-26; nothing of it is built).
+
+**Nobody changes what Sovrant ships,** admins included. Code and document templates a team edited or added are copied into Library as team pages, so nothing is lost. A team skill that took a built-in's name or command is renamed with "-yours", and the built-in goes back to how it shipped.
 
 **What can be added.** Documents (PDF, Word, PowerPoint, Excel, text, Markdown), pages written in Sovrant, folders (Desktop: any folder that isn't a system folder; Web: the admin's code folders), web pages (a copy, refreshed daily) and apps an admin has connected (searched live, nothing copied). Sources are read, never changed.
 
