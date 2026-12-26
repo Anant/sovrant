@@ -4,7 +4,11 @@ using Sovrant.Runtime.Storage;
 namespace Sovrant.Runtime.Metrics;
 
 /// <summary>One day of use. Run time is the middle one of that day's runs, in seconds; 0 when there were none.</summary>
-public sealed record UsageDay(DateOnly Date, double CostUsd, long InputTokens, long OutputTokens, int Succeeded, int Failed, double RunSeconds);
+public sealed record UsageDay(DateOnly Date, double CostUsd, long InputTokens, long OutputTokens, int Succeeded, int Failed, double RunSeconds)
+{
+    /// <summary>The part of <see cref="InputTokens"/> the provider read from its cache.</summary>
+    public long CachedTokens { get; init; }
+}
 
 /// <summary>What one model used.</summary>
 public sealed record UsageModel(string Model, long Tokens, double CostUsd);
@@ -15,6 +19,8 @@ public sealed record UsageReport(IReadOnlyList<UsageDay> Days, IReadOnlyList<Usa
     public double CostUsd => Days.Sum(d => d.CostUsd);
 
     public long Tokens => Days.Sum(d => d.InputTokens + d.OutputTokens);
+
+    public long CachedTokens => Days.Sum(d => d.CachedTokens);
 
     public int Runs => Succeeded + Failed;
 
@@ -52,6 +58,7 @@ internal sealed class SqliteUsageReports(ISqliteConnectionFactory connections, T
         var cost = new Dictionary<DateOnly, double>();
         var input = new Dictionary<DateOnly, long>();
         var output = new Dictionary<DateOnly, long>();
+        var cached = new Dictionary<DateOnly, long>();
         var models = new Dictionary<string, (long Tokens, double Cost)>(StringComparer.Ordinal);
         var succeeded = new Dictionary<DateOnly, int>();
         var failed = new Dictionary<DateOnly, int>();
@@ -67,7 +74,7 @@ internal sealed class SqliteUsageReports(ISqliteConnectionFactory connections, T
         using (var cmd = connection.CreateCommand())
         {
             cmd.CommandText = """
-                SELECT recorded_at, model, input_tokens, output_tokens, COALESCE(cost_usd, 0)
+                SELECT recorded_at, model, input_tokens, output_tokens, COALESCE(cost_usd, 0), cached_tokens
                 FROM token_usage WHERE recorded_at >= $since AND ($uid IS NULL OR user_id = $uid)
                 """;
             cmd.Parameters.AddWithValue("$since", since);
@@ -82,6 +89,7 @@ internal sealed class SqliteUsageReports(ISqliteConnectionFactory connections, T
                 cost[day] = cost.GetValueOrDefault(day) + usd;
                 input[day] = input.GetValueOrDefault(day) + sent;
                 output[day] = output.GetValueOrDefault(day) + received;
+                cached[day] = cached.GetValueOrDefault(day) + reader.GetInt64(5);
                 var sum = models.GetValueOrDefault(model);
                 models[model] = (sum.Tokens + sent + received, sum.Cost + usd);
             }
@@ -118,7 +126,10 @@ internal sealed class SqliteUsageReports(ISqliteConnectionFactory connections, T
             .Select(day => new UsageDay(
                 day, cost.GetValueOrDefault(day), input.GetValueOrDefault(day), output.GetValueOrDefault(day),
                 succeeded.GetValueOrDefault(day), failed.GetValueOrDefault(day),
-                seconds.TryGetValue(day, out var list) ? Middle(list) : 0))
+                seconds.TryGetValue(day, out var list) ? Middle(list) : 0)
+            {
+                CachedTokens = cached.GetValueOrDefault(day),
+            })
             .ToList();
 
         return new UsageReport(

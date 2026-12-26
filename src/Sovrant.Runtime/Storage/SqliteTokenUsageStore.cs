@@ -10,9 +10,9 @@ internal sealed class SqliteTokenUsageStore(ISqliteConnectionFactory connectionF
         using var connection = connectionFactory.CreateConnection();
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            INSERT INTO token_usage (session_id, user_id, workspace_id, project_id, model, input_tokens, output_tokens, cost_usd)
+            INSERT INTO token_usage (session_id, user_id, workspace_id, project_id, model, input_tokens, output_tokens, cost_usd, cached_tokens)
             VALUES ($sid, COALESCE($uid, (SELECT user_id FROM sessions WHERE session_id = $sid), $fallback),
-                    $ws, $proj, $model, $in, $out, $cost)
+                    $ws, $proj, $model, $in, $out, $cost, $cached)
             """;
         cmd.Parameters.AddWithValue("$sid", record.SessionId);
         // Desktop runs its chats without naming a person, but the conversation they are saved in does.
@@ -24,6 +24,7 @@ internal sealed class SqliteTokenUsageStore(ISqliteConnectionFactory connectionF
         cmd.Parameters.AddWithValue("$in", record.InputTokens);
         cmd.Parameters.AddWithValue("$out", record.OutputTokens);
         cmd.Parameters.AddWithValue("$cost", record.CostUsd.HasValue ? (object)record.CostUsd.Value : DBNull.Value);
+        cmd.Parameters.AddWithValue("$cached", record.CachedTokens);
         await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 

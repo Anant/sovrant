@@ -45,7 +45,12 @@ public sealed class OpenRouterCostModel : ICostModel
             !TryParseDecimal(pricing.Completion, out var completionRate))
             return null;
 
-        var cost = (promptRate * inputTokens) + (completionRate * outputTokens);
+        // The input count includes cached tokens, which are billed at their own rates (the prompt rate if none is listed).
+        var cacheRead = Math.Clamp(hints?.CacheReadTokens ?? 0, 0, inputTokens);
+        var cacheWrite = Math.Clamp(hints?.CacheWriteTokens ?? 0, 0, inputTokens - cacheRead);
+        var cost = (promptRate * (inputTokens - cacheRead - cacheWrite)) + (completionRate * outputTokens)
+            + (cacheRead * (TryParseDecimal(pricing.InputCacheRead, out var cacheReadRate) ? cacheReadRate : promptRate))
+            + (cacheWrite * (TryParseDecimal(pricing.InputCacheWrite, out var cacheWriteRate) ? cacheWriteRate : promptRate));
 
         // Per-request flat fee
         if (TryParseDecimal(pricing.Request, out var requestRate) && requestRate > 0)
@@ -53,14 +58,6 @@ public sealed class OpenRouterCostModel : ICostModel
 
         if (hints is not null)
         {
-            // Cache read tokens (cheaper than prompt)
-            if (hints.CacheReadTokens > 0 && TryParseDecimal(pricing.InputCacheRead, out var cacheReadRate))
-                cost += cacheReadRate * hints.CacheReadTokens;
-
-            // Cache write tokens
-            if (hints.CacheWriteTokens > 0 && TryParseDecimal(pricing.InputCacheWrite, out var cacheWriteRate))
-                cost += cacheWriteRate * hints.CacheWriteTokens;
-
             // Images
             if (hints.ImageCount > 0 && TryParseDecimal(pricing.Image, out var imageRate))
                 cost += imageRate * hints.ImageCount;

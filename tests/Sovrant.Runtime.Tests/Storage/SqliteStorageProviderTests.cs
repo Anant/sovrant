@@ -35,8 +35,8 @@ public sealed class SqliteStorageProviderTests : IAsyncDisposable
     {
         await _provider.InitializeAsync();
 
-        // Schema head bumped to 54 by V054 (message versions, Phase 152).
-        Assert.Equal(54, _provider.SchemaVersion);
+        // Schema head bumped to 55 by V055 (cached tokens in usage).
+        Assert.Equal(55, _provider.SchemaVersion);
     }
 
     [Fact]

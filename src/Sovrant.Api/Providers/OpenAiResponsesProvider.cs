@@ -218,9 +218,7 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
 
                         var stopReason = item.EventType == "response.incomplete" ? "max_tokens"
                             : toolBuilders.Count > 0 ? "tool_use" : "end_turn";
-                        var usage = new Usage(
-                            InputTokens: chunk?.Response?.Usage?.InputTokens ?? 0,
-                            OutputTokens: chunk?.Response?.Usage?.OutputTokens ?? 0);
+                        var usage = chunk?.Response?.Usage?.ToUsage() ?? new Usage(0);
                         yield return new StreamEvent.MessageDelta(new MessageDelta(stopReason, null), usage);
                         yield return new StreamEvent.MessageStop();
                         yield break;

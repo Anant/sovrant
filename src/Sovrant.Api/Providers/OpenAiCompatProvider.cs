@@ -214,9 +214,7 @@ public class OpenAiCompatProvider : ILlmProvider
             // Emit final events after the stream ends (usage arrives in trailing chunk).
             if (sentMessageStart)
             {
-                var usage = new Usage(
-                    InputTokens: capturedUsage?.PromptTokens ?? 0,
-                    OutputTokens: capturedUsage?.CompletionTokens ?? 0);
+                var usage = FormatConverter.ToUsage(capturedUsage);
                 yield return new StreamEvent.MessageDelta(new MessageDelta(capturedStopReason, null), usage);
                 yield return new StreamEvent.MessageStop();
             }
@@ -239,6 +237,8 @@ public class OpenAiCompatProvider : ILlmProvider
         }
 
         var json = JsonSerializer.Serialize(openAiReq, SovrantJsonContext.Default.OpenAiChatRequest);
+        if (OpenAiDialectResolver.Resolve(effectiveBase) == OpenAiDialect.OpenRouter)
+            json = PromptCacheMarker.ForOpenRouter(json, openAiReq.Model);
 
         // Use override base URL if available (desktop hot-swap), otherwise fall back to HttpClient.BaseAddress.
         Uri requestUri;

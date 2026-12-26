@@ -108,13 +108,13 @@ public sealed partial class LlmWorkflowPlanner : IWorkflowPlanner
             switch (evt)
             {
                 case StreamEvent.MessageStart start:
-                    inputTokens = start.Message.Usage.InputTokens;
+                    inputTokens = start.Message.Usage.PromptTokens;
                     break;
                 case StreamEvent.ContentBlockDelta { Delta: ContentBlockDelta.TextDelta delta }:
                     text.Append(delta.Text);
                     break;
                 case StreamEvent.MessageDelta end:
-                    if (end.Usage.InputTokens > 0) inputTokens = end.Usage.InputTokens;
+                    if (end.Usage.PromptTokens > 0) inputTokens = end.Usage.PromptTokens;
                     outputTokens = end.Usage.OutputTokens;
                     break;
             }

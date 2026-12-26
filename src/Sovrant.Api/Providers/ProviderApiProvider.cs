@@ -178,6 +178,10 @@ public sealed class ProviderApiProvider : ILlmProvider
         if (plan?.InjectNative == true)
             json = AddAnthropicWebSearchServerTool(json);
 
+        // Only Anthropic itself: another server speaking this format may refuse fields it doesn't know.
+        if (_http.BaseAddress?.Host.Equals("api.anthropic.com", StringComparison.OrdinalIgnoreCase) == true)
+            json = PromptCacheMarker.ForAnthropic(json);
+
         var httpReq = new HttpRequestMessage(HttpMethod.Post, "/v1/messages")
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json")

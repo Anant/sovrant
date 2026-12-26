@@ -21,7 +21,8 @@ public sealed record TokenUsageRecord(
     decimal? CostUsd = null,
     string? UserId = null,
     string? WorkspaceId = null,
-    string? ProjectId = null);
+    string? ProjectId = null,
+    int CachedTokens = 0);
 
 /// <summary>Aggregated token usage for a session.</summary>
 public sealed record TokenUsageSummary(

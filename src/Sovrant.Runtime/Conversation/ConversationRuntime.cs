@@ -13,6 +13,7 @@ using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Storage;
 using Sovrant.Api.Capabilities;
 using Sovrant.Runtime.Mcp;
+using Sovrant.Runtime.Metrics;
 using Sovrant.Runtime.Tools;
 using Sovrant.Runtime.Workspaces;
 
@@ -1235,7 +1236,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     {
         if (usage.Recorded || usage.InputTokens + usage.OutputTokens == 0) return null;
         usage.Recorded = true;
-        var record = _costFacade?.RecordTurn(_sessionId, Model, usage.InputTokens, usage.OutputTokens);
+        var record = _costFacade?.RecordTurn(
+            _sessionId, Model, usage.InputTokens, usage.OutputTokens,
+            new CostHints { CacheReadTokens = usage.CacheReadTokens, CacheWriteTokens = usage.CacheWriteTokens });
 
         // Phase 150: the same turn under its person, which the usage charts add up. A stopped turn counts too.
         if (_usageStore is not null)
@@ -1245,7 +1248,8 @@ public sealed partial class ConversationRuntime : IConversationRuntime
                 await _usageStore.RecordAsync(
                     new TokenUsageRecord(
                         SessionId, Model, usage.InputTokens, usage.OutputTokens, record?.EstimatedUsd,
-                        UserId: OwnerUserId ?? Auth.AmbientPrincipal.Current?.UserId),
+                        UserId: OwnerUserId ?? Auth.AmbientPrincipal.Current?.UserId,
+                        CachedTokens: usage.CacheReadTokens),
                     CancellationToken.None).ConfigureAwait(false);
             }
 #pragma warning disable CA1031 // A chart missing one turn is better than a reply that fails because of it.

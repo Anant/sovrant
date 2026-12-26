@@ -64,6 +64,17 @@ internal static class FormatConverter
         };
     }
 
+    /// <summary>
+    /// OpenAI counts cached tokens inside <c>prompt_tokens</c>; <see cref="Usage"/> counts them apart from
+    /// <see cref="Usage.InputTokens"/>, as Anthropic does.
+    /// </summary>
+    internal static Usage ToUsage(OpenAiUsage? usage) =>
+        Usage.FromPrompt(
+            usage?.PromptTokens ?? 0,
+            usage?.PromptTokensDetails?.CachedTokens ?? 0,
+            usage?.PromptTokensDetails?.CacheWriteTokens ?? 0,
+            usage?.CompletionTokens ?? 0);
+
     /// <summary>Converts an <see cref="OpenAiChatResponse"/> to a <see cref="MessageResponse"/>.</summary>
     public static MessageResponse FromOpenAi(OpenAiChatResponse resp)
     {
@@ -94,9 +105,7 @@ internal static class FormatConverter
             var r => r
         };
 
-        var usage = new Usage(
-            InputTokens: resp.Usage?.PromptTokens ?? 0,
-            OutputTokens: resp.Usage?.CompletionTokens ?? 0);
+        var usage = ToUsage(resp.Usage);
 
         return new MessageResponse(resp.Id, "message", "assistant", content, resp.Model, usage)
         {

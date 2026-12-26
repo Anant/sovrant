@@ -144,7 +144,10 @@ public sealed partial class ConversationRuntime
         public bool Success => Error is null;
         public bool Cancelled { get; set; }
         public string StopReason { get; private set; } = "end_turn";
+        /// <summary>Everything sent, cached or not.</summary>
         public int InputTokens { get; private set; }
+        public int CacheReadTokens { get; private set; }
+        public int CacheWriteTokens { get; private set; }
         public int OutputTokens { get; private set; }
 
         public bool HasText => _text.Values.Any(t => t.Length > 0);
@@ -160,8 +163,8 @@ public sealed partial class ConversationRuntime
         {
             switch (ev)
             {
-                case StreamEvent.MessageStart { Message.Usage.InputTokens: var input }:
-                    InputTokens = input;
+                case StreamEvent.MessageStart { Message.Usage: { } start }:
+                    TakeInput(start);
                     break;
                 case StreamEvent.ContentBlockStart { Index: var index, ContentBlock: OutputContentBlock.ToolUseBlock tool }:
                     _tools[index] = (tool.Id, tool.Name, new StringBuilder());
@@ -177,11 +180,17 @@ public sealed partial class ConversationRuntime
                     break;
                 case StreamEvent.MessageDelta { Delta.StopReason: var stop, Usage: var usage }:
                     StopReason = stop ?? StopReason;
-                    if (usage.InputTokens > 0) InputTokens = usage.InputTokens; // OpenAI reports input tokens here, not at the start
+                    TakeInput(usage); // OpenAI reports input tokens here, not at the start
                     OutputTokens = usage.OutputTokens;
                     break;
             }
             return null;
+        }
+
+        private void TakeInput(Usage usage)
+        {
+            if (usage.PromptTokens <= 0) return;
+            (InputTokens, CacheReadTokens, CacheWriteTokens) = (usage.PromptTokens, usage.CacheReadInputTokens, usage.CacheCreationInputTokens);
         }
 
         public void Fail(string error, bool retryable) => (Error, Retryable) = (error, retryable);
@@ -191,6 +200,7 @@ public sealed partial class ConversationRuntime
             _text.Clear();
             _tools.Clear();
             (Error, Retryable, StopReason, InputTokens, OutputTokens) = (null, false, "end_turn", 0, 0);
+            (CacheReadTokens, CacheWriteTokens) = (0, 0);
         }
     }
 
@@ -292,6 +302,8 @@ public sealed partial class ConversationRuntime
     {
         public int InputTokens { get; private set; }
         public int OutputTokens { get; private set; }
+        public int CacheReadTokens { get; private set; }
+        public int CacheWriteTokens { get; private set; }
         public bool Recorded { get; set; }
 
         /// <summary>The turn ended with an answer, so nothing has to be noted about work cut short.</summary>
@@ -303,6 +315,8 @@ public sealed partial class ConversationRuntime
         {
             InputTokens += reply.InputTokens;
             OutputTokens += reply.OutputTokens;
+            CacheReadTokens += reply.CacheReadTokens;
+            CacheWriteTokens += reply.CacheWriteTokens;
         }
 
         /// <summary>
