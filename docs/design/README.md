@@ -800,3 +800,36 @@ Web in front of a Server looks and behaves like Web on its own. The Sign in page
 - If the Server goes away while someone is working, the app says so instead of closing, as it does today.
 - How long a sign-in lasts is set under Admin → Users → Registration & sign-in, as now.
 - Desktop is one person per app and keeps its own Server token. It only shares the *No server* state.
+
+## Files and folders through a Server (design-only, 2026-12-26)
+
+Roadmap Phase 146 step 2. No `src/` changes yet. Everything here is the same in all-in-one Web, Web in front of a Server, and Desktop, and everything Web does is a public API call.
+
+**Attach files to a chat** (Chat, toggle: *Attached files*)
+
+- **+ → Attach files**, or drop files on the chat. Each shows above the message box with its size, then *Uploading*, *ready*, or why it was not added. **×** removes it before sending.
+- Up to 10 files a message, 25 MB each. The admin can lower the size.
+- A sent message keeps its files, each with **Download**. The files belong to the chat: whoever can read the chat can read them, and deleting the chat deletes them.
+- The agent reads them with its normal reading tools. Text, code, Markdown and CSV first. PDF and Office files use the Library's text reader (Phase 169) once that is merged; until then they upload and download but the reply says it can't read them.
+- Attaching does not put a file in a code folder or the Library.
+
+**Files in code folders** (Project page, new **Files** tab; toggles: *Files*, *not shown*, *no code folder*)
+
+- The project's code folders, one at a time, with a path, a list and the file. **Download** a file, or the folder as a .zip.
+- Read only. Code changes go through chat and source control, so there is no upload, edit or delete here.
+- Hidden files and folders (`.git`, `.env` and the like) and system folders are never listed or downloaded. Links that leave the code folder are not followed.
+- Who sees it: people on the project, and admins.
+
+**Screens that only need to work while connected** (no new design)
+
+- **Artifacts** lists and downloads what the Server saved.
+- **Governance → Code folders**: admins add folders and say which projects and people use them (Phase 167). The rest of Governance waits for step 3.
+
+**API** (all with SDK calls, docs and tests)
+
+| For | Routes |
+|---|---|
+| Chat attachments | `POST`, `GET /v1/sessions/{id}/files`; `GET`, `DELETE /v1/sessions/{id}/files/{fileId}`; a message names its files in `files`, on the REST, live and AG-UI chat |
+| Code folder files | `GET /v1/projects/{id}/files?folder=&path=`; `…/files/content`; `…/files/zip` |
+| Admin: a person's code folders | `/v1/users/{id}/disk-folders`, beside the project routes that exist |
+| Artifacts | the existing `/v1/artifacts` routes |
