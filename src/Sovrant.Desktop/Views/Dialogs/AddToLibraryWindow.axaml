@@ -1,0 +1,28 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shared="using:Sovrant.Desktop.Views.Shared"
+        x:Class="Sovrant.Desktop.Views.Dialogs.AddToLibraryWindow"
+        Title="Add to Library"
+        Width="460" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False"
+        Background="{DynamicResource SurfaceBackground}">
+
+    <StackPanel Margin="22" Spacing="10">
+        <TextBlock x:Name="Heading" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextPrimary}" />
+        <TextBlock x:Name="Lead" Text="Agents will be able to search it." FontSize="12" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextMuted}" />
+        <StackPanel x:Name="Choice" Spacing="10">
+            <shared:LibraryAudienceView x:Name="Audience" />
+            <TextBlock Text="The Library gets a copy. If the artifact changes later, add it again to update the copy." FontSize="12"
+                       TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+        </StackPanel>
+        <TextBlock x:Name="Error" IsVisible="False" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusFailText}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,6,0,0">
+            <Button x:Name="Cancel" Content="Cancel" Click="OnClose" IsCancel="True" Padding="18,7" CornerRadius="8" />
+            <Button x:Name="Add" Content="Add" Click="OnAdd" IsDefault="True" Padding="18,7" CornerRadius="8"
+                    Background="{DynamicResource BrandPrimary}" Foreground="White" FontWeight="SemiBold" />
+        </StackPanel>
+    </StackPanel>
+</Window>

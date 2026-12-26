@@ -430,6 +430,9 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             // The person's Auto, On or Off choices for this chat.
             pooled.Config.ToolGroups = _activeContext.ToolGroupModes;
 
+            // Which workspace's Library a chat that isn't saved yet reads from.
+            pooled.Config.WorkspaceId = _activeContext.ActiveWorkspaceId;
+
             await ApplyChatDefaultsAsync(pooled.Config, token).ConfigureAwait(false);
 
             // "Try with another model" is for this one reply.

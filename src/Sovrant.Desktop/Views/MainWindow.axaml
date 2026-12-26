@@ -117,6 +117,9 @@
         <DataTemplate DataType="vm:SkillsViewModel">
             <views:SkillsView />
         </DataTemplate>
+        <DataTemplate DataType="vm:LibraryViewModel">
+            <views:LibraryView />
+        </DataTemplate>
         <DataTemplate DataType="vm:MemoryViewModel">
             <views:MemoryView />
         </DataTemplate>

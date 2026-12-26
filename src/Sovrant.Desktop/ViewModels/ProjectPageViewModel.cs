@@ -226,8 +226,8 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
                 Folders = FolderListViewModel.ForProject(_projectId, project.Name, IsLead);
                 Fill(Members, memberRows.OrderBy(r => r.Role).ThenBy(r => r.Email, StringComparer.OrdinalIgnoreCase));
                 Fill(Conversations, convs.OrderByDescending(c => c.UpdatedAt));
-                Fill(Files, files.Select(f => ToFileRow(f.Entry)));
-                Fill(Documents, files.Where(f => ProjectArtifacts.IsDocument(f.Entry.RelativePath)).Select(f => ToFileRow(f.Entry)));
+                Fill(Files, files.Select(ToFileRow));
+                Fill(Documents, files.Where(f => ProjectArtifacts.IsDocument(f.Entry.RelativePath)).Select(ToFileRow));
                 Fill(Memory, memory.Select(m => new ProjectMemoryRow(m.Content, m.Layer, Ago(m.UpdatedAt))));
                 Fill(AddablePeople, _wsMembers.Where(w => _memberRecords.All(m => m.UserId != w.UserId)).Select(w => w.Email));
 
@@ -251,7 +251,24 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
         }
     }
 
-    private static ProjectFileRow ToFileRow(ArtifactEntry e) => new(e.RelativePath, e.RunId ?? "—", FormatSize(e.SizeBytes), Ago(e.LastModified));
+    private static ProjectFileRow ToFileRow((ArtifactScope Scope, ArtifactEntry Entry) file) =>
+        new(file.Entry.RelativePath, file.Entry.RunId ?? "—", FormatSize(file.Entry.SizeBytes), Ago(file.Entry.LastModified))
+        {
+            Scope = file.Scope with { RunId = file.Entry.RunId },
+        };
+
+    /// <summary>A file's bytes, for Add to Library.</summary>
+    public async Task<byte[]> ReadFileAsync(ProjectFileRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var scope = row.Scope ?? throw new InvalidOperationException("The file has no place in the artifact store.");
+        var handle = await _artifacts.CreateRunScopeAsync(scope);
+        var path = row.Path.StartsWith(scope.RunId + "/", StringComparison.Ordinal) ? row.Path[(scope.RunId!.Length + 1)..] : row.Path;
+        await using var stream = await _artifacts.ReadAsync(handle, path);
+        using var copy = new MemoryStream();
+        await stream.CopyToAsync(copy);
+        return copy.ToArray();
+    }
 
     private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> items)
     {
@@ -454,7 +471,13 @@ public sealed record ProjectConversationRow(string SessionId, string Title, bool
     public string Action => Mine ? "Open" : $"Shared by {Who}";
 }
 
-public sealed record ProjectFileRow(string Path, string Run, string Size, string Updated);
+public sealed record ProjectFileRow(string Path, string Run, string Size, string Updated)
+{
+    /// <summary>Where the file is in the artifact store, needed to read it for Add to Library.</summary>
+    public ArtifactScope? Scope { get; init; }
+
+    public bool CanAddToLibrary => Scope?.RunId is not null && Views.Dialogs.AddToLibraryWindow.Supports(Path);
+}
 
 public sealed record ProjectMemoryRow(string Content, string Layer, string Updated);
 

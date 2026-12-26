@@ -1,0 +1,137 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:shared="using:Sovrant.Desktop.Views.Shared"
+             x:Class="Sovrant.Desktop.Views.LibraryView"
+             x:DataType="vm:LibraryViewModel"
+             Background="{DynamicResource SurfaceBackground}">
+
+    <!-- Phase 169 - the Library: what people give agents to read. Adding and an item's details share the drawer. -->
+    <ctrl:GalleryView Title="Library" Subtitle="{Binding Subtitle}"
+                      SearchText="{Binding SearchText, Mode=TwoWay}" SearchPlaceholder="Search names and text…"
+                      Chips="{Binding Chips}" ChipCommand="{Binding SelectChipCommand}"
+                      Items="{Binding Items}" Paging="{Binding Paging}" IsEmpty="{Binding IsEmpty}"
+                      EmptyText="{Binding EmptyText}" RefreshCommand="{Binding LoadCommand}"
+                      IsDrawerOpen="{Binding IsDrawerOpen}" CloseDrawerCommand="{Binding CloseDrawerCommand}"
+                      DrawerWidth="640"
+                      DrawerTitle="{Binding DrawerTitle}" DrawerSubtitle="{Binding DrawerSubtitle}">
+
+        <ctrl:GalleryView.HeaderActions>
+            <Button Classes="gpri" Content="Add knowledge" Command="{Binding BeginAddCommand}" IsVisible="{Binding CanAddSomething}" />
+        </ctrl:GalleryView.HeaderActions>
+
+        <ctrl:GalleryView.CardTemplate>
+            <DataTemplate DataType="vm:LibraryCardViewModel">
+                <Button Classes="gcard"
+                        Command="{Binding $parent[ctrl:GalleryView].((vm:LibraryViewModel)DataContext).SelectItemCommand}"
+                        CommandParameter="{Binding}">
+                    <StackPanel Spacing="8">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Left" Classes="gtile" Margin="0,0,12,0">
+                                <ctrl:SovrantIcon IconName="{Binding Icon}" Size="17" Foreground="{DynamicResource BrandPrimary}"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <Panel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                                <TextBlock Text="{Binding State}" FontSize="11" IsVisible="{Binding Readable}"
+                                           Foreground="{DynamicResource TextMuted}" />
+                                <TextBlock Text="{Binding State}" FontSize="11" IsVisible="{Binding !Readable}"
+                                           Foreground="{DynamicResource StatusFailText}" />
+                            </Panel>
+                            <StackPanel VerticalAlignment="Center" Spacing="1">
+                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextPrimary}" />
+                                <TextBlock Text="{Binding Sub}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Border Classes="gmeta"><TextBlock Text="{Binding Who}" /></Border>
+                            <Border Classes="gmeta" IsVisible="{Binding HasUse}"><TextBlock Text="{Binding Use}" /></Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+            </DataTemplate>
+        </ctrl:GalleryView.CardTemplate>
+
+        <ctrl:GalleryView.DrawerBody>
+            <ScrollViewer>
+                <StackPanel Spacing="14">
+                    <TextBlock Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusFailText}" />
+
+                    <StackPanel Spacing="8" IsVisible="{Binding IsMenu}">
+                        <Button Classes="gsec" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="56"
+                                Command="{Binding BeginUploadCommand}">
+                            <StackPanel>
+                                <TextBlock Text="Upload documents" FontWeight="SemiBold" />
+                                <TextBlock Text="PDF, Word, PowerPoint, Excel, text and Markdown." FontSize="12"
+                                           Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="gsec" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="56"
+                                Command="{Binding BeginPageCommand}">
+                            <StackPanel>
+                                <TextBlock Text="Write a page" FontWeight="SemiBold" />
+                                <TextBlock Text="Rules, conventions and facts in your own words." FontSize="12"
+                                           Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel Spacing="8" IsVisible="{Binding IsUpload}">
+                        <Button Classes="gsec" Content="Choose files…" Click="OnChooseFiles" />
+                        <TextBlock Text="{Binding FileList}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="8" IsVisible="{Binding IsPageForm}">
+                        <TextBox Text="{Binding PageName, Mode=TwoWay}" PlaceholderText="Name" MaxLength="200" />
+                        <TextBox Text="{Binding PageText, Mode=TwoWay}" PlaceholderText="What should agents know?" AcceptsReturn="True"
+                                 TextWrapping="Wrap" MinHeight="220" MaxHeight="420" FontSize="13" />
+                    </StackPanel>
+
+                    <TextBlock Text="No text could be read from this file, so agents can't use it. A scanned page holds pictures and no text."
+                               IsVisible="{Binding IsUnreadable}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+
+                    <StackPanel Spacing="6" IsVisible="{Binding ShowsAudience}">
+                        <TextBlock Text="Who can use it" FontWeight="SemiBold" FontSize="13" />
+                        <shared:LibraryAudienceView DataContext="{Binding Audience}" />
+                    </StackPanel>
+                    <TextBlock Text="Passages an agent reads are sent to the model you chose for that chat." IsVisible="{Binding IsUpload}"
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+
+                    <StackPanel Spacing="6" IsVisible="{Binding IsItem}">
+                        <TextBlock Text="When agents use it" FontWeight="SemiBold" FontSize="13" />
+                        <RadioButton GroupName="libuse" Content="When relevant: searched when it helps answer." IsChecked="{Binding UseRelevant, Mode=OneWay}"
+                                     IsEnabled="{Binding ShowsChange}" Command="{Binding SetUseCommand}" CommandParameter="Relevant" />
+                        <RadioButton GroupName="libuse" Content="Always: sent with every message. Short pages only." IsChecked="{Binding UseAlways, Mode=OneWay}"
+                                     IsEnabled="{Binding ShowsChange}" Command="{Binding SetUseCommand}" CommandParameter="Always" />
+                        <RadioButton GroupName="libuse" Content="Off: kept, but not used." IsChecked="{Binding UseOff, Mode=OneWay}"
+                                     IsEnabled="{Binding ShowsChange}" Command="{Binding SetUseCommand}" CommandParameter="Off" />
+                        <TextBlock Text="Details" FontWeight="SemiBold" FontSize="13" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding Details}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                        <SelectableTextBlock Text="{Binding Preview}" TextWrapping="Wrap" FontSize="12" Margin="0,8,0,0"
+                                             IsVisible="{Binding Preview, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                             Foreground="{DynamicResource TextPrimary}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Selected.Name, StringFormat='Agents stop using “{0}” and Sovrant deletes its copy of the text.'}"
+                               IsVisible="{Binding IsRemove}" FontSize="13" TextWrapping="Wrap" />
+                </StackPanel>
+            </ScrollViewer>
+        </ctrl:GalleryView.DrawerBody>
+
+        <ctrl:GalleryView.DrawerFooter>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button Classes="gpri" Content="Ask about it" Command="{Binding AskCommand}" IsVisible="{Binding ShowsItemActions}" />
+                <Button Classes="gsec" Content="Preview text" Command="{Binding TogglePreviewCommand}" IsVisible="{Binding ShowsItemActions}" />
+                <Button Classes="gsec" Content="Edit" Command="{Binding EditCommand}" IsVisible="{Binding ShowsEdit}" />
+                <Button Classes="gsec" Content="Replace…" Click="OnReplace" IsVisible="{Binding ShowsReplace}" />
+                <Button Classes="gdanger" Content="Remove" Command="{Binding BeginRemoveCommand}" IsVisible="{Binding ShowsChange}" />
+                <TextBlock Text="{Binding Note}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}"
+                           IsVisible="{Binding IsItem}" />
+                <Button Classes="gpri" Content="{Binding SubmitLabel}" Command="{Binding SubmitCommand}" IsVisible="{Binding HasSubmit}" />
+                <Button Classes="gsec" Content="Cancel" Command="{Binding CloseDrawerCommand}" IsVisible="{Binding !IsItem}" />
+            </WrapPanel>
+        </ctrl:GalleryView.DrawerFooter>
+    </ctrl:GalleryView>
+</UserControl>

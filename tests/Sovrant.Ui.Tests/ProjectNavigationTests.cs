@@ -31,16 +31,16 @@ public sealed class ProjectNavigationTests
     }
 
     [Fact]
-    public void ExpandedRail_ListsOnlyHomeKnowledgeHelpAndAdmin_ProjectsIsNotANavGroup()
+    public void ExpandedRail_ListsOnlyHomeKnowledgeArtifactsHelpAndAdmin_ProjectsIsNotANavGroup()
     {
-        Assert.Equal(["dashboard", "knowledge", "help", "admin"], AppNavModel.ExpandedGroupKeys);
+        Assert.Equal(["dashboard", "knowledge", "artifacts", "help", "admin"], AppNavModel.ExpandedGroupKeys);
         Assert.All(AppNavModel.ExpandedGroupKeys, k => Assert.Contains(AppNavModel.Groups, g => g.Key == k));
     }
 
     [Fact]
     public void CollapsedRail_KeepsAnIconForEveryGroup_IncludingProjects()
     {
-        Assert.Equal(["dashboard", "chat", "projects", "agents", "knowledge", "help", "admin"], AppNavModel.Groups.Select(g => g.Key));
+        Assert.Equal(["dashboard", "chat", "projects", "agents", "knowledge", "artifacts", "help", "admin"], AppNavModel.Groups.Select(g => g.Key));
         Assert.Equal("projects", AppNavModel.GroupForPath("/projects")?.Key);
     }
 

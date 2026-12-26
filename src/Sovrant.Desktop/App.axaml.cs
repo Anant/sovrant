@@ -199,6 +199,7 @@ public partial class App : Application
         services.AddTransient<SkillsViewModel>();
         services.AddTransient<GuidelinesViewModel>();
         services.AddTransient<MemoryViewModel>();
+        services.AddTransient<LibraryViewModel>();
         services.AddTransient<GovernanceViewModel>();
         services.AddTransient<TrustBoundaryViewModel>();
         services.AddTransient<ProjectsViewModel>();

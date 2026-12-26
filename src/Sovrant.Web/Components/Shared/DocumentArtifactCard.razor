@@ -24,6 +24,7 @@
                     </div>
                     @if (!string.IsNullOrEmpty(art.AccessUrl))
                     {
+                        <AddToLibraryButton FileName="@art.DisplayName" Url="@art.AccessUrl" Class="doc-artifact-download lib-add" />
                         <a class="doc-artifact-download" href="@art.AccessUrl" target="_blank" rel="noopener">Download</a>
                     }
                 </div>

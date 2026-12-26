@@ -1108,7 +1108,8 @@ const GROUPS = {
   chat:{icon:I.chat,label:'Chat',subs:null},
   projects:{icon:I.proj,label:'Projects',subs:['projects']},
   agents:{icon:I.agents,label:'Agents',subs:['agentlib','orchestration','workflows']},
-  knowledge:{icon:I.know,label:'Knowledge',subs:['artifacts','templates','documents','memory','skills','tools']},
+  knowledge:{icon:I.know,label:'Knowledge',subs:['library','memory']},
+  artifacts:{icon:ICONS.file,label:'Artifacts',subs:[]},
   help:{icon:I.help,label:'Help',subs:[]},
   admin:{icon:I.admin,label:'Admin',subs:['command','users','workspaces','providers','governance','trust','diagnostics','platformint','systemint']}
 };
@@ -1121,7 +1122,8 @@ const S = {
     stats:[['My workflows',0],['My team runs',0],['My agent runs',1],['My sessions',14],['Shared (public)',1],['Claws',0]],
     note:'Phase 142 — Home has two tabs: Overview (opens first; the guide, centred like the chat welcome, sized for a laptop screen) and Activity (the stats and activity table). Toggles: Admin / Member, First visit / Returning / All set / Dismissed, Overview / Activity, and At a glance (a compact stats row on Overview, still undecided). Command Center keeps the plain Overview pattern.'},
   chat:{g:'chat',p:'Conversation',t:'Chat',url:'/',note:'The one genuinely bespoke shape. Welcome state until the first message, then thread + collapsed work strips (Phase 126) + composer. Phase 149 — the rail is a Chat | Agents toggle, then Home with New chat (Studio in Agents mode) under it; the top bar is a workspace picker (only for people in more than one workspace) followed by a global search; the model and integrations chips sit in the composer, then Home / Knowledge / Admin and the list for the chosen mode. Chat mode lists projects with their conversations (+ starts one in that project), per-person folders inside each project (Phase 133, collapsed unless they hold the open conversation), and date-grouped recents for "No project". Use the toggles above for the workspace picker, project menu, folder menu, bulk select, drag-and-drop, the first-project empty state, and the New project, Move (with the access-widening confirm), command palette and shortcut dialogs.'},
-  artifacts:{g:'knowledge',p:'Browse',t:'Artifacts',url:'/artifacts',sub:'1 artifact',
+  library:{g:'knowledge',p:'Browse',t:'Library',url:'/knowledge',sub:'',items:[],note:'Phase 169 (proposed). The workspace\'s own documents, pages, folders, web pages and connected apps. Toggles: Item, Add, Upload, Empty, Member view, Answer with sources, Built-ins in Help.'},
+  artifacts:{g:'artifacts',p:'Browse',t:'Artifacts',url:'/artifacts',sub:'1 artifact',
     items:[{n:'finance-chatbot-customization-plan.md',mono:1,b:['5.0 KB','text/markdown','2026-06-03'],tag:null}],
     acts:[['Download .zip',0],['Open folder',0]],
     note:'The Browse pattern at its simplest — file-ish rows, no badges, actions on the detail pane.'},
@@ -1251,7 +1253,7 @@ let navOpen=null, railFlyout=false, agentMenu=null; /* agentMenu: null = open wh
 function buildIndex(){
   const el=document.getElementById('index');
   const groups=[['Entry',['login']],['Overview',['dashboard','command']],['Conversation',['chat']],
-    ['Knowledge',['artifacts','templates','documents','memory','skills','tools']],
+    ['Knowledge',['library','memory']],['Artifacts',['artifacts']],
     ['Agents',['agentlib','orchestration','workflows']],['Projects',['projects']],['Help',['help']],
     ['Admin',['users','workspaces','providers','governance','trust','diagnostics','platformint','systemint']],
     ['Account',['settings']]];
@@ -1261,7 +1263,7 @@ function buildIndex(){
   ).join('');
 }
 
-function go(k){ cur=k; helpTopic=null; helpQ=''; helpAll=false; gSel=-1; gCat='All'; gPage=1; gNew=false; navOpen=null; agentMenu=null; projOverlay=null; const g=S[k].g; if(g==='agents') sbMode='agents'; else if(g==='chat'||g==='projects') sbMode='chat'; buildIndex(); render(); }
+function go(k){ artAdd=false; cur=k; helpBuilt=false; libSel=-1; libAdd=null; helpTopic=null; helpQ=''; helpAll=false; gSel=-1; gCat='All'; gPage=1; gNew=false; navOpen=null; agentMenu=null; projOverlay=null; const g=S[k].g; if(g==='agents') sbMode='agents'; else if(g==='chat'||g==='projects') sbMode='chat'; buildIndex(); render(); }
 function toggleAgentMenu(e){ if(e) e.stopPropagation(); const open = agentMenu===null ? S[cur].g==='agents' : agentMenu; agentMenu = !open; render(); }
 function toggleGroup(k){ const open = navOpen===null ? S[cur].g : navOpen; navOpen = open===k ? '' : k; render(); }
 function toggleTall(){ const on=document.body.classList.toggle('tall'); document.getElementById('tallBtn').classList.toggle('on',on); render(); }
@@ -1333,7 +1335,7 @@ function setOrchView(v){ orchView=v; render(); }
 
 /* Phase 149 — expanded rail: one switcher, a Chat | Agents toggle, then Home / Knowledge / Admin and the
    mode's own list (projects + recents, or the agent sessions; in Agents mode the Studio row folds the agent pages under it). Projects are no longer a nav group. */
-const NAVX = ['dashboard','knowledge','help','admin'];
+const NAVX = ['dashboard','knowledge','artifacts','help','admin'];
 function railHTML(s){
   if(!s.g) return '';
   const w = railOpen?270:76;
@@ -1392,6 +1394,7 @@ function colEntries(mode){
     {k:'dashboard', label:'Home', icon:I.dash, click:"go('dashboard')"},
     {k:'new', label: agents?'Studio':'New chat', icon: agents?I.agents:ICONS.compose, click: agents?"":"pickIn(scope)", fly:agents},
     {k:'knowledge', label:'Knowledge', icon:I.know, fly:true},
+    {k:'artifacts', label:'Artifacts', icon:ICONS.file, click:"go('artifacts')"},
     {k:'help', label:'Help', icon:I.help, click:"go('help')"},
     {k:'admin', label:'Admin', icon:I.admin, fly:true},
     {sep:true}];
@@ -1399,7 +1402,7 @@ function colEntries(mode){
   else list.push({k:'projects', label:'Projects', icon:I.proj, fly:true}, {k:'recent', label:'Recent conversations', icon:I.chat, fly:true});
   return list;
 }
-function colActiveKey(s){ return ({dashboard:'dashboard',knowledge:'knowledge',help:'help',admin:'admin',projects:'projects',chat:'recent',agents:'new'})[s.g] || null; }
+function colActiveKey(s){ return ({dashboard:'dashboard',knowledge:'knowledge',artifacts:'artifacts',help:'help',admin:'admin',projects:'projects',chat:'recent',agents:'new'})[s.g] || null; }
 function flyoutHTML(s, mode){
   const fk = colActiveKey(s);
   const ce = colEntries(mode);
@@ -1724,9 +1727,10 @@ function galleryHTML(s){
   const head = `<div class="ph"><div><h2>${s.t}</h2><div class="sub">${sub}</div></div><div class="acts">${acts.map(([t,p])=>`<button class="btn${p?' pri':''}" ${p?'onclick="openGNew()"':''}>${p?sv(I.plus,2.4):''}${t}</button>`).join('')}<button class="btn ghost">${sv(I.refresh,2)}Refresh</button></div></div>`;
   const tabs = s.t==='Workspaces' ? wsTabsHTML() : '';
   return `${head}${tabs}<div class="gwrap"><div class="gtools"><div class="search">${sv(I.search,2)}<input placeholder="Search ${s.t.toLowerCase()}…"></div><div class="gchips">${chips}</div><span class="gsp"></span>${g.cats.length?`<span class="gsort">${sv(ICONS['sort-asc'],2)}Name</span>`:''}</div>
-    <div class="ggrid">${cards||empty}</div>${all.length?pagerHTML(from,cnt,catTotal,pages):''}${drawer}</div>`;
+    <div class="ggrid">${cards||empty}</div>${all.length?pagerHTML(from,cnt,catTotal,pages):''}${drawer}${artAddHTML()}</div>`;
 }
 function browseHTML(s){
+  if(s.t==='Library') return libHTML();
   if(s.t==='Users') return usersTableHTML(s);
   if(GALMAP[s.t] && !(s.t==='Workspaces'&&wsTab==='admin') && !(s.t==='Orchestration'&&orchView==='defaults')) { if(s.t==='Providers'&&provAdd) gNew=true; return galleryHTML(s); }
   if(s.t==='Platform Integrations') s=mcpScreen(s);
@@ -2024,9 +2028,15 @@ function runsTable(rows){
 /* ---- Phase 153: Knowledge detail uses the same wide tabbed panel ---- */
 Object.assign(RICH,{skills:['Overview','Instructions','Used by','History'],tools:['Overview','Parameters','Used by'],templates:['Preview','Variables','Used by'],documents:['Preview','Details','Used by'],memory:['Content','Details'],artifacts:['Preview','Versions','Details']});
 const KRICH=new Set(['skills','tools','templates','documents','memory','artifacts']);
+let artAdd=false;
+/* Phase 169: an artifact becomes knowledge only when a person adds it. */
+function artAddHTML(){
+  if(!artAdd || cur!=='artifacts') return '';
+  return `<div class="sfscrim" style="z-index:40"><div class="sfdlg wide" role="dialog" aria-label="Add to Library"><h3>Add “launch-plan.md” to Library</h3><div class="sd">Agents will be able to search it.</div><div class="dlg-b"><h5 style="margin:0 0 6px">Who can use it</h5><div class="visopts"><div class="vopt on"><b>Just me</b>Only your chats and runs.</div><div class="vopt"><b>This project</b>People in Q3 launch.</div>${welcomeRole==='member'?'':'<div class="vopt"><b>Team</b>Everyone in Engineering.</div>'}</div><div class="cx-note" style="margin:12px 0 0">${sv(ICONS.warning,2)}<span>The Library gets a copy. If the artifact changes later, add it again to update the copy.</span></div></div><div class="ft"><span style="flex:1"></span><button class="btn" onclick="artAdd=false;render()">Cancel</button><button class="btn pri" onclick="artAdd=false;render()">Add to Library</button></div></div></div>`;
+}
 function knowFoot(key,x){
   if(key==='memory') return `<button class="btn pri">Save</button><button class="btn">Delete</button>`;
-  if(key==='artifacts') return `<button class="btn pri">Open</button><button class="btn">Download</button><button class="btn">Share…</button>`;
+  if(key==='artifacts') return `<button class="btn pri">Open</button><button class="btn" onclick="artAdd=true;render()">Add to Library</button><button class="btn">Download</button><button class="btn">Share…</button>`;
   if(key==='documents') return `<button class="btn pri">Use in chat</button>${gMember?'<span class="note">Managed by your admin</span>':'<button class="btn">Replace file</button><button class="btn">Re-index</button>'}`;
   return `<button class="btn pri">Use in chat</button>${gMember||key==='tools'?'<span class="note">'+(key==='tools'?'Built in to Sovrant':'Managed by your admin')+'</span>':'<button class="btn">Edit</button><button class="btn">Copy as new</button>'}`;
 }
@@ -2790,18 +2800,22 @@ function renderInner(){
       +`<span class="tsep"></span>`
       +[['overview','Overview'],['activity','Activity']].map(([k,t])=>`<button class="cbtn${homeTab===k?' on':''}" onclick="setHomeTab('${k}')">${t}</button>`).join('')
       +`<button class="cbtn${homeGlance?' on':''}" onclick="toggleGlance()">At a glance</button>`;
-    } else if(S[cur].g==='knowledge'){
+    } else if(cur==='library'){
+    ct.style.display='flex';
+    const lb=(on,f,t)=>`<button class="cbtn${on?' on':''}" onclick="${f}">${t}</button>`;
+    ct.innerHTML=lb(libSel>=0,'libSet(()=>libSel=libSel>=0?-1:0)','Item')+lb(libAdd==='menu',"libSet(()=>libAdd=libAdd?null:'menu')",'Add')+lb(libAdd==='upload',"libSet(()=>libAdd=libAdd?null:'upload')",'Upload')+lb(libScope==='Empty',"libSet(()=>libScope=libScope==='Empty'?'All':'Empty')",'Empty')+lb(libMember(),"setWelcomeRole(libMember()?'admin':'member')",'Member view')+'<span class="tsep"></span>'+lb(false,"go('chat');setChatState('knowledge')",'Answer with sources')+lb(false,"go('help');helpBuilt=true;render()",'Built-ins in Help');
+  } else if(S[cur].g==='knowledge'||cur==='artifacts'){
     ct.style.display='flex';
     ct.innerHTML=`<button class="cbtn${gSel>=0?' on':''}" onclick="gSel>=0?closeG():openG(0)">Drawer</button><button class="cbtn${gMember?' on':''}" onclick="toggleGMember()">Member view</button>`;
   } else { ct.style.display='none'; ct.innerHTML=''; }
-  if(GALMAP[S[cur].t] && S[cur].g!=='knowledge'){ ct.style.display='flex'; ct.innerHTML+=`<span class="tsep"></span><button class="cbtn${gSel>=0?' on':''}" onclick="gSel>=0?closeG():openG(0)">Drawer</button><button class="cbtn${gNew?' on':''}" onclick="gNew?closeG():openGNew()">New form</button><button class=\"cbtn${gFull?' on':''}\" onclick=\"toggleGFull()\">Full width</button>`+(S[cur].g==='agents'?`<button class="cbtn${gMember?' on':''}" onclick="toggleGMember()">Member view</button>`:''); }
+  if(GALMAP[S[cur].t] && S[cur].g!=='knowledge' && cur!=='artifacts'){ ct.style.display='flex'; ct.innerHTML+=`<span class="tsep"></span><button class="cbtn${gSel>=0?' on':''}" onclick="gSel>=0?closeG():openG(0)">Drawer</button><button class="cbtn${gNew?' on':''}" onclick="gNew?closeG():openGNew()">New form</button><button class=\"cbtn${gFull?' on':''}\" onclick=\"toggleGFull()\">Full width</button>`+(S[cur].g==='agents'?`<button class="cbtn${gMember?' on':''}" onclick="toggleGMember()">Member view</button>`:''); }
   if(cur==='users'){ ct.style.display='flex'; ct.innerHTML=`<button class="cbtn${gSel>=0?' on':''}" onclick="gSel>=0?closeG():openG(0)">Drawer</button><button class="cbtn${gNew?' on':''}" onclick="gNew?closeG():openGNew()">Invite form</button><button class=\"cbtn${gFull?' on':''}\" onclick=\"toggleGFull()\">Full width</button>`; }
   let inner='';
   if(s.p==='Entry') inner=entryHTML();
   else if(cur==='users'&&usersTab==='reg') inner=settingsHTML({...s,acts:[],sub:'Registration & sign-in',secs:USERS_REG_SECS,
       note:'Phase 145 A7 — sign-in rules for everyone. Changes apply at each browser\'s next check (within about a minute): shorter limits shorten existing sign-ins, turning "Keep me signed in" off makes remembered browsers follow the inactivity and maximum limits, and longer limits never extend a sign-in that already exists.'});
   else if(cur==='projects') inner=projectHTML(s);
-  else if(cur==='help') inner=helpHTML();
+  else if(cur==='help') inner=helpBuilt?builtHTML():helpHTML();
   else if(s.p==='Browse') inner=browseHTML(s);
   else if(s.p==='Overview') inner=overviewHTML(s);
   else if(s.p==='Settings') inner=settingsHTML(cur==='governance'&&envOverride
@@ -3131,6 +3145,7 @@ function helpHTML(){
   if(!t) return `<div class="hp"><div class="hp-hero"><h2>How can we help?</h2><p>Short answers for everything you can do in Sovrant.</p>
     <label class="hp-search">${sv(I.search,2)}<input type="search" aria-label="Search help" placeholder="Search help, for example “private” or “delete”" value="${helpEsc(helpQ)}" oninput="helpSearch(this.value)"></label>
     <div class="hp-views" role="group" aria-label="View"><button class="${helpAll?'':'on'}" aria-pressed="${!helpAll}" onclick="setHelpView(false)">Topics</button><button class="${helpAll?'on':''}" aria-pressed="${helpAll}" onclick="setHelpView(true)">Read everything</button></div></div>
+    <button class="hp-card" style="margin:0 auto 14px;max-width:420px" onclick="libSet(()=>helpBuilt=true)"><span class="ct">${sv(ICONS.knowledge,2)}Built into Sovrant</span><span class="d">Read the skills, tools and templates every agent starts with.</span></button>
     <div id="hpbody">${helpBodyHTML()}</div></div>`;
   const side=helpList().map(x=>`<button class="${x[0]===t[0]?'on':''}"${x[0]===t[0]?' aria-current="page"':''} onclick="openHelp('${x[0]}')">${sv(ICONS[x[2]],2)}${x[3]}</button>`).join('');
   const how=t[6].map(helpHow).join('');
@@ -3146,6 +3161,7 @@ const CX_STATES=[['stream','Live reply'],['reply','Finished reply'],['cut','Repl
 const CX_STATES2=[['chart','Chart'],['form','Form'],['formdone','Form sent'],['uifail','Shown as text'],['appask','Integration view: ask'],['appview','Integration view'],['appact','View asks to act']];
 /* Phase 164 (approved 2026-12-25): an admin picks the engine that runs new chats. */
 const CX_STATES3=[['engreply','Microsoft engine'],['engfail','Engine did not start']];
+const CX_STATES5=[['knowledge','Answer with sources']];
 /* Phase 165 (proposed 2026-12-25): work from the chat's folder, follow its instructions, check code changes. */
 const CX_STATES4=[['ckrun','Checking'],['ckpass','Checks passed'],['ckfail','Checks failed'],['cknone','Not checked'],['cklimit','Limit reached'],['ckinstr','Instructions']];
 let ckOpen=false;
@@ -3156,7 +3172,7 @@ function engineHTML(){
     <div class="visopts" role="radiogroup" aria-label="Agent engine" style="margin-top:12px">${o('sovrant','Sovrant',['Default','b-mut'],"Sovrant's own engine. Used everywhere: chats, agents, teams and workflows.")}${o('ms','Microsoft Agent Framework',null,"Microsoft's open source engine, for teams that already build on it or want to compare. Used in chats, with or without an agent.")}</div>
     ${engine==='ms'?`<div class="cx-note" style="margin:10px 0 0">${sv(ICONS.warning,2)}<span>New chats use it from now on. Chats that are already open keep the engine they started with. Teams, swarms and workflows stay on Sovrant's engine.</span></div>`:''}</div></div>`;
 }
-const cxIs=k=>[...CX_STATES,...CX_STATES2,...CX_STATES3,...CX_STATES4].some(x=>x[0]===k);
+const cxIs=k=>[...CX_STATES,...CX_STATES2,...CX_STATES3,...CX_STATES4,['knowledge']].some(x=>x[0]===k);
 const cxCard=(ic,title,sub,acts,body,foot)=>`<div class="cx-card"><div class="cx-h">${sv(ic,2)}<span>${title}</span>${sub?`<span class="cx-s">${sub}</span>`:''}<span class="sp"></span>${acts||''}</div>${body}${foot?`<div class="cx-f">${foot}</div>`:''}</div>`;
 const cxAct=(t,ic,click,on)=>`<button class="cx-a${on?' on':''}"${click?` onclick="${click}"`:''}>${ic?sv(ic,2):''}${t}</button>`;
 const cxUser=(t,below)=>`<div class="msg u"><div class="who">AM</div><div><div class="bub">${t}</div>${below||''}</div></div>`;
@@ -3275,6 +3291,52 @@ CX.engfail=()=>cxUser('Which files use today’s prices?')+cxBot(`<div class="fx
 CX.export=()=>CX.reply();
 /* The same approval card as Phase 161; a view never acts on its own. */
 const cxApproval=()=>`<div class="fx-appr"><div class="ah">${sv(ICONS.warning,2)}The github view wants to close an issue</div><span class="cmd mono">github · close_issue · #214 Billing survey</span><div class="bt"><button class="btn pri" onclick="setChatState('appview')">Allow once</button><button class="btn" onclick="setChatState('appview')">Decline</button></div></div>`;
+/* ---- Phase 169 (proposed 2026-12-26): Knowledge becomes the user's and team's own sources. What Sovrant ships moves to Help, read only. ---- */
+var helpBuilt=false; let libScope='All', libSel=-1, libAdd=null, libBuiltTab='skills';
+const LIB=[
+  {n:'Pricing rules 2027',k:'Document',sub:'PDF · 14 pages',ic:'file',scope:'Team',use:'When relevant',st:['Ready','b-ok'],d:'How volume tiers, discounts and renewals are priced.',who:'Dana R.',when:'Today 09:12'},
+  {n:'How we write to customers',k:'Page',sub:'Written here',ic:'rename',scope:'Team',use:'Always',st:['Ready','b-ok'],d:'Tone, words we avoid, and how to sign off.',who:'Dana R.',when:'2026-12-20'},
+  {n:CX_DESK?'Contracts':'contracts',k:'Folder',sub:CX_DESK?'~/Documents/Contracts · 38 files':'Server folder · 38 files',ic:'folder',scope:'Project',use:'When relevant',st:['2 not readable','b-warn'],d:'Signed customer contracts for Billing revamp.',who:'Sam K.',when:'1 hour ago'},
+  {n:'Billing API reference',k:'Web page',sub:'docs.example.com/billing',ic:'search',scope:'Project',use:'When relevant',st:['Ready','b-ok'],d:'Copy of the page. Refreshed once a day.',who:'Sam K.',when:'06:00'},
+  {n:'Company wiki',k:'Connected app',sub:'Integration · searched live',ic:'knowledge',scope:'Team',use:'When relevant',st:['Connected','b-ok'],d:'Agents search it when asked. Nothing is copied into Sovrant.',who:'Admin',when:'Live'},
+  {n:'My meeting notes',k:'Document',sub:'Word · 3 pages',ic:'file',scope:'Just me',use:'When relevant',st:['Ready','b-ok'],d:'Notes from the pricing review.',who:'You',when:'Yesterday'},
+  {n:'Scanned supplier letter',k:'Document',sub:'PDF · scanned pictures',ic:'file',scope:'Just me',use:'When relevant',st:['Can’t read','b-fail'],d:'This PDF holds pictures of pages and no text, so agents can’t read it.',who:'You',when:'Yesterday'}];
+const libMember=()=>welcomeRole==='member';
+function libSet(f){ f(); render(); }
+function libHTML(){
+  const none=libScope==='Empty';
+  const list=none?[]:LIB.filter(x=>libScope==='All'||libScope==='Empty'||x.scope===libScope);
+  const n=s=>s==='All'?LIB.length:LIB.filter(x=>x.scope===s).length;
+  const chips=[['All','All'],['Team','Team'],['Project','This project'],['Just me','Just me']].map(([k,t])=>`<button class="gchip${libScope===k?' on':''}" onclick="libSet(()=>{libScope='${k}';libSel=-1})">${t}<span class="n">${none?0:n(k)}</span></button>`).join('');
+  const cards=list.map(x=>`<div class="gcard" tabindex="0" onclick="libSet(()=>libSel=${LIB.indexOf(x)})"><div class="gtop"><span class="gic">${sv(ICONS[x.ic]||ICONS.knowledge,2)}</span><div class="gtt"><div class="gnm">${x.n}</div><div class="gsub plain">${x.sub}</div></div><span class="badge ${x.st[1]}" style="margin:0">${x.st[0]}</span></div><div class="gdesc">${x.d}</div><div class="gmeta"><span class="gm">${x.scope==='Project'?'Billing revamp':x.scope}</span>${x.use==='Always'?'<span class="gm">Always used</span>':''}</div></div>`).join('');
+  const empty=`<div class="empty" style="grid-column:1/-1;padding:60px 20px">${sv(ICONS.knowledge,1.6)}<div class="h">Give your agents something to read</div><div class="p">Add documents, write a page, or link a folder or web page. Every agent in this workspace can then use it.</div><button class="btn pri" onclick="libSet(()=>libAdd='menu')">Add knowledge</button></div>`;
+  const x=libSel>=0?LIB[libSel]:null;
+  const mine=x&&(x.scope==='Just me'||!libMember());
+  const drawer=x?`<div class="gscrim" onclick="libSet(()=>libSel=-1)"></div><aside class="gdrawer" role="dialog" aria-label="${x.n}">
+    <div class="gdhead"><span class="gic">${sv(ICONS[x.ic]||ICONS.knowledge,2)}</span><div><h3>${x.n}</h3><div class="gsub plain">${x.k} · ${x.sub}</div></div><button class="gdclose" onclick="libSet(()=>libSel=-1)" aria-label="Close">${sv(ICONS.close,2)}</button></div>
+    <div class="gdbody"><p class="lead">${x.d}</p>
+      <div><h5>Who can use it</h5><div class="visopts" role="radiogroup">${[['Just me','Only your chats and runs.'],['Project','People in Billing revamp.'],['Team','Everyone in Engineering.']].map(([k,t])=>`<div class="vopt${x.scope===k?' on':''}" role="radio" aria-checked="${x.scope===k}"><b>${k==='Project'?'This project':k}</b>${t}</div>`).join('')}</div></div>
+      <div><h5>When agents use it</h5><div class="visopts" role="radiogroup">${[['When relevant','Searched when it helps answer.'],['Always','Sent with every message. Short pages only.'],['Off','Kept, but not used.']].map(([k,t])=>`<div class="vopt${x.use===k?' on':''}" role="radio" aria-checked="${x.use===k}"><b>${k}</b>${t}</div>`).join('')}</div></div>
+      <div><h5>Details</h5><dl class="kv" style="border-top:none;padding:0"><dt>Added by</dt><dd>${x.who}</dd><dt>Last read</dt><dd>${x.when}</dd><dt>Used in</dt><dd>${x.st[1]==='b-fail'?'Never':'6 chats this week'}</dd></dl></div></div>
+    <div class="gdfoot">${x.st[1]!=='b-fail'?'<button class="btn pri">Ask about it</button><button class="btn">Preview text</button>':''}${mine?`<button class="btn">${x.k==='Page'?'Edit':x.k==='Document'?'Replace':'Refresh'}</button><button class="btn">Remove</button>`:'<span class="note">Your admins manage team knowledge</span>'}</div></aside>`:'';
+  const addOpts=[['file','Upload documents','PDF, Word, PowerPoint, Excel, text and Markdown.'],['rename','Write a page','Rules, conventions and facts in your own words.'],['folder',CX_DESK?'Link a folder':'Link a server folder',CX_DESK?'A folder on this computer. Read, never changed.':libMember()?'Folders your admin has added.':'A code folder from Governance. Read, never changed.'],['search','Add a web page','Sovrant keeps a copy and refreshes it daily.'],['knowledge','Use a connected app',libMember()?'Apps your admin has connected.':'Wiki or drive connected under Platform Integrations.']];
+  const add=libAdd==='menu'?`<div class="sfscrim"><div class="sfdlg wide" role="dialog" aria-label="Add knowledge"><h3>Add knowledge</h3><div class="sd">Your agents read it. They never change it.</div><div class="dlg-b"><div class="visopts" style="grid-template-columns:1fr">${addOpts.map(([ic,t,d],i)=>`<div class="vopt" tabindex="0" onclick="libSet(()=>libAdd=${i===0?"'upload'":'null'})"><b>${t}</b>${d}</div>`).join('')}</div></div><div class="ft"><span style="flex:1"></span><button class="btn" onclick="libSet(()=>libAdd=null)">Cancel</button></div></div></div>`
+  :libAdd==='upload'?`<div class="sfscrim"><div class="sfdlg wide" role="dialog" aria-label="Upload documents"><h3>Upload documents</h3><div class="sd">Drop files here, or choose them. Up to 25 MB each.</div><div class="dlg-b"><div class="empty" style="border:1px dashed var(--border);border-radius:10px;padding:22px">${sv(ICONS.file,1.6)}<div class="h">Pricing rules 2027.pdf</div><div class="p">14 pages · text found</div></div><h5 style="margin:14px 0 6px">Who can use them</h5><div class="visopts"><div class="vopt on"><b>Just me</b>Only your chats and runs.</div><div class="vopt"><b>This project</b>People in Billing revamp.</div>${libMember()?'':'<div class="vopt"><b>Team</b>Everyone in Engineering.</div>'}</div><div class="cx-note" style="margin:12px 0 0">${sv(ICONS.warning,2)}<span>Passages an agent reads are sent to the model you chose for that chat.</span></div></div><div class="ft"><span style="flex:1"></span><button class="btn" onclick="libSet(()=>libAdd=null)">Cancel</button><button class="btn pri" onclick="libSet(()=>libAdd=null)">Add</button></div></div></div>`:'';
+  return `<div class="ph"><div><h2>Library</h2><div class="sub">What your agents can read · Engineering workspace</div></div><div class="acts"><button class="btn pri" onclick="libSet(()=>libAdd='menu')">${sv(I.plus,2.4)}Add knowledge</button></div></div>
+    <div class="gwrap"><div class="gtools"><div class="search">${sv(I.search,2)}<input placeholder="Search names and text…"></div><div class="gchips">${chips}</div></div><div class="ggrid">${cards||empty}</div>${drawer}${add}</div>`;
+}
+/* What Sovrant ships, read only, inside Help. */
+const BUILT_TABS=[['skills','Skills'],['tools','Tools'],['templates','Code templates'],['documents','Document templates']];
+function builtHTML(){
+  const docs=[['Business proposal','Problem, approach, plan and price.'],['Meeting minutes','Decisions, actions and owners.'],['Incident report','What happened, impact and follow-up.'],['Project status report','Progress, risks and next steps.']];
+  const rows=libBuiltTab==='documents'?docs:GAL[libBuiltTab].items.slice(0,6).map(x=>[x.n+(libBuiltTab==='skills'?'  '+x.sub:''),x.d]);
+  const total={skills:'32 skills',tools:'58 tools',templates:'21 code templates',documents:'42 document templates'}[libBuiltTab];
+  return `<div class="hp"><button class="hp-back" onclick="libSet(()=>helpBuilt=false)">← All help topics</button><div class="hp-main" style="max-width:820px;margin:0 auto"><h2>Built into Sovrant</h2><p class="hp-lead">What every agent starts with. You can read it here; it can’t be changed.</p>
+    <div class="gchips" style="margin:10px 0 14px">${BUILT_TABS.map(([k,t])=>`<button class="gchip${libBuiltTab===k?' on':''}" onclick="libSet(()=>libBuiltTab='${k}')">${t}</button>`).join('')}</div><div class="hp-h">${total}</div>
+    ${rows.map(([t,d])=>`<section class="hp-how"><h3>${t}</h3><p style="margin:4px 0 10px;font-size:12.5px;color:var(--t2)">${d}</p><button class="btn">Read</button> ${libBuiltTab==='tools'?'':'<button class="btn">Use in chat</button>'}</section>`).join('')}</div></div>`;
+}
+CX.knowledge=()=>cxUser('What discount does a customer get on 300 seats?')+cxBot(cxStrip(['2 actions','Searched knowledge · read 2 passages · 1.8s'])+`<div class="bub"><p>300 seats falls in the 250–499 tier, so the discount is <b>18%</b>. A renewal keeps that rate for one year.</p></div><details class="cx-card" open style="padding:10px 14px"><summary style="cursor:pointer;font-weight:600">Sources (2)</summary><div style="padding:8px 0 0;font-size:12.5px;line-height:1.8"><span style="display:inline-block;width:13px;height:13px;vertical-align:-2px">${sv(ICONS.file,2)}</span> Pricing rules 2027 · page 4 · <span class="mut">Team</span><br><span style="display:inline-block;width:13px;height:13px;vertical-align:-2px">${sv(ICONS.folder,2)}</span> Contracts / Renewal terms.docx · <span class="mut">Billing revamp</span></div></details>`);
+
 function cxHTML(){
   const busy=chatState==='stream'||chatState==='formdone', wait=chatState==='planask'||chatState==='planedit';
   return `<div class="convo" style="position:relative">${chatHeadHTML()}<div class="msgs">${CX[chatState]()}</div>${chatState==='appact'?cxApproval():''}
@@ -3356,6 +3418,12 @@ function wfDiagramHTML(){ return `<div class="fsec" style="margin-bottom:16px"><
   if(h.has('source')) cxCode=true;
   if(h.has('astable')) cxTable=true;
   if(h.has('wfdiagram')) { cur='workflows'; wfView='diagram'; gSel=0; }
+  if(h.has('library')) cur='library';
+  if(h.has('item')) libSel=0;
+  if(h.has('upload')) libAdd='upload';
+  if(h.has('addmenu')) libAdd='menu';
+  if(h.has('builtins')) { cur='help'; helpBuilt=true; }
+  if(h.has('answer')) { cur='chat'; chatState='knowledge'; }
   if(h.has('help')) cur='help';
   for(const t of HELP_TOPICS) if(h.has('help-'+t[0])) { cur='help'; helpTopic=t[0]; }
   if(h.has('helpall')) { cur='help'; helpAll=true; }

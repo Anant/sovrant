@@ -172,6 +172,10 @@ public partial class MainViewModel : ViewModelBase
                 Sidebar.SelectedNavItem = "Chat";
                 break;
             case "knowledge":
+                Sidebar.SelectedNavItem = "Library";
+                OnNavigationRequested(this, "Library");
+                break;
+            case "artifacts":
                 Sidebar.SelectedNavItem = "Artifacts";
                 OnNavigationRequested(this, "Artifacts");
                 break;
@@ -304,6 +308,19 @@ public partial class MainViewModel : ViewModelBase
         return _help;
     }
 
+    /// <summary>Phase 169 - "Ask about it" opens a new chat with the item named in the message box.</summary>
+    private LibraryViewModel OpenLibrary()
+    {
+        var library = _services.GetRequiredService<LibraryViewModel>();
+        library.AskRequested += text =>
+        {
+            SelectGroup("chat");
+            if (CurrentPage is ChatViewModel chat)
+                chat.InputText = text;
+        };
+        return library;
+    }
+
     /// <summary>Phase 142 — Home always opens on its Overview tab.</summary>
     private UserDashboardViewModel OpenHome()
     {
@@ -349,7 +366,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
         // Phase 140 — opening any Knowledge page ticks "Explore Knowledge" on the member checklist.
-        if (pageName is "Skills" or "Guidelines" or "Memory" or "Documents" or "Tools" && _principal.UserId is { Length: > 0 } uid)
+        if (pageName is "Library" or "Skills" or "Guidelines" or "Memory" or "Documents" or "Tools" && _principal.UserId is { Length: > 0 } uid)
             _ = _services.GetService<Sovrant.Runtime.Onboarding.OnboardingService>()?.MarkKnowledgeVisitedAsync(uid);
         CurrentPage = pageName switch
         {
@@ -361,6 +378,7 @@ public partial class MainViewModel : ViewModelBase
             "Diagnostics" => _services.GetRequiredService<DiagnosticsViewModel>(),
             "Integrations" => _services.GetRequiredService<IntegrationsViewModel>(),
             "Artifacts" => _services.GetRequiredService<ArtifactsViewModel>(),
+            "Library" => OpenLibrary(),
             "History" => OpenActivity(),
             "Documents" => GetOrCreateDocumentsViewModel(),
 

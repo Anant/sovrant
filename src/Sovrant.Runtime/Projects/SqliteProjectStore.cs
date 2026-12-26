@@ -234,6 +234,13 @@ internal sealed class SqliteProjectStore : IProjectService
         delMem.Parameters.AddWithValue("$pid", projectId);
         await delMem.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
+        // Phase 169 - what only this project could read goes with it.
+        using var delLibrary = connection.CreateCommand();
+        delLibrary.Transaction = (Microsoft.Data.Sqlite.SqliteTransaction)tx;
+        delLibrary.CommandText = "DELETE FROM library_items WHERE project_id = $pid";
+        delLibrary.Parameters.AddWithValue("$pid", projectId);
+        await delLibrary.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
         // Delete project config, members, then project.
         foreach (var table in new[] { "project_config", "project_members" })
         {

@@ -63,10 +63,11 @@ public sealed class HelpTests
     }
 
     [Fact]
-    public void Rails_PutHelpRightBelowKnowledge()
+    public void Rails_PutHelpBelowKnowledgeAndArtifacts()
     {
         var expanded = AppNavModel.ExpandedGroupKeys.ToList();
-        Assert.Equal(expanded.IndexOf("knowledge") + 1, expanded.IndexOf("help"));
+        Assert.Equal(expanded.IndexOf("knowledge") + 1, expanded.IndexOf("artifacts"));
+        Assert.Equal(expanded.IndexOf("artifacts") + 1, expanded.IndexOf("help"));
         Assert.Equal("/help", AppNavModel.Groups.Single(g => g.Key == "help").Href);
         Assert.False(AppNavModel.Groups.Single(g => g.Key == "help").AdminOnly);
         Assert.Equal("help", AppNavViewModel.GroupForPage("Help"));

@@ -556,7 +556,7 @@ public static class Program
     /// a workspace AND a project, there is no workspace-level shortcut.
     /// Returns <see langword="null"/> if the directory cannot be found.
     /// </summary>
-    private static string? FindRunDir(string root, string ws, string proj, string run)
+    internal static string? FindRunDir(string root, string ws, string proj, string run)
     {
         var wsDir = FindSegmentDir(root, ws);
         if (wsDir is null) return null;

@@ -171,9 +171,13 @@ public sealed partial class ConversationRuntime
         if (_artifactStore == null) return result;
 
         var resolvedUserId = _ownerUserId is { Length: > 0 } u ? u : WorkspaceIdentity.CurrentUserId;
-        var workspaceId = Environment.GetEnvironmentVariable("SOVRANT_WORKSPACE_ID")
+        var chat = await LibraryChatAsync(ct).ConfigureAwait(false);
+        var filed = chat is { ProjectId: not null } ? chat : null;
+        var workspaceId = filed?.WorkspaceId
+            ?? Environment.GetEnvironmentVariable("SOVRANT_WORKSPACE_ID")
             ?? WorkspaceIdentity.DefaultPersonalFor(resolvedUserId);
-        var projectId = Environment.GetEnvironmentVariable("SOVRANT_PROJECT_ID")
+        var projectId = filed?.ProjectId
+            ?? Environment.GetEnvironmentVariable("SOVRANT_PROJECT_ID")
             ?? ArtifactScope.DefaultProjectId;
 
         var scope = new ArtifactScope

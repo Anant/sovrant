@@ -992,6 +992,8 @@
                 (await Sovrant.Runtime.Preferences.ChatDefaults.LoadAsync(Me, Prefs, WsSettings, WebSearch, ActiveContext.WorkspaceId, ct)).ApplyTo(pooled.Config);
                 _viewMode = IntegrationViews.ModeFrom(await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.IntegrationViews, ct));
                 pooled.Config.ReplyViews = _viewMode != IntegrationViewMode.Off;
+                // Which workspace's Library a chat that isn't saved yet reads from.
+                pooled.Config.WorkspaceId = ActiveContext.WorkspaceId;
             }
 
             // Phase 145: this user's permission mode applies to this conversation only. Applied when the

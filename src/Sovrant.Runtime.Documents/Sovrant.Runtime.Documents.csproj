@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <!-- Stay on PDFsharp 6.2.x (MIT). From 6.5 the licence is AGPL-3.0, which Sovrant cannot ship. -->
+    <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="PDFsharp" Version="6.2.4" />
     <PackageReference Include="PDFsharp-MigraDoc" Version="6.2.4" />
     <!-- Pin: PDFsharp pulls Pkcs 8.0.1 (GHSA-846f-f764-76mx, DoS); remove once PDFsharp ships a patched dependency. -->

@@ -31,6 +31,9 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IDocumentGeneratorRegistry, DocumentGeneratorRegistry>();
 
+        // Phase 169: reading PDF and Office files into the Library.
+        services.AddSingleton<Sovrant.Runtime.Library.ILibraryTextExtractor, Library.OfficeTextExtractor>();
+
         // Phase 112D: 42 built-in Markdown templates are now DB-backed (kind=document-templates).
         // Only the two Excel-format templates remain as C# — they emit structured JSON bodies
         // (preamble / headers / rows) that cannot be expressed as simple Scriban Markdown.
