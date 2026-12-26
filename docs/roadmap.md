@@ -1,7 +1,7 @@
 # Sovrant — Roadmap
 
 **Branch:** `development`
-**Last updated:** 2026-12-25. What shipped and when is in the [CHANGELOG](../CHANGELOG.md). Completed phases are written up in [roadmap-archive.md](roadmap-archive.md); [roadmap-deprecated.md](roadmap-deprecated.md) is the unsplit copy from before they were moved.
+**Last updated:** 2026-12-26. What shipped and when is in the [CHANGELOG](../CHANGELOG.md). Completed phases are written up in [roadmap-archive.md](roadmap-archive.md); [roadmap-deprecated.md](roadmap-deprecated.md) is the unsplit copy from before they were moved.
 
 This document tracks planned features, architectural decisions, and the reasoning behind them.
 
@@ -15,9 +15,9 @@ What we are actively working on and shipping next, in priority order.
 |---|---|---|
 | **v1.3 — done** | Phase 105 | MCP server permissions — workspace-level gating via V040 stable MCP IDs; `GetEnabledEntriesAsync` workspace filter; admin toggle UI on Web + Desktop; memory-gate guards at selection point ✅ (project-level deferred) |
 | **v1.3 — done** | Phase 91 *(partial)* | Knowledge Authoring — admin edit/revert on Skills and Document Templates pages; Monaco editor for prompt + JSON editing; Knowledge sub-nav sorted alphabetically (Web + Desktop); Avalonia 11 → 12 desktop migration ✅ (AvaloniaEdit Desktop fixes deferred) |
-| **Part A done (2.0) — Part B open** | Phase 143 | SDK & API parity — Part A done for 2.0 (workflow plan / edit / cancel routes, MCP status + retry over HTTP, SDK privacy setters, snake_case create fix); Part B planned (the SDK's older gaps, safe retries, SDK checks in CI) |
+| **Part A done (2.0)** | Phase 143 | SDK & API parity — Part A done for 2.0 (workflow plan / edit / cancel routes, MCP status + retry over HTTP, SDK privacy setters, snake_case create fix); Part B moved into Phase 146 |
 | **Partly done** | Phase 134 | Postgres / Supabase — every known Postgres and Supabase issue in one phase: privacy flag missing from Postgres conversation lists (admins see private titles in Command Center), migrator copies only conversations + credentials, no Postgres test run, split SQLite/Postgres backend, Supabase RLS (was Phase 127) |
-| **Next** | Phase 146 | Web in front of Server for enterprise — each Web user signs in to Server as themselves (per-browser cookie on Web, their own Server token, one SignalR connection per tab); end-to-end tests of the headless setup; audit and fix what it finds (was Phase 145 Part C) |
+| **Next** | Phase 146 | Headless Server: Web in front of Server at scale - Web does everything it does today through Server's public API, the same one the SDK and people's own code use; per-person sign-in, then files and folders, models and Governance, agents and approvals, and several Servers. Web all in one stays for small teams |
 | **Later** | Phase 147 | Sandboxed code execution for hosted Web — when hosted users need Bash or file tools, they run in an isolated container per workspace or conversation (never on the server), like Claude Code's cloud sandboxes and claude.ai's code execution |
 | **In progress (charts, forms, follow-ups and usage charts built)** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers in Web and Desktop, charts by OxyPlot in both |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
@@ -145,7 +145,7 @@ The engine is fully functional across five delivery modes with enterprise multi-
 | Skill import from git repo / URL — Skills page gains an import action that fetches `.md` skill files from a git repo URL (optional subpath/ref) or a single raw file URL, validates each against the skill frontmatter schema, previews the batch with per-file pass/fail reasons and slug-collision handling, and writes accepted items as `User`-tier `knowledge_pages` overlay rows (never mutating `BuiltIn` rows); records source URL for a later "check for updates" re-import; private repos take an optional token in the encrypted keystore; one-directional ingestion only, no marketplace browsing, no scheduled auto-sync | Phase 131 | Planned |
 | Durable streams for agent-to-agent communication — evolve Phase 57's `coordination_events` mailbox from a single-row-per-message, single-target queue into an append-only, sequence-numbered stream per channel with per-consumer offset tracking so a crashed or restarted agent resumes exactly where it left off instead of losing or re-processing messages; adds multi-subscriber fan-out (more than one agent can tail the same channel independently), optional live push over the existing SignalR hub for in-process consumers alongside the current poll-on-turn-start path, bounded retry with dead-lettering after N failed acknowledgements, and configurable retention; extends to claw-to-claw coordination over the Phase 50 federation bus, where network drops make resumable offsets especially valuable | Phase 132 | Planned |
 | Postgres / Supabase — the single home for every Postgres and Supabase issue: privacy and missing columns in Postgres conversation lists, migrator completeness, real Postgres test target, store-by-store parity, schema diff V001–V048, split-backend audit, Supabase RLS (was Phase 127); closes Phase 133's open Postgres criterion | Phase 134 | Partly done |
-| SDK & API parity — every app feature reachable over HTTP and the JS SDK. Part A (2.0, built): workflow plan / edit / cancel, MCP status + retry, privacy setters. Part B (planned): ~14 older server routes the SDK never wrapped, idempotent-only SDK retries, workflow left behind when planning fails, SDK type check + tests in CI | Phase 143 | Part A Built · Part B Planned |
+| Headless Server — every app feature reachable over Server's API and the JS SDK, Web in front of Server using only that API, and several Servers sharing one install | Phase 146 |
 
 ## Roadmap
 
@@ -3874,7 +3874,7 @@ The Postgres/Supabase backend replaces a subset of stores (sessions, credentials
 
 ## Phase 143 — SDK & API Parity
 
-**Status:** Part A built (2026-10-06) for the 2.0.0 release; Part B planned, unscheduled.
+**Status:** Part A built (2026-10-06) for the 2.0.0 release. Part B moved into Phase 146 (2026-12-26).
 
 ### Why
 
@@ -3893,60 +3893,88 @@ The 2.0.0 release review compared every server route with every JS SDK call. Fea
 - **Tests:** `WorkflowPlanRoutesTests` (6) and `McpServerStatusRoutesTests` (2).
 - **Not verified here:** the SDK's TypeScript check and vitest suite. Node.js isn't installed on the dev machine and there is no CI, so the SDK change was reviewed by hand.
 
-### Part B — planned (not scheduled)
-1. **Wrap the SDK's older gaps:**
-   - **Dashboard state:** `GET /v1/user-dashboard/state` (`command-center/state` is already wrapped).
-   - **Users:** `GET /v1/users/{id}/audit|usage|sessions`.
-   - **Sessions:** `GET /v1/sessions/active`.
-   - **Swarm:** `POST /v1/swarm/manager`, `GET /v1/swarm/{id}/children`, `GET /v1/swarm/openclaw/routes`.
-   - **MCP trust rules:** the 4 routes under `/v1/workspaces/{workspaceId}/mcp-trust-rules`.
-   - **Artifacts:** delete, zip and single-file download.
-2. **Safe SDK retries:** `fetchWithRetry` retries every method on 429/5xx, including non-idempotent POSTs such as `createWorkflow` and `runWorkflow`. Retry only idempotent methods (GET/PUT/DELETE/PATCH), or use an idempotency key on POSTs.
-3. **Workflow left behind when planning fails:** moved to Phase 162.
-4. **SDK checks in CI:** add a CI workflow (none exists) that runs `tsc --noEmit` and `vitest` for `sdk/js`, alongside `dotnet test`, so SDK changes are compiled and tested automatically.
-5. **Request-field consistency:** audit request records for missing `JsonPropertyName` attributes, the bug class behind the create-binding fix above. Decide whether privacy's `isPrivate` stays camelCase or moves to `is_private`, accepting both for a transition.
+### Part B — moved
+Part B (the SDK's older gaps, safe retries, SDK checks in CI, request-field consistency) is now part of Phase 146, so the API and SDK grow with each step there.
 
 ### Acceptance criteria
 - [x] Part A routes, SDK methods and types; server tests; docs (`docs/server.md`, README)
-- [ ] Part B items 1–5
 
 ---
 
-## Phase 146 — Web in front of Server for enterprise
+## Phase 146 — Headless Server: Web in front of Server at scale
 
-**Status:** Planned (2026-10-07). Split out of Phase 145 (its Part C). Long term, enterprises should run **Sovrant.Web as the front end to Sovrant.Server**; embedded Web (Phase 145) is what we use internally and is made solid first.
+**Status:** Planned. Rewritten 2026-12-26 after a Server audit; takes in Phase 143 Part B. Step 1 is designed (`docs/design`, "Sign in through a Server"). Steps 2 to 5 each get their own design before they are built.
 
-**Found and partly done with Phase 161 (2026-12-24):** neither app opened while connected: Desktop closed at startup and Web showed an empty page after sign-in, because services the pages need were not registered. Both open now. Chat, Projects, Settings, Help, folders on disk and approvals use the server, a server that goes away is reported instead of closing the app, and `ConnectedAppTests` runs the real client against a real Server. Still open: everything under *Why* below (one sign-in, token and connection per Web process) and the pages that say **Not available while connected** (Home, Knowledge, Agents, Admin), choosing a model or tools for a chat, *+ Remember*, and teammates' shared conversations on a project page, which Server lists for admins only.
+### Direction
 
-### Why
+Server is the product on its own. People use it through the SDK, through their own code, or with Sovrant Web as its front end. Web keeps two modes:
 
-Remote mode (`SOVRANT_RUNTIME_MODE=remote`) works for one person but is still single-user and has had little end-to-end testing:
+- **All in one**, for a small team that doesn't need more.
+- **In front of Server**, for many people, with one or more Servers behind it.
 
-- **One Server token for the whole Web process:** `SovrantRemoteOptions.ApiToken` is read by the shared `SovrantApiDelegatingHandler`, so every Web user acts as the same Server user.
-- **One SignalR connection:** `SignalRStreamingClient` (streaming chat, tool approvals) is a singleton, as is `RemoteRuntimeSessionPool`.
-- Remote mode still uses the process-wide `WebSessionService`, the old in-page Login flow and the old global model pick (Phase 145 kept them unchanged so they wouldn't break).
-- Six remote services (`RemoteSessionStore`, `RemoteSessionFolderStore`, `RemoteToolRegistry`, `RemoteArtifactStore`, `RemoteIdentityService`, link resolver) are singletons.
-- Server itself: model/provider were process-wide until Phase 145 Part B fixed the runtime to use each conversation's model; Server's own per-user selection and default-set handling still need checking.
+The same screens behave the same way in both.
 
-### What ships
+**Rules for every step**
 
-1. **Per-browser sign-in through Server:** remote mode uses the same cookie sign-in as embedded Web; the password is checked by Server (`/v1/auth/login`) and that person's Server token is kept encrypted in Web's local store, tied to the browser's sign-in. Signing out or an admin revoke on Web also revokes the Server token.
-2. **Per-tab remote client:** the remote services and the SignalR connection are per circuit, each carrying its own person's token. No shared token in the Web process; `SOVRANT_API_TOKEN` becomes service-use only.
-3. **Server parity with embedded Web:** member model picks from workspace-allowed models (Phase 145 Part B) through Server's API; the personal default set; per-person approvals and permission mode over SignalR (approvals and mode done with Phase 161; they are per person once sign-in is).
-4. **End-to-end test target:** an automated test that runs Server and Web together (two browsers as two users, chat, approvals, sign-out/revoke), and a manual UAT checklist.
-5. **Audit and fix:** walk every Web page in remote mode, list what's broken or missing compared with embedded Web, and fix or roadmap each item.
+- Web in front of Server uses only Server's public API. If Web can't do something, neither can anyone else.
+- A step ships its API routes, SDK calls, docs and tests together, and turns on the matching Web pages.
+- A step must not have to be redone when several Servers run (step 5): nothing new is kept in one Server's memory or on its own disk without a way to share it.
+
+### Where it starts
+
+Server has chat, sessions, projects, workspaces, teams, users, workflows, swarm and a JS SDK. A Web connected to a Server shows Chat, Projects, Settings and Help, and signs in once for the whole Web process.
+
+### Step 1: each person signs in as themselves
+
+- Connected Web uses the same per-browser sign-in as all-in-one Web. Server checks the password, and Web keeps that person's Server token encrypted, tied to the browser's sign-in.
+- The remote services and the SignalR connection are per browser tab, each with its own person's token. Web holds no shared token, and `SOVRANT_API_TOKEN` is not used by Web.
+- Signing out, an admin revoke, or a sign-in timing out also revokes the Server token.
+- Server gets a public route for what the sign-in page needs (no accounts yet, registration open, approval needed).
+- Admin, Users works connected, with each person's sign-ins.
+- Server's sign-in rate limit counts each person's browser, not the Web server's one address (`SOVRANT_TRUSTED_PROXIES`).
+
+Step 1 runs one Web. Step 5 covers more than one.
+
+### Step 2: files and folders
+
+Upload and attach files; browse and download a folder's files and saved artifacts; admins add folders and say which projects and people work in them (Phase 167) through the API.
+
+### Step 3: models, providers and Governance
+
+Add providers and keys, choose what each workspace allows, a member's own model pick, the model list, and the Governance settings, all through the API.
+
+### Step 4: agents, skills, knowledge and approvals
+
+Run an agent directly; manage agents, skills, knowledge, memory and integrations; answer approvals and questions on the plain chat API as well as SignalR and AG-UI. Then walk every Web page connected and fix or roadmap what is left.
+
+### Step 5: several Servers
+
+- A shared database for everything (Phase 134 Part B), so no Server needs its own SQLite file.
+- Shared storage for saved files and folders, and a shared credential key.
+- Only one Server picks up each scheduled or queued job.
+- A pending approval or a live chat can be reached through any Server, or the load balancer keeps a tab on one Server and the guide says what a restart loses.
+- More than one Web: shared sign-ins and sticky sessions.
+
+### SDK (was Phase 143 Part B)
+
+- Wrap the older routes the SDK misses: user dashboard state; `users/{id}/audit|usage|sessions`; active sessions; swarm manager, children and openclaw routes; MCP trust rules; artifact delete, zip and single-file download.
+- Retry only idempotent methods, or use an idempotency key on POSTs.
+- CI fails when a Server route has no SDK call.
+- Request records use one field naming (privacy's `isPrivate` also accepted as `is_private` during a transition).
 
 ### Acceptance criteria
-- [ ] Two browsers on one remote-mode Web are two different Server users (identity, conversations, approvals, model)
-- [ ] No shared Server token in the Web process; sign-out / revoke also revokes the Server token
-- [ ] Automated Web + Server end-to-end test in CI
-- [ ] Remote-mode audit done; every gap fixed or on the roadmap
-- [ ] Docs: deployment guide for Web in front of Server (ports, proxies, TLS, tokens)
+- [ ] Two browsers on one connected Web are two different Server users (identity, conversations, approvals, model)
+- [ ] No shared Server token in the Web process; sign-out and revoke also revoke the Server token
+- [ ] Automated Web + Server end-to-end test in CI, extended at each step
+- [ ] Every Web page works connected, or is listed here with the reason
+- [ ] Every Server route has an SDK call, checked in CI
+- [ ] Two Servers on one database run each scheduled job once and share files
+- [ ] Deployment guide for Web in front of one or more Servers (ports, proxies, TLS, tokens)
 
 ### Relationship to other phases
-- **Phase 145** — embedded multi-user Web; this phase brings the same guarantees to Web in front of Server.
-- **Phase 143 Part B** — SDK & API parity; the headless setup relies on Server's API.
-- **Phase 134 Part B** — split backend; multi-instance Server needs it.
+- **Phase 145** — all-in-one multi-user Web; this phase brings the same guarantees to Web in front of Server.
+- **Phase 134 Part B** — split backend; several Servers need it.
+- **Phase 147** — sandboxed code execution, for when hosted people need Bash or file tools.
 
 ---
 
