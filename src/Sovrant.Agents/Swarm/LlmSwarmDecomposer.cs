@@ -88,8 +88,19 @@ public sealed partial class LlmSwarmDecomposer : ISwarmDecomposer
         var json = ExtractJsonArray(output)
             ?? throw new InvalidOperationException("Decomposer did not return a valid JSON task array.");
 
-        var items = JsonSerializer.Deserialize<List<DecomposerTaskDto>>(json, s_parseOptions)
-            ?? throw new InvalidOperationException("Decomposer returned null task array.");
+        List<DecomposerTaskDto>? items;
+        try
+        {
+            items = JsonSerializer.Deserialize<List<DecomposerTaskDto>>(json, s_parseOptions);
+        }
+        catch (JsonException ex)
+        {
+            // Models add prose with brackets in it, so this happens to real replies.
+            throw new InvalidOperationException("Decomposer did not return a valid JSON task array.", ex);
+        }
+
+        if (items is null)
+            throw new InvalidOperationException("Decomposer returned null task array.");
 
         if (items.Count == 0)
             throw new InvalidOperationException("Decomposer returned empty task array.");

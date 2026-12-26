@@ -331,10 +331,13 @@ swarmCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         return;
     await InitAsync(sp, pr, ct).ConfigureAwait(false);
 
-    var swarmConfig = sp.GetRequiredService<Sovrant.Agents.Swarm.SwarmConfig>();
+    // Read now: the registered SwarmConfig was built with the tools, before a .sovrant/swarm.json is imported.
+    var swarmConfig = await sp.GetRequiredService<Sovrant.Agents.Swarm.ISwarmConfigStore>().GetAsync(ct: ct).ConfigureAwait(false);
     if (!swarmConfig.Enabled)
     {
-        AnsiConsole.MarkupLine("[red]Swarm orchestration is disabled.[/] Enable in .sovrant/swarm.json.");
+        AnsiConsole.MarkupLine(
+            "[red]Swarm orchestration is turned off.[/] Turn on [bold]Swarm Enabled[/] under Orchestration in the Desktop app, "
+            + "or add .sovrant/swarm.json with {\"enabled\": true} in this folder.");
         Environment.ExitCode = 1;
         return;
     }
@@ -383,7 +386,17 @@ swarmCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     var stateTracker = sp.GetRequiredService<Sovrant.Agents.Swarm.ISwarmStateTracker>();
 
     AnsiConsole.MarkupLine("[bold]Decomposing task...[/]");
-    var plan = await decomposer.DecomposeAsync(task, swarmConfig, ct).ConfigureAwait(false);
+    Sovrant.Agents.Swarm.SwarmPlan plan;
+    try
+    {
+        plan = await decomposer.DecomposeAsync(task, swarmConfig, ct).ConfigureAwait(false);
+    }
+    catch (InvalidOperationException ex)
+    {
+        Fail($"Couldn't plan the task: {ex.Message}");
+        return;
+    }
+
     AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
         $"[green]Plan:[/] {plan.Tasks.Count} tasks across {plan.WaveCount} waves");
 
@@ -400,34 +413,39 @@ swarmCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     }
 
     AnsiConsole.MarkupLine("[bold]Executing swarm...[/]");
-    var result = await orchestrator.ExecuteAsync(plan, swarmConfig, onEvent: evt =>
+    Sovrant.Agents.Swarm.SwarmResult result;
+    try
     {
-        switch (evt)
+        result = await orchestrator.ExecuteAsync(plan, swarmConfig, onEvent: evt =>
         {
-            case Sovrant.Agents.Swarm.SwarmEvent.TaskStarted ts:
-                AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
-                    $"  [blue]\u25b6[/] {Markup.Escape(ts.TaskId)} \u2192 {Markup.Escape(ts.AgentName)}");
-                break;
-            case Sovrant.Agents.Swarm.SwarmEvent.TaskCompleted tc:
-                AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
-                    $"  [green]\u2713[/] {Markup.Escape(tc.TaskId)} ({tc.TokensUsed} tokens)");
-                break;
-            case Sovrant.Agents.Swarm.SwarmEvent.TaskFailed tf:
-                AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
-                    $"  [red]\u2717[/] {Markup.Escape(tf.TaskId)}: {Markup.Escape(tf.Error)}");
-                break;
-        }
-    }, ct: ct).ConfigureAwait(false);
-
-    AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
-        $"\n[bold]Status:[/] {Markup.Escape(result.Status.ToString())} | Tokens: {result.TotalTokensUsed} | Duration: {result.Duration.TotalSeconds:F1}s");
-
-    if (swarmConfig.QualityGateEnabled && result.Status == Sovrant.Agents.Swarm.SwarmStatus.Completed)
-    {
-        var verdict = await qualityGate.ReviewAsync(result.SwarmId, task, result.CombinedOutput, ct).ConfigureAwait(false);
-        AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
-            $"[bold]Quality Gate:[/] {Markup.Escape(verdict.Verdict)} (score {verdict.Score})");
+            switch (evt)
+            {
+                case Sovrant.Agents.Swarm.SwarmEvent.TaskStarted ts:
+                    AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
+                        $"  [blue]\u25b6[/] {Markup.Escape(ts.TaskId)} \u2192 {Markup.Escape(ts.AgentName)}");
+                    break;
+                case Sovrant.Agents.Swarm.SwarmEvent.TaskCompleted tc:
+                    AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
+                        $"  [green]\u2713[/] {Markup.Escape(tc.TaskId)} ({tc.TokensUsed} tokens)");
+                    break;
+                case Sovrant.Agents.Swarm.SwarmEvent.TaskFailed tf:
+                    AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
+                        $"  [red]\u2717[/] {Markup.Escape(tf.TaskId)}: {Markup.Escape(tf.Error)}");
+                    break;
+            }
+        }, ct: ct).ConfigureAwait(false);
     }
+    catch (TimeoutException ex)
+    {
+        Fail(ex.Message);
+        return;
+    }
+
+    var verdict = swarmConfig.QualityGateEnabled && result.Status == Sovrant.Agents.Swarm.SwarmStatus.Completed
+        ? await qualityGate.ReviewAsync(result.SwarmId, task, result.CombinedOutput, ct).ConfigureAwait(false)
+        : null;
+    Console.Write(SwarmReport.Format(result, verdict));
+    Environment.ExitCode = SwarmReport.ExitCode(result);
 });
 root.Add(swarmCmd);
 
