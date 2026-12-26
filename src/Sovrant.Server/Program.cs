@@ -290,6 +290,8 @@ SessionRoutes.Map(app);
 SessionFolderRoutes.Map(app);
 DiskFolderRoutes.Map(app);
 ChatFileRoutes.Map(app);
+ProjectFileRoutes.Map(app);
+ProjectFileRoutes.Map(app);
 UsageRoutes.Map(app);
 WebhookRoutes.Map(app);
 McpAuthRoutes.Map(app);
