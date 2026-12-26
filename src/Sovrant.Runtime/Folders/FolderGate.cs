@@ -34,7 +34,8 @@ internal sealed record FolderGateResult(JsonElement Input)
 /// Holds a tool call to the folders of its conversation (Phase 161, part A). Runs after governance, so the
 /// admin's limit always comes first and nothing here can widen it.
 /// </summary>
-internal sealed class FolderGate(IFolderService folders, IProjectService projects, IToolConfirmationHandler person)
+internal sealed class FolderGate(
+    IFolderService folders, IProjectService projects, IToolConfirmationHandler person, CommandLineWriteLimit? limit = null)
 {
     // One question at a time per conversation: the answer to the first often settles the next.
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _asking = new(StringComparer.Ordinal);
@@ -45,6 +46,8 @@ internal sealed class FolderGate(IFolderService folders, IProjectService project
         var paths = ToolPaths.Of(toolName, text).Where(p => !DefaultToolExecutor.IsOffloadedOutput(p.Path)).ToList();
         if (paths.Count == 0)
             return new(input);
+        if (OutsideLimit(toolName, paths) is { } outside)
+            return Refuse(input, outside);
 
         // A sub-agent works under the conversation that started it.
         var sessionId = SessionContext.Current?.SessionId ?? TurnContext.Current?.SessionId;
@@ -75,6 +78,24 @@ internal sealed class FolderGate(IFolderService folders, IProjectService project
         {
             gate.Release();
         }
+    }
+
+    /// <summary>Why <see cref="CommandLineWriteLimit"/> refuses the call, or null.</summary>
+    private string? OutsideLimit(string toolName, List<ToolPath> paths)
+    {
+        if (limit is null)
+            return null;
+        var scope = new FolderScope([limit.Folder]);
+        // A command, or the checks Verify runs, can change whatever it names. A file tool says whether it writes.
+        var runs = ToolPaths.IsShellTool(toolName) || string.Equals(toolName, "Verify", StringComparison.OrdinalIgnoreCase);
+        foreach (var path in paths.Where(p => runs || p.Writes))
+        {
+            var full = FolderPath.IsAbsolute(path.Path) ? path.Path : Path.GetFullPath(path.Path, limit.Folder);
+            if (!scope.Contains(full))
+                return $"'{path.Path}' is outside '{limit.Folder}', the folder this --ci run works in, so the call was not run.";
+        }
+
+        return null;
     }
 
     private static string OutsideServerFolders(string toolName, string path) =>

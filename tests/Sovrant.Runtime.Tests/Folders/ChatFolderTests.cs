@@ -68,6 +68,35 @@ public sealed class ChatFolderTests : IAsyncLifetime
         Assert.Empty(_person.Asked);
     }
 
+    [Theory]
+    [InlineData("Write", "site/a.txt", true)]
+    [InlineData("Write", "other/a.txt", false)]
+    [InlineData("Edit", "site/../other/a.txt", false)]
+    [InlineData("Read", "other/a.txt", true)]
+    public async Task CiRun_ChangesNoFileOutsideItsFolder(string tool, string file, bool allowed)
+    {
+        await StartChatAsync(Lead);
+
+        var result = await CallAsync(tool, In(file), limit: In("site"));
+
+        Assert.Equal(allowed, !result.IsError);
+        Assert.Equal(allowed ? 1 : 0, _ran.Count);
+        Assert.Empty(_person.Asked);
+    }
+
+    [Theory]
+    [InlineData("echo hi > a.txt", true)]
+    [InlineData("echo hi > ../other/a.txt", false)]
+    [InlineData("rm -r /var/lib/something", false)]
+    public async Task CiRun_RunsNoCommandThatNamesAPathOutsideItsFolder(string command, bool allowed)
+    {
+        await StartChatAsync(Lead);
+
+        var result = await CallAsync("Bash", command, limit: In("site"));
+
+        Assert.Equal(allowed, !result.IsError);
+    }
+
     [Fact]
     public async Task ProjectMadeBeforeThisFeature_HasNoLimit()
     {
@@ -404,7 +433,8 @@ public sealed class ChatFolderTests : IAsyncLifetime
     }
 
     private async Task<ToolExecutionResult> CallAsync(
-        string tool, string target, string? user = Lead, PermissionMode mode = PermissionMode.BypassPermissions, Action? onRun = null)
+        string tool, string target, string? user = Lead, PermissionMode mode = PermissionMode.BypassPermissions, Action? onRun = null,
+        string? limit = null)
     {
         var registry = new InMemoryToolRegistry();
         registry.Register(new ToolDefinition(tool, JsonDocument.Parse("{}").RootElement), (input, _) =>
@@ -416,7 +446,7 @@ public sealed class ChatFolderTests : IAsyncLifetime
         var live = LiveSettings.Static(_governance);
         var monitor = new GovernanceMonitor(live, Governance.NullAuditStore.Instance, NullLogger<GovernanceMonitor>.Instance);
         var executor = new DefaultToolExecutor(registry, new ModeAwarePermissionPolicy(mode), monitor, _person,
-            NullLogger<DefaultToolExecutor>.Instance, null, null, null, null, null, new FolderGate(Service(), _projects, _person));
+            NullLogger<DefaultToolExecutor>.Instance, null, null, null, null, null, new FolderGate(Service(), _projects, _person, limit is null ? null : new CommandLineWriteLimit(limit)));
         var property = tool switch { "Bash" => "command", "Glob" => "path", _ => "file_path" };
         var arguments = JsonSerializer.SerializeToElement(new Dictionary<string, string> { [property] = target });
 

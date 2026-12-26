@@ -1455,6 +1455,7 @@ ServiceProvider BuildServices(ParseResult pr)
             // CI mode uses CiPermissionPolicy — auto-approves edits and shell, denies unknown destructive ops.
             if (CliPermissions.ForCi(config.PermissionMode) is { } ciPolicy)
                 services.AddSingleton(ciPolicy);
+            services.AddSingleton(new Sovrant.Runtime.Folders.CommandLineWriteLimit(Directory.GetCurrentDirectory()));
             // No interactive input in CI — use a no-op provider that returns empty strings.
             services.AddSingleton<IUserInputProvider, CiUserInputProvider>();
         }
