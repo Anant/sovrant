@@ -179,6 +179,28 @@ dotnet run --project src/Sovrant.Cli -- --model gpt-4o-mini --session my-project
 dotnet run --project src/Sovrant.Cli -- --ci --model gpt-4o-mini prompt "Fix the failing tests"
 ```
 
+#### Commands
+
+With no command, `sovrant` opens the chat; type `/help` there for its slash commands.
+
+| Command | What it does |
+|---------|--------------|
+| `sovrant prompt "<message>"` | Send one message and exit |
+| `sovrant swarm "<task>"` | Split a task across agents (`--file`, `--dry-run`, `--budget`, `--max-agents`) |
+| `sovrant status` | Show provider health (`--json`) |
+| `sovrant auth set\|list\|delete` | Manage stored API keys |
+| `sovrant document list\|fields\|render\|suggest\|lint` | Use document templates |
+| `sovrant mcp-server` | Serve Sovrant's tools to an IDE ([setup](docs/mcp-server.md)) |
+| `sovrant connect <url>` / `disconnect` | Switch between a Sovrant Server and this computer |
+| `sovrant login` / `logout` / `whoami` | Sign in or out, and show who is signed in |
+| `sovrant workspace list\|members <id>` | List workspaces and their members |
+| `sovrant db status\|version\|migrate\|backup\|inspect\|init\|reset\|import-swarm` | Look after the database |
+| `sovrant uninstall` | Delete everything in `~/.sovrant/` (`--include-project` also deletes `.sovrant/` here) |
+
+Options: `--model`, `--provider`, `--session <id>`, `--permission-mode <mode>` ([modes](#permission-modes)), `--no-stream`, `--no-color`, `--ci`, `--db-path <path>`.
+
+While connected to a server, chat offers `/help`, `/clear`, `/exit` and this folder's `.sovrant/commands`; `--model`, `--provider`, `status`, `swarm` and `document` are for this computer only.
+
 ### Server
 
 ```bash
