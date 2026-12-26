@@ -92,7 +92,7 @@ internal sealed class FolderGate(
         {
             var full = FolderPath.IsAbsolute(path.Path) ? path.Path : Path.GetFullPath(path.Path, limit.Folder);
             if (!scope.Contains(full))
-                return $"'{path.Path}' is outside '{limit.Folder}', the folder this --ci run works in, so the call was not run.";
+                return $"'{path.Path}' is outside '{limit.Folder}', the folder Sovrant was started in, so the call was not run.";
         }
 
         return null;

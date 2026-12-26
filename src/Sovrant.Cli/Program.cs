@@ -279,6 +279,8 @@ mcpCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
             services.AddOrchestrationSystem(); // the team, swarm and agent tools need it
             services.AddMicrosoftAgentEngine();
             services.AddSingleton<IPermissionPolicy>(new CiPermissionPolicy());
+            // Nobody can be asked, so changes stay in the folder the IDE started the server in.
+            services.AddSingleton(new Sovrant.Runtime.Folders.CommandLineWriteLimit(Directory.GetCurrentDirectory()));
             services.AddSingleton<IUserInputProvider, CiUserInputProvider>();
             services.AddSovrantMcpServer();
         })
