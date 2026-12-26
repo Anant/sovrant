@@ -870,3 +870,29 @@ Ask who made it, and whether it is a project's source.
 - A file attached to a chat belongs to that chat until a person adds it to the Library.
 - An artifact belongs to the project of its conversation, and moves with the conversation.
 - Artifacts is output, so it is its own menu item, outside Knowledge (decided 2026-12-26).
+
+## The new Skills page – Phase 169 step 3 (proposed 2026-12-26, not approved)
+
+Mocked in `web.html` and `desktop.html` under **Knowledge → Skills** (toggles *Skill*, *Add*, *Write*, *Paste*, *Upload*, *Git*, *Found*, *Update*, *Empty*, *Member view*, *In a chat*). Nothing is built.
+
+**The page.** The team's own skills as cards, filtered by *All*, *Team*, *This project*, *Just me*. A card shows the name, command, who can use it, where it came from, and whether it has a script or an update. It starts empty. Built-in skills stay in Help.
+
+**Format.** The open [Agent Skills](https://agentskills.io/specification) format: a folder with a `SKILL.md` (name and description, then instructions) and optional `scripts/`, `references/` and `assets/`. Skills from other tools work as they are.
+
+**Four ways to add one.** Write it, paste a `SKILL.md`, upload a folder or `.zip`, or import from a public Git repository over HTTPS (the repository, a folder in it, or one file).
+
+**Importing is careful**, because published skills have carried malware:
+- Nothing is run on import. The skills found are listed to read first, with a warning on any that holds a script or says to download and run something.
+- The commit is pinned. A skill never updates itself; an update shows what changed and waits for a yes.
+- An admin can allow only admins to import from Git.
+
+**Scripts** are kept with the skill. One runs only if an admin has allowed skill scripts, and each run is approved like any other command, under the Governance rules. *(Open question.)*
+
+**Who can use one** follows the Library: Just me (the default for anything added), this project, or the team. Members add their own; project Leads and Contributors add project skills; workspace Owners and Admins add team skills. Team skills that exist today stay Team.
+
+**In a chat.** **+ Skill** above the message box, or the skill's `/command`. Added skills stay as chips for that chat. The picker lists yours and the built-in ones.
+
+**When agents use it** is set on each skill: *When added* (default) is only the chats it was added to and its command; *Also when it fits* lets an agent pick it up by its description, reading the full instructions only then.
+
+**Connected to a Server** everything goes through the public API (Phase 146). Giving a skill to an agent definition is a later design.
+

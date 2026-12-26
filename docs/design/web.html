@@ -705,6 +705,7 @@
   .vopt.dis{opacity:.5;cursor:not-allowed}
   .whorow{display:flex;align-items:center;gap:10px;min-height:38px;border-radius:8px;padding:0 6px;font-size:13px}
   .whorow .cb{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--t3);display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+  .skrow .cb{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--t3);display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;margin-top:2px} .skrow .cb.on{background:var(--brand);border-color:var(--brand)} .skrow .cb svg{width:10px;height:10px}
   .whorow .cb.on{background:var(--brand);border-color:var(--brand)} .whorow .cb.lock{opacity:.5} .whorow .cb svg{width:10px;height:10px}
   .whorow .who2{flex:1;min-width:0} .whorow .who2 span{display:block;font-size:11.5px;color:var(--t3)}
   .mvopts{display:flex;flex-direction:column;gap:6px}
@@ -1266,7 +1267,7 @@ function buildIndex(){
   ).join('');
 }
 
-function go(k){ artAdd=false; cur=k; helpBuilt=false; libSel=-1; libAdd=null; helpTopic=null; helpQ=''; helpAll=false; gSel=-1; gCat='All'; gPage=1; gNew=false; navOpen=null; agentMenu=null; projOverlay=null; const g=S[k].g; if(g==='agents') sbMode='agents'; else if(g==='chat'||g==='projects') sbMode='chat'; buildIndex(); render(); }
+function go(k){ artAdd=false; skSel=-1; skAdd=null; cur=k; helpBuilt=false; libSel=-1; libAdd=null; helpTopic=null; helpQ=''; helpAll=false; gSel=-1; gCat='All'; gPage=1; gNew=false; navOpen=null; agentMenu=null; projOverlay=null; const g=S[k].g; if(g==='agents') sbMode='agents'; else if(g==='chat'||g==='projects') sbMode='chat'; buildIndex(); render(); }
 function toggleAgentMenu(e){ if(e) e.stopPropagation(); const open = agentMenu===null ? S[cur].g==='agents' : agentMenu; agentMenu = !open; render(); }
 function toggleGroup(k){ const open = navOpen===null ? S[cur].g : navOpen; navOpen = open===k ? '' : k; render(); }
 function toggleTall(){ const on=document.body.classList.toggle('tall'); document.getElementById('tallBtn').classList.toggle('on',on); render(); }
@@ -2841,6 +2842,11 @@ function renderInner(){
     ct.style.display='flex';
     const lb=(on,f,t)=>`<button class="cbtn${on?' on':''}" onclick="${f}">${t}</button>`;
     ct.innerHTML=lb(libSel>=0,'libSet(()=>libSel=libSel>=0?-1:0)','Item')+lb(libAdd==='menu',"libSet(()=>libAdd=libAdd?null:'menu')",'Add')+lb(libAdd==='upload',"libSet(()=>libAdd=libAdd?null:'upload')",'Upload')+lb(libScope==='Empty',"libSet(()=>libScope=libScope==='Empty'?'All':'Empty')",'Empty')+lb(libMember(),"setWelcomeRole(libMember()?'admin':'member')",'Member view')+'<span class="tsep"></span>'+lb(false,"go('chat');setChatState('knowledge')",'Answer with sources')+lb(false,"go('help');helpBuilt=true;render()",'Built-ins in Help');
+  } else if(cur==='skills'){
+    ct.style.display='flex';
+    const lb=(on,f,t)=>`<button class="cbtn${on?' on':''}" onclick="${f}">${t}</button>`;
+    const dl=(k,t)=>lb(skAdd===k,`libSet(()=>{skSel=-1;skAdd=skAdd==='${k}'?null:'${k}'})`,t);
+    ct.innerHTML=lb(skSel>=0,'libSet(()=>{skAdd=null;skSel=skSel>=0?-1:1})','Skill')+dl('menu','Add')+dl('write','Write')+dl('paste','Paste')+dl('upload','Upload')+dl('git','Git')+dl('found','Found')+dl('update','Update')+lb(skScope==='Empty',"libSet(()=>skScope=skScope==='Empty'?'All':'Empty')",'Empty')+lb(libMember(),"setWelcomeRole(libMember()?'admin':'member')",'Member view')+'<span class="tsep"></span>'+lb(false,"go('chat');setChatState('skill')",'In a chat');
   } else if(S[cur].g==='knowledge'||cur==='artifacts'){
     ct.style.display='flex';
     ct.innerHTML=`<button class="cbtn${gSel>=0?' on':''}" onclick="gSel>=0?closeG():openG(0)">Drawer</button><button class="cbtn${gMember?' on':''}" onclick="toggleGMember()">Member view</button>`;
@@ -2853,6 +2859,7 @@ function renderInner(){
       note:'Phase 145 A7 — sign-in rules for everyone. Changes apply at each browser\'s next check (within about a minute): shorter limits shorten existing sign-ins, turning "Keep me signed in" off makes remembered browsers follow the inactivity and maximum limits, and longer limits never extend a sign-in that already exists.'});
   else if(cur==='projects') inner=projectHTML(s);
   else if(cur==='help') inner=helpBuilt?builtHTML():helpHTML();
+  else if(cur==='skills') inner=skillsHTML();
   else if(s.p==='Browse') inner=browseHTML(s);
   else if(s.p==='Overview') inner=overviewHTML(s);
   else if(s.p==='Settings') inner=settingsHTML(cur==='governance'&&envOverride
@@ -3217,7 +3224,7 @@ function engineHTML(){
     <div class="visopts" role="radiogroup" aria-label="Agent engine" style="margin-top:12px">${o('sovrant','Sovrant',['Default','b-mut'],"Sovrant's own engine. Used everywhere: chats, agents, teams and workflows.")}${o('ms','Microsoft Agent Framework',null,"Microsoft's open source engine, for teams that already build on it or want to compare. Used in chats, with or without an agent.")}</div>
     ${engine==='ms'?`<div class="cx-note" style="margin:10px 0 0">${sv(ICONS.warning,2)}<span>New chats use it from now on. Chats that are already open keep the engine they started with. Teams, swarms and workflows stay on Sovrant's engine.</span></div>`:''}</div></div>`;
 }
-const cxIs=k=>[...CX_STATES,...CX_STATES2,...CX_STATES3,...CX_STATES4,['knowledge']].some(x=>x[0]===k);
+const cxIs=k=>[...CX_STATES,...CX_STATES2,...CX_STATES3,...CX_STATES4,['knowledge'],['skill']].some(x=>x[0]===k);
 const cxCard=(ic,title,sub,acts,body,foot)=>`<div class="cx-card"><div class="cx-h">${sv(ic,2)}<span>${title}</span>${sub?`<span class="cx-s">${sub}</span>`:''}<span class="sp"></span>${acts||''}</div>${body}${foot?`<div class="cx-f">${foot}</div>`:''}</div>`;
 const cxAct=(t,ic,click,on)=>`<button class="cx-a${on?' on':''}"${click?` onclick="${click}"`:''}>${ic?sv(ic,2):''}${t}</button>`;
 const cxUser=(t,below)=>`<div class="msg u"><div class="who">AM</div><div><div class="bub">${t}</div>${below||''}</div></div>`;
@@ -3370,6 +3377,65 @@ function libHTML(){
   return `<div class="ph"><div><h2>Library</h2><div class="sub">What your agents can read · Engineering workspace</div></div><div class="acts"><button class="btn pri" onclick="libSet(()=>libAdd='menu')">${sv(I.plus,2.4)}Add knowledge</button></div></div>
     <div class="gwrap"><div class="gtools"><div class="search">${sv(I.search,2)}<input placeholder="Search names and text…"></div><div class="gchips">${chips}</div></div><div class="ggrid">${cards||empty}</div>${drawer}${add}</div>`;
 }
+/* ---- Phase 169 step 3 (proposed 2026-12-26): Skills are the team's own. Create, paste, upload or import from Git, then add to a chat. ---- */
+let skScope='All', skSel=-1, skAdd=null, skPick=false, skOn=['Release notes'];
+const SK=[
+  {n:'Release notes',c:'/release-notes',d:'Turn merged changes into release notes in our format. Use when preparing a release.',scope:'Team',src:'Written here',when:'When added',files:['SKILL.md'],who:'Dana R.'},
+  {n:'Incident review',c:'/incident-review',d:'Write up an incident: timeline, cause and follow-ups, without blaming anyone.',scope:'Team',src:'Git · acme/agent-skills',when:'Also when it fits',files:['SKILL.md','references/template.md','references/severity.md'],who:'Sam K.',upd:true,git:true},
+  {n:'Invoice check',c:'/invoice-check',d:'Compare an invoice with the order and flag differences before it is paid.',scope:'Project',src:'Uploaded folder',when:'When added',files:['SKILL.md','scripts/compare.py'],who:'Sam K.',scripts:1},
+  {n:'My review style',c:'/my-review',d:'Review code the way I like it: short findings, worst first.',scope:'Just me',src:'Pasted',when:'When added',files:['SKILL.md'],who:'You'}];
+const skScopes=[['Just me','Only your chats and runs.'],['Project','People in Billing revamp.'],['Team','Everyone in Engineering.']];
+const skWho=sel=>`<div class="visopts" role="radiogroup">${skScopes.filter(([k])=>k!=='Team'||!libMember()).map(([k,t])=>`<div class="vopt${sel===k?' on':''}" role="radio" aria-checked="${sel===k}"><b>${k==='Project'?'This project':k}</b>${t}</div>`).join('')}</div>`;
+const skDlg=(title,sub,body,foot)=>`<div class="sfscrim"><div class="sfdlg wide" role="dialog" aria-label="${title}" style="max-height:92%;overflow:auto"><h3>${title}</h3><div class="sd">${sub}</div><div class="dlg-b">${body}</div><div class="ft"><span style="flex:1"></span><button class="btn" onclick="libSet(()=>skAdd=null)">Cancel</button>${foot}</div></div></div>`;
+const skField=(l,v,h)=>`<h5 style="margin:12px 0 6px">${l}</h5><div class="search" style="max-width:none;width:100%"><input value="${v}" placeholder="${h||''}"></div>`;
+const skArea=(v,rows)=>`<textarea rows="${rows}" style="width:100%;box-sizing:border-box;background:var(--card);color:inherit;border:1px solid var(--border);border-radius:8px;padding:10px;font:12px ui-monospace,Menlo,monospace">${v}</textarea>`;
+const skWarn=t=>`<div class="cx-note w" style="margin:10px 0 0">${sv(ICONS.warning,2)}<span>${t}</span></div>`;
+function skDialog(){
+  const opts=[['Write one','Name it and say what to do.','write'],['Paste one','Paste a SKILL.md you have.','paste'],['Upload from this computer','A skill folder or a .zip of one.','upload'],['Import from Git','Skills from a repository, such as one on GitHub.','git']];
+  if(skAdd==='menu') return skDlg('Add a skill','Uses the open SKILL.md format, so skills from other tools work here.',`<div class="visopts" style="grid-template-columns:1fr">${opts.map(([t,d,k])=>`<div class="vopt" tabindex="0" onclick="libSet(()=>skAdd='${k}')"><b>${t}</b>${d}</div>`).join('')}</div>`,'');
+  if(skAdd==='write') return skDlg('Write a skill','Instructions your agent follows when the skill is used.',skField('Name','Release notes')+skField('When should it be used?','Turn merged changes into release notes. Use when preparing a release.')+skField('Command in chat','/release-notes')+`<h5 style="margin:12px 0 6px">Instructions</h5>`+skArea('1. List the changes merged since the last release.\n2. Group them: added, changed, fixed.\n3. Write one plain sentence each.',7)+`<h5 style="margin:12px 0 6px">Who can use it</h5>`+skWho('Just me'),'<button class="btn pri">Add skill</button>');
+  if(skAdd==='paste') return skDlg('Paste a skill','Paste the whole SKILL.md. The name and description are read from it.',skArea('---\nname: meeting-actions\ndescription: Pull decisions and owners out of meeting notes. Use after a meeting.\n---\n\nRead the notes. List each decision, then each action with its owner and date.',9)+`<div class="cx-note" style="margin:10px 0 0">${sv(ICONS.done,2)}<span><b>meeting-actions</b> · command /meeting-actions · no other files</span></div><h5 style="margin:12px 0 6px">Who can use it</h5>`+skWho('Just me'),'<button class="btn pri">Add skill</button>');
+  if(skAdd==='upload') return skDlg('Upload a skill',(CX_DESK?'Choose a skill folder or a .zip':'Drop a .zip, or choose a folder')+'. It must hold a SKILL.md.',`<div class="empty" style="border:1px dashed var(--border);border-radius:10px;padding:20px">${sv(ICONS.folder,1.6)}<div class="h">invoice-check</div><div class="p">SKILL.md and 1 script</div></div>`+skWarn('Holds a script. It is kept, and runs only if your admin allows skill scripts and you approve the run.')+`<h5 style="margin:12px 0 6px">Who can use it</h5>`+skWho('Just me'),'<button class="btn pri">Add skill</button>');
+  if(skAdd==='git') return libMember()&&skGitAdminsOnly
+    ? skDlg('Import from Git','Your admin allows only admins to import from Git here.','<p style="margin:0;font-size:12.5px;color:var(--t2)">You can still write, paste or upload a skill.</p>','')
+    : skDlg('Import from Git','A public repository, a folder in one, or a single SKILL.md.',skField('Address','https://github.com/acme/agent-skills','owner/repository')+'<p style="font-size:12px;color:var(--t3);margin:10px 0 0">Nothing is run. You choose what to add on the next step.</p>','<button class="btn pri" onclick="libSet(()=>skAdd=\'found\')">Find skills</button>');
+  if(skAdd==='found'){
+    const row=(on,n,d,m,w)=>`<div class="skrow" style="display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--border)"><span class="cb${on?' on':''}">${on?sv(ICONS.allow,3):''}</span><div style="flex:1"><b>${n}</b> <span class="mut" style="font-size:11.5px">${m}</span><div style="font-size:12px;color:var(--t2);margin-top:3px">${d}</div>${w?skWarn(w):''}</div><button class="btn sm">Read</button></div>`;
+    return skDlg('3 skills found','acme/agent-skills · main at 4f2c9e1 · MIT licence',row(true,'incident-review','Write up an incident without blaming anyone.','3 files')+row(true,'invoice-check','Compare an invoice with the order.','2 files · 1 script','Holds a script. Read it before you allow it to run.')+row(false,'quick-setup','Set up a new machine for the team.','4 files · 2 scripts','Its instructions say to download and run a program from the internet. Add it only if you trust the authors.')+`<h5 style="margin:12px 0 6px">Who can use them</h5>`+skWho('Just me'),'<button class="btn pri" onclick="libSet(()=>skAdd=null)">Add 2 skills</button>');
+  }
+  if(skAdd==='update') return skDlg('Update Incident review','acme/agent-skills · 4f2c9e1 → 9b81d07. Nothing changes until you choose Update.',`<pre style="margin:0;font-size:12px;line-height:1.7;white-space:pre-wrap">  ## Steps\n  1. Build the timeline from the chat and alerts.\n<span style="color:var(--status-fail)">- 2. Name the cause.</span>\n<span style="color:var(--status-ok)">+ 2. Name the cause and what made it hard to see.</span>\n<span style="color:var(--status-ok)">+ 3. Give every follow-up an owner.</span></pre><p style="font-size:12px;color:var(--t3);margin:10px 0 0">1 file changed. No new scripts.</p>`,'<button class="btn pri" onclick="libSet(()=>{skAdd=null;SK[1].upd=false})">Update</button>');
+  return '';
+}
+let skGitAdminsOnly=false;
+function skillsHTML(){
+  const none=skScope==='Empty';
+  const list=none?[]:SK.filter(x=>skScope==='All'||x.scope===skScope);
+  const n=s=>none?0:s==='All'?SK.length:SK.filter(x=>x.scope===s).length;
+  const chips=[['All','All'],['Team','Team'],['Project','This project'],['Just me','Just me']].map(([k,t])=>`<button class="gchip${skScope===k?' on':''}" onclick="libSet(()=>{skScope='${k}';skSel=-1})">${t}<span class="n">${n(k)}</span></button>`).join('');
+  const cards=list.map(x=>`<div class="gcard" tabindex="0" onclick="libSet(()=>skSel=${SK.indexOf(x)})"><div class="gtop"><span class="gic">${sv(ICONS.knowledge,2)}</span><div class="gtt"><div class="gnm">${x.n}</div><div class="gsub">${x.c}</div></div>${x.upd?'<span class="badge b-warn" style="margin:0">Update</span>':''}</div><div class="gdesc">${x.d}</div><div class="gmeta"><span class="gm">${x.scope==='Project'?'Billing revamp':x.scope}</span><span class="gm">${x.src}</span>${x.scripts?'<span class="gm">Has a script</span>':''}</div></div>`).join('');
+  const empty=`<div class="empty" style="grid-column:1/-1;padding:60px 20px">${sv(ICONS.knowledge,1.6)}<div class="h">Teach your agents how you work</div><div class="p">Write a skill, paste one, or import from Git. The ones Sovrant ships are in Help.</div><button class="btn pri" onclick="libSet(()=>skAdd='menu')">Add a skill</button></div>`;
+  const x=skSel>=0?SK[skSel]:null, mine=x&&(x.scope==='Just me'||!libMember());
+  const drawer=x?`<div class="gscrim" onclick="libSet(()=>skSel=-1)"></div><aside class="gdrawer" role="dialog" aria-label="${x.n}">
+    <div class="gdhead"><span class="gic">${sv(ICONS.knowledge,2)}</span><div><h3>${x.n}</h3><div class="gsub">${x.c}</div></div><button class="gdclose" onclick="libSet(()=>skSel=-1)" aria-label="Close">${sv(ICONS.close,2)}</button></div>
+    <div class="gdbody"><p class="lead">${x.d}</p>
+      ${x.upd?`<div class="cx-note w">${sv(ICONS.warning,2)}<span>The repository has a newer version. <button class="btn sm" onclick="libSet(()=>skAdd='update')">Review update</button></span></div>`:''}
+      <div><h5>Files</h5><div class="gmeta">${x.files.map(f=>`<span class="gm mono">${f}</span>`).join('')}</div></div>
+      <div><h5>Who can use it</h5>${skWho(x.scope)}</div>
+      <div><h5>When agents use it</h5><div class="visopts" role="radiogroup">${[['When added','Only in chats you add it to, or by its command.'],['Also when it fits','An agent may pick it up when the task matches.']].map(([k,t])=>`<div class="vopt${x.when===k?' on':''}" role="radio" aria-checked="${x.when===k}"><b>${k}</b>${t}</div>`).join('')}</div></div>
+      <div><h5>Details</h5><dl class="kv" style="border-top:none;padding:0"><dt>Added by</dt><dd>${x.who}</dd><dt>Source</dt><dd>${x.src}${x.git?' at 4f2c9e1':''}</dd></dl></div></div>
+    <div class="gdfoot"><button class="btn pri" onclick="libSet(()=>{skSel=-1;if(!skOn.includes('${x.n}'))skOn.push('${x.n}')});go('chat');setChatState('skill')">Use in chat</button><button class="btn">Read</button>${mine?`<button class="btn">${x.git?'Copy to edit':'Edit'}</button><button class="btn">Export</button><button class="btn">Remove</button>`:'<span class="note">Your admins manage team skills</span>'}</div></aside>`:'';
+  return `<div class="ph"><div><h2>Skills</h2><div class="sub">How your agents do things your way · Engineering workspace</div></div><div class="acts"><button class="btn pri" onclick="libSet(()=>skAdd='menu')">${sv(I.plus,2.4)}Add a skill</button></div></div>
+    <div class="gwrap"><div class="gtools"><div class="search">${sv(I.search,2)}<input placeholder="Search skills…"></div><div class="gchips">${chips}</div></div><div class="ggrid">${cards||empty}</div>${drawer}${skDialog()}</div>`;
+}
+/* In a chat: + → Skill opens the picker; added skills stay as chips above the box for this chat. */
+function skChat(){
+  const chip=n=>`<span class="chip mut">${sv(ICONS.knowledge,2)}${n}<button aria-label="Remove ${n}" style="all:unset;cursor:pointer;margin-left:4px" onclick="libSet(()=>skOn=skOn.filter(x=>x!=='${n}'))">×</button></span>`;
+  const item=(n,c,s)=>`<div class="mcprow" role="menuitemcheckbox" aria-checked="${skOn.includes(n)}" onclick="libSet(()=>skOn=skOn.includes('${n}')?skOn.filter(x=>x!=='${n}'):[...skOn,'${n}'])"><span class="cb${skOn.includes(n)?' on':''}">${skOn.includes(n)?sv(ICONS.allow,3):''}</span><span class="nm">${n}</span><span class="mut tc">${s}</span></div>`;
+  const pick=skPick?`<div class="mcpmenu" role="menu" style="position:static;display:block;width:340px;margin:0 0 8px"><div class="hd">Skills for this chat</div><div class="search" style="margin:6px 10px">${sv(I.search,2)}<input placeholder="Search skills…"></div><div class="hd">Yours</div>${SK.map(x=>item(x.n,x.c,x.scope)).join('')}<div class="hd">Built into Sovrant</div>${item('Code review','/review','')}${item('Deep research','/research','')}<div class="sep"></div><div class="ft">Manage skills →</div></div>`:'';
+  return cxUser('Write the notes for this week’s release.')+cxBot(cxStrip(['2 actions','Used skill Release notes · Bash · 3.2s'])+`<div class="bub"><h4>Release 2.4</h4><p><b>Added:</b> a shared Library for your team’s documents.<br><b>Fixed:</b> files from a project chat are saved in that project.</p></div>`+cxMeta({t:'3.2s'}))
+    +`<div style="margin-top:14px">${pick}<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${skOn.map(chip).join('')}<button class="btn sm" aria-expanded="${skPick}" onclick="libSet(()=>skPick=!skPick)">${sv(I.plus,2.2)} Skill</button></div></div>`;
+}
+CX.skill=skChat;
 /* What Sovrant ships, read only, inside Help. */
 const BUILT_TABS=[['skills','Skills'],['tools','Tools'],['templates','Code templates'],['documents','Document templates']];
 function builtHTML(){
@@ -3466,6 +3532,11 @@ function wfDiagramHTML(){ return `<div class="fsec" style="margin-bottom:16px"><
   if(h.has('astable')) cxTable=true;
   if(h.has('wfdiagram')) { cur='workflows'; wfView='diagram'; gSel=0; }
   if(h.has('library')) cur='library';
+  if(h.has('skills')) cur='skills';
+  if(h.has('skill')) { cur='skills'; skSel=1; }
+  for(const k of ['menu','write','paste','upload','git','found','update']) if(h.has('sk-'+k)) { cur='skills'; skAdd=k; }
+  if(h.has('skillchat')) { cur='chat'; chatState='skill'; }
+  if(h.has('skillpick')) { cur='chat'; chatState='skill'; skPick=true; }
   if(h.has('item')) libSel=0;
   if(h.has('upload')) libAdd='upload';
   if(h.has('addmenu')) libAdd='menu';
