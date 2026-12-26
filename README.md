@@ -117,7 +117,7 @@ On first launch, the setup wizard guides you through provider configuration (API
 
 Browser-based UI on port 5100 with the full runtime embedded.
 
-> **Pre-release — multi-user Web is new in 2.1.0.** Embedded Web (the default) now signs in each browser separately, so a team can share one Web server: everyone sees only their own conversations and approvals and picks from the models their admins configured ([Phase 145](docs/roadmap.md), GitHub #32). Load-tested with 1,000 people connected to one 4-core server — see [Sizing Sovrant.Web](docs/web-sizing.md). **Remote mode** (Web in front of Sovrant.Server, `SOVRANT_RUNTIME_MODE=remote`) is still single-user — [Phase 146](docs/roadmap.md). See [Running Web for a team](#running-web-for-a-team).
+> **Pre-release — multi-user Web is new in 2.1.0.** Embedded Web (the default) now signs in each browser separately, so a team can share one Web server: everyone sees only their own conversations and approvals and picks from the models their admins configured ([Phase 145](docs/roadmap.md), GitHub #32). Load-tested with 1,000 people connected to one 4-core server — see [Sizing Sovrant.Web](docs/web-sizing.md). **Remote mode** (Web in front of Sovrant.Server, `SOVRANT_RUNTIME_MODE=remote`) also signs in each person separately, though only some pages work there yet — [Phase 146](docs/roadmap.md). See [Running Web for a team](#running-web-for-a-team).
 
 ```bash
 dotnet run --project src/Sovrant.Web
@@ -335,7 +335,7 @@ Every conversation is stored in a SQLite database with full-text search via FTS5
 
 ### Multi-User & Workspaces
 
-Sovrant ships as a proper multi-user system, not a single-admin tool. Sovrant.Server enforces it per request, and embedded Sovrant.Web per browser sign-in (2.1.0; see [Running Web for a team](#running-web-for-a-team)). Web in remote mode is still single-user until Phase 146.
+Sovrant ships as a proper multi-user system, not a single-admin tool. Sovrant.Server enforces it per request, and embedded Sovrant.Web per browser sign-in (2.1.0; see [Running Web for a team](#running-web-for-a-team)). Web in remote mode signs each person in to the server.
 
 - **Login + registration on Web and Desktop.** First-run goes through registration, not a blank config screen. Username + password (hashed in SQLite via V026). Admins can flip **open registration** and **require admin approval** flags from the Admin UI.
 - **Per-user API tokens.** Users issue `svt_*` bearer tokens via `POST /v1/users/me/tokens` (or admins via `POST /v1/users/{id}/tokens`); the plaintext is returned once and never recoverable. Tokens carry an optional expiry, a sliding `last_used_at` for inactivity TTL, and can be revoked at any time.
@@ -755,7 +755,7 @@ GET  /v1/evals/{name}/history
 
 **Desktop / Web:** add a provider profile in Settings — the API key is stored in the AES-256-GCM encrypted keystore and never exposed in plaintext.
 
-**CLI:** use `sovrant auth set llm` (prompts without echo) to store the key in the same encrypted keystore, then set the base URL with `sovrant auth set base-url` or `LLM_BASE_URL`. Keys stored this way are managed, rotatable, and never land in shell history or config files.
+**CLI:** use `sovrant auth set llm` (prompts without echo) to store the key in the same encrypted keystore, then set the base URL with `LLM_BASE_URL`. Keys stored this way are managed, rotatable, and never land in shell history or config files. A provider set up in Desktop or Web on the same computer is used too: the one from the account you signed in to with `sovrant login`, or without signing in, from the only account that has one.
 
 > **CI / scripted deployments and containers:** set `LLM_API_KEY` (plus optional `LLM_BASE_URL`, `SOVRANT_MODEL`) in the environment or a `.env` file. On first boot the key is imported into the encrypted keystore and becomes one shared provider (owned by the first admin) in the default model set for everyone's personal workspace, so there's nothing to click through. After that the stored value wins; set `SOVRANT_ENV_OVERRIDE=true` to re-apply env values on every start.
 

@@ -17,6 +17,7 @@ internal sealed class BearerTokenMiddleware : IMiddleware
         "/v1/auth/register",
         "/v1/auth/use-reset-token",
         "/v1/auth/registration/status",
+        "/v1/auth/sign-in-options",
         // The OAuth provider redirects the browser here without a token; the state parameter guards it.
         "/v1/mcp/auth/callback",
     };

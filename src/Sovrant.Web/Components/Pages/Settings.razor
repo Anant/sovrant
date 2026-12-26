@@ -90,19 +90,12 @@
                 <SettingRow Name="Password" Help="Change the password you sign in with.">
                     <button type="button" class="btn-outline" @onclick="() => _password.Open()">Change password</button>
                 </SettingRow>
-                <SettingRow Name="Sign out" Help="@(Connected ? "End this session." : "End this session, or every session you have open.")">
-                    @if (Connected)
-                    {
-                        <button type="button" class="btn-outline" @onclick='() => SignOutConnected("/login")'>Sign out</button>
-                    }
-                    else
-                    {
-                        <form class="signout-form" method="post" action="/auth/logout">
-                            <AntiforgeryToken />
-                            <button class="btn-outline" type="submit">Sign out</button>
-                            <button class="btn-outline" type="submit" name="scope" value="all">All browsers</button>
-                        </form>
-                    }
+                <SettingRow Name="Sign out" Help="End this session, or every session you have open.">
+                    <form class="signout-form" method="post" action="/auth/logout">
+                        <AntiforgeryToken />
+                        <button class="btn-outline" type="submit">Sign out</button>
+                        <button class="btn-outline" type="submit" name="scope" value="all">All browsers</button>
+                    </form>
                 </SettingRow>
             </section>
         </div>
@@ -297,15 +290,7 @@
 
     private void PasswordChanged()
     {
-        const string signIn = "/login?info=passwordchanged";
-        if (Connected) SignOutConnected(signIn);
-        else Nav.NavigateTo(signIn, forceLoad: true);
+        Nav.NavigateTo("/login?info=passwordchanged", forceLoad: true);
     }
 
-    /// <summary>Connected to a server: one process-wide sign-in (until Phase 145 Part C).</summary>
-    private void SignOutConnected(string next)
-    {
-        Session.SignOut();
-        Nav.NavigateTo(next, forceLoad: false);
-    }
 }

@@ -9,6 +9,24 @@ Versions correspond to tags on the `main` branch.
 
 ## [Unreleased]
 
+### Changed
+
+- **Web connected to a Server signs in each person separately.** Each browser is its own user with its own token and connection, and the Users page works there. Web no longer reads `SOVRANT_API_TOKEN`.
+- **Server listens on this machine only.** Set `SOVRANT_BIND=*` (or one IP address) if apps connect to it from other machines or through a container's port.
+- **Server: members need a workspace that allows its provider.** A member's chat, webhook or run is refused when their workspace doesn't allow the provider Server is set to use. Admins are not limited.
+
+### Fixed
+
+- **Command line: settings that did nothing now work.** `/cost` counts the session, `--no-stream` and `--no-color` (or `NO_COLOR`) take effect, piped output has no control codes, a misspelled `--permission-mode` is refused, and `/permissions <mode>` says how to change it.
+- **Command line: a step nobody could approve fails the command.** Without a terminal, a tool that needs approval says so and the exit code is 1.
+- **Command line: errors in words.** Common mistakes print a sentence instead of a stack trace (`SOVRANT_LOG_LEVEL=Debug` shows the trace), and `document` says it isn't available while connected.
+- **Command line: `connect` checks the address.** It switches only when a Sovrant server answers there.
+- **Command line: uses the provider set up in Desktop or Web.** It takes the account signed in with `sovrant login`, or the only account that has a provider. With several and no sign-in, it asks you to sign in.
+- **Server: saved files are listed and downloaded.** The artifacts API came back empty for files a chat had just saved.
+- **Server: a failed chat reply says so.** Without streaming, a failed turn answered `200` with no text; it now answers `502` with the error.
+- **Server: settings changed with `PUT /v1/config` apply and last.** A changed model now applies to new turns, and changes survive a restart.
+- **Server: browser apps can rename and move.** `PATCH` is allowed from the permitted origins.
+
 ### Removed
 
 - **Automatic model switching.** Sovrant now uses only the provider and model you chose. Gone: intent-based model tiers, the free-models-only mode, the `SOVRANT_INTENT_ROUTING`, `SOVRANT_FREE_MODELS_ONLY`, `SOVRANT_ROUTING_*`, `SOVRANT_TIER_MODELS` settings, the `sovrant router` commands and the workspace **Intent routing** switch. Smart routing returns later as its own designed feature (roadmap Phase 168).

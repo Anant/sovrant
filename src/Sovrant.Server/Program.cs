@@ -35,10 +35,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.WebHost.ConfigureKestrel(o =>
 {
-    o.ListenAnyIP(serverPort);
+    // This machine only, unless SOVRANT_BIND opens it up.
+    var bind = Environment.GetEnvironmentVariable("SOVRANT_BIND");
+    Sovrant.Server.ListenAddress.Listen(o, bind, serverPort);
     if (bootstrapConfig.HasTls)
     {
-        o.ListenAnyIP(serverHttpsPort, listenOpts =>
+        Sovrant.Server.ListenAddress.Listen(o, bind, serverHttpsPort, listenOpts =>
         {
             if (!string.IsNullOrEmpty(bootstrapConfig.TlsKeyPath))
                 listenOpts.UseHttps(X509Certificate2.CreateFromPemFile(bootstrapConfig.TlsCertPath!, bootstrapConfig.TlsKeyPath));
@@ -133,6 +135,7 @@ builder.Services.AddSignalR()
 
 // Middleware.
 builder.Services.AddSingleton<BearerTokenMiddleware>();
+builder.Services.AddSingleton<Sovrant.Server.Middleware.ProviderAccess>();
 builder.Services.AddSingleton<RequestLoggingMiddleware>();
 
 // IPrincipalAccessor — reads the authenticated caller from HttpContext.Items.
@@ -169,7 +172,7 @@ var corsOrigins = !string.IsNullOrWhiteSpace(corsOriginsEnv)
 builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
     policy
         .WithOrigins(corsOrigins)
-        .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+        .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
         .WithHeaders("Content-Type", "Accept", "Authorization", "X-Session-Id", "X-Workspace-Id", "X-Project-Id", "X-Folder-Id")
         .AllowCredentials()));
 
@@ -221,6 +224,7 @@ app.UseRateLimiter();
 app.UseMiddleware<Sovrant.Server.Middleware.ETagMiddleware>();
 app.UseMiddleware<Sovrant.Server.Middleware.WorkspaceContextMiddleware>();
 app.UseMiddleware<Sovrant.Server.Middleware.ProjectContextMiddleware>();
+app.UseMiddleware<Sovrant.Server.Middleware.ProviderAccessMiddleware>();
 
 // Health check — unauthenticated so load balancers / monitors can ping it.
 // Phase 42.5 — also reports DB schema/liveness so operators can detect
@@ -266,6 +270,9 @@ await app.Services.InitializeRuntimeAsync().ConfigureAwait(false);
 mutableConfig.Model = sovrantConfig.Model;
 if (sovrantConfig.BaseUrl is not null)
     mutableConfig.LlmBaseUrl = sovrantConfig.BaseUrl.ToString();
+// What an admin set with PUT /v1/config wins over both.
+await SavedServerSettings.ApplyAsync(
+    app.Services.GetRequiredService<Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore>(), mutableConfig, sovrantConfig).ConfigureAwait(false);
 
 // First-run hint — log a startup message when no users exist yet.
 var identityService = app.Services.GetRequiredService<Sovrant.Runtime.Auth.IIdentityService>();

@@ -26,7 +26,7 @@
             </div>
         }
 
-        @if (_acctOpen && !Program.IsRemoteMode)
+        @if (_acctOpen)
         {
             @* Phase 145 — account menu: who you are, how long this browser stays signed in, sign out here or everywhere. *@
             <div class="acct-scrim" @onclick="() => _acctOpen = false"></div>
@@ -50,8 +50,8 @@
             </div>
         }
         <div class="rail-footer">
-            <button class="rail-footer-user @(_acctOpen ? "open" : "")" title="@(Program.IsRemoteMode ? "Settings" : "Account")"
-                    aria-haspopup="@(Program.IsRemoteMode ? "false" : "menu")" aria-expanded="@_acctOpen"
+            <button class="rail-footer-user @(_acctOpen ? "open" : "")" title="Account"
+                    aria-haspopup="menu" aria-expanded="@_acctOpen"
                     @onclick="OnFooterClick">
                 <div class="rail-footer-avatar">@_userInitial</div>
                 <div class="rail-footer-info">
@@ -64,10 +64,6 @@
                     }
                 </div>
             </button>
-            @if (Program.IsRemoteMode)
-            {
-                <button class="rail-footer-settings" title="Sign out" @onclick="LogoutAsync">&#x21AA;</button>
-            }
         </div>
     </aside>
 
@@ -201,6 +197,12 @@
             await JS.InvokeVoidAsync("sovrantInterop.registerSlashSearch");
             await JS.InvokeVoidAsync("sovrantInterop.registerShortcutHelp", _dotNetRef);
             await JS.InvokeVoidAsync("sovrantInterop.registerGoSequences", _dotNetRef);
+            // Connected to a server: this tab's list of tools comes with this person's token.
+            if (Session.IsAuthenticated && Services.GetService<Sovrant.Client.Remote.RemoteToolRegistry>() is { } remoteTools)
+            {
+                try { await remoteTools.RefreshAsync(); }
+                catch (HttpRequestException) { /* the pages say when the server can't be reached */ }
+            }
             if (Session.IsCookieSignIn)
             {
                 await JS.InvokeVoidAsync("sovrantSignIn.start");
@@ -284,13 +286,6 @@
     private void OnCommandOutput(string output) { /* could show toast */ }
     private void OnInjectMessage(string msg) => Nav.NavigateTo($"/?inject={Uri.EscapeDataString(msg)}");
 
-    /// <summary>Remote mode only (process-wide sign-in until Phase 145 Part C).</summary>
-    private void LogoutAsync()
-    {
-        Session.SignOut();
-        Nav.NavigateTo("/login", forceLoad: false);
-    }
-
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
@@ -314,7 +309,6 @@
 
     private async Task OnFooterClick()
     {
-        if (Program.IsRemoteMode) { Nav.NavigateTo("/settings"); return; }
         _acctOpen = !_acctOpen;
         if (_acctOpen) await LoadAccountAsync();
     }

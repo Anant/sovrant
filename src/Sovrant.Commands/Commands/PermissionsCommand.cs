@@ -19,7 +19,16 @@ public sealed class PermissionsCommand : ISlashCommand
 
     public Task<SlashCommandResult> ExecuteAsync(string args, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(args);
         var sb = new StringBuilder();
+        if (args.Trim() is { Length: > 0 } wanted)
+        {
+            sb.AppendLine(Enum.TryParse<PermissionMode>(wanted, ignoreCase: true, out var asked) && Enum.IsDefined(asked)
+                ? $"The mode can't be changed during a chat. Start again with --permission-mode {asked}."
+                : $"'{wanted}' isn't a permission mode.");
+            sb.AppendLine();
+        }
+
         sb.AppendLine(CultureInfo.InvariantCulture, $"# Permissions");
         sb.AppendLine();
         sb.AppendLine(CultureInfo.InvariantCulture, $"**Active mode:** {_config.PermissionMode}");

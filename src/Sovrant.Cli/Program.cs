@@ -78,6 +78,11 @@ statusCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     if (ReportLocalOnly(sp, "'sovrant status'"))
         return;
     await InitAsync(sp, pr, ct).ConfigureAwait(false); // load the configured provider before pinging it
+    if (sp.GetRequiredService<SovrantConfig>().InactiveProviderReason is { } inactive)
+    {
+        Fail(inactive); // no provider to ping
+        return;
+    }
     var router = sp.GetRequiredService<ISmartRouter>();
     await router.InitializeAsync(ct).ConfigureAwait(false);
     var statuses = router.GetStatus();
@@ -126,6 +131,8 @@ authSetCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     }
     else
     {
+        if (!CliFailures.CanAsk("Pipe the value in with --stdin."))
+            return;
         value = AnsiConsole.Prompt(new TextPrompt<string>($"Enter value for [bold]{Markup.Escape(name)}[/]:")
             .PromptStyle("yellow")
             .Secret());
@@ -213,10 +220,15 @@ promptCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     await using var sp = BuildServices(pr);
     var sessionId = pr.GetValue(sessionOpt);
 
-    async Task RunAsync(IConversationRuntime runtime) =>
-        Environment.ExitCode = ciMode
+    async Task RunAsync(IConversationRuntime runtime)
+    {
+        var exitCode = ciMode
             ? await RunCiTurnAsync(runtime, message!, ct).ConfigureAwait(false)
-            : await RunTurnAsync(runtime, message!, ct).ConfigureAwait(false);
+            : await RunTurnAsync(runtime, message!, ct, pr.GetValue(noStreamOpt)).ConfigureAwait(false);
+        // Not overwritten on success: a tool nobody could be asked about has already failed the command.
+        if (exitCode != 0)
+            Environment.ExitCode = exitCode;
+    }
 
     if (sp.GetService<SovrantRemoteOptions>() is { } remote)
     {
@@ -290,7 +302,7 @@ mcpCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     // Some tools read the database as they are built, so it has to exist first (as in the Server).
     await host.Services.GetRequiredService<IStorageProvider>().InitializeAsync(ct).ConfigureAwait(false);
     host.Services.GetRequiredService<ToolRegistrar>().RegisterAll();
-    await host.Services.InitializeRuntimeAsync(ct).ConfigureAwait(false);
+    await CliProviderSettings.InitializeAsync(host.Services, ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false);
 
     // Pin to a specific provider if requested.
     var providerName = pr.GetValue(providerOpt);
@@ -445,7 +457,8 @@ swarmCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         ? await qualityGate.ReviewAsync(result.SwarmId, task, result.CombinedOutput, ct).ConfigureAwait(false)
         : null;
     Console.Write(SwarmReport.Format(result, verdict));
-    Environment.ExitCode = SwarmReport.ExitCode(result);
+    if (SwarmReport.ExitCode(result) is var swarmExit and not 0)
+        Environment.ExitCode = swarmExit;
 });
 root.Add(swarmCmd);
 
@@ -793,6 +806,8 @@ dbResetCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     if (!pr.GetValue(resetConfirmOpt))
     {
         AnsiConsole.MarkupLine($"[yellow bold]WARNING:[/] This will permanently delete [bold]{Markup.Escape(dbPath)}[/] and all data in it.");
+        if (!CliFailures.CanAsk("Add --yes to reset without asking."))
+            return;
         if (!await AnsiConsole.ConfirmAsync("Are you sure you want to reset the database?", defaultValue: false, ct).ConfigureAwait(false))
         {
             AnsiConsole.MarkupLine("[grey]Cancelled.[/]");
@@ -861,6 +876,8 @@ uninstallCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 
     if (!pr.GetValue(uninstallYesOpt))
     {
+        if (!CliFailures.CanAsk("Add --yes to uninstall without asking."))
+            return;
         if (!await AnsiConsole.ConfirmAsync("Proceed?", defaultValue: false, ct).ConfigureAwait(false))
         {
             AnsiConsole.MarkupLine("[grey]Cancelled.[/]");
@@ -894,7 +911,7 @@ uninstallCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 root.Add(uninstallCmd);
 
 // ── 'document' subcommand group ──────────────────────────────────────────────
-root.Add(DocumentCommand.Build(BuildServices));
+root.Add(DocumentCommand.Build(BuildServices, sp => ReportLocalOnly(sp, "'sovrant document'")));
 
 // ── 'connect' subcommand ─────────────────────────────────────────────────────
 var connectUrlArg = new Argument<string>("url") { Description = "Base URL of the Sovrant server (e.g. https://my-server:5443 or http://localhost:5200)." };
@@ -907,6 +924,15 @@ connectCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     var url = pr.GetValue(connectUrlArg)!;
     var token = pr.GetValue(connectTokenOpt);
     var bootstrap = BootstrapConfigLoader.Load(args);
+
+    using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
+    {
+        if (await ServerAddress.CheckAsync(url, http, ct).ConfigureAwait(false) is { } problem)
+        {
+            Fail(problem);
+            return;
+        }
+    }
 
     var minServices = new ServiceCollection();
     minServices.AddSovrantStorage(bootstrap);
@@ -959,6 +985,12 @@ loginCmd.Add(loginEmailOpt);
 loginCmd.Add(loginPasswordOpt);
 loginCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
+    if ((pr.GetValue(loginEmailOpt) is null || pr.GetValue(loginPasswordOpt) is null)
+        && !CliFailures.CanAsk("Pass --email and --password."))
+    {
+        return;
+    }
+
     var email = pr.GetValue(loginEmailOpt)
         ?? AnsiConsole.Prompt(new TextPrompt<string>("Email:").PromptStyle("cyan"));
     var password = pr.GetValue(loginPasswordOpt)
@@ -976,7 +1008,16 @@ loginCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         using var http = new HttpClient { BaseAddress = new Uri(remoteOpts.Url!.TrimEnd('/')) };
         var body = JsonSerializer.Serialize(new { email, password });
         using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
-        var resp = await http.PostAsync(new Uri("/v1/auth/login", UriKind.Relative), content, ct).ConfigureAwait(false);
+        HttpResponseMessage resp;
+        try
+        {
+            resp = await http.PostAsync(new Uri("/v1/auth/login", UriKind.Relative), content, ct).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            Fail(ConnectedMode.Explain(ex, remoteOpts.Url!)!);
+            return;
+        }
         if (!resp.IsSuccessStatusCode)
         {
             AnsiConsole.MarkupLine($"[red]Login failed ({(int)resp.StatusCode}). Check your credentials.[/]");
@@ -1245,7 +1286,7 @@ root.SetAction(async (ParseResult pr, CancellationToken ct) =>
         var pool = sp.GetRequiredService<IRuntimeSessionPool>();
         Task<IConversationRuntime> NewChatAsync() => ConnectedMode.OpenAsync(pool, null, pr.GetValue(permModeOpt), ct);
         await RunConnectedAsync(sp, pr, remote,
-            chat => RunReplAsync(chat, ConnectedMode.Commands(), null, ct, NewChatAsync), ct).ConfigureAwait(false);
+            chat => RunReplAsync(chat, ConnectedMode.Commands(), null, ct, NewChatAsync, pr.GetValue(noStreamOpt)), ct).ConfigureAwait(false);
         return;
     }
 
@@ -1255,12 +1296,32 @@ root.SetAction(async (ParseResult pr, CancellationToken ct) =>
         await runtime.InitializeSessionAsync(sessionId, ownerUserId: null, ct).ConfigureAwait(false);
     var dispatcher = sp.GetRequiredService<SlashCommandDispatcher>();
     var cliUserId = ResolveCliUserId(sp);
-    await RunReplAsync(runtime, dispatcher, cliUserId, ct).ConfigureAwait(false);
+    var usage = sp.GetRequiredService<TokenUsageTracker>();
+    await RunReplAsync(runtime, dispatcher, cliUserId, ct, noStream: pr.GetValue(noStreamOpt), usage: usage).ConfigureAwait(false);
 });
 
 var parseResult = root.Parse(args);
-var parsed = await parseResult.InvokeAsync(parseResult.InvocationConfiguration, CancellationToken.None)
-    .ConfigureAwait(false);
+parseResult.InvocationConfiguration.EnableDefaultExceptionHandler = false;
+CliColor.Apply(parseResult.GetValue(noColorOpt), Environment.GetEnvironmentVariable);
+// Checked here, not on the option: its validators don't run when a subcommand follows it.
+if (CliPermissions.ModeError(parseResult.GetValue(permModeOpt)) is { } modeError)
+{
+    await Console.Error.WriteLineAsync(modeError.AsMemory(), CancellationToken.None).ConfigureAwait(false);
+    return 1;
+}
+int parsed;
+#pragma warning disable CA1031 // The last stop: whatever a command didn't handle is reported in words.
+try
+{
+    parsed = await parseResult.InvokeAsync(parseResult.InvocationConfiguration, CancellationToken.None)
+        .ConfigureAwait(false);
+}
+catch (Exception ex)
+{
+    var debug = string.Equals(Environment.GetEnvironmentVariable("SOVRANT_LOG_LEVEL"), "Debug", StringComparison.OrdinalIgnoreCase);
+    return CliFailures.Report(ex, Console.Error, debug);
+}
+#pragma warning restore CA1031
 // The actions report failure through Environment.ExitCode, which a returned 0 would override.
 return parsed != 0 ? parsed : Environment.ExitCode;
 
@@ -1515,15 +1576,17 @@ async Task InitAsync(ServiceProvider sp, ParseResult pr, CancellationToken ct)
     }
 
     // Load the configured provider and connect MCP servers first, so the ping goes to that provider.
-    await sp.InitializeRuntimeAsync(ct).ConfigureAwait(false);
+    await CliProviderSettings.InitializeAsync(sp, ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false);
 
     // --model wins over the saved and environment defaults that loading just applied.
     if (pr.GetValue(modelOpt) is { } chosenModel)
         sp.GetRequiredService<SovrantConfig>().Model = chosenModel;
 
-    // Local mode: ping all providers, populate health and latency data.
+    // Local mode: ping all providers, populate health and latency data. Not with the provider
+    // switched off, when there is no address to ping.
     var router = sp.GetRequiredService<ISmartRouter>();
-    await router.InitializeAsync(ct).ConfigureAwait(false);
+    if (sp.GetRequiredService<SovrantConfig>().InactiveProviderReason is null)
+        await router.InitializeAsync(ct).ConfigureAwait(false);
 
     // Pin to a specific provider if requested.
     var providerName = pr.GetValue(providerOpt);

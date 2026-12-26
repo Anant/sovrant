@@ -36,6 +36,10 @@ public sealed class CredentialStoreAuthProvider : IAuthProvider, IBaseUrlOverrid
     /// <inheritdoc/>
     public async ValueTask<string> GetAuthHeaderAsync(CancellationToken ct)
     {
+        // Switched off: there is no address the stored key is known to belong to, so it isn't sent.
+        if (_config?.InactiveProviderReason is not null)
+            return string.Empty;
+
         // The configured provider's key goes with its address.
         if (!string.IsNullOrEmpty(_config?.ApiKey))
             return _config.ApiKey;
