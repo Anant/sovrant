@@ -12,23 +12,30 @@ public sealed class FilteredToolRegistry : IToolRegistry
 {
     private readonly IToolRegistry _inner;
     private readonly IReadOnlySet<string> _allowedTools;
+    private readonly Func<string, bool>? _alsoAllowed;
 
-    public FilteredToolRegistry(IToolRegistry inner, IReadOnlySet<string> allowedTools)
+    /// <param name="inner">The tools to choose from.</param>
+    /// <param name="allowedTools">The names that stay.</param>
+    /// <param name="alsoAllowed">Other names that stay, asked each time because they can change; null for none.</param>
+    public FilteredToolRegistry(IToolRegistry inner, IReadOnlySet<string> allowedTools, Func<string, bool>? alsoAllowed = null)
     {
         ArgumentNullException.ThrowIfNull(inner);
         ArgumentNullException.ThrowIfNull(allowedTools);
         _inner = inner;
         _allowedTools = allowedTools;
+        _alsoAllowed = alsoAllowed;
     }
+
+    private bool IsAllowed(string name) => _allowedTools.Contains(name) || _alsoAllowed?.Invoke(name) == true;
 
     /// <inheritdoc/>
     public IReadOnlyList<ToolDefinition> GetDefinitions() =>
-        _inner.GetDefinitions().Where(d => _allowedTools.Contains(d.Name)).ToList();
+        _inner.GetDefinitions().Where(d => IsAllowed(d.Name)).ToList();
 
     /// <inheritdoc/>
     public bool TryGetHandler(string name, out Func<JsonElement, CancellationToken, Task<string>>? handler)
     {
-        if (!_allowedTools.Contains(name))
+        if (!IsAllowed(name))
         {
             handler = null;
             return false;

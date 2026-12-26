@@ -19,14 +19,33 @@ namespace Sovrant.Runtime.Conversation;
 /// </summary>
 public static class ConversationRuntimeFactory
 {
-    /// <summary>A chat with a person, with its own system prompt or provider router.</summary>
-    public static ConversationRuntime CreateChat(IServiceProvider services, string? systemPrompt, ISmartRouter? router = null)
+    /// <summary>A chat with a person, with its own system prompt, provider router or tools.</summary>
+    /// <param name="services">The app's services.</param>
+    /// <param name="systemPrompt">The chosen agent's instructions, or null for Sovrant's own.</param>
+    /// <param name="router">Picks the provider, or null for the default.</param>
+    /// <param name="allowedTools">
+    /// The chosen agent's tools, or null or empty for all. Integrations are ticked by the person for the chat itself,
+    /// so their tools stay on offer.
+    /// </param>
+    public static ConversationRuntime CreateChat(
+        IServiceProvider services, string? systemPrompt, ISmartRouter? router = null, IReadOnlyList<string>? allowedTools = null)
     {
         ArgumentNullException.ThrowIfNull(services);
+        var executor = services.GetRequiredService<IToolExecutor>();
+        var tools = services.GetRequiredService<IToolRegistry>();
+        var mcpClients = services.GetService<McpClientRegistry>();
+        if (allowedTools is { Count: > 0 })
+        {
+            tools = new FilteredToolRegistry(
+                tools,
+                allowedTools.ToHashSet(StringComparer.OrdinalIgnoreCase),
+                name => mcpClients?.ToolToServer.ContainsKey(name) == true);
+            executor = new RestrictedToolExecutor(executor, tools);
+        }
         return new ConversationRuntime(
             router ?? services.GetRequiredService<ISmartRouter>(),
-            services.GetRequiredService<IToolExecutor>(),
-            services.GetRequiredService<IToolRegistry>(),
+            executor,
+            tools,
             services.GetRequiredService<ISessionStore>(),
             services.GetRequiredService<SovrantConfig>(),
             services.GetRequiredService<ILogger<ConversationRuntime>>(),
@@ -39,7 +58,7 @@ public static class ConversationRuntimeFactory
             settings: services.GetService<IWorkspaceSettingsStore>(),
             compaction: services.GetService<ILiveSettings<CompactionSettings>>(),
             approvalCache: services.GetService<Permissions.IPerTurnApprovalCache>(),
-            mcpClients: services.GetService<McpClientRegistry>(),
+            mcpClients: mcpClients,
             capabilityCatalog: services.GetService<Prompt.ICapabilityCatalog>(),
             artifactStore: services.GetService<IArtifactStore>(),
             sanitizer: services.GetService<TrustBoundary.IPromptSanitizer>(),

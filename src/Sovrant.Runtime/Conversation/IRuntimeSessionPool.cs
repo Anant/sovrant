@@ -43,7 +43,8 @@ public interface IRuntimeSessionPool
     /// Ignored if the session already exists in the pool.
     /// </param>
     /// <param name="agentName">
-    /// Name of the agent template, stored in <see cref="SessionConfig.AgentName"/> for display.
+    /// Name of the agent template, stored in <see cref="SessionConfig.AgentName"/> for display. A new session is
+    /// limited to the tools on that agent's list, and gets its system prompt when none is given.
     /// </param>
     /// <param name="ct">A cancellation token.</param>
     Task<PooledSession> GetOrCreateAsync(
