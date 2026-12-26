@@ -163,6 +163,7 @@ public sealed class RuntimeEventDto
         RuntimeEvent.CodeChecks e => new() { Type = "code_checks", Folder = e.Folder, Status = e.State.ToString(), CodeChecks = e.Checks, Reason = e.Reason },
         RuntimeEvent.InstructionsFollowed e => new() { Type = "instructions_followed", Folder = e.Folder, Source = e.FileName, Content = e.Text, IsError = e.Cut },
         RuntimeEvent.ReplyLimitReached e => new() { Type = "reply_limit_reached", Reason = e.Limit },
+        RuntimeEvent.ToolGroupNeeded e => new() { Type = "tool_group_needed", ToolName = e.GroupId, Text = e.GroupName },
         _ => new() { Type = "unknown" },
     };
 
@@ -193,6 +194,7 @@ public sealed class RuntimeEventDto
             CodeChecks ?? [], Reason),
         "instructions_followed" => new RuntimeEvent.InstructionsFollowed(Folder ?? string.Empty, Source ?? string.Empty, Content ?? string.Empty, IsError ?? false),
         "reply_limit_reached" => new RuntimeEvent.ReplyLimitReached(Reason ?? string.Empty),
+        "tool_group_needed" => new RuntimeEvent.ToolGroupNeeded(ToolName ?? string.Empty, Text ?? string.Empty),
         _ => null,
     };
 }

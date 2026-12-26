@@ -26,6 +26,14 @@ public partial class ChatView : UserControl
     /// <summary>A row of the composer's "+" menu was chosen: close the menu (the row's own command still runs).</summary>
     private void OnAddMenuItemClick(object? sender, RoutedEventArgs e) => ComposerPlus.Flyout?.Hide();
 
+    // "Tools & integrations" opens the composer's Tools menu.
+    private void OnToolsMenuClick(object? sender, RoutedEventArgs e)
+    {
+        ComposerPlus.Flyout?.Hide();
+        if (ComposerChips.DataContext is SidebarViewModel { IsMcpDropdownOpen: false } chips)
+            chips.ToggleMcpDropdownCommand.Execute(null);
+    }
+
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
     {
         // No-op: MCP selection is managed globally by ActiveContextViewModel.

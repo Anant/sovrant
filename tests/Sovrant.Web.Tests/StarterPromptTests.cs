@@ -93,8 +93,8 @@ public sealed class StarterPromptTests(WebFixture web)
         Assert.Contains(admin, c => c.Text == StarterPrompts.Swarm && c.WebHref is null);
     }
 
-    private static JsonObject Call(string tool, object input) =>
-        new() { ["name"] = tool, ["arguments"] = JsonSerializer.Serialize(input) };
+    private static JsonObject Call(string tool, object input) => ScriptedModel.Call(tool, input);
+
 
     private Task<IReadOnlyList<AgentRunRecord>> RunsAsync(string person) =>
         web.Services.GetRequiredService<IAgentRunStore>().ListAsync(new AgentRunFilter(UserId: person));

@@ -30,6 +30,24 @@ public partial class ChatViewModel : IFormChat
     [RelayCommand]
     private Task ContinueReplyAsync() => SendFormAsync(Sovrant.Runtime.Checks.CodeCheckRequests.Continue);
 
+    private static readonly Dictionary<string, Sovrant.Runtime.Tools.ToolGroupMode> NoToolChoices = [];
+
+    // Kept with the chat at once; a chat that isn't saved yet gets them with its first message.
+    private void OnToolGroupsChosen() => _ = Sovrant.Runtime.Tools.ToolGroupState.SaveChoicesAsync(
+        _sessionStore, SessionId, App.SovrantUserId, _activeContext.ToolGroupModes);
+
+    [RelayCommand]
+    private Task TurnOnToolsAsync(MessageViewModel reply)
+    {
+        if (IsSending || reply.ToolGroupNeededId is not { } id) return Task.CompletedTask;
+        _activeContext.TurnOnToolGroup(id);
+        return SendFormAsync($"{reply.ToolGroupNeededName} is on now. Please carry on.");
+    }
+
+    [RelayCommand]
+    private Task AnswerWithoutToolsAsync(MessageViewModel reply) =>
+        SendFormAsync($"Answer without the {reply.ToolGroupNeededName} tools.");
+
     // Only fills the box: the person reads it and sends it, or not.
     [RelayCommand]
     private void UseFollowUp(string suggestion)

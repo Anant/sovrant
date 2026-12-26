@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Sovrant.Runtime.Config;
+using Sovrant.Runtime.Tools;
 using Sovrant.Web.Adapters;
 
 namespace Sovrant.Web.Tests;
@@ -44,6 +45,9 @@ internal sealed class ScriptedModel : IAsyncDisposable
         _serving = Task.Run(ServeAsync);
     }
 
+    public static JsonObject Call(string tool, object input) =>
+        new() { ["name"] = tool, ["arguments"] = JsonSerializer.Serialize(input) };
+
     private async Task ServeAsync()
     {
         while (_listener.IsListening)
@@ -63,10 +67,14 @@ internal sealed class ScriptedModel : IAsyncDisposable
         var results = messages.Skip(messages.IndexOf(user)).Where(m => (string?)m!["role"] == "tool").Select(m => Text(m!)).ToList();
         var offered = request["tools"]?.AsArray().Select(t => (string?)t!["function"]!["name"]).ToHashSet() ?? [];
 
-        // A tool that was not offered can't be called, exactly as with a real model.
-        var calls = Text(user).EndsWith(_starter, StringComparison.Ordinal)
-            ? _script(results).Where(c => offered.Contains((string?)c["name"])).ToArray()
+        // A tool that was not offered can't be called, exactly as with a real model: it loads the tool's group first.
+        var wanted = Text(user).EndsWith(_starter, StringComparison.Ordinal)
+            ? _script([.. results.Where(r => ToolGroups.LoadedLabel(r) is null)])
             : [];
+        var calls = wanted.Where(c => offered.Contains((string?)c["name"])).ToArray();
+        if (calls.Length == 0 && offered.Contains(ToolGroups.LoaderName)
+            && wanted.Select(c => ToolGroups.Of((string)c["name"]!)).FirstOrDefault(g => g is not null) is { } group)
+            calls = [Call(ToolGroups.LoaderName, new { group = group.Id })];
         var message = new JsonObject { ["role"] = "assistant" };
         if (calls.Length > 0)
             message["tool_calls"] = new JsonArray([.. calls.Select((c, i) => new JsonObject

@@ -818,4 +818,29 @@ internal sealed class SqliteSessionStore(ISqliteConnectionFactory connectionFact
         cmd.Parameters.AddWithValue("$sid", sessionId);
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
     }
+
+    public async Task SetToolGroupsAsync(string sessionId, string toolGroups, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+        ArgumentNullException.ThrowIfNull(toolGroups);
+
+        using var connection = connectionFactory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "UPDATE sessions SET tool_groups = $groups WHERE session_id = $sid" + (ownerUserId is null ? "" : " AND user_id = $owner");
+        cmd.Parameters.AddWithValue("$groups", toolGroups);
+        cmd.Parameters.AddWithValue("$sid", sessionId);
+        if (ownerUserId is not null) cmd.Parameters.AddWithValue("$owner", ownerUserId);
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<string?> GetToolGroupsAsync(string sessionId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+
+        using var connection = connectionFactory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT tool_groups FROM sessions WHERE session_id = $sid";
+        cmd.Parameters.AddWithValue("$sid", sessionId);
+        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+    }
 }

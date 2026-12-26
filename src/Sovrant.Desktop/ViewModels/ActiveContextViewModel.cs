@@ -491,6 +491,10 @@ public sealed partial class McpServerToggleItem : ObservableObject
     [ObservableProperty]
     private bool _isActive;
 
+    /// <summary>How many tools it gives, shown in the chat's Tools menu.</summary>
+    [ObservableProperty]
+    private string _toolCountText = string.Empty;
+
     /// <summary>Phase 139 — set when the server couldn't connect.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasWarning), nameof(IsCredentialWarning), nameof(IsNetworkWarning), nameof(WarningText))]

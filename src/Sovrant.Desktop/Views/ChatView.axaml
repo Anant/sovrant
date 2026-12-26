@@ -274,9 +274,8 @@
                                             <DockPanel><TextBlock DockPanel.Dock="Right" Text="Soon" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                                                 <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Knowledge}" Size="15" /><TextBlock Text="Knowledge" FontSize="12.5" VerticalAlignment="Center" /></StackPanel></DockPanel>
                                         </Button>
-                                        <Button Classes="navitem flyitem" Height="32" IsEnabled="False">
-                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="Soon" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
-                                                <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Integrations}" Size="15" /><TextBlock Text="Tools &amp; integrations" FontSize="12.5" VerticalAlignment="Center" /></StackPanel></DockPanel>
+                                        <Button Classes="navitem flyitem" Height="32" Click="OnToolsMenuClick">
+                                            <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Integrations}" Size="15" /><TextBlock Text="Tools &amp; integrations" FontSize="12.5" VerticalAlignment="Center" /></StackPanel>
                                         </Button>
                                         <StackPanel IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsAdmin}">
                                             <Border Height="1" Margin="2,4" Background="{DynamicResource SurfaceBorder}" />
@@ -290,7 +289,7 @@
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
-                        <views:ContextChipsView Borderless="True" IsVisible="{x:Static vm:ChatViewModel.IsThisAppInCharge}" HorizontalAlignment="Left" />
+                        <views:ContextChipsView x:Name="ComposerChips" Borderless="True" ChatTools="True" IsVisible="{x:Static vm:ChatViewModel.IsThisAppInCharge}" HorizontalAlignment="Left" />
                     </StackPanel>
                     </DockPanel>
                     <Grid>
@@ -1273,6 +1272,20 @@
                                                                    Foreground="{DynamicResource TextSecondary}" />
                                                     </StackPanel>
                                                 </DockPanel>
+                                            </Border>
+                                            <Border IsVisible="{Binding OffersTools}" Margin="0,8,0,0" MaxWidth="520" HorizontalAlignment="Left"
+                                                    Padding="14,11" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+                                                    Background="{DynamicResource SurfaceCard}">
+                                                <StackPanel Spacing="5">
+                                                    <TextBlock Text="{Binding ToolOfferTitle}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <TextBlock Text="I'll carry on with your request." FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,3,0,0">
+                                                        <Button Classes="gpri" Content="Turn on and continue" CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).TurnOnToolsCommand}" />
+                                                        <Button Content="Answer without them" CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).AnswerWithoutToolsCommand}" />
+                                                    </StackPanel>
+                                                </StackPanel>
                                             </Border>
                                             <Border IsVisible="{Binding HasLimit}" Margin="0,6,0,0" MaxWidth="620" HorizontalAlignment="Left"
                                                     Padding="14,11" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource StatusWarnText}">

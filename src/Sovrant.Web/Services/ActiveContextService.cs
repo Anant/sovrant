@@ -51,6 +51,16 @@ public sealed class ActiveContextService
     /// </summary>
     public IReadOnlyList<string> ActiveMcpServers { get; private set; } = [];
 
+    /// <summary>The open chat's choices for groups of tools. A group that isn't named is Auto.</summary>
+    public IReadOnlyDictionary<string, Sovrant.Runtime.Tools.ToolGroupMode> ToolGroups { get; private set; } =
+        new Dictionary<string, Sovrant.Runtime.Tools.ToolGroupMode>();
+
+    public void SetToolGroups(IReadOnlyDictionary<string, Sovrant.Runtime.Tools.ToolGroupMode> groups)
+    {
+        ToolGroups = groups;
+        OnChanged?.Invoke();
+    }
+
     /// <summary>
     /// Phase 106 — name of the agent scoped to the current chat session, or
     /// <c>null</c> when chatting with the base assistant.

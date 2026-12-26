@@ -228,6 +228,8 @@ public sealed partial class ConversationRuntime
                 .ToList();
         }
 
+        tools = ApplyToolGroups(tools);
+
         if (_capabilityRegistry is null)
             return tools.Count > DefaultMaxToolsFallback
                 ? tools.Take(DefaultMaxToolsFallback).ToList()

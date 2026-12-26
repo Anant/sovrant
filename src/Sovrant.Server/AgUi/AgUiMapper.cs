@@ -75,6 +75,8 @@ internal sealed class AgUiMapper
                 return Custom("reply_limit", new JsonObject { ["limit"] = limit.Limit });
             case RuntimeEvent.IntentNarrated intent:
                 return Custom("intent", new JsonObject { ["text"] = intent.Narration });
+            case RuntimeEvent.ToolGroupNeeded needed:
+                return Custom("tool_group_needed", new JsonObject { ["group"] = needed.GroupId, ["name"] = needed.GroupName });
             case RuntimeEvent.PlanApproved approved:
                 return Custom("plan_approved", new JsonObject { ["planId"] = approved.PlanId });
             case RuntimeEvent.PlanRejected rejected:

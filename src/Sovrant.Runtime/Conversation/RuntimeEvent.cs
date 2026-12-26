@@ -41,6 +41,9 @@ public abstract partial record RuntimeEvent
     /// <summary>An integration offers a screen of its own for a tool call. Only sent where views can be shown.</summary>
     public sealed record ViewOffered(string ToolUseId, Mcp.Views.IntegrationView View) : RuntimeEvent;
 
+    /// <summary>The model needs a group of tools that is off for this chat: the person can turn it on.</summary>
+    public sealed record ToolGroupNeeded(string GroupId, string GroupName) : RuntimeEvent;
+
     /// <summary>The model turn is complete.</summary>
     public sealed record TurnComplete(
         string? StopReason,

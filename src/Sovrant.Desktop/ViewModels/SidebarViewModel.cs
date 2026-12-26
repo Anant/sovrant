@@ -138,10 +138,15 @@ public partial class SidebarViewModel : ViewModelBase
         ActiveContext.AvailableMcpServers.CollectionChanged += (_, e) =>
         {
             OnPropertyChanged(nameof(McpSummaryLabel));
+            OnPropertyChanged(nameof(ToolsLabel));
             // Subscribe to IsActive changes on newly added items so the label updates on toggle.
             if (e.NewItems is null) return;
             foreach (McpServerToggleItem item in e.NewItems)
-                item.PropertyChanged += (_, _) => OnPropertyChanged(nameof(McpSummaryLabel));
+                item.PropertyChanged += (_, _) =>
+                {
+                    OnPropertyChanged(nameof(McpSummaryLabel));
+                    OnPropertyChanged(nameof(ToolsLabel));
+                };
         };
         _activeSessions = activeSessions;
         if (_activeSessions is not null)
@@ -223,8 +228,27 @@ public partial class SidebarViewModel : ViewModelBase
     [RelayCommand]
     private void ClearAgent() => ActiveContext.ActiveAgentName = null;
 
+    /// <summary>The chat composer's chip: the same menu with the tool groups on top.</summary>
+    public string ToolsLabel => ActiveContext.ActiveMcpServers.Count switch
+    {
+        0 => "Tools",
+        1 => "Tools · 1 integration",
+        var n => $"Tools · {n} integrations",
+    };
+
     [RelayCommand]
-    private void ToggleMcpDropdown() => IsMcpDropdownOpen = !IsMcpDropdownOpen;
+    private void ToggleMcpDropdown()
+    {
+        IsMcpDropdownOpen = !IsMcpDropdownOpen;
+        if (IsMcpDropdownOpen && App.Services?.GetService(typeof(Sovrant.Runtime.Mcp.McpClientRegistry)) is Sovrant.Runtime.Mcp.McpClientRegistry clients)
+        {
+            foreach (var server in ActiveContext.AvailableMcpServers)
+            {
+                var count = clients.ToolToServer.Count(t => t.Value == server.Name);
+                server.ToolCountText = count switch { 0 => string.Empty, 1 => "1 tool", _ => $"{count} tools" };
+            }
+        }
+    }
 
     [RelayCommand]
     private void GoToIntegrations()

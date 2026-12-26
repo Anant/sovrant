@@ -597,4 +597,43 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
             return null; // the schema of this database is from before the choice of engine
         }
     }
+
+    public async Task SetToolGroupsAsync(string sessionId, string toolGroups, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+        ArgumentNullException.ThrowIfNull(toolGroups);
+
+        using var connection = factory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "UPDATE sessions SET tool_groups = $1 WHERE session_id = $2" + (ownerUserId is null ? "" : " AND user_id = $3");
+        cmd.Parameters.AddWithValue(toolGroups);
+        cmd.Parameters.AddWithValue(sessionId);
+        if (ownerUserId is not null) cmd.Parameters.AddWithValue(ownerUserId);
+        try
+        {
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+        {
+            // The schema of this database is from before tool groups.
+        }
+    }
+
+    public async Task<string?> GetToolGroupsAsync(string sessionId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+
+        using var connection = factory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT tool_groups FROM sessions WHERE session_id = $1";
+        cmd.Parameters.AddWithValue(sessionId);
+        try
+        {
+            return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+        {
+            return null; // the schema of this database is from before tool groups
+        }
+    }
 }

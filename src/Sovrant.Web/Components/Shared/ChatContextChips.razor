@@ -5,6 +5,8 @@
 @using Sovrant.Runtime.Mcp
 @using Sovrant.Runtime.Preferences
 @using Sovrant.Runtime.Providers
+@using Sovrant.Runtime.Session
+@using Sovrant.Runtime.Tools
 @using Sovrant.Runtime.Workspaces
 @using Sovrant.Runtime.Projects
 @using Sovrant.Web.Adapters
@@ -103,13 +105,13 @@
     <!-- Integrations / MCP multi-select — matches workspace/project style -->
     <div class="tcb-mcp-switcher">
         <button class="tcb-field tcb-mcp-trigger"
-                title="Choose which MCP servers are available to agents"
+                title="@(ChatTools ? "Choose the tools for this chat" : "Choose which MCP servers are available to agents")"
                 id="@_mcpTriggerId"
                 @ref="_mcpTriggerRef"
                 @onclick="ToggleMcpDropdown"
                 @onclick:stopPropagation="true">
             <span class="tcb-icon"><SovrantIcon Name="@IconNames.Integrations" Size="14" /></span>
-            <span class="tcb-mcp-summary">@McpSummaryLabel</span>
+            <span class="tcb-mcp-summary">@(ChatTools ? ToolsLabel : McpSummaryLabel)</span>
             @if (WorstUnavailable is { } worst)
             {
                 @* Phase 139 — a configured server couldn't connect *@
@@ -119,7 +121,30 @@
         </button>
         @if (_mcpDropdownOpen)
         {
-            <div class="tcb-mcp-dropdown @(Placement == "up" ? "up" : "")" @onclick:stopPropagation="true">
+            <div class="tcb-mcp-dropdown @(Placement == "up" ? "up" : "") @(ChatTools ? "tools-menu" : "")" @onclick:stopPropagation="true">
+                @if (ChatTools)
+                {
+                    <div class="tcb-mcp-header">TOOLS FOR THIS CHAT</div>
+                    <div class="tools-group">
+                        <div class="tools-group-text"><b>Basic tools</b><span>Files, commands, web search, artifacts</span></div>
+                        <span class="tools-always">Always on</span>
+                    </div>
+                    @foreach (var group in ToolGroups.All)
+                    {
+                        var current = ActiveContext.ToolGroups.GetValueOrDefault(group.Id);
+                        <div class="tools-group">
+                            <div class="tools-group-text"><b>@group.Name</b><span>@group.Summary</span></div>
+                            <div class="tools-seg" role="radiogroup" aria-label="@group.Name">
+                                @foreach (var mode in Enum.GetValues<ToolGroupMode>())
+                                {
+                                    <button type="button" role="radio" aria-checked="@(current == mode ? "true" : "false")"
+                                            class="@(current == mode ? "on" : "")" @onclick="() => ChooseAsync(group.Id, mode)">@mode</button>
+                                }
+                            </div>
+                        </div>
+                    }
+                    <p class="tools-note">Auto loads a group only when the work needs it.</p>
+                }
                 <div class="tcb-mcp-header">INTEGRATIONS</div>
 
                 @if (_availableMcpServers.Count > 0)
@@ -133,6 +158,10 @@
                                    checked="@isActive"
                                    @onchange="e => ToggleMcpServer(serverName, (bool)(e.Value ?? false))" />
                             <span class="tcb-mcp-item-name">@serverName</span>
+                            @if (ChatTools && ToolCount(serverName) is > 0 and var count)
+                            {
+                                <span class="tools-count">@count @(count == 1 ? "tool" : "tools")</span>
+                            }
                             @if (McpStatus.Get(serverName) is { Failure: { } itemFailure } itemStatus)
                             {
                                 <span class="tcb-mcp-warn @(itemFailure.Kind == McpFailureKind.Credentials ? "fail" : "warn")" title="@itemStatus.Message"
@@ -170,6 +199,30 @@
 </div>
 
 @code {
+    /// <summary>True in the chat composer: the integrations chip is the chat's Tools menu, with the tool groups.</summary>
+    [Parameter] public bool ChatTools { get; set; }
+
+    [Inject] private ISessionStore SessionStore { get; set; } = default!;
+    [Inject] private Sovrant.Runtime.Mcp.McpClientRegistry McpClients { get; set; } = default!;
+
+    private string ToolsLabel => _activeMcpServers.Count switch
+    {
+        0 => "Tools",
+        1 => "Tools · 1 integration",
+        var n => $"Tools · {n} integrations",
+    };
+
+    private int ToolCount(string server) => McpClients.ToolToServer.Count(t => t.Value == server);
+
+    /// <summary>Sets a tool group for the open chat and keeps it with that chat.</summary>
+    private async Task ChooseAsync(string groupId, ToolGroupMode mode)
+    {
+        var modes = new Dictionary<string, ToolGroupMode>(ActiveContext.ToolGroups) { [groupId] = mode };
+        ActiveContext.SetToolGroups(modes);
+        if (ActiveContext.CurrentSessionId is { } sessionId)
+            await ToolGroupState.SaveChoicesAsync(SessionStore, sessionId, Session.UserId, modes);
+    }
+
     /// <summary>"up" opens the dropdowns above the chips (the composer); "down" (default) below them.</summary>
     [Parameter] public string Placement { get; set; } = "down";
 

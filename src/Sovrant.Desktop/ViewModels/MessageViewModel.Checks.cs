@@ -45,8 +45,17 @@ public partial class MessageViewModel
 
     /// <summary>Whether this is the last reply and the chat can take a message.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanCheckAgain), nameof(CanTryAgain))]
+    [NotifyPropertyChangedFor(nameof(CanCheckAgain), nameof(CanTryAgain), nameof(OffersTools))]
     private bool _canAskAgain;
+
+    public string? ToolGroupNeededId { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersTools), nameof(ToolOfferTitle))]
+    private string? _toolGroupNeededName;
+
+    public bool OffersTools => ToolGroupNeededName is not null && CanAskAgain;
+    public string ToolOfferTitle => $"Turn on {ToolGroupNeededName} for this chat?";
 
     public bool HasChecks => Checks is { State: not CodeChecksState.NotChecked };
     public bool IsNotChecked => Checks is { State: CodeChecksState.NotChecked };
