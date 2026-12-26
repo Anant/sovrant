@@ -1,0 +1,22 @@
+@using Sovrant.Runtime.Library
+@inject ILibraryService Library
+
+@* Phase 169 — "Add to Library" beside a file, shown only for types whose text can be read and files this app holds. *@
+@if (Shows)
+{
+    <button type="button" class="@Class" @onclick="() => _dialog!.OpenAsync(FileName, Url!)">Add to Library</button>
+    <AddToLibraryDialog @ref="_dialog" />
+}
+
+@code {
+    private AddToLibraryDialog? _dialog;
+
+    [Parameter, EditorRequired] public string FileName { get; set; } = string.Empty;
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public string Class { get; set; } = "btn-outline btn-sm";
+
+    private bool Shows =>
+        !Sovrant.Web.Program.IsRemoteMode
+        && Url?.StartsWith("/artifacts/", StringComparison.Ordinal) == true
+        && AddToLibraryDialog.Supports(Library, FileName);
+}

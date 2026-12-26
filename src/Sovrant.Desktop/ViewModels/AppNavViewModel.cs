@@ -28,9 +28,10 @@ public partial class AppNavViewModel : ViewModelBase
             [new("Agents", "Agents"), new("Orchestration", "Orchestration"), new("Workflows", "Workflows")]),
         new("knowledge", "Knowledge", IconNames.Knowledge,
         [
-            new("Artifacts", "Artifacts"), new("Code Templates", "Guidelines"), new("Documents", "Documents"),
+            new("Library", "Library"), new("Code Templates", "Guidelines"), new("Documents", "Documents"),
             new("Memory", "Memory"), new("Skills", "Skills"), new("Tools", "Tools"),
         ]),
+        new("artifacts", "Artifacts", IconNames.Folder, [new("Artifacts", "Artifacts")]),
         new("help", "Help", IconNames.Help, [new("Help", "Help")]),
         new("admin", "Admin", IconNames.Admin,
         [
@@ -154,7 +155,7 @@ public partial class AppNavViewModel : ViewModelBase
                 newRow.FlyoutItems.Add(AppNavRowViewModel.ForItem("agents", item.Label, item.Page, item.Page == page));
         Groups.Add(newRow);
         // Phase 160: Help is a plain icon (no flyout), between Knowledge and Admin.
-        foreach (var g in visible.Where(g => g.Key is "knowledge" or "help" or "admin"))
+        foreach (var g in visible.Where(g => g.Key is "knowledge" or "artifacts" or "help" or "admin"))
             Groups.Add(g.IsCollapsible
                 ? FlyoutGroup(g, g.Label, page, current)
                 : AppNavRowViewModel.ForGroup(g.Key, g.Label, g.IconName, false, false, g.Key == current));

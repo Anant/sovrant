@@ -24,6 +24,12 @@ public partial class ChatView : UserControl
     }
 
     /// <summary>A row of the composer's "+" menu was chosen: close the menu (the row's own command still runs).</summary>
+    private async void OnAddToLibrary(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: DocumentArtifactViewModel { FilePath: { } path } file } button)
+            await Dialogs.AddToLibraryWindow.OpenAsync(button, file.DisplayName, () => File.ReadAllBytesAsync(path));
+    }
+
     private void OnAddMenuItemClick(object? sender, RoutedEventArgs e) => ComposerPlus.Flyout?.Hide();
 
     // "Tools & integrations" opens the composer's Tools menu.

@@ -499,6 +499,8 @@ public partial class ArtifactItemViewModel : ViewModelBase
     /// <summary>Path relative to the artifact store root.</summary>
     public string RelativeFromRoot { get; init; } = string.Empty;
 
+    public bool CanAddToLibrary => !IsFolder && Views.Dialogs.AddToLibraryWindow.Supports(FileName);
+
     [RelayCommand]
     private void OpenFile()
     {

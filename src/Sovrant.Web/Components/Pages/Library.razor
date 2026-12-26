@@ -1,0 +1,521 @@
+@page "/library"
+@using Sovrant.Api.Ui
+@using Sovrant.Runtime.Library
+@using Sovrant.Runtime.Projects
+@using Sovrant.Runtime.Users
+@using Sovrant.Runtime.Workspaces
+@using Sovrant.Web.Components.Shared
+@using Sovrant.Web.Services
+@implements IDisposable
+@inject ILibraryService LibraryService
+@inject IWorkspaceService Workspaces
+@inject IProjectService Projects
+@inject IUserService Users
+@inject WebSessionService Session
+@inject ActiveContextService ActiveContext
+@inject ChatSeedService ChatSeed
+@inject NavigationManager Nav
+
+<PageHeader Title="Library" Subtitle="@($"What your agents can read · {_place?.WorkspaceName ?? "Personal"} workspace")" OnRefresh="LoadAsync">
+    <Actions>
+        @if (CanAddSomething)
+        {
+            <button class="btn-primary btn-sm" @onclick="() => OpenDialog(Dialog.Menu)">Add knowledge</button>
+        }
+    </Actions>
+</PageHeader>
+
+<div class="gwrap">
+    @if (_error is not null && _dialog == Dialog.None)
+    {
+        <div class="page-error-banner" role="alert">
+            <SovrantIcon Name="@IconNames.Warning" Size="15" StrokeWidth="2" />
+            <span class="error-message">@_error</span>
+            <button class="btn-sm" @onclick="LoadAsync">Retry</button>
+        </div>
+    }
+    <div class="gtools">
+        <div class="gsearch">
+            <SovrantIcon Name="@IconNames.Search" StrokeWidth="2" />
+            <input type="search" placeholder="Search names and text…" aria-label="Search the Library" @bind="_query" @bind:event="oninput" @bind:after="SearchAsync" />
+        </div>
+        <div class="gchips" role="group" aria-label="Who can use it">
+            @foreach (var (scope, label) in Chips)
+            {
+                <button type="button" class="gchip @(_scope == scope ? "on" : "")" @onclick="() => { _scope = scope; _selected = null; }">@label<span class="n">@_items.Count(i => InChip(i, scope))</span></button>
+            }
+        </div>
+    </div>
+
+    <div class="ggrid">
+        @if (_items.Count == 0 && !_loading)
+        {
+            <div class="gempty">
+                <div class="h">Give your agents something to read</div>
+                <div class="p">Add documents or write a page. Agents in this workspace can then use it.</div>
+                @if (CanAddSomething)
+                {
+                    <button class="btn-primary btn-sm" @onclick="() => OpenDialog(Dialog.Menu)">Add knowledge</button>
+                }
+            </div>
+        }
+        else if (Shown.Count == 0 && !_loading)
+        {
+            <div class="gempty"><div class="h">Nothing matches</div><div class="p">Try a different search or filter.</div></div>
+        }
+        else
+        {
+            @foreach (var item in Shown)
+            {
+                <div class="gcard @(_selected?.ItemId == item.ItemId ? "on" : "")" role="button" tabindex="0"
+                     @onclick="() => Select(item)" @onkeydown="e => OnCardKey(e, item)">
+                    <div class="gtop">
+                        <span class="gic"><SovrantIcon Name="@Icon(item)" StrokeWidth="2" /></span>
+                        <div class="gtt">
+                            <div class="gnm">@item.Name</div>
+                            <div class="gsub plain">@Sub(item)</div>
+                        </div>
+                        <span class="lib-badge @(item.Readable ? "ok" : "fail")">@(item.Readable ? "Ready" : "Can't read")</span>
+                    </div>
+                    <div class="gmeta">
+                        <span class="gm">@_place!.Who(item)</span>
+                        @if (item.Use == LibraryUse.Always) { <span class="gm">Always used</span> }
+                        else if (item.Use == LibraryUse.Off) { <span class="gm">Off</span> }
+                    </div>
+                </div>
+            }
+        }
+    </div>
+
+    <SideDrawer Open="@(_selected is not null)" Title="@(_selected?.Name ?? "")" Subtitle="@(_selected is null ? null : Sub(_selected))"
+                Icon="@(_selected is null ? null : Icon(_selected))" Wide="true" OnClose="() => _selected = null" Footer="@(_selected is null ? null : DrawerFooter(_selected))">
+        @if (_selected is { } item)
+        {
+            var manage = LibraryAccess.CanManage(_place!.Viewer, item);
+            @if (_drawerError is not null)
+            {
+                <div class="sf-error" role="alert">@_drawerError</div>
+            }
+            @if (!item.Readable)
+            {
+                <p class="lib-note">No text could be read from this file, so agents can't use it. A scanned page holds pictures and no text.</p>
+            }
+            <div>
+                <h5>Who can use it</h5>
+                <LibraryAudiencePicker Place="_place" Value="@(new LibraryAudience(item.Scope, item.ProjectId))" Disabled="!manage"
+                                       CurrentProjectId="@ActiveContext.ProjectId" ValueChanged="a => ChangeAsync(audience: a)" />
+            </div>
+            <div>
+                <h5>When agents use it</h5>
+                <div class="lib-opts" role="radiogroup" aria-label="When agents use it">
+                    @foreach (var (use, label, hint) in Uses)
+                    {
+                        <button type="button" role="radio" class="lib-opt @(item.Use == use ? "on" : "")" aria-checked="@(item.Use == use ? "true" : "false")"
+                                disabled="@(!manage)" @onclick="() => ChangeAsync(use: use)"><b>@label</b>@hint</button>
+                    }
+                </div>
+            </div>
+            <div>
+                <h5>Details</h5>
+                <dl class="lib-kv">
+                    <dt>Added by</dt><dd>@_addedBy</dd>
+                    <dt>Added</dt><dd>@item.AddedAt.LocalDateTime.ToString("MMM d, yyyy")</dd>
+                    <dt>Updated</dt><dd>@item.UpdatedAt.LocalDateTime.ToString("MMM d, yyyy h:mm tt")</dd>
+                </dl>
+            </div>
+            @if (_preview is not null)
+            {
+                <pre class="detail-preview lib-preview">@_preview</pre>
+            }
+        }
+    </SideDrawer>
+</div>
+
+@if (_dialog != Dialog.None)
+{
+    <div class="palette-backdrop" @onclick="CloseDialog"></div>
+    <div class="sf-dialog lib-dialog" role="dialog" aria-label="@DialogTitle">
+        <h3>@DialogTitle</h3>
+        @switch (_dialog)
+        {
+            case Dialog.Menu:
+                <p class="sf-dialog-sub">Your agents read it. They never change it.</p>
+                <div class="sf-dialog-body lib-menu">
+                    <button type="button" class="lib-opt" @onclick="() => OpenDialog(Dialog.Upload)"><b>Upload documents</b>PDF, Word, PowerPoint, Excel, text and Markdown.</button>
+                    <button type="button" class="lib-opt" @onclick="() => OpenDialog(Dialog.Page)"><b>Write a page</b>Rules, conventions and facts in your own words.</button>
+                </div>
+                break;
+            case Dialog.Upload:
+                <p class="sf-dialog-sub">Choose files, up to 25 MB each.</p>
+                <div class="sf-dialog-body">
+                    <label class="lib-drop">
+                        <InputFile OnChange="Chosen" multiple accept="@Accept" />
+                        @if (_files.Count == 0) { <span>Drop files here, or choose them.</span> }
+                        else { <span>@string.Join(", ", _files.Select(f => f.Name))</span> }
+                    </label>
+                    <h5>Who can use them</h5>
+                    <LibraryAudiencePicker Place="_place!" @bind-Value="_audience" CurrentProjectId="@ActiveContext.ProjectId" />
+                    <p class="lib-note">Passages an agent reads are sent to the model you chose for that chat.</p>
+                </div>
+                break;
+            case Dialog.Page:
+            case Dialog.Edit:
+                <div class="sf-dialog-body">
+                    <input class="sf-input" maxlength="200" placeholder="Name" aria-label="Name" @bind="_pageName" @bind:event="oninput" />
+                    <textarea class="lib-text" rows="10" placeholder="What should agents know?" aria-label="Text" @bind="_pageText" @bind:event="oninput"></textarea>
+                    @if (_dialog == Dialog.Page)
+                    {
+                        <h5>Who can use it</h5>
+                        <LibraryAudiencePicker Place="_place!" @bind-Value="_audience" CurrentProjectId="@ActiveContext.ProjectId" />
+                    }
+                </div>
+                break;
+            case Dialog.Replace:
+                <p class="sf-dialog-sub">The new file's text takes the place of the old one.</p>
+                <div class="sf-dialog-body">
+                    <label class="lib-drop">
+                        <InputFile OnChange="Chosen" accept="@Accept" />
+                        @if (_files.Count == 0) { <span>Drop a file here, or choose one.</span> }
+                        else { <span>@_files[0].Name</span> }
+                    </label>
+                </div>
+                break;
+            case Dialog.Remove:
+                <p class="sf-dialog-sub">Agents stop using “@_selected?.Name” and Sovrant deletes its copy of the text.</p>
+                break;
+        }
+        @if (_error is not null)
+        {
+            <div class="sf-error" role="alert">@_error</div>
+        }
+        <div class="sf-dialog-ft">
+            <span class="sf-sp"></span>
+            <button class="btn-sm" @onclick="CloseDialog">Cancel</button>
+            @if (_dialog != Dialog.Menu)
+            {
+                <button class="btn-sm btn-primary" disabled="@(!CanSubmit)" @onclick="SubmitAsync">@SubmitLabel</button>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private const long MaxBytes = 25 * 1024 * 1024;
+
+    private enum Dialog { None, Menu, Upload, Page, Edit, Replace, Remove }
+
+    private static readonly (LibraryUse Use, string Label, string Hint)[] Uses =
+    [
+        (LibraryUse.Relevant, "When relevant", "Searched when it helps answer."),
+        (LibraryUse.Always, "Always", "Sent with every message. Short pages only."),
+        (LibraryUse.Off, "Off", "Kept, but not used."),
+    ];
+
+    private static readonly (LibraryScope? Scope, string Label)[] Chips =
+    [
+        (null, "All"), (LibraryScope.Team, "Team"), (LibraryScope.Project, "This project"), (LibraryScope.Me, "Just me"),
+    ];
+
+    private LibraryPlace? _place;
+    private IReadOnlyList<LibraryItem> _items = [];
+    private HashSet<string>? _textMatches;
+    private LibraryItem? _selected;
+    private LibraryScope? _scope;
+    private string _query = string.Empty;
+    private string _addedBy = string.Empty;
+    private string? _preview;
+    private string? _error;
+    private string? _drawerError;
+    private bool _loading = true;
+    private bool _busy;
+    private Dialog _dialog;
+    private LibraryAudience _audience = LibraryAudience.JustMe;
+    private IReadOnlyList<IBrowserFile> _files = [];
+    private string _pageName = string.Empty;
+    private string _pageText = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        ActiveContext.OnChanged += OnContextChanged;
+        await LoadAsync();
+    }
+
+    public void Dispose() => ActiveContext.OnChanged -= OnContextChanged;
+
+    private void OnContextChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        try
+        {
+            _place = await LibraryPlace.LoadAsync(LibraryService, Workspaces, Projects, Session.UserId ?? string.Empty, ActiveContext.WorkspaceId);
+            _items = _place is null ? [] : (await LibraryService.ListAsync(_place.Viewer)).OrderByDescending(i => i.UpdatedAt).ToList();
+            _selected = _items.FirstOrDefault(i => i.ItemId == _selected?.ItemId);
+            await SearchAsync();
+        }
+        catch (Exception ex) when (ex is LibraryException or NotSupportedException or System.Data.Common.DbException)
+        {
+            _error = $"The Library couldn't be loaded: {ex.Message}";
+            _items = [];
+        }
+        _loading = false;
+    }
+
+    private async Task SearchAsync()
+    {
+        var needle = _query.Trim();
+        if (needle.Length == 0)
+        {
+            _textMatches = null;
+            return;
+        }
+        var matches = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in _items.Where(i => i.Readable))
+        {
+            if ((await LibraryService.GetTextAsync(_place!.Viewer, item.ItemId)).Contains(needle, StringComparison.OrdinalIgnoreCase))
+                matches.Add(item.ItemId);
+        }
+        // A slower, older search must not replace the result of what is typed now.
+        if (needle == _query.Trim())
+            _textMatches = matches;
+    }
+
+    private bool InChip(LibraryItem item, LibraryScope? scope) =>
+        scope is null || (item.Scope == scope
+            && (scope != LibraryScope.Project || string.IsNullOrEmpty(ActiveContext.ProjectId) || item.ProjectId == ActiveContext.ProjectId));
+
+    private IReadOnlyList<LibraryItem> Shown =>
+        _items.Where(i => InChip(i, _scope)
+            && (_query.Trim().Length == 0
+                || i.Name.Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase)
+                || _textMatches?.Contains(i.ItemId) == true)).ToList();
+
+    private bool CanAddSomething => _place is not null && LibraryAccess.CanAdd(_place.Viewer, LibraryScope.Me, null);
+
+    private string Accept => string.Join(',', LibraryService.Extensions);
+
+    private static string Icon(LibraryItem item) => item.Kind == LibraryKind.Page
+        ? IconNames.Rename
+        : Path.GetExtension(item.FileName ?? string.Empty).ToLowerInvariant() switch
+        {
+            ".pdf" => IconNames.FilePdf,
+            ".docx" => IconNames.FileWord,
+            ".xlsx" or ".csv" => IconNames.FileSheet,
+            ".pptx" => IconNames.FileSlides,
+            ".md" or ".markdown" => IconNames.FileMarkdown,
+            _ => IconNames.File,
+        };
+
+    private static string Sub(LibraryItem item)
+    {
+        if (item.Kind == LibraryKind.Page)
+            return "Written here";
+        var type = Path.GetExtension(item.FileName ?? string.Empty).TrimStart('.').ToUpperInvariant();
+        return item.PageCount is { } pages ? $"{type} · {pages} {(pages == 1 ? "page" : "pages")}" : type;
+    }
+
+    private Task OnCardKey(KeyboardEventArgs e, LibraryItem item) =>
+        e.Key is "Enter" or " " ? Select(item) : Task.CompletedTask;
+
+    private async Task Select(LibraryItem item)
+    {
+        _selected = item;
+        _preview = null;
+        _drawerError = null;
+        var user = await Users.GetAsync(item.OwnerUserId);
+        _addedBy = item.OwnerUserId == Session.UserId ? "You" : user?.Email ?? "Someone who has left";
+    }
+
+    private async Task ChangeAsync(LibraryAudience? audience = null, LibraryUse? use = null)
+    {
+        if (_selected is null)
+            return;
+        _drawerError = null;
+        try
+        {
+            _selected = await LibraryService.UpdateAsync(_place!.Viewer, _selected.ItemId, audience: audience, use: use);
+            await LoadAsync();
+        }
+        catch (LibraryException ex)
+        {
+            _drawerError = ex.Message;
+        }
+    }
+
+    private RenderFragment DrawerFooter(LibraryItem item) => __builder =>
+    {
+        @if (item.Readable)
+        {
+            <button class="btn-primary" @onclick="() => Ask(item)">Ask about it</button>
+            <button class="btn-outline" @onclick="TogglePreviewAsync">@(_preview is null ? "Preview text" : "Hide text")</button>
+        }
+        @if (LibraryAccess.CanManage(_place!.Viewer, item))
+        {
+            @if (item.Kind == LibraryKind.Page)
+            {
+                <button class="btn-outline" @onclick="EditAsync">Edit</button>
+            }
+            else
+            {
+                <button class="btn-outline" @onclick="() => OpenDialog(Dialog.Replace)">Replace</button>
+            }
+            <button class="btn-outline" @onclick="() => OpenDialog(Dialog.Remove)">Remove</button>
+        }
+        else
+        {
+            <span class="note">@(item.Scope == LibraryScope.Team ? "Your admins manage team knowledge" : "The project's Lead and contributors manage this")</span>
+        }
+    };
+
+    private void Ask(LibraryItem item)
+    {
+        ChatSeed.Set($"Using “{item.Name}” from the Library, ");
+        Nav.NavigateTo("/");
+    }
+
+    private async Task TogglePreviewAsync()
+    {
+        if (_preview is not null)
+        {
+            _preview = null;
+            return;
+        }
+        var text = await LibraryService.GetTextAsync(_place!.Viewer, _selected!.ItemId);
+        _preview = text.Length > 20_000 ? text[..20_000] + "\n\n... (the rest is not shown)" : text;
+    }
+
+    private async Task EditAsync()
+    {
+        OpenDialog(Dialog.Edit);
+        _pageName = _selected!.Name;
+        _pageText = await LibraryService.GetTextAsync(_place!.Viewer, _selected.ItemId);
+    }
+
+    private void OpenDialog(Dialog dialog)
+    {
+        _dialog = dialog;
+        _error = null;
+        _files = [];
+        _pageName = string.Empty;
+        _pageText = string.Empty;
+        if (dialog is Dialog.Upload or Dialog.Page)
+            _audience = LibraryAudience.JustMe;
+    }
+
+    private void CloseDialog() => _dialog = Dialog.None;
+
+    private void Chosen(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        if (e.FileCount > 20)
+        {
+            _error = "Choose up to 20 files at a time.";
+            _files = [];
+            return;
+        }
+        _files = e.GetMultipleFiles(20);
+    }
+
+    private string DialogTitle => _dialog switch
+    {
+        Dialog.Menu => "Add knowledge",
+        Dialog.Upload => "Upload documents",
+        Dialog.Page => "Write a page",
+        Dialog.Edit => "Edit page",
+        Dialog.Replace => "Replace the file",
+        _ => "Remove from the Library?",
+    };
+
+    private string SubmitLabel => _dialog switch
+    {
+        Dialog.Remove => "Remove",
+        Dialog.Edit => "Save",
+        Dialog.Replace => "Replace",
+        _ => "Add",
+    };
+
+    private bool CanSubmit => !_busy && _dialog switch
+    {
+        Dialog.Upload or Dialog.Replace => _files.Count > 0,
+        Dialog.Page or Dialog.Edit => !string.IsNullOrWhiteSpace(_pageName) && !string.IsNullOrWhiteSpace(_pageText),
+        _ => true,
+    };
+
+    private static async Task<byte[]> BytesAsync(IBrowserFile file)
+    {
+        if (file.Size > MaxBytes)
+            throw new LibraryException($"{file.Name} is larger than 25 MB.");
+        using var copy = new MemoryStream();
+        await using var stream = file.OpenReadStream(MaxBytes);
+        await stream.CopyToAsync(copy);
+        return copy.ToArray();
+    }
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+        var viewer = _place!.Viewer;
+        try
+        {
+            switch (_dialog)
+            {
+                case Dialog.Upload:
+                    // One file that can't be taken doesn't stop the rest; what is left in the dialog is what failed.
+                    var failed = new List<IBrowserFile>();
+                    var reasons = new List<string>();
+                    foreach (var file in _files)
+                    {
+                        try
+                        {
+                            await LibraryService.AddDocumentAsync(viewer, _audience, file.Name, await BytesAsync(file));
+                        }
+                        catch (LibraryException ex)
+                        {
+                            failed.Add(file);
+                            reasons.Add($"{file.Name}: {ex.Message}");
+                        }
+                    }
+                    _files = failed;
+                    if (failed.Count > 0)
+                    {
+                        var message = string.Join(' ', reasons);
+                        await LoadAsync();
+                        _error = message;
+                        return;
+                    }
+                    break;
+                case Dialog.Page:
+                    await LibraryService.AddPageAsync(viewer, _audience, _pageName, _pageText);
+                    break;
+                case Dialog.Edit:
+                    _selected = await LibraryService.UpdateAsync(viewer, _selected!.ItemId, name: _pageName, text: _pageText);
+                    _preview = null;
+                    break;
+                case Dialog.Replace:
+                    _selected = await LibraryService.ReplaceAsync(viewer, _selected!.ItemId, _files[0].Name, await BytesAsync(_files[0]));
+                    _preview = null;
+                    break;
+                case Dialog.Remove:
+                    await LibraryService.RemoveAsync(viewer, _selected!.ItemId);
+                    _selected = null;
+                    break;
+            }
+            _dialog = Dialog.None;
+            await LoadAsync();
+        }
+        catch (LibraryException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

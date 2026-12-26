@@ -34,6 +34,13 @@ public partial class DocumentArtifactViewModel : ViewModelBase
     [ObservableProperty]
     private string? _templateId;
 
+    /// <summary>The file on this computer, when the card points at one.</summary>
+    public string? FilePath => LocalPath
+        ?? (Uri.TryCreate(AccessUrl, UriKind.Absolute, out var url) && url.IsFile ? url.LocalPath : null);
+
+    public bool CanAddToLibrary => FilePath is { } path && File.Exists(path)
+        && Views.Dialogs.AddToLibraryWindow.Supports(path);
+
     [RelayCommand]
     private void Open()
     {
