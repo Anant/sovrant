@@ -892,7 +892,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         if (!execResult.IsError && PlanSteps.After(tu.Name, tu.Input, toolOutput) is { } plan)
             yield return new RuntimeEvent.PlanUpdated(plan);
 
-        if (!execResult.Success && toolOutput.Contains("denied", StringComparison.OrdinalIgnoreCase))
+        // Stop also ends an approval that was waiting; the person didn't refuse it.
+        if (!execResult.Success && !ct.IsCancellationRequested
+            && toolOutput.Contains("denied", StringComparison.OrdinalIgnoreCase))
             yield return new RuntimeEvent.PermissionDenied(tu.Name, toolOutput);
 
         // PostToolUse / PostToolUseFailure: fire-and-forget.

@@ -743,7 +743,7 @@ Versions and licences were read from the NuGet packages on 2026-12-25; OxyPlot (
 
 Sovrant's own engine stays the default. An admin can let new chats run on Microsoft Agent Framework (MIT) instead.
 
-- **Where:** **Governance > Agent engine**, two cards: *Sovrant* (Default) and *Microsoft Agent Framework* (Preview). An admin decides for everyone, because it affects support and testing and not taste. On Desktop the one person is the admin.
+- **Where:** **Governance > Agent engine**, two cards: *Sovrant* (Default) and *Microsoft Agent Framework*, which carried a Preview badge until it was checked with a real model on 2026-12-26. An admin decides for everyone, because it affects support and testing and not taste. On Desktop the one person is the admin.
 - **What it covers:** chats, with or without a chosen agent. Teams, swarms and workflows stay on Sovrant's engine, and the card says so.
 - **Which chats:** new ones. A chat keeps the engine it started with, so a setting change never alters a conversation half-way.
 - **What must not change with the engine:** model and keys, tools, approval cards, command and folder rules, Trust Boundary, memory, history, summarising, tokens and cost. The engine calls models through Sovrant's providers and runs tools through Sovrant's tool executor, never directly.

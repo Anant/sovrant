@@ -1,6 +1,6 @@
 # Sovrant — Roadmap Archive
 
-Write-ups of phases that have **shipped**, moved out of [roadmap.md](roadmap.md) so that file can stay focused on what is current, planned or deferred. The text is kept as it was written, in original order (phase 1 to 161), so a section may still describe plans or open questions from before it shipped; the code, tests and [CHANGELOG](../CHANGELOG.md) are the record of what actually landed. [roadmap-deprecated.md](roadmap-deprecated.md) is the frozen, unsplit copy from before the move.
+Write-ups of phases that have **shipped**, moved out of [roadmap.md](roadmap.md) so that file can stay focused on what is current, planned or deferred. The text is kept as it was written, in original order (phase 1 to 164), so a section may still describe plans or open questions from before it shipped; the code, tests and [CHANGELOG](../CHANGELOG.md) are the record of what actually landed. [roadmap-deprecated.md](roadmap-deprecated.md) is the frozen, unsplit copy from before the move.
 
 ## Index
 
@@ -106,6 +106,7 @@ Write-ups of phases that have **shipped**, moved out of [roadmap.md](roadmap.md)
 | [Phase 148 — 2.1.0 technical debt and improvements](#phase-148--210-technical-debt-and-improvements) |
 | [Phase 149 — Projects, folders and navigation consolidation](#phase-149--projects-folders-and-navigation-consolidation) |
 | [Phase 161 — Safe commands and files](#phase-161--safe-commands-and-files) |
+| [Phase 164 — Choice of agent engine](#phase-164--choice-of-agent-engine) |
 | [Finished items outside the phase write-ups](#finished-items-outside-the-phase-write-ups) |
 
 ---
@@ -9537,6 +9538,33 @@ Built bottom-up in six slices; each ends with its tests green and the CHANGELOG/
 
 ---
 
+## Phase 164 — Choice of agent engine
+
+**Status:** Built 2026-12-25 from the approved design ("Phase 164" in `docs/design/README.md`) and checked with a real model on 2026-12-26, so the card no longer says Preview. Checked with one model (Nemotron 3.5 Lightning) on Linux; Windows, Mac and Postgres are part of the final UAT.
+
+### Why
+Sovrant's agent loop is its own code. Microsoft Agent Framework (MIT, .NET 10) is a maintained alternative with its own ecosystem. Offering it as an option lets a team that already builds on it stay with it, without giving up Sovrant's rules.
+
+### What ships
+1. **An engine behind `IConversationRuntime`** that uses `Microsoft.Agents.AI` for the loop. `ConversationRuntimeFactory` picks the engine, so chats with and without an agent, on Web, Desktop and Server, all get it from one place.
+2. **Adapters, not replacements:** its chat client wraps `ILlmProvider`, and its functions call `IToolExecutor`. Approvals, command and folder rules, Trust Boundary and cost stay where they are.
+3. **The Governance setting**, and the engine name saved with each conversation.
+
+### Cautions to attend to
+- **Dependencies:** the version tried (1.29.0) needs Microsoft.Extensions 11.x; use 11.0.1, since 11.0.0 brings a package with a known vulnerability. All projects use 11.0.1.
+- **Two loops to keep equal:** the same scripted-model tests must run against both engines.
+- **Preview** stayed on the card until those tests passed and it had been used with a real model.
+
+### Acceptance criteria
+- [x] The agent loop tests pass on both engines, including Stop, approvals, cut-off replies and long tool work
+- [x] A tool or folder that is refused on Sovrant's engine is refused on the other
+- [x] Changing the setting leaves existing chats on their engine
+- [x] Checked in the running Web and Desktop apps with a stand-in model
+- [x] Checked in both with a real model: reading files, several turns, approvals, Stop and reopening a chat on both; writing files, a declined command, an agent and code checks on Web
+- [x] Docs, CHANGELOG and third-party notices updated
+
+---
+
 ## Finished items outside the phase write-ups
 
 Moved from the roadmap on 2026-12-25.
@@ -9581,6 +9609,7 @@ Moved from the roadmap on 2026-12-25.
 | **2.1.0 — done** | Phase 148 | Technical debt and improvements — flaky tests, stuck workflow status, settings precedence, compaction, port mismatch, dead code, stale debt table, README numbers, no personal data in tests/mocks/docs |
 | **Done** | Phase 149 | Projects, folders and navigation consolidation - one container model (workspace > project > optional folders), a workspace picker instead of dropdowns, a real project page, fewer nav groups; OvertChat-inspired ideas, reviewed 2026-12-11 |
 | **Done — not yet released** | Phase 161 | Safe commands and files - people choose where Sovrant may go on disk (admin limit, project folders, personal folders, allow-at-the-moment-of-need; absorbs Phase 124), the chat header tells Sovrant folders from disk locations, structured command rules (replaces the substring check) and remembered approvals; Web and Desktop |
+| **Done — not yet released** | Phase 164 | Choice of agent engine - an admin can run new chats on Microsoft Agent Framework instead of Sovrant's own engine, which stays the default |
 
 ### Completed phases (1–56)
 

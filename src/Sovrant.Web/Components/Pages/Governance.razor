@@ -24,7 +24,7 @@
             </label>
             <label class="eng-opt @(_engine == AgentEngines.Microsoft ? "on" : "")">
                 <input type="radio" name="agent-engine" checked="@(_engine == AgentEngines.Microsoft)" @onchange="() => ChooseEngine(AgentEngines.Microsoft)" />
-                <b>Microsoft Agent Framework <span class="outcome-badge warn">Preview</span></b>
+                <b>Microsoft Agent Framework</b>
                 <span>Microsoft's open source engine, for teams that already build on it or want to compare. Used in chats, with or without an agent.</span>
             </label>
         </div>

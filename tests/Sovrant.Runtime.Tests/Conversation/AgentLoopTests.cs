@@ -283,6 +283,32 @@ public class AgentLoopTests
         Assert.Equal("half", chat.Store.Assistant.Single());
     }
 
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    public async Task Stop_While_An_Approval_Waits_Is_Not_A_Refusal(bool stopped, int refusals)
+    {
+        using var stop = new CancellationTokenSource();
+        var chat = NewChat(new Reply().Calls("Write", """{"file":"a.txt"}"""), new Reply().Says("ok"));
+        chat.Tools.Answer = (_, _) =>
+        {
+            if (stopped) stop.Cancel();
+            return new ToolExecutionResult(false, "Tool 'Write' was denied by the user.", IsError: true);
+        };
+
+        var events = new List<RuntimeEvent>();
+        try
+        {
+            await foreach (var ev in chat.Runtime.RunTurnAsync(Ask, stop.Token))
+                events.Add(ev);
+        }
+        catch (OperationCanceledException) when (stopped)
+        {
+        }
+
+        Assert.Equal(refusals, events.OfType<RuntimeEvent.PermissionDenied>().Count());
+    }
+
     [Fact]
     public async Task A_New_Message_Waits_Until_The_Stopped_Turn_Has_Ended()
     {
