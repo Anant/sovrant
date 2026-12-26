@@ -753,9 +753,9 @@ Sovrant's own engine stays the default. An admin can let new chats run on Micros
 - **Same on Web and Desktop**, from one setting and one engine class in the shared runtime.
 - **Review links:** `web.html#governance`, `#enginems`, `#engreply`, `#engfail`; same on `desktop.html`.
 
-### Tool groups and the per-chat tools menu (mock, proposed 2026-12-26)
+### Tool groups and the per-chat tools menu (approved and built 2026-12-26)
 
-Today nearly every built-in tool is sent with every message: 60 tools, about 10,000 tokens in the command line. In this design a chat starts with the basic tools only, and the rest load when the work needs them. Mocks: `web.html#toolsmenu`, `#toolsload`, `#toolsoff`, and the same in `desktop.html`. Not built.
+Today nearly every built-in tool is sent with every message: 60 tools, about 10,000 tokens in the command line. In this design a chat starts with the basic tools only, and the rest load when the work needs them. Mocks: `web.html#toolsmenu`, `#toolsload`, `#toolsoff`, and the same in `desktop.html`. In Web and Desktop. Apps connected to a server have no menu: the server applies Auto.
 
 **Groups**
 
@@ -782,5 +782,5 @@ Starting with the basic tools and one small loader is about 71% less than today.
 - **Command line and API:** same Auto behaviour, without the menu.
 - **Web and Desktop** are the same.
 
-**To check when built:** small models may not think to load a group, so this needs real-model testing. Loading a group changes the tool list, which starts the prompt cache over once.
+**Still to check:** small models may not think to load a group, so this needs real-model testing. Loading a group changes the tool list, which starts the prompt cache over once.
 

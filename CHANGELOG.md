@@ -15,6 +15,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Added
 
+- **Tools load when a chat needs them.** A chat now starts with the basic tools (files, commands, web search, artifacts). Documents, code building, code navigation, agents and teams, and extras load when the work needs them and stay for that chat. The composer's **Tools** menu sets each group to Auto, On or Off for one chat, and **+ → Tools & integrations** opens it on Web and Desktop. When a group that is off is needed, the reply offers to turn it on. Agents with their own tool list are unchanged.
 - **Prompt caching for Claude and Qwen.** Requests that carry tools now ask OpenRouter (and Anthropic, when connected directly) to cache what repeats, so tool rounds cost less. Writing the cache costs a quarter more than plain input, reading it about a tenth. The **Usage** tab shows how many tokens were read from the cache.
 - **Usage charts.** A **Usage** tab on **Home** (your own chats and runs) and, for admins, on **Command Center** (everyone, totals only): estimated cost, tokens, runs and how many succeeded, typical run time, and a table by model, over 7, 30 or 90 days, in Web and Desktop. Each chat turn's usage is now saved with its person, so tokens and cost count from this version on.
 

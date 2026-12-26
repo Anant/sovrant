@@ -3987,6 +3987,8 @@ Agreed ideas without a phase number yet. Each gets a phase, a plan and a design 
 
 **Status:** Planned (2026-10-06), not started.
 
+**Update (2026-12-26):** tools are done. The composer's Tools menu sets tool groups and integrations for a chat, and **+ → Tools & integrations** opens it on Web and Desktop. Skills, agents and Knowledge items are still open.
+
 Let people choose what a chat uses from the message box: **skills, agents and every Knowledge-tab item** (pages, guides, templates, and so on), on Web and Desktop.
 
 - **First step:** the design mocks (`docs/design/web.html`, `desktop.html`) don't show the chat's message options at all. Bring them up to date with today's options, then design the picker.
@@ -4388,6 +4390,8 @@ A card we offer to a new user must work the first time. A prompt only helps if t
 **Decision (2026-12-13):** the three gaps are recorded here, not fixed now. No new chat tools are being built for them; the starters stay hidden until this phase decides, per starter, whether to add a tool, change the starter to point at the right screen (the Agents creator, Platform Integrations), or drop it.
 
 **Update (2026-12-24):** team, swarm and workflow were run on Web and Desktop against a scripted model and fixed until each finished; `StarterPromptTests` repeats the runs. Custom agent, pipeline and MCP server now open Agents, Orchestration and Platform Integrations (agent and MCP cards for admins only). With swarms off, the swarm card opens Orchestration. The workflow starter now asks for a one-off status update, because nothing sends daily updates. Still open: real-model runs.
+
+**Update (2026-12-26):** the Desktop row now opens the composer's Tools menu.
 
 **Related (2026-12-13):** on Desktop the chat's **+** menu row "Tools & integrations" did nothing (it toggled the old sidebar dropdown), so it now shows "Soon" like Attach files, Agent, Skill and Knowledge; the composer's own *Integrations* chip still opens the list. Web's row opens the integrations list and is unchanged. Making the **+** menu work (attach, pick an agent, a skill, Knowledge or tools for this chat) is the chat composer picker, "Planned, unscheduled".
 

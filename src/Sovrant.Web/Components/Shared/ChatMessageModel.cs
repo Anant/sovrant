@@ -307,7 +307,7 @@ public sealed class ChatMessageModel
         var parts = new List<string>();
         var groups = ToolUses
             .Where(t => !t.IsError)
-            .GroupBy(t => FriendlyToolLabel(t.ToolName))
+            .GroupBy(t => t.Label ?? FriendlyToolLabel(t.ToolName))
             .Select(g => (Label: g.Key, Count: g.Count()));
         foreach (var (label, count) in groups)
             parts.Add(count > 1 ? $"{label} ×{count}" : label);
