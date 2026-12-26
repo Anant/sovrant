@@ -47,9 +47,12 @@ internal sealed partial class SqliteUserStore : IUserService
 
     private readonly ISqliteConnectionFactory _connectionFactory;
     private readonly ILogger<SqliteUserStore> _logger;
+    private readonly ChatFiles.LocalChatFileStore? _chatFiles;
 
-    public SqliteUserStore(ISqliteConnectionFactory connectionFactory, ILogger<SqliteUserStore> logger)
+    public SqliteUserStore(
+        ISqliteConnectionFactory connectionFactory, ILogger<SqliteUserStore> logger, ChatFiles.LocalChatFileStore? chatFiles = null)
     {
+        _chatFiles = chatFiles;
         _connectionFactory = connectionFactory;
         _logger = logger;
     }
@@ -379,6 +382,17 @@ internal sealed partial class SqliteUserStore : IUserService
         if (string.IsNullOrEmpty(userId)) return false;
 
         using var connection = _connectionFactory.CreateConnection();
+        // The files attached to their chats go with the chats, so note which chats they are first.
+        var chats = new List<string>();
+        using (var list = connection.CreateCommand())
+        {
+            list.CommandText = "SELECT session_id FROM sessions WHERE user_id = $id";
+            list.Parameters.AddWithValue("$id", userId);
+            using var reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                chats.Add(reader.GetString(0));
+        }
+
         using var cmd = connection.CreateCommand();
         // Remove owned data first, then the user row.
         // FK cascades handle workspace_members and project_members where defined;
@@ -392,6 +406,7 @@ internal sealed partial class SqliteUserStore : IUserService
             """;
         cmd.Parameters.AddWithValue("$id", userId);
         await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        chats.ForEach(chat => _chatFiles?.DeleteChat(chat));
 
         // Check if the user row is gone.
         using var check = connection.CreateCommand();

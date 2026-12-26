@@ -25,6 +25,8 @@ import type {
   RegisterRequest,
   RegisterResponse,
   RegistrationStatus,
+  SessionFile,
+  SessionFileList,
   SignInOptions,
   UseResetTokenRequest,
   ChatCallOptions,
@@ -277,6 +279,43 @@ export class SovrantClient {
       headers: this.buildLlmHeaders(options),
     });
     yield* parseSSEStream(res);
+  }
+
+  // ── Files attached to a chat ──────────────────────────────────────────
+
+  /**
+   * Add a file to a chat (POST /v1/sessions/{id}/files). Send it with a message
+   * by naming its id in `files`. Up to 10 files a message, 25 MB each.
+   */
+  async addSessionFile(sessionId: string, name: string, content: Blob): Promise<SessionFile> {
+    const form = new FormData();
+    form.append("file", content, name);
+    const res = await this.fetchWithRetry(`/v1/sessions/${encodeURIComponent(sessionId)}/files`, {
+      method: "POST",
+      body: form,
+    });
+    return (await res.json()) as SessionFile;
+  }
+
+  /** A chat's files, oldest first (GET /v1/sessions/{id}/files). */
+  async listSessionFiles(sessionId: string): Promise<SessionFileList> {
+    const res = await this.fetchWithRetry(`/v1/sessions/${encodeURIComponent(sessionId)}/files`);
+    return (await res.json()) as SessionFileList;
+  }
+
+  /** Download a chat's file. Read the content with `res.blob()` or `res.arrayBuffer()`. */
+  async downloadSessionFile(sessionId: string, fileId: string): Promise<Response> {
+    return this.fetchWithRetry(
+      `/v1/sessions/${encodeURIComponent(sessionId)}/files/${encodeURIComponent(fileId)}`
+    );
+  }
+
+  /** Remove a file that has not been sent. A sent file stays with its chat. */
+  async removeSessionFile(sessionId: string, fileId: string): Promise<void> {
+    await this.fetchWithRetry(
+      `/v1/sessions/${encodeURIComponent(sessionId)}/files/${encodeURIComponent(fileId)}`,
+      { method: "DELETE" }
+    );
   }
 
   // ── Webhook ───────────────────────────────────────────────────────────
@@ -1568,6 +1607,7 @@ export class SovrantClient {
       messages,
       stream,
       session_id: options?.sessionId ?? this.sessionId,
+      files: options?.files,
     };
   }
 
@@ -1595,7 +1635,9 @@ export class SovrantClient {
     };
     // Set Content-Type to JSON when there is a body, unless the caller already
     // specified a content type (e.g. text/markdown for knowledge saves).
-    if (init?.body !== undefined && !headers["Content-Type"]) {
+    // A form sets its own type, with the boundary between its parts.
+    const isForm = typeof FormData !== "undefined" && init?.body instanceof FormData;
+    if (init?.body !== undefined && !isForm && !headers["Content-Type"]) {
       headers["Content-Type"] = "application/json";
     }
 

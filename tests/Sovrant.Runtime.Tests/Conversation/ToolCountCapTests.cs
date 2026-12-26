@@ -31,6 +31,7 @@ public sealed class ToolCountCapTests
         public string Name => "fake";
         public Uri BaseUrl => new("http://localhost");
         public IReadOnlyList<ToolDefinition>? LastTools { get; private set; }
+        public string? LastSystem { get; private set; }
 
         public Task<Result<MessageResponse>> SendAsync(MessagesRequest req, CancellationToken ct = default)
             => throw new NotSupportedException();
@@ -40,6 +41,7 @@ public sealed class ToolCountCapTests
             [EnumeratorCancellation] CancellationToken ct = default)
         {
             LastTools = req.Tools;
+            LastSystem = req.System;
             yield return new StreamEvent.MessageStart(new MessageResponse(
                 Id: "msg-test",
                 Type: "message",

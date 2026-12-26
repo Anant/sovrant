@@ -1,0 +1,151 @@
+@using Sovrant.Runtime.ChatFiles
+@using Sovrant.Runtime.Session
+@inject IChatFiles Files
+@inject ISessionStore Sessions
+@inject WebSessionService Session
+
+@* Phase 146 step 2 — files waiting to go with the next message (docs/design/web.html, Chat → Attached files). *@
+@* A new input after each pick, so that picking the same file again is a change. *@
+<InputFile @key="_picks" id="chat-file-input" class="chat-file-input" multiple OnChange="AddAsync" tabindex="-1" aria-label="Attach files" />
+
+@if (_waiting.Count > 0 || _problem is not null)
+{
+    <div class="attach-chips" aria-live="polite">
+        @foreach (var item in _waiting)
+        {
+            <span class="attach-chip @(item.Problem is not null ? "failed" : "")">
+                <SovrantIcon Name="@IconNames.File" Size="13" />
+                <span class="attach-name" title="@item.Name">@item.Name</span>
+                <span class="attach-state">@item.State</span>
+                @if (item.File is not null || item.Problem is not null)
+                {
+                    <button type="button" class="attach-remove" title="Remove" aria-label="@($"Remove {item.Name}")" @onclick="() => RemoveAsync(item)">×</button>
+                }
+            </span>
+        }
+        @if (_problem is not null)
+        {
+            <span class="attach-problem" role="alert">@_problem</span>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The chat the files are added to.</summary>
+    [Parameter, EditorRequired] public string SessionId { get; set; } = string.Empty;
+
+    /// <summary>Raised when what is waiting changes, so the composer can redraw its Send button.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private readonly List<Waiting> _waiting = [];
+    private string? _loadedFor;
+    private string? _problem;
+    private int _picks;
+
+    private string? Me => Session.UserId;
+
+    /// <summary>Whether a file is still being uploaded, so the message should wait.</summary>
+    public bool Uploading => _waiting.Any(w => w.File is null && w.Problem is null);
+
+    /// <summary>The files that are ready, which the composer no longer holds afterwards.</summary>
+    public IReadOnlyList<ChatFile> TakeReady()
+    {
+        var ready = _waiting.Where(w => w.File is not null).Select(w => w.File!).ToList();
+        _waiting.Clear();
+        _problem = null;
+        StateHasChanged();
+        return ready;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (SessionId == _loadedFor) return;
+        var chat = _loadedFor = SessionId;
+        _waiting.Clear();
+        _problem = null;
+        try
+        {
+            await Sovrant.Web.Program.RuntimeReady.Task;
+            var files = await Files.ListAsync(chat);
+            // A connected app is only ever given what the server lets this person see.
+            if (!Sovrant.Web.Program.IsRemoteMode)
+                files = ChatFileVisibility.For(files, await Sessions.GetOwnerAsync(chat), Me);
+            if (chat != SessionId) return;
+            _waiting.AddRange(files.Where(f => !f.Sent).Select(f => new Waiting(f.Name, f.Size) { File = f }));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        {
+            _problem = $"Couldn't read this chat's files: {ex.Message}";
+        }
+    }
+
+    private async Task AddAsync(InputFileChangeEventArgs e)
+    {
+        _problem = null;
+        var chat = SessionId;
+        var picked = e.GetMultipleFiles(int.MaxValue);
+        var room = ChatFileLimits.PerMessage - _waiting.Count(w => w.Problem is null);
+        if (picked.Count > room)
+            _problem = $"A message can have up to {ChatFileLimits.PerMessage} files.";
+
+        var added = picked.Take(Math.Max(room, 0)).Select(f => (Browser: f, Item: new Waiting(f.Name, f.Size))).ToList();
+        _waiting.AddRange(added.Select(a => a.Item));
+        await ChangedAsync();
+
+        if (!Sovrant.Web.Program.IsRemoteMode && await Sessions.GetOwnerAsync(chat) is { } owner && owner != Me)
+        {
+            added.ForEach(a => a.Item.Problem = "This chat is someone else's.");
+            await ChangedAsync();
+        }
+
+        foreach (var (browser, item) in added.Where(a => a.Item.Problem is null))
+        {
+            try
+            {
+                if (browser.Size > Files.MaxFileBytes)
+                    throw new ChatFileException($"Larger than {Files.MaxFileBytes / (1024 * 1024)} MB");
+                await using var content = browser.OpenReadStream(Files.MaxFileBytes);
+                item.File = await Files.AddAsync(chat, browser.Name, content, Me);
+            }
+            catch (Exception ex) when (ex is ChatFileException or IOException or HttpRequestException)
+            {
+                item.Problem = ex.Message;
+            }
+            await ChangedAsync();
+        }
+
+        _picks++;
+    }
+
+    private async Task RemoveAsync(Waiting item)
+    {
+        _problem = null;
+        _waiting.Remove(item);
+        if (item.File is { } file)
+        {
+            try
+            {
+                await Files.RemoveAsync(SessionId, file.Id);
+            }
+            catch (Exception ex) when (ex is ChatFileException or IOException or HttpRequestException)
+            {
+                _problem = ex.Message;
+            }
+        }
+        await ChangedAsync();
+    }
+
+    private async Task ChangedAsync()
+    {
+        StateHasChanged();
+        await OnChanged.InvokeAsync();
+    }
+
+    private sealed class Waiting(string name, long size)
+    {
+        public string Name { get; } = name;
+        public ChatFile? File { get; set; }
+        public string? Problem { get; set; }
+        public string State => Problem ?? (File is null ? "Uploading" : $"{ChatFile.SizeText(size)} · ready");
+    }
+}

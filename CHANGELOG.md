@@ -9,6 +9,10 @@ Versions correspond to tags on the `main` branch.
 
 ## [Unreleased]
 
+### Added
+
+- **Attach files to a chat.** **+ → Attach files** or drop them on the chat, in Web and Desktop, connected or not. Up to 10 a message, 25 MB each. Server has `/v1/sessions/{id}/files`, a `files` field on its chat routes, and the JavaScript SDK has calls for them.
+
 ### Changed
 
 - **Web connected to a Server signs in each person separately.** Each browser is its own user with its own token and connection, and the Users page works there. Web no longer reads `SOVRANT_API_TOKEN`.

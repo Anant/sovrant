@@ -9,12 +9,19 @@
              xmlns:shared="using:Sovrant.Desktop.Views.Shared"
              xmlns:knowledge="using:Sovrant.Runtime.Knowledge"
              xmlns:session="using:Sovrant.Runtime.Session"
+             xmlns:files="using:Sovrant.Runtime.ChatFiles"
              x:Class="Sovrant.Desktop.Views.ChatView"
              x:DataType="vm:ChatViewModel"
              Background="{DynamicResource SurfaceBackground}">
 
     <!-- Phase 137 — composer box, icon Send/Stop, user bubble (docs/design/desktop.html, Chat). -->
     <UserControl.Styles>
+        <Style Selector="TextBlock.attachstate">
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.attachstate.failed">
+            <Setter Property="Foreground" Value="{DynamicResource StatusFailText}" />
+        </Style>
         <Style Selector="Button.folders-chip">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
@@ -251,17 +258,17 @@
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                         <TextBlock Text="The server picks the model and tools" FontSize="12" Margin="6,0" VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextMuted}" IsVisible="{x:Static vm:ChatViewModel.IsServerInCharge}" />
-                        <Button x:Name="ComposerPlus" Classes="composer-plus" IsVisible="{x:Static vm:ChatViewModel.IsThisAppInCharge}" ToolTip.Tip="Add to this chat" AutomationProperties.Name="Add to this chat">
+                        <Button x:Name="ComposerPlus" Classes="composer-plus" ToolTip.Tip="Add to this chat" AutomationProperties.Name="Add to this chat">
                             <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Add}" Size="17" StrokeWidth="2.2" />
                             <Button.Flyout>
                                 <Flyout Placement="TopEdgeAlignedLeft" ShowMode="Standard">
                                     <StackPanel Width="270" Margin="-4">
                                         <TextBlock Text="ADD TO THIS CHAT" FontSize="10.5" FontWeight="Bold"
                                                    Foreground="{DynamicResource TextMuted}" Margin="8,4,0,6" />
-                                        <Button Classes="navitem flyitem" Height="32" IsEnabled="False">
-                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="Soon" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
-                                                <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Attach}" Size="15" /><TextBlock Text="Attach files" FontSize="12.5" VerticalAlignment="Center" /></StackPanel></DockPanel>
+                                        <Button Classes="navitem flyitem" Height="32" Click="OnAttachClick">
+                                            <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Attach}" Size="15" /><TextBlock Text="Attach files" FontSize="12.5" VerticalAlignment="Center" /></StackPanel>
                                         </Button>
+                                        <StackPanel IsVisible="{x:Static vm:ChatViewModel.IsThisAppInCharge}">
                                         <Button Classes="navitem flyitem" Height="32" IsEnabled="False">
                                             <DockPanel><TextBlock DockPanel.Dock="Right" Text="Soon" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                                                 <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Agents}" Size="15" /><TextBlock Text="Agent" FontSize="12.5" VerticalAlignment="Center" /></StackPanel></DockPanel>
@@ -285,6 +292,7 @@
                                                            Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
                                             </Button>
                                         </StackPanel>
+                                        </StackPanel>
                                     </StackPanel>
                                 </Flyout>
                             </Button.Flyout>
@@ -292,6 +300,34 @@
                         <views:ContextChipsView x:Name="ComposerChips" Borderless="True" ChatTools="True" IsVisible="{x:Static vm:ChatViewModel.IsThisAppInCharge}" HorizontalAlignment="Left" />
                     </StackPanel>
                     </DockPanel>
+                    <!-- Phase 146 step 2: files waiting to go with the message -->
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="{Binding HasAttachments}">
+                        <ItemsControl ItemsSource="{Binding Attachments}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AttachmentViewModel">
+                                    <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+                                            Background="{DynamicResource SurfaceCard}" Padding="10,3" Margin="0,0,8,6">
+                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.File}" Size="13" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Name}" FontSize="12" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding State}" FontSize="12" VerticalAlignment="Center"
+                                                       Classes="attachstate" Classes.failed="{Binding HasProblem}" />
+                                            <Button Classes="metaact" Content="×" IsVisible="{Binding CanRemove}"
+                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).RemoveAttachmentCommand}"
+                                                    CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding AttachProblem}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusFailText}"
+                                   IsVisible="{Binding AttachProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
                     <Grid>
                             <TextBox x:Name="InputBox"
                                      Text="{Binding InputText}"
@@ -624,6 +660,20 @@
                                                                  LineHeight="21"
                                                                  Foreground="White" />
                                         </Border>
+                                        <ItemsControl ItemsSource="{Binding Files}" IsVisible="{Binding HasFiles}" HorizontalAlignment="Right">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="files:ChatFile">
+                                                    <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+                                                            Background="{DynamicResource SurfaceCard}" Padding="10,3" Margin="0,0,0,4" HorizontalAlignment="Right">
+                                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.File}" Size="13" VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding Name}" FontSize="12" MaxWidth="260" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                            <Button Classes="metaact" Content="Download" Click="OnDownloadFileClick" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
                                         <!-- Phase 152: versions of your message, and edit in place -->
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" IsVisible="{Binding !IsEditing}">
                                             <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasMessageVersions}"

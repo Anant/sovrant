@@ -90,8 +90,10 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         DesktopConfirmationHandler? confirmationHandler = null,
         IKnowledgeAttributionStore? attributionStore = null,
         IWorkspaceService? workspaceService = null,
-        FormDrafts? formDrafts = null)
+        FormDrafts? formDrafts = null,
+        Sovrant.Runtime.ChatFiles.IChatFiles? chatFiles = null)
     {
+        _chatFiles = chatFiles;
         Drafts = formDrafts ?? new();
         _sessionPool = sessionPool;
         _sessionStore = sessionStore;
@@ -225,7 +227,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
     private async Task SendAsync(CancellationToken ct)
     {
         var text = InputText.Trim();
-        if (string.IsNullOrEmpty(text)) return;
+        if (string.IsNullOrEmpty(text) || Uploading) return;
 
         InputText = string.Empty;
 
@@ -236,7 +238,10 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        await SendToRuntimeAsync(text, ct);
+        var files = TakeReadyFiles();
+        var again = _filesAgain;
+        _filesAgain = [];
+        await SendToRuntimeAsync(text, ct, files: [.. again, .. files]);
     }
 
     /// <summary><em>Ask for a fix</em> on a diagram that couldn't be drawn. What is typed in the message box stays there.</summary>
@@ -311,7 +316,9 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private async Task SendToRuntimeAsync(string text, CancellationToken ct, ModelPick? model = null, bool newVersion = false)
+    private async Task SendToRuntimeAsync(
+        string text, CancellationToken ct, ModelPick? model = null, bool newVersion = false,
+        IReadOnlyList<Sovrant.Runtime.ChatFiles.ChatFile>? files = null)
     {
         const int maxActive = 5;
         if (_activeSessions.RunningCount() >= maxActive)
@@ -349,10 +356,14 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         var turnIndex = Messages.Count(m => !m.IsUser);
         var assistantMsg = new MessageViewModel { Role = "assistant", ModelName = model?.Model ?? _config.Model, TurnIndex = turnIndex };
 
+        IReadOnlyList<string> fileIds = [];
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (Messages.Count == 0 || Messages[^1].Role != "user" || Messages[^1].Text != text)
                 Messages.Add(new MessageViewModel { Role = "user", Text = text, UserDisplayName = _activeContext.UserDisplayName });
+            if (files is { Count: > 0 })
+                Messages[^1].Files = files;
+            fileIds = [.. Messages[^1].Files.Select(f => f.Id)];
             assistantMsg.StartThinking(text);
             Messages.Add(assistantMsg);
             IsSending = true;
@@ -378,7 +389,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         _activeSessions.Attach(SessionId, evt =>
             Dispatcher.UIThread.Post(() => HandleEvent((RuntimeEvent)evt, assistantMsg)));
 
-        _ = Task.Run(async () => await RunTurnAsync(text, assistantMsg, bgCts, model), CancellationToken.None);
+        _ = Task.Run(async () => await RunTurnAsync(text, fileIds, assistantMsg, bgCts, model), CancellationToken.None);
     }
 
     /// <summary>
@@ -401,7 +412,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         session.WebSearch = defaults.WebSearchSetByAdmin ? defaults.WebSearch : null;
     }
 
-    private async Task RunTurnAsync(string text, MessageViewModel assistantMsg, CancellationTokenSource turn, ModelPick? model = null)
+    private async Task RunTurnAsync(string text, IReadOnlyList<string> fileIds, MessageViewModel assistantMsg, CancellationTokenSource turn, ModelPick? model = null)
     {
         var token = turn.Token;
         var sessionId = SessionId; // "New chat" can change it while this runs
@@ -440,6 +451,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             try
             {
                 using var _scope = SessionContext.Push(pooled.Config);
+                using var _attached = Sovrant.Runtime.ChatFiles.TurnFiles.Begin(fileIds);
                 await foreach (var ev in pooled.Runtime.RunTurnAsync(text, token))
                 {
                     _activeSessions.PushEvent(sessionId, ev, turn);
@@ -580,6 +592,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
     {
         // Find the last user message and remove the failed assistant response.
         string? lastUserText = null;
+        IReadOnlyList<Sovrant.Runtime.ChatFiles.ChatFile> lastFiles = [];
         for (var i = Messages.Count - 1; i >= 0; i--)
         {
             if (Messages[i].Role == "assistant")
@@ -590,6 +603,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             if (Messages[i].Role == "user")
             {
                 lastUserText = Messages[i].Text;
+                lastFiles = Messages[i].Files;
                 Messages.RemoveAt(i);
                 break;
             }
@@ -599,6 +613,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
 
         // Re-send by setting InputText and invoking Send.
         InputText = lastUserText;
+        _filesAgain = lastFiles;
         if (SendCommand.CanExecute(null))
             await SendAsync(ct);
     }
@@ -810,7 +825,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private bool CanSend() => !IsSending && !string.IsNullOrWhiteSpace(InputText);
+    private bool CanSend() => !IsSending && !Uploading && !string.IsNullOrWhiteSpace(InputText);
 
     partial void OnInputTextChanged(string value)
     {

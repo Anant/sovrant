@@ -21,10 +21,13 @@ public partial class ChatViewModel
             var asked = Messages.Where(m => m.IsUser).ToList();
             var ids = VersionActions.Match(asked.Select(m => m.Text).ToList(), entries);
             var versions = state.Messages.ToDictionary(v => v.EntryId, StringComparer.Ordinal);
+            var files = _chatFiles is null ? [] : await _chatFiles.ListAsync(sessionId, ct);
             for (var i = 0; i < asked.Count; i++)
             {
                 var message = asked[i];
                 message.EntryId = ids[i];
+                if (ids[i] is { } saved)
+                    message.Files = [.. files.Where(f => f.MessageIds.Contains(saved))];
                 message.Version = ids[i] is { } id ? versions.GetValueOrDefault(id) : null;
                 message.ReplyChanged = ids[i] is { } replied ? ReplyChanges.Describe(entries, replied) : null;
                 message.LaterChanged = ids[i] is { } later ? ReplyChanges.Describe(entries, later, andLater: true) : null;
@@ -67,7 +70,7 @@ public partial class ChatViewModel
         }
 
         while (Messages.Count > at) Messages.RemoveAt(Messages.Count - 1);
-        await SendToRuntimeAsync(text, CancellationToken.None, model, newVersion: true);
+        await SendToRuntimeAsync(text, CancellationToken.None, model, newVersion: true, files: question.Files);
     }
 
     public async Task ShowVersionAsync(string? entryId)

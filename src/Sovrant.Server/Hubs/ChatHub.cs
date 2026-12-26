@@ -1,12 +1,14 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.SignalR;
+using Sovrant.Runtime.ChatFiles;
 using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Permissions;
 using Sovrant.Runtime.Session;
 using Sovrant.Server.Auth;
 using Sovrant.Server.Middleware;
+using Sovrant.Server.Routes;
 using Sovrant.Server.ServerConfig;
 
 namespace Sovrant.Server.Hubs;
@@ -26,9 +28,11 @@ internal sealed class ChatHub : Hub
     private readonly HubApprovals _approvals;
     private readonly MutableServerConfig _serverConfig;
     private readonly ProviderAccess _providers;
+    private readonly IChatFiles _chatFiles;
 
-    public ChatHub(IRuntimeSessionPool sessionPool, ISessionStore sessions, HubApprovals approvals, MutableServerConfig serverConfig, ProviderAccess providers, ILogger<ChatHub> logger)
+    public ChatHub(IRuntimeSessionPool sessionPool, ISessionStore sessions, HubApprovals approvals, MutableServerConfig serverConfig, ProviderAccess providers, IChatFiles chatFiles, ILogger<ChatHub> logger)
     {
+        _chatFiles = chatFiles;
         _serverConfig = serverConfig;
         _providers = providers;
         _sessionPool = sessionPool;
@@ -42,7 +46,7 @@ internal sealed class ChatHub : Hub
     /// instances as they are produced by the runtime. Anything that needs approval is refused.
     /// </summary>
     public IAsyncEnumerable<RuntimeEventDto> StreamTurn(string sessionId, string userMessage, CancellationToken ct) =>
-        RunAsync(sessionId, userMessage, canAnswer: false, null, ct);
+        RunAsync(sessionId, userMessage, canAnswer: false, null, null, ct);
 
     /// <summary>
     /// Streams a conversation turn to a client that can put questions to the person (Phase 161). They arrive
@@ -55,10 +59,19 @@ internal sealed class ChatHub : Hub
     /// <param name="ct">Stops the turn.</param>
     public IAsyncEnumerable<RuntimeEventDto> StreamTurnWithApprovals(
         string sessionId, string userMessage, PermissionMode? permissionMode, CancellationToken ct) =>
-        RunAsync(sessionId, userMessage, canAnswer: true, permissionMode, ct);
+        RunAsync(sessionId, userMessage, canAnswer: true, permissionMode, null, ct);
+
+    /// <summary>
+    /// <see cref="StreamTurnWithApprovals"/> for a message with attached files (Phase 146 step 2), added first with
+    /// <c>POST /v1/sessions/{id}/files</c>.
+    /// </summary>
+    public IAsyncEnumerable<RuntimeEventDto> StreamTurnWithFiles(
+        string sessionId, string userMessage, PermissionMode? permissionMode, string[] files, CancellationToken ct) =>
+        RunAsync(sessionId, userMessage, canAnswer: true, permissionMode, files, ct);
 
     private async IAsyncEnumerable<RuntimeEventDto> RunAsync(
-        string sessionId, string userMessage, bool canAnswer, PermissionMode? permissionMode, [EnumeratorCancellation] CancellationToken ct)
+        string sessionId, string userMessage, bool canAnswer, PermissionMode? permissionMode, string[]? files,
+        [EnumeratorCancellation] CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(userMessage))
         {
@@ -94,6 +107,12 @@ internal sealed class ChatHub : Hub
             yield break;
         }
 
+        if (http is not null && await ChatFileRoutes.CheckMessageFilesAsync(http, sessionId, files, _chatFiles, _sessions, ct) is { } fileProblem)
+        {
+            yield return Error(fileProblem);
+            yield break;
+        }
+
         PooledSession? pooled = null;
         try
         {
@@ -116,7 +135,7 @@ internal sealed class ChatHub : Hub
         // The turn runs on its own so that a question can be sent while the runtime waits for the answer.
         var events = Channel.CreateUnbounded<RuntimeEventDto>(new() { SingleReader = true });
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var turn = RunTurnAsync(pooled, userMessage, userId, http?.GetRole(), canAnswer ? Context.ConnectionId : null, events.Writer, stop.Token);
+        var turn = RunTurnAsync(pooled, userMessage, files, userId, http?.GetRole(), canAnswer ? Context.ConnectionId : null, events.Writer, stop.Token);
         try
         {
             await foreach (var ev in events.Reader.ReadAllAsync(ct))
@@ -131,7 +150,7 @@ internal sealed class ChatHub : Hub
 
     /// <summary>Runs one turn and completes <paramref name="events"/>, also when the turn fails.</summary>
     private static async Task RunTurnAsync(
-        PooledSession pooled, string userMessage, string? userId, string? role, string? askOn, ChannelWriter<RuntimeEventDto> events, CancellationToken ct)
+        PooledSession pooled, string userMessage, string[]? files, string? userId, string? role, string? askOn, ChannelWriter<RuntimeEventDto> events, CancellationToken ct)
     {
         Exception? failure = null;
         try
@@ -141,6 +160,7 @@ internal sealed class ChatHub : Hub
             {
                 using var asUser = userId is null ? null : AmbientPrincipal.Push(userId, role ?? "user");
                 using var session = SessionContext.Push(pooled.Config);
+                using var attached = TurnFiles.Begin(files);
                 using var questions = askOn is null ? null : HubApprovals.BeginTurn(
                     askOn, q => events.TryWrite(new() { Type = RuntimeEventDto.ApprovalRequested, ToolName = q.ToolName, Approval = q }), ct);
                 await foreach (var ev in pooled.Runtime.RunTurnAsync(userMessage, ct))

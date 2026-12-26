@@ -3,6 +3,7 @@ using System.Text.Json;
 using AGUI.Abstractions;
 using AGUI.Formatting;
 using Sovrant.Api.Routing;
+using Sovrant.Runtime.ChatFiles;
 using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Folders;
@@ -43,6 +44,7 @@ internal static class AgUiRoutes
         ToolRegistrar toolRegistrar,
         HubApprovals approvals,
         AgUiRuns runs,
+        IChatFiles chatFiles,
         ILoggerFactory loggers,
         CancellationToken ct)
     {
@@ -103,13 +105,17 @@ internal static class AgUiRoutes
             if (string.IsNullOrWhiteSpace(message))
                 return Results.BadRequest(new { error = "No user message found." });
 
+            var files = FilesOf(input.ForwardedProperties);
+            if (await ChatFileRoutes.CheckMessageFilesAsync(ctx, threadId, files, chatFiles, sessionStore, ct).ConfigureAwait(false) is { } fileProblem)
+                return Results.BadRequest(new { error = fileProblem });
+
             toolRegistrar.RegisterAll();
             await router.InitializeAsync(ct).ConfigureAwait(false);
             if (serverConfig.PinnedProvider is { } pinned)
                 await router.PinProviderAsync(pinned, ct).ConfigureAwait(false);
 
             var pooled = await sessionPool.GetOrCreateAsync(threadId, scopedRouterOverride: null, ownerUserId: userId, ct: ct).ConfigureAwait(false);
-            turn = Start(pooled, message, userId, ctx.GetRole(), loggers.CreateLogger("Sovrant.Server.AgUi"));
+            turn = Start(pooled, message, files, userId, ctx.GetRole(), loggers.CreateLogger("Sovrant.Server.AgUi"));
         }
 
         SseWriter.SetSseHeaders(ctx.Response);
@@ -132,8 +138,15 @@ internal static class AgUiRoutes
         return Results.Empty;
     }
 
+    /// <summary>The <c>files</c> a client forwarded with its run: ids of files attached to the thread.</summary>
+    private static List<string> FilesOf(JsonElement? forwarded) =>
+        forwarded is { ValueKind: JsonValueKind.Object } properties
+        && properties.TryGetProperty("files", out var files) && files.ValueKind == JsonValueKind.Array
+            ? [.. files.EnumerateArray().Select(f => f.ValueKind == JsonValueKind.String ? f.GetString()! : string.Empty)]
+            : [];
+
     /// <summary>Runs one turn on its own, holding the conversation's lock until it ends.</summary>
-    private static AgUiTurn Start(PooledSession pooled, string message, string userId, string? role, ILogger logger)
+    private static AgUiTurn Start(PooledSession pooled, string message, IReadOnlyList<string> files, string userId, string? role, ILogger logger)
     {
 #pragma warning disable CA2000 // See AgUiTurn.
         var turn = new AgUiTurn(new CancellationTokenSource());
@@ -151,6 +164,7 @@ internal static class AgUiRoutes
                     if (mode != PermissionMode.Plan) pooled.Config.PermissionMode = PermissionMode.Default;
                     using var asUser = AmbientPrincipal.Push(userId, role ?? "user");
                     using var session = SessionContext.Push(pooled.Config);
+                    using var attached = TurnFiles.Begin(files);
                     using var questions = HubApprovals.BeginTurn(
                         turn.ConnectionId, q => turn.Signals.Writer.TryWrite(new(null, q)), ct);
                     await foreach (var ev in pooled.Runtime.RunTurnAsync(message, ct).ConfigureAwait(false))

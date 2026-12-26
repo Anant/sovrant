@@ -26,6 +26,20 @@
             else
             {
                 <div class="user-bubble message-text">@Message.Text</div>
+                @if (Message.Files.Count > 0)
+                {
+                    <div class="msg-files">
+                        @foreach (var file in Message.Files)
+                        {
+                            <span class="attach-chip">
+                                <SovrantIcon Name="@IconNames.File" Size="13" />
+                                <span class="attach-name" title="@file.Name">@file.Name</span>
+                                <span class="attach-state">@Sovrant.Runtime.ChatFiles.ChatFile.SizeText(file.Size)</span>
+                                <button type="button" class="msg-meta-act" @onclick="() => OnDownloadFile.InvokeAsync(file)">Download</button>
+                            </span>
+                        }
+                    </div>
+                }
                 @if (Message.EntryId is not null)
                 {
                     <div class="msg-meta user-acts">
@@ -359,6 +373,9 @@
 </div>
 
 @code {
+    /// <summary>Downloads a file sent with the message.</summary>
+    [Parameter] public EventCallback<Sovrant.Runtime.ChatFiles.ChatFile> OnDownloadFile { get; set; }
+
     [Parameter, EditorRequired] public ChatMessageModel Message { get; set; } = default!;
     [Parameter] public EventCallback OnRetry { get; set; }
     [Parameter] public EventCallback OnUseOwnEngine { get; set; }

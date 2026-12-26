@@ -21,6 +21,9 @@ public sealed class ChatMessageModel
     /// <summary>Phase 152: the saved entry of a message the person sent. Null until saved.</summary>
     public string? EntryId { get; set; }
 
+    /// <summary>The files sent with the message (Phase 146 step 2).</summary>
+    public IReadOnlyList<Sovrant.Runtime.ChatFiles.ChatFile> Files { get; set; } = [];
+
     /// <summary>Phase 152: the versions of a message the person sent, when there is more than one.</summary>
     public Sovrant.Runtime.Session.MessageVersion? Version { get; set; }
 

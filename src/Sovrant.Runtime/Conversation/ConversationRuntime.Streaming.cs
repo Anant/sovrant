@@ -239,6 +239,7 @@ public sealed partial class ConversationRuntime
     {
         public string UserMessage { get; } = userMessage;
         public InputMessage RequestMessage { get; } = requestMessage;
+        public bool HasFiles { get; init; }
         public string FolderNote { get; } = folderNote;
         public TurnUsage Usage { get; } = usage;
         public System.Diagnostics.Stopwatch Stopwatch { get; } = stopwatch;

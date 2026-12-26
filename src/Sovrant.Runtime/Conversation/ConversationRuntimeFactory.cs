@@ -66,6 +66,7 @@ public static class ConversationRuntimeFactory
             attributionStore: services.GetService<Knowledge.IKnowledgeAttributionStore>(),
             workspaceService: services.GetService<IWorkspaceService>(),
             folders: services.GetService<Folders.IFolderService>(),
+            chatFiles: services.GetService<ChatFiles.LocalChatFileStore>(),
             usageStore: services.GetService<Storage.ITokenUsageStore>(),
             engines: services.GetService<Engines.IAgentEngineSelector>(),
             checkPlanner: services.GetService<Checks.ICheckPlanner>())
@@ -109,6 +110,7 @@ public static class ConversationRuntimeFactory
             sanitizer: services.GetService<TrustBoundary.IPromptSanitizer>(),
             workspaceService: services.GetService<IWorkspaceService>(),
             folders: services.GetService<Folders.IFolderService>(),
+            chatFiles: services.GetService<ChatFiles.LocalChatFileStore>(),
             checkPlanner: services.GetService<Checks.ICheckPlanner>(),
             usageStore: services.GetService<Storage.ITokenUsageStore>())
         {
