@@ -33,6 +33,7 @@ public sealed class AgUiTests(SovrantWebAppFactory factory) : IClassFixture<Sovr
         new RuntimeEvent.PlanUpdated([new PlanStep("a")]), new RuntimeEvent.HistoryCompacted(3),
         new RuntimeEvent.CodeChecks("/srv/secret", Sovrant.Runtime.Checks.CodeChecksState.Passed, []),
         new RuntimeEvent.InstructionsFollowed("/srv/secret", "AGENTS.md", "text", false), new RuntimeEvent.ReplyLimitReached("turns"),
+        new RuntimeEvent.ToolGroupNeeded("documents", "Documents"),
         new RuntimeEvent.AgentSpawned("a", "n", "r"), new RuntimeEvent.AgentCompleted("a", "n", "o"), new RuntimeEvent.AgentFailed("a", "n", "e"),
     ];
 

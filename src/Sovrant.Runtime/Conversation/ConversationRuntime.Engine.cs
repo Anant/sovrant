@@ -112,7 +112,9 @@ public sealed partial class ConversationRuntime
         public string UserMessage => turn.UserMessage;
 
         public IReadOnlyList<AgentEngineTool> Tools { get; } =
-            [.. runtime._toolRegistry.GetDefinitions().Select(d => new AgentEngineTool(d.Name, d.Description ?? string.Empty, d.InputSchema))];
+            [.. runtime._toolRegistry.GetDefinitions()
+                .Append(Sovrant.Runtime.Tools.ToolGroups.Loader(Sovrant.Runtime.Tools.ToolGroups.All, runtime._toolGroups))
+                .Select(d => new AgentEngineTool(d.Name, d.Description ?? string.Empty, d.InputSchema))];
 
         public IReadOnlyList<AgentEngineToolCall> ToolCalls { get; private set; } = [];
 

@@ -109,6 +109,9 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             _confirmationHandler.ConfirmationRequested += OnConfirmationRequested;
 
         _activeContext.PropertyChanged += OnActiveContextPropertyChanged;
+        _activeContext.ToolGroupsChosen += OnToolGroupsChosen;
+        // The last chat's choices don't belong to this new one.
+        _activeContext.ShowToolGroups(NoToolChoices);
         Folders = FolderListViewModel.ForChat(() => SessionId);
         Messages.CollectionChanged += OnMessagesChanged;
     }
@@ -171,6 +174,8 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         var storedAgent = await _sessionStore.GetAgentNameAsync(sessionId, ct);
         AgentName = storedAgent;
         _activeContext.ActiveAgentName = storedAgent;
+
+        _activeContext.ShowToolGroups(Sovrant.Runtime.Tools.ToolGroupState.Parse(await _sessionStore.GetToolGroupsAsync(sessionId, ct)).Modes);
 
         var entries = await _sessionStore.LoadAsync(sessionId, ownerUserId: App.SovrantUserId, ct: ct);
         var engine = AgentEngines.NameOf(await _sessionStore.GetEngineAsync(sessionId, ct));
@@ -271,6 +276,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
                     TokenCount = 0;
                     SessionCost = 0;
                     SessionId = $"session-{Guid.NewGuid():N}";
+                    _activeContext.ShowToolGroups(NoToolChoices);
                     _projectFilingDone = false;
                 });
                 return;
@@ -421,6 +427,9 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
             await _sessionStore.SetMcpConnectionsAsync(sessionId, pooled.Config.AllowedMcpServers, ownerUserId: App.SovrantUserId, ct: token)
                 .ConfigureAwait(false);
 
+            // The person's Auto, On or Off choices for this chat.
+            pooled.Config.ToolGroups = _activeContext.ToolGroupModes;
+
             await ApplyChatDefaultsAsync(pooled.Config, token).ConfigureAwait(false);
 
             // "Try with another model" is for this one reply.
@@ -539,6 +548,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
                 _confirmationHandler.ConfirmationRequested -= OnConfirmationRequested;
 
             _activeContext.PropertyChanged -= OnActiveContextPropertyChanged;
+            _activeContext.ToolGroupsChosen -= OnToolGroupsChosen;
             Folders?.Dispose();
         }
     }
@@ -600,6 +610,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         HasMessages = false;
         TokenCount = 0;
         SessionId = $"session-{Guid.NewGuid():N}";
+        _activeContext.ShowToolGroups(NoToolChoices);
         _projectFilingDone = false;
     }
 
@@ -930,6 +941,11 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
 
             case RuntimeEvent.InstructionsFollowed instructions:
                 msg.Instructions = instructions;
+                break;
+
+            case RuntimeEvent.ToolGroupNeeded needed:
+                msg.ToolGroupNeededId = needed.GroupId;
+                msg.ToolGroupNeededName = needed.GroupName;
                 break;
 
             case RuntimeEvent.ReplyLimitReached { Limit: var limit }:

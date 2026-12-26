@@ -121,6 +121,9 @@ public sealed class ChatMessageModel
     /// <summary>Phase 165 — the limit this reply reached.</summary>
     public string? LimitReached { get; set; }
 
+    /// <summary>A group of tools the reply needed that is off for this chat.</summary>
+    public (string Id, string Name)? ToolGroupNeeded { get; set; }
+
     /// <summary>Summary of what was actually done, derived from ToolUses after completion.</summary>
     public string? ActionSummary { get; set; }
 
@@ -219,6 +222,7 @@ public sealed class ChatMessageModel
         "EnterPlanMode" => "Start Planning",
         "ExitPlanMode" => "Show Plan",
         "TodoWrite" => "Update Plan",
+        "LoadTools" => "Load tools",
         _ => toolName,
     };
 
@@ -243,6 +247,7 @@ public sealed class ChatMessageModel
         "EnterPlanMode" => "Planning...",
         "ExitPlanMode" => "Showing you the plan...",
         "TodoWrite" => "Updating the plan...",
+        "LoadTools" => "Loading tools...",
         _ => $"Running {toolName}...",
     };
 
@@ -256,6 +261,8 @@ public sealed class ChatMessageModel
             tu.IsPendingConfirmation = false;
             tu.IsError = isError;
             tu.Status = isError ? "Error" : "Done";
+            if (tu.ToolName == Sovrant.Runtime.Tools.ToolGroups.LoaderName)
+                tu.Label = Sovrant.Runtime.Tools.ToolGroups.LoadedLabel(content);
             _completedToolCount++;
             ExecutionStatusText = $"Completed {_completedToolCount}/{ToolUses.Count} tool calls";
         }
@@ -300,7 +307,7 @@ public sealed class ChatMessageModel
         var parts = new List<string>();
         var groups = ToolUses
             .Where(t => !t.IsError)
-            .GroupBy(t => FriendlyToolLabel(t.ToolName))
+            .GroupBy(t => t.Label ?? FriendlyToolLabel(t.ToolName))
             .Select(g => (Label: g.Key, Count: g.Count()));
         foreach (var (label, count) in groups)
             parts.Add(count > 1 ? $"{label} ×{count}" : label);
@@ -436,6 +443,8 @@ public sealed class ToolUseModel
 {
     public string ToolName { get; set; } = string.Empty;
     public string ToolUseId { get; set; } = string.Empty;
+    /// <summary>What to list the action as, when its tool's name doesn't say enough.</summary>
+    public string? Label { get; set; }
     public string Status { get; set; } = string.Empty;
     public string Result { get; set; } = string.Empty;
     public bool IsError { get; set; }

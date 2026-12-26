@@ -201,6 +201,20 @@
                 </div>
             }
 
+            @if (Message.ToolGroupNeeded is { } needed && IsLatest && CanAct && Message.IsComplete)
+            {
+                <div class="msg-indent">
+                    <div class="tools-off-card" role="status">
+                        <b>Turn on @needed.Name for this chat?</b>
+                        <span>I'll carry on with your request.</span>
+                        <div>
+                            <button type="button" class="btn-primary btn-sm" @onclick="() => OnTurnOnTools.InvokeAsync(needed)">Turn on and continue</button>
+                            <button type="button" class="btn-secondary btn-sm" @onclick='() => OnAsk.InvokeAsync($"Answer without the {needed.Name} tools.")'>Answer without them</button>
+                        </div>
+                    </div>
+                </div>
+            }
+
             @if (Message.LimitReached is { } limit)
             {
                 <div class="msg-indent">
@@ -348,6 +362,7 @@
     [Parameter, EditorRequired] public ChatMessageModel Message { get; set; } = default!;
     [Parameter] public EventCallback OnRetry { get; set; }
     [Parameter] public EventCallback OnUseOwnEngine { get; set; }
+    [Parameter] public EventCallback<(string Id, string Name)> OnTurnOnTools { get; set; }
     [Parameter] public EventCallback<ToolUseModel> OnApprove { get; set; }
     [Parameter] public EventCallback<ToolUseModel> OnApproveForTurn { get; set; }
     [Parameter] public EventCallback<ToolUseModel> OnDeny { get; set; }

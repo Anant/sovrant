@@ -272,6 +272,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         _history.Clear();
         _compactionPins = CompactionPins.None;
         _sessionHasUsedTools = false;
+        await ReadToolGroupsAsync(ct).ConfigureAwait(false);
 
         var entries = await _sessionStore.LoadAsync(_sessionId, _ownerUserId, ct).ConfigureAwait(false);
         foreach (var entry in entries)
@@ -381,6 +382,8 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         var requestMessage = InputMessage.UserText(userMessage);
         _history.Add(requestMessage);
         await AppendSessionEntryAsync("user", userMessage, ct).ConfigureAwait(false);
+        ApplyToolGroupChoices();
+        await SaveToolGroupsAsync(ct).ConfigureAwait(false);
         if (firstTurn && _engine is not null)
             await _engines!.KeepAsync(_sessionId, _engine.Id, _ownerUserId, ct).ConfigureAwait(false);
 
@@ -826,6 +829,20 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             turn.Results.Add((problem, true));
             await AppendSessionEntryAsync("tool_result", problem, ct,
                 toolName: tu.Name, toolUseId: tu.Id, isError: true).ConfigureAwait(false);
+            yield break;
+        }
+
+        if (tu.Name == Tools.ToolGroups.LoaderName || OffGroupOf(tu.Name) is not null)
+        {
+            var (output, isError, needed) = OffGroupOf(tu.Name) is { } off ? (OffMessage(off), true, off) : LoadToolGroup(tu);
+            yield return new RuntimeEvent.ToolUseRequested(tu.Id, tu.Name, tu.Input);
+            yield return new RuntimeEvent.ToolResult(tu.Id, tu.Name, output, isError);
+            if (needed is not null)
+                yield return new RuntimeEvent.ToolGroupNeeded(needed.Id, needed.Name);
+            turn.Results.Add((output, isError));
+            await SaveToolGroupsAsync(ct).ConfigureAwait(false);
+            await AppendSessionEntryAsync("tool_result", output, ct,
+                toolName: tu.Name, toolUseId: tu.Id, isError: isError).ConfigureAwait(false);
             yield break;
         }
 

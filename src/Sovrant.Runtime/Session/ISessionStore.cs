@@ -144,6 +144,15 @@ public interface ISessionStore
     Task<string?> GetEngineAsync(string sessionId, CancellationToken ct = default) => Task.FromResult<string?>(null);
 
     /// <summary>
+    /// Saves a chat's tool group choices and loaded groups. A chat that isn't saved yet is left alone, as is a store
+    /// that doesn't keep them (the default): every group is then Auto again when the chat is reopened.
+    /// </summary>
+    Task SetToolGroupsAsync(string sessionId, string toolGroups, string? ownerUserId = null, CancellationToken ct = default) => Task.CompletedTask;
+
+    /// <summary>What <see cref="SetToolGroupsAsync"/> saved, or null.</summary>
+    Task<string?> GetToolGroupsAsync(string sessionId, CancellationToken ct = default) => Task.FromResult<string?>(null);
+
+    /// <summary>
     /// Phase 154 — stamps what this conversation is (<see cref="SessionKind"/>) and, for a run conversation, the
     /// run's starting <see cref="SessionRunStatus"/>. Creates the row if needed. Providers that don't store a kind
     /// ignore it (the default), and everything keeps working as a plain chat.

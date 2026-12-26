@@ -71,6 +71,7 @@ public static class ConversationRuntimeFactory
             checkPlanner: services.GetService<Checks.ICheckPlanner>())
         {
             UsesChatFolder = services.GetService<Folders.CommandLineWorkingDirectory>() is null,
+            LoadsToolGroups = allowedTools is not { Count: > 0 },
         };
     }
 
@@ -113,6 +114,7 @@ public static class ConversationRuntimeFactory
         {
             AgentModel = model,
             AlwaysOfferTools = true,
+            LoadsToolGroups = registry is null,
             UsesChatFolder = services.GetService<Folders.CommandLineWorkingDirectory>() is null,
         };
     }

@@ -66,6 +66,12 @@ public sealed class SessionConfig
     internal IReadOnlySet<string>? AllowedMcpServersSet => _allowedMcpServersSet;
 
     /// <summary>
+    /// The person's Auto, On or Off choices for groups of tools in this chat, or null to keep what is saved with it
+    /// (hosts with no tools menu). A group that isn't named is Auto.
+    /// </summary>
+    public IReadOnlyDictionary<string, Tools.ToolGroupMode>? ToolGroups { get; set; }
+
+    /// <summary>
     /// When set, the session runtime uses this system prompt instead of the default Sovrant prompt.
     /// Used for agent-scoped chat sessions launched from the Agents page.
     /// </summary>

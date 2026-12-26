@@ -752,3 +752,35 @@ Sovrant's own engine stays the default. An admin can let new chats run on Micros
 - **Connected to a server:** the server's setting applies, and Governance is not shown, as today.
 - **Same on Web and Desktop**, from one setting and one engine class in the shared runtime.
 - **Review links:** `web.html#governance`, `#enginems`, `#engreply`, `#engfail`; same on `desktop.html`.
+
+### Tool groups and the per-chat tools menu (approved and built 2026-12-26)
+
+Today nearly every built-in tool is sent with every message: 60 tools, about 10,000 tokens in the command line. In this design a chat starts with the basic tools only, and the rest load when the work needs them. Mocks: `web.html#toolsmenu`, `#toolsload`, `#toolsoff`, and the same in `desktop.html`. In Web and Desktop. Apps connected to a server have no menu: the server applies Auto.
+
+**Groups**
+
+| Group | Holds | Characters today |
+|---|---|---|
+| Basic (always on) | Read, Write, Edit, Glob, Grep, LS, Bash, PowerShell, Verify, web search and fetch, ask, artifacts, to-do, skills, plan mode | 11,400 |
+| Documents | Document tools | 6,400 |
+| Code building | Code templates and validation | 5,200 |
+| Code navigation | Language server tools | 2,700 |
+| Agents and teams | Agent, team, swarm, workflow and coordination tools | 7,900 |
+| Extras | Background tasks, sleep, REPL, notebooks, worktrees, new skills, MCP helpers, tool search | 7,700 |
+
+Starting with the basic tools and one small loader is about 71% less than today.
+
+**Rules**
+
+- **Auto** (default): the model is told each group's name and one line about it, and loads a group with the loader tool. A loaded group stays for the rest of the chat.
+- **On**: the group is sent from the start. **Off**: never sent or run in this chat. If the request needs it, the reply says so and offers **Turn on and continue** or **Answer without them**.
+- The choice belongs to the chat and is remembered with it. A new chat starts with every group on Auto.
+- **Menu:** the composer's integrations chip becomes **Tools**, and **+ → Tools & integrations** opens the same menu. Integrations stay opt-in as now.
+- **Work strip:** loading a group shows as an action, so it is visible why a reply took one more step.
+- **Agents:** an agent with its own tool list keeps it. Others follow the same groups, and a group that is Off in the chat stays off for agents started from it.
+- Admin rules still win: a tool blocked in Governance, or off on a shared server, is not offered by any group.
+- **Command line and API:** same Auto behaviour, without the menu.
+- **Web and Desktop** are the same.
+
+**Still to check:** small models may not think to load a group, so this needs real-model testing. Loading a group changes the tool list, which starts the prompt cache over once.
+

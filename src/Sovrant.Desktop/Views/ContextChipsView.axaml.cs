@@ -27,9 +27,20 @@ public partial class ContextChipsView : UserControl
         set => SetValue(ModelOnlyProperty, value);
     }
 
+    /// <summary>True in the chat composer: the integrations chip is the chat's Tools menu, with the tool groups.</summary>
+    public static readonly StyledProperty<bool> ChatToolsProperty =
+        AvaloniaProperty.Register<ContextChipsView, bool>(nameof(ChatTools));
+
+    public bool ChatTools
+    {
+        get => GetValue(ChatToolsProperty);
+        set => SetValue(ChatToolsProperty, value);
+    }
+
     static ContextChipsView()
     {
         BorderlessProperty.Changed.AddClassHandler<ContextChipsView>((v, e) => v.Classes.Set("borderless", e.NewValue is true));
+        ChatToolsProperty.Changed.AddClassHandler<ContextChipsView>((v, e) => v.Classes.Set("chattools", e.NewValue is true));
         ModelOnlyProperty.Changed.AddClassHandler<ContextChipsView>((v, e) => v.Classes.Set("modelonly", e.NewValue is true));
     }
 

@@ -609,6 +609,12 @@
   .mcprow.bad .nm{color:var(--t2)}
   .mcprow .tip{position:absolute;right:4px;top:calc(100% + 4px);z-index:1;width:230px;background:var(--t1);color:var(--bg);font-size:11.5px;line-height:1.4;padding:7px 9px;border-radius:7px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
   .plusmenu{width:290px} .plusrow .nm{font-family:inherit!important;font-size:12.5px!important} .plusrow{cursor:pointer} .plusrow .tc{white-space:nowrap} .plusrow svg{width:15px;height:15px;color:var(--t2);flex-shrink:0} .ib.plus.open{background:var(--hover);color:var(--t1)}
+  .toolmenu{width:400px} .toolrow{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:7px} .toolrow:hover{background:var(--hover)}
+  .toolrow .tn{flex:1;min-width:0} .toolrow .tn b{display:block;font-size:12.5px;font-weight:600} .toolrow .tn span{display:block;font-size:11.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tseg{display:flex;border:1px solid var(--border);border-radius:7px;overflow:hidden;flex-shrink:0} .tseg button{border:0;background:transparent;color:var(--t2);font:inherit;font-size:11.5px;padding:3px 9px;cursor:pointer} .tseg button+button{border-left:1px solid var(--border)} .tseg button.on{background:var(--brand);color:#fff;font-weight:600}
+  .toolnote{font-size:11.5px;color:var(--t3);padding:2px 8px 4px;line-height:1.45}
+  .toollines{margin:-2px 0 10px 12px;border-left:2px solid var(--border);padding:2px 0 2px 12px;font-size:12px;color:var(--t2);line-height:1.8}
+  .tooloff{border:1px solid var(--border);border-radius:10px;background:var(--card);padding:12px 14px;margin:8px 0;max-width:460px;font-size:12.5px;line-height:1.5} .tooloff .acts{display:flex;gap:8px;margin-top:10px}
   .mcpmenu .sep{height:1px;background:var(--border);margin:5px 2px}
   .mcpmenu .ft{padding:6px 8px;font-size:12px;font-weight:600;color:var(--brand);cursor:pointer}
   .ivnote{font-size:12.5px;color:var(--t2);line-height:1.55;margin:0 0 12px;max-width:92ch}
@@ -1274,6 +1280,29 @@ function setChatState(v){
   if(v==='sessions'){ const h=[...document.querySelectorAll('.sbh')].find(e=>e.textContent.startsWith('Recent')); if(h){ const sc=h.closest('.sublist')||h.parentElement; sc.scrollTop=h.offsetTop-40; } }
 }
 let loginState='signin', welcomeRole='admin', homeState='returning', homeTab='overview', homeGlance=false, mcpState='ok', mcpMenu=false, plusMenu=false;
+/* Tool groups for a chat: 'auto' loads the group when the work needs it, 'on' sends it from the start, 'off' never. */
+const TOOL_GROUPS=[['docs','Documents','Word, PowerPoint, PDF and templates'],['build','Code building','New projects from code templates'],['nav','Code navigation','Definitions, references, rename'],['agents','Agents and teams','Sub-agents, teams, swarms, workflows'],['extras','Extras','Background tasks, notebooks, worktrees']];
+let toolMode={docs:'auto',build:'auto',nav:'auto',agents:'auto',extras:'auto'};
+function setTool(k,v){ toolMode[k]=v; mcpMenu=true; render(); }
+function showTools(st){ chatState=st; mcpMenu=false; plusMenu=false; if(st==='toolsoff') toolMode.docs='off'; else toolMode.docs='auto'; render(); }
+function toolChatHTML(){
+  const off=chatState==='toolsoff';
+  const reply=off
+    ? `<div class="bub">I need the <b>Documents</b> tools to make a Word file, and they are off for this chat.</div>
+       <div class="tooloff"><b>Turn on Documents for this chat?</b><br>I'll carry on with your request.<div class="acts"><button class="btn pri sm" onclick="showTools('toolsload')">Turn on and continue</button><button class="btn sm">Answer without them</button></div></div>`
+    : `<div class="strip" style="max-width:520px"><span style="display:flex;color:var(--t3)">${sv(I.chev,2.4)}</span><span class="cnt" style="white-space:nowrap">3 actions</span><span>· Loaded Documents tools · Read · DocumentGenerate · 3.1s</span></div>
+       <div class="toollines">Loaded the Documents tools (6). They stay available in this chat.<br>Read meeting-notes.md<br>DocumentGenerate brief.docx</div>
+       <div class="bub">Here is the one-page brief as <code>brief.docx</code>. It covers the decisions, owners and dates from the notes.</div>
+       ${cxMeta({t:'7.4s'})}`;
+  return `<div class="convo" style="position:relative">${chatHeadHTML()}
+    <div class="msgs">
+      <div class="msg u"><div class="who">AM</div><div><div class="bub">Make a one-page brief from meeting-notes.md as a Word file.</div>${cxEdit()}</div></div>
+      <div class="msg a"><div class="who">${sv(I.chat,2)}</div><div>${reply}</div></div>
+    </div>
+    <div class="composer"><div class="cbox"><div class="ta">Type a message or / for commands…</div>
+      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span><button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button></div></div></div>
+  </div>`;
+}
 function setHomeTab(v){ homeTab=v; render(); }
 function toggleGlance(){ homeGlance=!homeGlance; render(); }
 function setHomeState(v){ homeState=v; render(); }
@@ -2499,6 +2528,7 @@ function overlaysHTML(){
 
 function chatHTML(s){
   if(cxIs(chatState)) return cxHTML();
+  if(chatState==='toolsload'||chatState==='toolsoff') return toolChatHTML();
   if(chatState==='empty') return onboardingHTML();
   if(chatState==='welcome') return `<div class="convo">${welcomeHTML()}
     <div class="composer"><div class="cbox"><div class="ta">Type a message or / for commands…</div>
@@ -2670,16 +2700,22 @@ function plusHTML(){
   if(!plusMenu) return btn;
   const row=(ic,t,h,chev)=>`<div class="mcprow plusrow" role="menuitem">${sv(ic,2)}<span class="nm">${t}</span><span class="mut tc">${h}</span>${chev?sv(ICONS.expand,2):''}</div>`;
   return `<span class="mcpwrap">${btn}<div class="mcpmenu plusmenu" role="menu"><div class="hd">Add to this chat</div>
-    ${row(I.clip,'Attach files','Upload or drop')}${row(I.agents,'Agent','Run as…',true)}${row(I.know,'Skill','',true)}${row(I.know,'Knowledge','Docs and memory',true)}${row(ICONS.integrations,'Tools &amp; integrations','',true)}
+    ${row(I.clip,'Attach files','Upload or drop')}${row(I.agents,'Agent','Run as…',true)}${row(I.know,'Skill','',true)}${row(I.know,'Knowledge','Docs and memory',true)}<div class="mcprow plusrow" role="menuitem" onclick="toggleMcpMenu()">${sv(ICONS.integrations,2)}<span class="nm">Tools &amp; integrations</span><span class="mut tc"></span>${sv(ICONS.expand,2)}</div>
     <div class="sep"></div><div class="ft">Manage in Knowledge → <span class="mut" style="font-weight:500">admins</span></div></div></span>`;
 }
 function mcpChipHTML(){
   const e=MCP_ERR[mcpState];
-  const chip=`<span class="chip mut mcpchip${mcpMenu?' open':''}" onclick="toggleMcpMenu()">${sv(ICONS.integrations)}${e?'1 active':'2 active'}${e?`<span class="mcpwarn ${e.cls}">${sv(ICONS.warning,2.2)}</span>`:''}${sv(ICONS.dropdown,2)}</span>`;
+  const chip=`<span class="chip mut mcpchip${mcpMenu?' open':''}" onclick="toggleMcpMenu()">${sv(ICONS.integrations)}Tools · ${e?'1 integration':'2 integrations'}${e?`<span class="mcpwarn ${e.cls}">${sv(ICONS.warning,2.2)}</span>`:''}${sv(ICONS.dropdown,2)}</span>`;
   if(!mcpMenu) return chip;
   const row=(n,on,tools,err)=>`<div class="mcprow${err?' bad':''}"><span class="cb${on?' on':''}">${on?sv(ICONS.allow,3):''}</span><span class="mono nm">${n}</span>
     ${err?`<span class="mcpwarn ${err.cls}">${sv(ICONS.warning,2.2)}</span><span class="tip">${err.short}</span>`:`<span class="mut tc">${tools}</span>`}</div>`;
-  return `<span class="mcpwrap">${chip}<div class="mcpmenu"><div class="hd">Integrations for this chat</div>
+  const seg=k=>`<span class="tseg" role="group">${[['auto','Auto'],['on','On'],['off','Off']].map(([v,t])=>`<button class="${toolMode[k]===v?'on':''}" aria-pressed="${toolMode[k]===v}" onclick="setTool('${k}','${v}')">${t}</button>`).join('')}</span>`;
+  const groups=TOOL_GROUPS.map(([k,n,d])=>`<div class="toolrow"><span class="tn"><b>${n}</b><span>${d}</span></span>${seg(k)}</div>`).join('');
+  return `<span class="mcpwrap">${chip}<div class="mcpmenu toolmenu"><div class="hd">Tools for this chat</div>
+    <div class="toolrow"><span class="tn"><b>Basic tools</b><span>Files, commands, web search, artifacts</span></span><span class="mut" style="font-size:11.5px">Always on</span></div>
+    ${groups}
+    <div class="toolnote">Auto loads a group only when the work needs it.</div>
+    <div class="sep"></div><div class="hd">Integrations</div>
     ${row('github',true,'26 tools')}${row('pixellab',!e,'12 tools',e)}
     <div class="sep"></div><div class="ft">Manage integrations →</div></div></span>`;
 }
@@ -2707,6 +2743,7 @@ function renderInner(){
       +sep+[['savewhere','Task files only'],['folderlimit','Outside code folders'],['folderbusy','Folder in use'],['sysfolder','System folder'],['approve','Command approval'],['approveno','Never remembered']].map(([k,t])=>cb(k,t)).join('')
       +`<button class="cbtn${diskPop?' on':''}" onclick="diskPop=!diskPop;render()">Folders list</button><button class="cbtn${hdrMenu?' on':''}" onclick="hdrMenu=!hdrMenu;diskPop=false;render()">More menu</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No code folders</button><button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">Project: no folders</button><button class="cbtn${welcomeRole==='member'?' on':''}" onclick="setWelcomeRole(welcomeRole==='admin'?'member':'admin')">Member view</button>`+sep
       +'<b style="font-size:11.5px;align-self:center">Replies</b>'+CX_STATES.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Charts, forms and views</b>'+CX_STATES2.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Engine</b>'+CX_STATES3.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Your folder</b>'+CX_STATES4.map(([k,t])=>cb(k,t)).join('')+sep
+      +`<b style="font-size:11.5px;align-self:center">Tools</b><button class="cbtn${mcpMenu?' on':''}" onclick="toggleMcpMenu()">Tools menu</button>${[['toolsload','Group loaded'],['toolsoff','Group off']].map(([k,t])=>`<button class="cbtn${chatState===k?' on':''}" onclick="showTools('${k}')">${t}</button>`).join('')}<span class="tsep"></span>`
       +`<button class="cbtn${multiWs?'':' on'}" onclick="toggleMultiWs()">Single workspace</button><button class="cbtn${convPriv?' on':''}" onclick="toggleConvPriv()">Private conversation</button><button class="cbtn${plusMenu?' on':''}" onclick="togglePlusMenu()">Add menu</button>`;
   } else if(cur==='projects'){
     ct.style.display='flex';
@@ -3292,6 +3329,9 @@ function wfDiagramHTML(){ return `<div class="fsec" style="margin-bottom:16px"><
   for(const st of ['expired','revoked']) if(h.has(st)) { cur='login'; loginState=st; }
   /* Phase 149 */
   if(h.has('chat')) cur='chat';
+  for(const st of ['toolsload','toolsoff']) if(h.has(st)) { cur='chat'; chatState=st; if(st==='toolsoff') toolMode.docs='off'; }
+  if(h.has('toolsmenu')) { cur='chat'; mcpMenu=true; }
+  if(h.has('toolsmixed')) { toolMode.docs='on'; toolMode.agents='off'; }
   if(h.has('tall')) document.body.classList.add('tall');
   for(const st of ['switcher','projmenu','menu','bulk','drag','dragno','empty','create','move','movewarn','palette','keys']) if(h.has(st)) { cur='chat'; chatState=st; }
   if(h.has('project')) cur='projects';

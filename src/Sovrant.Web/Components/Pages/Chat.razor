@@ -113,6 +113,7 @@
                              OnViewCall="CallViewToolAsync"
                              IsLatest="@(msg == _messages[^1])"
                              OnFollowUp="UseFollowUpAsync"
+                             OnTurnOnTools="TurnOnToolsAsync"
                              OnAnswerInWords="FocusMessageBoxAsync"
                              CurrentModel="@(msg.ModelName ?? Config.Model)"
                              ModelChoices="ModelChoicesAsync"
@@ -211,7 +212,7 @@
                 else
                 {
                 <ChatAddMenu OnOpenIntegrations="() => _chips?.OpenIntegrationsAsync() ?? Task.CompletedTask" />
-                <ChatContextChips @ref="_chips" Placement="up" />
+                <ChatContextChips @ref="_chips" Placement="up" ChatTools="true" />
                 }
                 <span class="composer-bar-spacer"></span>
                 @if (_isSending)
@@ -353,6 +354,8 @@
         ActiveContext.OnDataChanged += OnProjectsMayHaveChanged;
         ActiveContext.OnSessionResume += OnSessionResume;
         ActiveContext.OnNewSession += OnNewSession;
+        // The last chat's choices don't belong to this new one.
+        ResetToolGroups();
         ActiveContext.SetCurrentSession(_sessionId);
 
         // Resume from ?session=<id> in the URL (Command Center deep-link).
@@ -484,6 +487,7 @@
             if (compactedPending && _messages.LastOrDefault(m => !m.IsUser) is { } lastReply)
                 lastReply.HistoryCompacted = true;
             await RefreshVersionsAsync(sessionId, restoreUnfinished: true, entries);
+            ActiveContext.SetToolGroups(Sovrant.Runtime.Tools.ToolGroupState.Parse(await SessionStore.GetToolGroupsAsync(sessionId)).Modes);
             var storedPrivacy = await SessionStore.GetIsPrivateAsync(sessionId);
             _isPrivate = storedPrivacy ?? true;
             // A new chat started from an agent has nothing saved yet: it keeps the agent it was opened with.
@@ -621,6 +625,7 @@
         _agentName = null;
         _agentSystemPrompt = null;
         ActiveContext.SetActiveAgent(null);
+        ResetToolGroups();
         StateHasChanged();
     }
 
@@ -750,6 +755,21 @@
 
     private async Task FocusMessageBoxAsync() => await _inputRef.FocusAsync();
 
+    private void ResetToolGroups() => ActiveContext.SetToolGroups(new Dictionary<string, Sovrant.Runtime.Tools.ToolGroupMode>());
+
+    /// <summary>"Turn on and continue": the group is on for this chat from now, and the model is asked to go on.</summary>
+    private async Task TurnOnToolsAsync((string Id, string Name) group)
+    {
+        if (_isSending || !Session.IsAuthenticated) return;
+        var modes = new Dictionary<string, Sovrant.Runtime.Tools.ToolGroupMode>(ActiveContext.ToolGroups)
+        {
+            [group.Id] = Sovrant.Runtime.Tools.ToolGroupMode.On,
+        };
+        ActiveContext.SetToolGroups(modes);
+        await Sovrant.Runtime.Tools.ToolGroupState.SaveChoicesAsync(SessionStore, _sessionId, Me, modes);
+        await SendToRuntimeAsync($"{group.Name} is on now. Please carry on.");
+    }
+
     /// <summary><em>Ask for a fix</em> on a diagram that couldn't be drawn. What is typed in the message box stays there.</summary>
     [JSInvokable]
     public Task OnAskForDiagramFix(string request) => InvokeAsync(async () =>
@@ -782,6 +802,7 @@
             _sessionCost = 0;
                 _sessionId = $"session-{Guid.NewGuid():N}";
                 ActiveContext.SetCurrentSession(_sessionId);
+                ResetToolGroups();
                 return;
             }
 
@@ -1010,6 +1031,9 @@
             pooled.Config.AllowedMcpServers = activeMcps;
             await SessionStore.SetMcpConnectionsAsync(sessionId, pooled.Config.AllowedMcpServers, ownerUserId: Me);
 
+            // The person's Auto, On or Off choices for this chat.
+            pooled.Config.ToolGroups = ActiveContext.ToolGroups;
+
             using var _scope = SessionContext.Push(pooled.Config);
             await foreach (var ev in pooled.Runtime.RunTurnAsync(text, ct))
             {
@@ -1182,6 +1206,10 @@
 
             case RuntimeEvent.PlanUpdated { Steps: var steps }:
                 msg.Plan = steps;
+                break;
+
+            case RuntimeEvent.ToolGroupNeeded needed:
+                msg.ToolGroupNeeded = (needed.GroupId, needed.GroupName);
                 break;
 
             case RuntimeEvent.ViewOffered { View: var view }:

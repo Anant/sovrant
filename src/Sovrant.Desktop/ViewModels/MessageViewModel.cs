@@ -340,6 +340,7 @@ public partial class MessageViewModel : ViewModelBase
         "EnterPlanMode" => "Start Planning",
         "ExitPlanMode" => "Show Plan",
         "TodoWrite" => "Update Plan",
+        "LoadTools" => "Load tools",
         _ => toolName,
     };
 
@@ -364,6 +365,7 @@ public partial class MessageViewModel : ViewModelBase
         "EnterPlanMode" => "Planning...",
         "ExitPlanMode" => "Showing you the plan...",
         "TodoWrite" => "Updating the plan...",
+        "LoadTools" => "Loading tools...",
         _ => $"Running {toolName}...",
     };
 
@@ -622,6 +624,9 @@ public partial class MessageViewModel : ViewModelBase
                 tu.IsPendingConfirmation = false;
                 tu.IsError = isError;
                 tu.Status = isError ? "Error" : "Done";
+                if (tu.ToolName == FriendlyToolLabel(Sovrant.Runtime.Tools.ToolGroups.LoaderName)
+                    && Sovrant.Runtime.Tools.ToolGroups.LoadedLabel(content) is { } loaded)
+                    tu.ToolName = loaded;
                 _completedToolCount++;
                 ExecutionStatusText = $"Completed {_completedToolCount}/{ToolUses.Count} tool calls";
                 break;
