@@ -20,6 +20,7 @@ internal static class AuthRoutes
         app.MapPost("/v1/auth/registration/open", OpenRegistrationAsync);
         app.MapPost("/v1/auth/registration/close", CloseRegistrationAsync);
         app.MapGet("/v1/auth/registration/status", GetRegistrationStatusAsync);
+        app.MapGet("/v1/auth/sign-in-options", GetSignInOptionsAsync);
         // Admin: approval gate control
         app.MapGet("/v1/auth/approval/status", GetApprovalStatusAsync);
         app.MapPost("/v1/auth/approval/enable", EnableApprovalAsync);
@@ -152,6 +153,15 @@ internal static class AuthRoutes
     {
         var open = await identity.IsRegistrationOpenAsync(ctx.RequestAborted).ConfigureAwait(false);
         return Results.Ok(new { registration_open = open });
+    }
+
+    // What a sign-in page needs before anyone is signed in.
+    private static async Task<IResult> GetSignInOptionsAsync(HttpContext ctx, IIdentityService identity)
+    {
+        var firstRun = await identity.IsFirstRunAsync(ctx.RequestAborted).ConfigureAwait(false);
+        var open = await identity.IsRegistrationOpenAsync(ctx.RequestAborted).ConfigureAwait(false);
+        var approval = !firstRun && open && await identity.IsApprovalRequiredAsync(ctx.RequestAborted).ConfigureAwait(false);
+        return Results.Ok(new { first_run = firstRun, registration_open = open, approval_required = approval });
     }
 
     private static async Task<IResult> GetApprovalStatusAsync(HttpContext ctx, IIdentityService identity)

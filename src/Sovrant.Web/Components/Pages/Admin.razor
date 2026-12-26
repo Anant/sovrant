@@ -320,11 +320,11 @@
         _error = string.Empty;
         try
         {
-            _users = (await UserService.ListAsync().ConfigureAwait(false)).ToList();
-            await LoadSignInsAsync().ConfigureAwait(false);
+            _users = (await UserService.ListAsync()).ToList();
+            await LoadSignInsAsync();
             FilterUsers();
-            _registrationOpen = await IdentityService.IsRegistrationOpenAsync().ConfigureAwait(false);
-            _approvalRequired = await IdentityService.IsApprovalRequiredAsync().ConfigureAwait(false);
+            _registrationOpen = await IdentityService.IsRegistrationOpenAsync();
+            _approvalRequired = await IdentityService.IsApprovalRequiredAsync();
             LoadSignInSettings();
         }
         catch (Exception ex) { _error = $"Load failed: {ex.Message}"; }
@@ -344,7 +344,7 @@
         _signInService ??= Services.GetService<Sovrant.Runtime.Auth.IWebSignInService>();
         _policy = Services.GetService<Sovrant.Runtime.Auth.WebSignInPolicySource>()?.Current;
         if (!SignInsEnabled) return;
-        var all = await _signInService!.ListAllActiveAsync(_policy!).ConfigureAwait(false);
+        var all = await _signInService!.ListAllActiveAsync(_policy!);
         _signIns = all.GroupBy(s => s.UserId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
     }
 
@@ -369,20 +369,25 @@
     private async Task RevokeSignInAsync(Sovrant.Runtime.Auth.WebSignIn si)
     {
         if (!SignInsEnabled) return;
-        await _signInService!.RevokeAsync(si.SignInId, Sovrant.Runtime.Auth.WebSignInRevokeReasons.Admin).ConfigureAwait(false);
+        await _signInService!.RevokeAsync(si.SignInId, Sovrant.Runtime.Auth.WebSignInRevokeReasons.Admin);
+        await EndServerTokensAsync();
         _status = $"Signed {si.UserId} out of {Sovrant.Web.Auth.WebAuth.DescribeBrowser(si.UserAgent)}.";
-        await LoadSignInsAsync().ConfigureAwait(false);
+        await LoadSignInsAsync();
         await InvokeAsync(StateHasChanged);
     }
 
     private async Task SignOutEverywhereAsync(User u)
     {
         if (!SignInsEnabled) return;
-        var n = await _signInService!.RevokeAllAsync(u.UserId, Sovrant.Runtime.Auth.WebSignInRevokeReasons.Admin).ConfigureAwait(false);
+        var n = await _signInService!.RevokeAllAsync(u.UserId, Sovrant.Runtime.Auth.WebSignInRevokeReasons.Admin);
+        await EndServerTokensAsync();
         _status = $"Signed {u.Email ?? u.UserId} out of {n} {(n == 1 ? "browser" : "browsers")}.";
-        await LoadSignInsAsync().ConfigureAwait(false);
+        await LoadSignInsAsync();
         await InvokeAsync(StateHasChanged);
     }
+
+    /// <summary>Connected to a server: what ended here ends there now, not at the next sweep.</summary>
+    private Task EndServerTokensAsync() => Services.GetService<Sovrant.Web.Auth.ServerSignIns>()?.SweepAsync() ?? Task.CompletedTask;
 
     private static string Ago(DateTimeOffset t)
     {
@@ -408,7 +413,7 @@
     private async Task ApproveAsync(string userId)
     {
         _status = string.Empty;
-        var ok = await IdentityService.ApproveUserAsync(userId).ConfigureAwait(false);
+        var ok = await IdentityService.ApproveUserAsync(userId);
         _status = ok ? "User approved." : "Approval failed — user may no longer be pending.";
         await LoadAsync();
     }
@@ -424,7 +429,8 @@
     private async Task DisableAsync(string userId)
     {
         _status = string.Empty;
-        await UserService.DeactivateAsync(userId).ConfigureAwait(false);
+        await UserService.DeactivateAsync(userId);
+        await EndServerTokensAsync();
         _status = "User disabled.";
         await LoadAsync();
         StateHasChanged();
@@ -433,7 +439,7 @@
     private async Task ReactivateAsync(string userId)
     {
         _status = string.Empty;
-        await UserService.ReactivateAsync(userId).ConfigureAwait(false);
+        await UserService.ReactivateAsync(userId);
         _status = "User reactivated.";
         await LoadAsync();
     }
@@ -441,7 +447,8 @@
     private async Task HardDeleteAsync(string userId)
     {
         _status = string.Empty;
-        await UserService.HardDeleteAsync(userId).ConfigureAwait(false);
+        await UserService.HardDeleteAsync(userId);
+        await EndServerTokensAsync();
         _status = "User permanently deleted.";
         await LoadAsync();
         StateHasChanged();
@@ -450,7 +457,7 @@
     private async Task ToggleRegistrationAsync(ChangeEventArgs e)
     {
         _registrationOpen = (bool)(e.Value ?? false);
-        await IdentityService.SetRegistrationOpenAsync(_registrationOpen).ConfigureAwait(false);
+        await IdentityService.SetRegistrationOpenAsync(_registrationOpen);
         _status = _registrationOpen ? "Registration opened." : "Registration closed.";
     }
 
@@ -501,7 +508,7 @@
     private async Task ToggleApprovalAsync(ChangeEventArgs e)
     {
         _approvalRequired = (bool)(e.Value ?? false);
-        await IdentityService.SetApprovalRequiredAsync(_approvalRequired).ConfigureAwait(false);
+        await IdentityService.SetApprovalRequiredAsync(_approvalRequired);
         _status = _approvalRequired ? "Approval requirement enabled." : "Approval requirement disabled.";
     }
 
@@ -511,7 +518,7 @@
         _status = string.Empty;
         try
         {
-            _resetToken = await IdentityService.GenerateResetTokenAsync(_resetTargetUserId).ConfigureAwait(false);
+            _resetToken = await IdentityService.GenerateResetTokenAsync(_resetTargetUserId);
         }
         catch (Exception ex) { _error = $"Failed: {ex.Message}"; }
     }

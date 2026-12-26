@@ -22,58 +22,79 @@ namespace Sovrant.Client.Remote;
 public static class SovrantClientServiceExtensions
 {
     /// <summary>
-    /// Registers remote-mode service implementations that proxy to a Sovrant server.
+    /// Registers remote-mode service implementations that proxy to a Sovrant server, for an app one
+    /// person uses (Desktop, CLI).
     /// </summary>
     public static IServiceCollection AddSovrantClient(
         this IServiceCollection services,
         SovrantRemoteOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        RequireUrl(options.Url);
+        services.AddSingleton(options);
+        return Register(services, ServiceLifetime.Singleton);
+    }
 
-        if (string.IsNullOrWhiteSpace(options.Url))
+    /// <summary>
+    /// The same services for an app many people use at once (Web): each scope (a browser tab or a
+    /// request) gets its own client, connection and token from <paramref name="optionsForScope"/>.
+    /// </summary>
+    public static IServiceCollection AddSovrantClientPerUser(
+        this IServiceCollection services,
+        Func<IServiceProvider, SovrantRemoteOptions> optionsForScope)
+    {
+        ArgumentNullException.ThrowIfNull(optionsForScope);
+        services.AddScoped(optionsForScope);
+        return Register(services, ServiceLifetime.Scoped);
+    }
+
+    private static void RequireUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
             throw new InvalidOperationException(
                 "Server URL must be set when RuntimeMode is 'remote'.");
+    }
 
-        // Options + connection state (singletons).
-        services.AddSingleton(options);
-        services.AddSingleton<RemoteConnectionState>();
+    private const string HandlerName = "SovrantApi";
 
-        // Named HttpClient with bearer token injection.
-        services.AddTransient<SovrantApiDelegatingHandler>();
-        services.AddHttpClient("SovrantApi", client =>
-        {
-            client.BaseAddress = new Uri(options.Url.TrimEnd('/'));
-            client.Timeout = TimeSpan.FromSeconds(120);
-        }).AddHttpMessageHandler(sp =>
-        {
-            var opts = sp.GetRequiredService<SovrantRemoteOptions>();
-            var state = sp.GetRequiredService<RemoteConnectionState>();
-            return new SovrantApiDelegatingHandler(opts, state);
-        });
+    private static IServiceCollection Register(IServiceCollection services, ServiceLifetime lifetime)
+    {
+        void Add<TService, TImplementation>() where TImplementation : class =>
+            services.Add(new ServiceDescriptor(typeof(TService), sp => Create<TImplementation>(sp), lifetime));
+        void AddSelf<T>() where T : class => Add<T, T>();
+
+        Add<RemoteConnectionState, RemoteConnectionState>();
+
+        // Connections to the server are pooled and shared; who is asking is added per client below.
+        services.AddHttpClient(HandlerName);
+        services.Add(new ServiceDescriptor(typeof(ServerHttp), sp => new ServerHttp(
+            sp.GetRequiredService<IHttpMessageHandlerFactory>(),
+            sp.GetRequiredService<SovrantRemoteOptions>(),
+            sp.GetRequiredService<RemoteConnectionState>()), lifetime));
 
         // SignalR streaming client.
-        services.AddSingleton<SignalRStreamingClient>();
+        AddSelf<SignalRStreamingClient>();
 
         // Remote service implementations.
-        services.AddSingleton<IRuntimeSessionPool, RemoteRuntimeSessionPool>();
-        services.AddSingleton<ISessionStore, RemoteSessionStore>();
-        services.AddSingleton<ISessionFolderStore, RemoteSessionFolderStore>();
-        services.AddSingleton<IProjectConversationMover, RemoteProjectConversationMover>();
-        services.AddSingleton<ISessionLinkResolver, RemoteSessionLinkResolver>();
-        services.AddSingleton<RemoteToolRegistry>();
-        services.AddSingleton<IToolRegistry>(sp => sp.GetRequiredService<RemoteToolRegistry>());
-        services.AddSingleton<IArtifactStore, RemoteArtifactStore>();
+        Add<IRuntimeSessionPool, RemoteRuntimeSessionPool>();
+        Add<ISessionStore, RemoteSessionStore>();
+        Add<ISessionFolderStore, RemoteSessionFolderStore>();
+        Add<IProjectConversationMover, RemoteProjectConversationMover>();
+        Add<ISessionLinkResolver, RemoteSessionLinkResolver>();
+        AddSelf<RemoteToolRegistry>();
+        services.Add(new ServiceDescriptor(typeof(IToolRegistry), sp => sp.GetRequiredService<RemoteToolRegistry>(), lifetime));
+        Add<IArtifactStore, RemoteArtifactStore>();
 
         // Projects, workspaces and people, as the server knows them.
-        services.AddSingleton<ServerApi>();
-        services.AddSingleton<IProjectService, RemoteProjectService>();
-        services.AddSingleton<IWorkspaceService, RemoteWorkspaceService>();
-        services.AddSingleton<IUserService, RemoteUserService>();
+        AddSelf<ServerApi>();
+        Add<IProjectService, RemoteProjectService>();
+        Add<IWorkspaceService, RemoteWorkspaceService>();
+        Add<IUserService, RemoteUserService>();
 
         // Folders on disk and remembered approvals, kept by the server (Phase 161).
-        services.AddSingleton<RemoteFolderService>();
-        services.AddSingleton<IFolderService>(sp => sp.GetRequiredService<RemoteFolderService>());
-        services.AddSingleton<IRememberedApprovalService, RemoteRememberedApprovalService>();
+        AddSelf<RemoteFolderService>();
+        services.Add(new ServiceDescriptor(typeof(IFolderService), sp => sp.GetRequiredService<RemoteFolderService>(), lifetime));
+        Add<IRememberedApprovalService, RemoteRememberedApprovalService>();
 
         // The app shows the server's questions with its own handler. Without one, everything is refused.
         services.TryAddSingleton<IToolConfirmationHandler, DenyAllConfirmationHandler>();
@@ -82,9 +103,33 @@ public static class SovrantClientServiceExtensions
         services.AddSingleton<IUserInputProvider, RemoteUserInputProvider>();
 
         // Identity adapter — lets existing login/register UI work against the server.
-        services.AddSingleton<IIdentityService, RemoteIdentityService>();
+        Add<IIdentityService, RemoteIdentityService>();
 
         return services;
+    }
+
+    // The remote services ask for an IHttpClientFactory; they get this scope's own, so that each
+    // request carries the right person's token.
+    private static T Create<T>(IServiceProvider services) where T : class =>
+        typeof(T).GetConstructors().SelectMany(c => c.GetParameters()).Any(p => p.ParameterType == typeof(IHttpClientFactory))
+            ? ActivatorUtilities.CreateInstance<T>(services, services.GetRequiredService<ServerHttp>())
+            : ActivatorUtilities.CreateInstance<T>(services);
+}
+
+/// <summary>Clients for the server that send this scope's token.</summary>
+internal sealed class ServerHttp(IHttpMessageHandlerFactory handlers, SovrantRemoteOptions options, RemoteConnectionState state) : IHttpClientFactory
+{
+    public HttpClient CreateClient(string name)
+    {
+#pragma warning disable CA2000 // the returned client owns the handler and disposes it
+        var handler = new SovrantApiDelegatingHandler(options, state) { InnerHandler = handlers.CreateHandler("SovrantApi") };
+#pragma warning restore CA2000
+        // The pooled handler underneath ignores disposal; the factory retires it itself.
+        return new HttpClient(handler, disposeHandler: true)
+        {
+            BaseAddress = new Uri(options.Url!.TrimEnd('/')),
+            Timeout = TimeSpan.FromSeconds(120),
+        };
     }
 }
 

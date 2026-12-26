@@ -94,34 +94,22 @@ public static class Program
         Sovrant.Hosting.ForwardedHeadersSetup.Configure(builder.Services,
             Environment.GetEnvironmentVariable(Sovrant.Hosting.ForwardedHeadersSetup.TrustedProxiesVariable));
 
-        // Who is signed in (Phase 145): embedded mode reads each browser's sign-in cookie, one
-        // WebSessionService per circuit/request. Remote mode keeps one process-wide user until
-        // Phase 145 Part C signs each Web user in to Server separately.
-        if (isRemote)
-        {
-            var webSession = new WebSessionService();
-            builder.Services.AddSingleton(webSession);
-            builder.Services.AddSingleton<IPrincipalAccessor>(webSession);
-        }
-        else
-        {
-            builder.Services.AddSovrantWebAuth();
-            builder.Services.AddHttpContextAccessor();
-            builder.Services.AddScoped(sp => new WebSessionService(
-                sp.GetService<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider>(),
-                sp.GetService<IHttpContextAccessor>()));
-            builder.Services.AddScoped<IPrincipalAccessor>(sp => sp.GetRequiredService<WebSessionService>());
-        }
+        // Who is signed in: each browser's sign-in cookie, one WebSessionService per circuit/request,
+        // whether the accounts are here or on a server.
+        builder.Services.AddSovrantWebAuth();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped(sp => new WebSessionService(
+            sp.GetService<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider>(),
+            sp.GetService<IHttpContextAccessor>()));
+        builder.Services.AddScoped<IPrincipalAccessor>(sp => sp.GetRequiredService<WebSessionService>());
 
         if (isRemote)
         {
             // ── Remote mode: connect to an existing Sovrant.Server ──────────
             IsRemoteMode = true;
-            var remoteOptions = new SovrantRemoteOptions
-            {
-                Url = Environment.GetEnvironmentVariable("SOVRANT_SERVER_URL") ?? "http://localhost:5200",
-                ApiToken = Environment.GetEnvironmentVariable("SOVRANT_API_TOKEN") ?? string.Empty,
-            };
+            // SOVRANT_API_TOKEN is not read here: each person signs in to the server with their own password.
+            var serverUrl = Environment.GetEnvironmentVariable("SOVRANT_SERVER_URL") ?? "http://localhost:5200";
+            var server = new Uri(serverUrl.TrimEnd('/'));
 
             // The pages also need this app's own services (preferences, commands, onboarding). Everything
             // the server knows better is replaced by AddSovrantClient, which therefore comes last. Pages that
@@ -138,11 +126,19 @@ public static class Program
             builder.Services.AddSingleton(mutableAuth);
             builder.Services.AddSingleton(config);
             builder.Services.AddSingleton<Sovrant.Commands.ISlashCommandPolicy, Sovrant.Commands.ConnectedAppCommandPolicy>();
-            builder.Services.AddSovrantClient(remoteOptions);
+            builder.Services.AddHttpClient();
+            builder.Services.AddSingleton(sp => new ServerSignIns(server,
+                sp.GetRequiredService<ICredentialStore>(), sp.GetRequiredService<IWebSignInService>(),
+                sp.GetRequiredService<WebSignInPolicySource>(), sp.GetRequiredService<IHttpClientFactory>(),
+                sp.GetRequiredService<ILogger<ServerSignIns>>()));
+            builder.Services.AddHostedService<ServerSignInSweeper>();
+            builder.Services.AddSovrantClientPerUser(sp => sp.GetRequiredService<ServerSignIns>().OptionsFor(
+                sp.GetRequiredService<WebSessionService>().SignInId,
+                sp.GetService<IHttpContextAccessor>()?.HttpContext?.Connection.RemoteIpAddress?.ToString()));
             var confirmationHandler = new BlazorConfirmationHandler();
             builder.Services.AddSingleton<IToolConfirmationHandler>(confirmationHandler);
             builder.Services.AddSingleton(confirmationHandler);
-            builder.Services.AddSingleton<ActiveContextService>();
+            builder.Services.AddScoped<ActiveContextService>();
             builder.Services.AddScoped<ActiveSessionsService>();
             builder.Services.AddScoped<ChatSeedService>();
             builder.Services.AddScoped<Sovrant.Rendering.Forms.FormDrafts>();
@@ -214,33 +210,29 @@ public static class Program
             builder.Services.AddSingleton<Sovrant.Web.Services.ViewPages>();
         }
 
+        if (isRemote)
+        {
+            PerPersonServices.ScopeRuntime(builder.Services);
+            // A process-wide service reaching for a person's client would send no token; fail loudly.
+            builder.Host.UseDefaultServiceProvider(o => o.ValidateScopes = true);
+        }
+
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents();
 
         var app = builder.Build();
 
-        if (isRemote)
-        {
-            // Initialize local credential store (for token persistence) before serving requests.
-            await app.Services.GetRequiredService<Sovrant.Runtime.Storage.IStorageProvider>()
-                .InitializeAsync().ConfigureAwait(false);
+        // Run DB migrations synchronously before app.RunAsync() so any page
+        // that synchronously touches the DB on render (e.g. TrustBoundaryPage
+        // resolving IWorkspaceSettingsStore in OnInitialized) can't race the
+        // background InitializeRuntimeAsync. Idempotent — the deferred
+        // Task.Run below re-calls it for model metadata, MCP bootstrap, etc.
+        // Connected to a server, this store holds the sign-ins.
+        await app.Services.GetRequiredService<Sovrant.Runtime.Storage.IStorageProvider>()
+            .InitializeAsync().ConfigureAwait(false);
 
-            // No sign-in survives a restart: everyone signs in again (see ForgetStoredWebSignInAsync).
-            await ForgetStoredWebSignInAsync(app.Services).ConfigureAwait(false);
-        }
-        else
-        {
-            // Run DB migrations synchronously before app.RunAsync() so any page
-            // that synchronously touches the DB on render (e.g. TrustBoundaryPage
-            // resolving IWorkspaceSettingsStore in OnInitialized) can't race the
-            // background InitializeRuntimeAsync. Idempotent — the deferred
-            // Task.Run below re-calls it for model metadata, MCP bootstrap, etc.
-            await app.Services.GetRequiredService<Sovrant.Runtime.Storage.IStorageProvider>()
-                .InitializeAsync().ConfigureAwait(false);
-
-            // No sign-in survives a restart: everyone signs in again (see ForgetStoredWebSignInAsync).
-            await ForgetStoredWebSignInAsync(app.Services).ConfigureAwait(false);
-        }
+        // No sign-in survives a restart: everyone signs in again (see ForgetStoredWebSignInAsync).
+        await ForgetStoredWebSignInAsync(app.Services).ConfigureAwait(false);
 
         // Forwarded headers first, so HTTPS redirection and links see the client's scheme/host.
         app.UseForwardedHeaders();
@@ -286,27 +278,23 @@ public static class Program
             ? Results.Ok(new { status = "ready" })
             : Results.Json(new { status = "starting" }, statusCode: StatusCodes.Status503ServiceUnavailable));
 
-        if (!isRemote)
+        // Phase 145: each browser's sign-in cookie → its own user. The request's user also becomes
+        // the ambient principal, so tool policies and background work started here know who it is.
+        app.UseAuthentication();
+        app.Use(async (ctx, next) =>
         {
-            // Phase 145: each browser's sign-in cookie → its own user. The request's user also becomes
-            // the ambient principal, so tool policies and background work started here know who it is.
-            app.UseAuthentication();
-            app.Use(async (ctx, next) =>
-            {
-                var uid = ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (uid is null) { await next(ctx).ConfigureAwait(false); return; }
-                using (AmbientPrincipal.Push(uid, ctx.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value))
-                    await next(ctx).ConfigureAwait(false);
-            });
-            app.UseAuthorization();
-        }
+            var uid = ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (uid is null) { await next(ctx).ConfigureAwait(false); return; }
+            using (AmbientPrincipal.Push(uid, ctx.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value))
+                await next(ctx).ConfigureAwait(false);
+        });
+        app.UseAuthorization();
 
         if (isRemote)
             app.Use(ServerUnreachable.HandleAsync);
         app.MapStaticAssets();
         app.UseAntiforgery();
-        if (!isRemote)
-            app.MapSovrantWebAuth();
+        app.MapSovrantWebAuth();
 
         app.MapRazorComponents<Sovrant.Web.Components.App>()
             .AddInteractiveServerRenderMode();
@@ -316,31 +304,8 @@ public static class Program
 
         if (isRemote)
         {
-            // Remote mode — connect SignalR and signal readiness.
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    // Without a token the server refuses; the first message connects, after someone signed in.
-                    if (string.IsNullOrEmpty(app.Services.GetRequiredService<SovrantRemoteOptions>().ApiToken))
-                        return;
-                    var signalR = app.Services.GetRequiredService<SignalRStreamingClient>();
-                    await signalR.EnsureConnectedAsync();
-
-                    // Refresh tool registry from server.
-                    if (app.Services.GetService<Sovrant.Runtime.Tools.IToolRegistry>() is RemoteToolRegistry remoteTools)
-                        await remoteTools.RefreshAsync();
-                }
-                catch (Exception ex)
-                {
-                    var logger = app.Services.GetRequiredService<ILogger<RemoteConnectionState>>();
-                    logger.LogError(ex, "Failed to connect to remote Sovrant server");
-                }
-                finally
-                {
-                    RuntimeReady.TrySetResult();
-                }
-            });
+            // Each tab connects for its own person, once they are signed in.
+            RuntimeReady.TrySetResult();
         }
         else
         {

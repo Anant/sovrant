@@ -432,6 +432,14 @@ export interface RegistrationStatus {
   registration_open: boolean;
 }
 
+/** Response from GET /v1/auth/sign-in-options. */
+export interface SignInOptions {
+  /** No accounts yet: the first one created is the administrator. */
+  first_run: boolean;
+  registration_open: boolean;
+  approval_required: boolean;
+}
+
 /** Response shape for /v1/auth/approval/* endpoints. */
 export interface ApprovalStatus {
   approval_required: boolean;

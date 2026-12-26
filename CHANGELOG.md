@@ -11,6 +11,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Changed
 
+- **Web connected to a Server signs in each person separately.** Each browser is its own user with its own token and connection, and the Users page works there. Web no longer reads `SOVRANT_API_TOKEN`.
 - **Server listens on this machine only.** Set `SOVRANT_BIND=*` (or one IP address) if apps connect to it from other machines or through a container's port.
 - **Server: members need a workspace that allows its provider.** A member's chat, webhook or run is refused when their workspace doesn't allow the provider Server is set to use. Admins are not limited.
 
