@@ -755,7 +755,7 @@ GET  /v1/evals/{name}/history
 
 **Desktop / Web:** add a provider profile in Settings — the API key is stored in the AES-256-GCM encrypted keystore and never exposed in plaintext.
 
-**CLI:** use `sovrant auth set llm` (prompts without echo) to store the key in the same encrypted keystore, then set the base URL with `sovrant auth set base-url` or `LLM_BASE_URL`. Keys stored this way are managed, rotatable, and never land in shell history or config files.
+**CLI:** use `sovrant auth set llm` (prompts without echo) to store the key in the same encrypted keystore, then set the base URL with `LLM_BASE_URL`. Keys stored this way are managed, rotatable, and never land in shell history or config files. A provider set up in Desktop or Web on the same computer is used too: the one from the account you signed in to with `sovrant login`, or without signing in, from the only account that has one.
 
 > **CI / scripted deployments and containers:** set `LLM_API_KEY` (plus optional `LLM_BASE_URL`, `SOVRANT_MODEL`) in the environment or a `.env` file. On first boot the key is imported into the encrypted keystore and becomes one shared provider (owned by the first admin) in the default model set for everyone's personal workspace, so there's nothing to click through. After that the stored value wins; set `SOVRANT_ENV_OVERRIDE=true` to re-apply env values on every start.
 
