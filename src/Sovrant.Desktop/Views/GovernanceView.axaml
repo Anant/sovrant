@@ -81,10 +81,7 @@
                         <Button Classes="gcard" Classes.on="{Binding IsMicrosoftEngine}" Command="{Binding ChooseEngineCommand}" CommandParameter="microsoft" Padding="12,10"
                                 AutomationProperties.Name="Microsoft Agent Framework">
                             <StackPanel Spacing="3">
-                                <WrapPanel>
-                                    <TextBlock Text="Microsoft Agent Framework" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
-                                    <Border Classes="gmeta"><TextBlock Text="Preview" Foreground="{DynamicResource StatusWarnText}" /></Border>
-                                </WrapPanel>
+                                <TextBlock Text="Microsoft Agent Framework" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
                                 <TextBlock Text="Microsoft's open source engine, for teams that already build on it or want to compare. Used in chats, with or without an agent." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
                             </StackPanel>
                         </Button>

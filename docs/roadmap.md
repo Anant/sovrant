@@ -21,7 +21,6 @@ What we are actively working on and shipping next, in priority order.
 | **Later** | Phase 147 | Sandboxed code execution for hosted Web — when hosted users need Bash or file tools, they run in an isolated container per workspace or conversation (never on the server), like Claude Code's cloud sandboxes and claude.ai's code execution |
 | **In progress (charts, forms, follow-ups and usage charts built)** | Phase 150 | Generative UI on OpenUI - charts, tables, forms and chat surfaces from the OpenUI open standard, through the Trust Boundary; native renderers in Web and Desktop, charts by OxyPlot in both |
 | **Proposed** | Phase 151 | Retire the workspace Owner role - fold Owner into Admin so there is one top role; migration, permission checks, UI wording on Web, Desktop, Server and SDK |
-| **Built — real model check open** | Phase 164 | Choice of agent engine - an admin can run new chats on Microsoft Agent Framework instead of Sovrant's own engine, which stays the default |
 | **Built — pending UAT** | Phase 165 | Work from the folder and check code changes - commands, searches and git use the chat's folder, AGENTS.md or CLAUDE.md is followed, code changes are built and tested before a reply says done, and longer work can finish |
 | **Built — pending UAT** | Phase 167 | Admin code folders on Web - only admins control folders; they add code folders and say which projects and people work in them |
 | **Proposed — not designed** | Phase 166 | Link source control and commit - each person connects their own account, and agents commit and open pull requests by good practice, never doing more than that sign-in or token allows |
@@ -4493,30 +4492,6 @@ AG-UI (https://github.com/ag-ui-protocol/ag-ui, MIT, 1.0) is an open standard fo
 
 ---
 
-## Phase 164 — Choice of agent engine
-
-**Status:** Built 2026-12-25 from the approved design ("Phase 164" in `docs/design/README.md`). Open: a check with a real model, so the card says Preview.
-
-### Why
-Sovrant's agent loop is its own code. Microsoft Agent Framework (MIT, .NET 10) is a maintained alternative with its own ecosystem. Offering it as an option lets a team that already builds on it stay with it, without giving up Sovrant's rules.
-
-### What ships
-1. **An engine behind `IConversationRuntime`** that uses `Microsoft.Agents.AI` for the loop. `ConversationRuntimeFactory` picks the engine, so chats with and without an agent, on Web, Desktop and Server, all get it from one place.
-2. **Adapters, not replacements:** its chat client wraps `ILlmProvider`, and its functions call `IToolExecutor`. Approvals, command and folder rules, Trust Boundary and cost stay where they are.
-3. **The Governance setting**, and the engine name saved with each conversation.
-
-### Cautions to attend to
-- **Dependencies:** the version tried (1.29.0) needs Microsoft.Extensions 11.x; use 11.0.1, since 11.0.0 brings a package with a known vulnerability. All projects use 11.0.1.
-- **Two loops to keep equal:** the same scripted-model tests must run against both engines.
-- **Preview** stays on the card until those tests pass and it has been used with real models.
-
-### Acceptance criteria
-- [x] The agent loop tests pass on both engines, including Stop, approvals, cut-off replies and long tool work
-- [x] A tool or folder that is refused on Sovrant's engine is refused on the other
-- [x] Changing the setting leaves existing chats on their engine
-- [x] Checked in the running Web and Desktop apps with a stand-in model
-- [ ] Checked in both with a real model
-- [x] Docs, CHANGELOG and third-party notices updated
 ## Phase 165 — Work from the folder and check code changes
 
 **Status:** Approved and built 2026-12-25; pending UAT with a real model, and not yet tried on Windows or Mac. The rules and mocks are under "Work from the folder and check code changes" in `docs/design/README.md`.

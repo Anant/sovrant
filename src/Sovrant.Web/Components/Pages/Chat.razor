@@ -485,9 +485,11 @@
             await RefreshVersionsAsync(sessionId, restoreUnfinished: true, entries);
             var storedPrivacy = await SessionStore.GetIsPrivateAsync(sessionId);
             _isPrivate = storedPrivacy ?? true;
-            var storedAgent = await SessionStore.GetAgentNameAsync(sessionId);
-            _agentName = storedAgent ?? string.Empty;
-            ActiveContext.SetActiveAgent(storedAgent);
+            // A new chat started from an agent has nothing saved yet: it keeps the agent it was opened with.
+            var agent = await SessionStore.GetAgentNameAsync(sessionId) ?? (entries.Count == 0 ? _agentName : null);
+            _agentName = string.IsNullOrEmpty(agent) ? null : agent;
+            _agentSystemPrompt = _agentName is null ? null : AgentRegistry.TryGet(_agentName)?.SystemPrompt;
+            ActiveContext.SetActiveAgent(_agentName);
             await InvokeAsync(StateHasChanged);
         }
         catch (Exception ex)

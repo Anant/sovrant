@@ -249,9 +249,11 @@ public sealed class ChatMessageModel
     public void UpdateToolResult(string toolUseId, string content, bool isError)
     {
         var tu = ToolUses.FirstOrDefault(u => u.ToolUseId == toolUseId);
-        if (tu is not null)
+        // The reply ended while this action waited for an answer: nobody declined it, so it stays "Stopped".
+        if (tu is not null && tu.Status != "Stopped")
         {
             tu.Result = content;
+            tu.IsPendingConfirmation = false;
             tu.IsError = isError;
             tu.Status = isError ? "Error" : "Done";
             _completedToolCount++;
@@ -267,7 +269,7 @@ public sealed class ChatMessageModel
     {
         if (!IsComplete) IsCutOff = cutOff;
         Checks = Sovrant.Runtime.Checks.CodeCheckText.Ended(Checks);
-        DropOpenPlan();
+        CloseOpenQuestions();
         IsThinking = false;
         IsStreaming = false;
         IsComplete = true;
@@ -277,8 +279,20 @@ public sealed class ChatMessageModel
         ActionSummary = BuildActionSummary();
     }
 
-    /// <summary>A plan nobody answered before the reply ended can't be answered any more.</summary>
-    private void DropOpenPlan() => ToolUses.RemoveAll(t => t is { IsPendingConfirmation: true, PendingRequest.Plan: not null });
+    /// <summary>
+    /// What nobody answered before the reply ended can't be answered any more: a plan goes, and an action stays
+    /// listed as stopped, without its buttons.
+    /// </summary>
+    private void CloseOpenQuestions()
+    {
+        ToolUses.RemoveAll(t => t is { IsPendingConfirmation: true, PendingRequest.Plan: not null });
+        foreach (var tool in ToolUses.Where(t => t.IsPendingConfirmation))
+        {
+            tool.IsPendingConfirmation = false;
+            tool.Status = "Stopped";
+            tool.IsError = true;
+        }
+    }
 
     private string? BuildActionSummary()
     {
@@ -301,7 +315,7 @@ public sealed class ChatMessageModel
         IsStreaming = false;
         HasError = true;
         Checks = Sovrant.Runtime.Checks.CodeCheckText.Ended(Checks);
-        DropOpenPlan();
+        CloseOpenQuestions();
         ErrorTitle = ReplyErrorText.Title(textArrived: !string.IsNullOrEmpty(Text));
         ErrorMessage = ReplyErrorText.Detail(FriendlyError(rawError), textArrived: !string.IsNullOrEmpty(Text));
         if (string.IsNullOrEmpty(Text)) return;

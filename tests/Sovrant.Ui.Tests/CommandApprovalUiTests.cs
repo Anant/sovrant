@@ -43,6 +43,26 @@ public sealed class CommandApprovalUiTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void OnDesktop_ACommandAlreadyListed_GetsAWorkingCard()
+    {
+        var message = new MessageViewModel { Role = "assistant" };
+        message.AddToolUse("Bash", "1");
+        var tool = Assert.Single(message.ToolUses);
+        var card = new CommandQuestionView();
+        card.Bind(Avalonia.StyledElement.DataContextProperty, new Avalonia.Data.Binding(nameof(ToolUseViewModel.CommandQuestion)) { Source = tool });
+        var window = new Window { Content = card };
+        window.Show();
+
+        message.AddConfirmation(new("Bash", Input) { Command = Rememberable });
+
+        Assert.Same(tool, Assert.Single(message.ToolUses));
+        Assert.True(tool.IsPendingCommand);
+        Assert.Same(tool.CommandQuestion, card.DataContext);
+        Assert.NotNull(card.DataContext);
+        window.Close();
+    }
+
     [Fact]
     public async Task OnDesktop_TheAnswerReachesTheTool()
     {

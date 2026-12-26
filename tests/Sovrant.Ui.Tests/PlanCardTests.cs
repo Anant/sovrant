@@ -98,6 +98,34 @@ public sealed class PlanCardTests
     }
 
     [AvaloniaFact]
+    public void AnActionStillWaiting_LosesItsButtonsWhenTheReplyIsStopped()
+    {
+        var desktop = new MessageViewModel { Role = "assistant" };
+        desktop.AddToolUse("Write", "1");
+        desktop.AddConfirmation(new("Write", default));
+        Assert.True(Assert.Single(desktop.ToolUses).IsPendingTool);
+        desktop.CompleteStreaming(cutOff: true);
+        desktop.UpdateToolResult("1", "Tool 'Write' was denied by the user.", isError: true);
+        Assert.True(Assert.Single(desktop.ToolUses) is { IsPendingConfirmation: false, Status: "Stopped", IsStatusError: true });
+
+        var web = new Sovrant.Web.Components.Shared.ChatMessageModel { Role = "assistant" };
+        web.AddToolUse("Write", "1");
+        web.ToolUses[0].IsPendingConfirmation = true;
+        web.ToolUses[0].PendingRequest = new("Write", default);
+        web.CompleteStreaming(cutOff: true);
+        web.UpdateToolResult("1", "Tool 'Write' was denied by the user.", isError: true);
+        Assert.True(Assert.Single(web.ToolUses) is { IsPendingConfirmation: false, Status: "Stopped", IsError: true });
+    }
+
+    [AvaloniaFact]
+    public void OnDesktop_StoppingBeforeAnyText_SaysStopped()
+    {
+        var message = new MessageViewModel { Role = "assistant", IsThinking = true };
+        message.CompleteStreaming(cutOff: true);
+        Assert.True(message is { IsThinking: false, IsCutOff: false, Text: "[Stopped]" });
+    }
+
+    [AvaloniaFact]
     public async Task TheAnswer_ReachesTheAgent()
     {
         var person = new Sovrant.Desktop.Adapters.DesktopConfirmationHandler();

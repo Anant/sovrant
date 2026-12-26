@@ -3125,9 +3125,9 @@ const CX_STATES4=[['ckrun','Checking'],['ckpass','Checks passed'],['ckfail','Che
 let ckOpen=false;
 let engine='sovrant';
 function engineHTML(){
-  const o=(k,t,b,d)=>`<div class="vopt${engine===k?' on':''}" role="radio" aria-checked="${engine===k}" tabindex="0" onclick="engine='${k}';render()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><b>${t}<span class="badge ${b[1]}" style="margin:0">${b[0]}</span></b>${d}</div>`;
+  const o=(k,t,b,d)=>`<div class="vopt${engine===k?' on':''}" role="radio" aria-checked="${engine===k}" tabindex="0" onclick="engine='${k}';render()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><b>${t}${b?`<span class="badge ${b[1]}" style="margin:0">${b[0]}</span>`:''}</b>${d}</div>`;
   return `<div class="fsec" id="engine"><h4>Agent engine</h4><div style="padding:12px 16px 14px"><div style="font-size:12px;line-height:1.5;color:var(--t2)">The part of Sovrant that talks to the model, runs tools and decides when a reply is finished. Your models, tools, approvals and folder rules are the same with either.</div>
-    <div class="visopts" role="radiogroup" aria-label="Agent engine" style="margin-top:12px">${o('sovrant','Sovrant',['Default','b-mut'],"Sovrant's own engine. Used everywhere: chats, agents, teams and workflows.")}${o('ms','Microsoft Agent Framework',['Preview','b-warn'],"Microsoft's open source engine, for teams that already build on it or want to compare. Used in chats, with or without an agent.")}</div>
+    <div class="visopts" role="radiogroup" aria-label="Agent engine" style="margin-top:12px">${o('sovrant','Sovrant',['Default','b-mut'],"Sovrant's own engine. Used everywhere: chats, agents, teams and workflows.")}${o('ms','Microsoft Agent Framework',null,"Microsoft's open source engine, for teams that already build on it or want to compare. Used in chats, with or without an agent.")}</div>
     ${engine==='ms'?`<div class="cx-note" style="margin:10px 0 0">${sv(ICONS.warning,2)}<span>New chats use it from now on. Chats that are already open keep the engine they started with. Teams, swarms and workflows stay on Sovrant's engine.</span></div>`:''}</div></div>`;
 }
 const cxIs=k=>[...CX_STATES,...CX_STATES2,...CX_STATES3,...CX_STATES4].some(x=>x[0]===k);

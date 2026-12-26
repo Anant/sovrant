@@ -379,9 +379,16 @@ public partial class MessageViewModel : ViewModelBase
     /// </summary>
     public void CompleteStreaming(bool cutOff = false)
     {
+        // Stopped before a word arrived: say so, as on the web, instead of leaving the waiting line.
+        if (cutOff && IsThinking && !IsComplete && string.IsNullOrEmpty(Text))
+        {
+            Text = "[Stopped]";
+            cutOff = false;
+        }
+        StopThinking();
         if (!IsComplete) IsCutOff = cutOff;
         Checks = CodeCheckText.Ended(Checks);
-        DropOpenPlan();
+        CloseOpenQuestions();
         IsStreaming = false;
         IsComplete = true;
         IsExecutingTools = false;
@@ -422,7 +429,7 @@ public partial class MessageViewModel : ViewModelBase
         StopThinking();
         StopElapsedTimer();
         Checks = CodeCheckText.Ended(Checks);
-        DropOpenPlan();
+        CloseOpenQuestions();
         IsStreaming = false;
         HasError = true;
         ErrorTitle = ReplyErrorText.Title(textArrived: !string.IsNullOrEmpty(Text));
@@ -432,11 +439,23 @@ public partial class MessageViewModel : ViewModelBase
         IsComplete = true;
     }
 
-    /// <summary>A plan nobody answered before the reply ended can't be answered any more.</summary>
-    private void DropOpenPlan()
+    /// <summary>
+    /// What nobody answered before the reply ended can't be answered any more: a plan goes, and an action stays
+    /// listed as stopped, without its buttons.
+    /// </summary>
+    private void CloseOpenQuestions()
     {
-        foreach (var tool in ToolUses.Where(t => t.IsPendingPlan).ToList())
-            ToolUses.Remove(tool);
+        foreach (var tool in ToolUses.Where(t => t.IsPendingConfirmation).ToList())
+        {
+            if (tool.IsPendingPlan)
+            {
+                ToolUses.Remove(tool);
+                continue;
+            }
+            tool.IsPendingConfirmation = false;
+            tool.Status = "Stopped";
+            tool.IsError = true;
+        }
     }
 
     private static string FriendlyError(string raw)
@@ -597,7 +616,10 @@ public partial class MessageViewModel : ViewModelBase
         {
             if (tu.ToolUseId == toolUseId)
             {
+                // The reply ended while this action waited for an answer: nobody declined it, so it stays "Stopped".
+                if (tu.Status == "Stopped") break;
                 tu.Result = content;
+                tu.IsPendingConfirmation = false;
                 tu.IsError = isError;
                 tu.Status = isError ? "Error" : "Done";
                 _completedToolCount++;
@@ -666,7 +688,11 @@ public partial class ToolUseViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isActiveDetail;
 
-    public ConfirmationRequest? PendingRequest { get; set; }
+    /// <summary>The question to answer. It can arrive on a row already on screen, so its card is told about it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FolderQuestion), nameof(CommandQuestion), nameof(PlanQuestion))]
+    [NotifyPropertyChangedFor(nameof(IsPendingTool), nameof(IsPendingFolder), nameof(IsPendingCommand), nameof(IsPendingPlan))]
+    private ConfirmationRequest? _pendingRequest;
 
     /// <summary>The card for a question about a folder on disk (Phase 161), instead of the usual approval.</summary>
     public FolderQuestionViewModel? FolderQuestion => _folderQuestion ??=
