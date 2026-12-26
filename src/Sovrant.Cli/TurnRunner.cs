@@ -28,7 +28,13 @@ namespace Sovrant.Cli;
 /// <summary>Runs conversation turns for the REPL and CI modes, and prints router status.</summary>
 internal static class TurnRunner
 {
-    internal static async Task RunReplAsync(IConversationRuntime runtime, SlashCommandDispatcher dispatcher, string? ownerUserId, CancellationToken ct)
+    /// <param name="runtime">The conversation.</param>
+    /// <param name="dispatcher">The slash commands.</param>
+    /// <param name="ownerUserId">Who the commands act for.</param>
+    /// <param name="ct">Ends the session.</param>
+    /// <param name="newConversation">Makes /clear switch conversations, for a runtime that can't reset itself.</param>
+    internal static async Task RunReplAsync(IConversationRuntime runtime, SlashCommandDispatcher dispatcher, string? ownerUserId, CancellationToken ct,
+        Func<Task<IConversationRuntime>>? newConversation = null)
     {
         StartupBanner.Render(runtime.SessionId);
         AnsiConsole.MarkupLine("  Type [grey]/help[/] for commands, [grey]/exit[/] to quit.");
@@ -71,7 +77,10 @@ internal static class TurnRunner
                         break;
                     if (cmdResult.ShouldClearHistory)
                     {
-                        runtime.Reset();
+                        if (newConversation is null)
+                            runtime.Reset();
+                        else
+                            runtime = await newConversation().ConfigureAwait(false);
                         AnsiConsole.Clear();
                     }
                     if (cmdResult.Output is not null)

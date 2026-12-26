@@ -249,11 +249,8 @@ internal static class SessionRoutes
         if (sessionConfig is null)
             return Results.NotFound(new { error = $"Session '{id}' is not active in the pool." });
 
-        // Turning approval prompts off is for admins. DontAsk is allowed when it is the server's own mode.
         PermissionMode? mode = Enum.TryParse<PermissionMode>(req.PermissionMode, ignoreCase: true, out var pm) ? pm : null;
-        if (!ctx.IsAdmin()
-            && (mode == PermissionMode.BypassPermissions
-                || (mode == PermissionMode.DontAsk && serverConfig.PermissionMode != PermissionMode.DontAsk)))
+        if (mode is { } asked && !ctx.CanUsePermissionMode(asked, serverConfig.PermissionMode))
             return Results.Json(new { error = "Only an admin can turn off approval prompts." }, statusCode: StatusCodes.Status403Forbidden);
 
         if (req.Model is not null)

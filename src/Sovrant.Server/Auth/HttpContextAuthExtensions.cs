@@ -1,3 +1,5 @@
+using Sovrant.Runtime.Permissions;
+
 namespace Sovrant.Server.Auth;
 
 /// <summary>
@@ -28,6 +30,14 @@ internal static class HttpContextAuthExtensions
     /// <summary>Returns <c>true</c> when the caller's user has <c>users.role = 'admin'</c>.</summary>
     public static bool IsAdmin(this HttpContext ctx) =>
         ctx.GetRole() == SovrantHttpContextKeys.RoleAdmin;
+
+    /// <summary>
+    /// Turning approval prompts off is for admins. DontAsk is allowed when it is the server's own mode.
+    /// </summary>
+    public static bool CanUsePermissionMode(this HttpContext ctx, PermissionMode mode, PermissionMode serverMode) =>
+        ctx.IsAdmin()
+        || (mode != PermissionMode.BypassPermissions
+            && (mode != PermissionMode.DontAsk || serverMode == PermissionMode.DontAsk));
 
     /// <summary>
     /// Self-or-admin: an admin caller can act on any user; a non-admin
