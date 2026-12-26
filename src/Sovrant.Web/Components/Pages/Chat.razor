@@ -991,7 +991,8 @@
 
             // Apply the session-level MCP selection from the context bar (opt-in).
             var activeMcps = ActiveContext.ActiveMcpServers;
-            pooled.Config.AllowedMcpServers = activeMcps.Count > 0 ? activeMcps : null;
+            // Nothing ticked means no integration tools: null would mean every connected server.
+            pooled.Config.AllowedMcpServers = activeMcps;
             await SessionStore.SetMcpConnectionsAsync(sessionId, pooled.Config.AllowedMcpServers, ownerUserId: Me);
 
             using var _scope = SessionContext.Push(pooled.Config);

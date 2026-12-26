@@ -401,7 +401,8 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
 
             // Apply the session-level MCP selection from ActiveContextViewModel (opt-in).
             var activeMcps = _activeContext.ActiveMcpServers;
-            pooled.Config.AllowedMcpServers = activeMcps.Count > 0 ? activeMcps : null;
+            // Nothing ticked means no integration tools: null would mean every connected server.
+            pooled.Config.AllowedMcpServers = activeMcps;
             await _sessionStore.SetMcpConnectionsAsync(sessionId, pooled.Config.AllowedMcpServers, ownerUserId: App.SovrantUserId, ct: token)
                 .ConfigureAwait(false);
 

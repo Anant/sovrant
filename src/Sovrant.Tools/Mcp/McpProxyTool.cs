@@ -87,6 +87,9 @@ public sealed class McpProxyTool : ITool
             if (match.Value is null)
                 return $"No MCP server named '{serverName}' is connected.";
 
+            if (!McpChatSelection.Allows(match.Key))
+                return McpChatSelection.Refusal(match.Key);
+
             var refusal = await TrustRefusalAsync(match.Key, toolName, ct).ConfigureAwait(false);
             if (refusal is not null)
                 return refusal;
@@ -96,7 +99,7 @@ public sealed class McpProxyTool : ITool
 
         // No server specified — try each client and return the first success.
         var errors = new List<string>();
-        foreach (var (name, client) in _registry.Clients)
+        foreach (var (name, client) in _registry.Clients.Where(kv => McpChatSelection.Allows(kv.Key)))
         {
             var refusal = await TrustRefusalAsync(name, toolName, ct).ConfigureAwait(false);
             if (refusal is not null)
