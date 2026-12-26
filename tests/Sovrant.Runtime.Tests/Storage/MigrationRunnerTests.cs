@@ -25,7 +25,7 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
     public async Task AllMigrations_RunSuccessfully()
     {
         await _provider.InitializeAsync();
-        Assert.Equal(56, _provider.SchemaVersion);
+        Assert.Equal(57, _provider.SchemaVersion);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
     {
         await _provider.InitializeAsync();
         await _provider.InitializeAsync();
-        Assert.Equal(56, _provider.SchemaVersion);
+        Assert.Equal(57, _provider.SchemaVersion);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
         var expectedTables = new[]
         {
             "users", "workspaces", "projects", "config", "api_tokens",
-            "roles", "permissions", "sessions", "session_entries", "token_usage",
+            "roles", "permissions", "sessions", "session_entries", "token_usage", "library_items", "library_chunks",
             "session_summaries", "learned_patterns", "instincts",
             "credentials", "swarm_events", "eval_runs", "eval_results",
             "audit_governance", "audit_bash", "workspace_memory",
@@ -58,7 +58,7 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
 
         // Verify tables exist by checking the DB file was created and schema version is correct.
         Assert.True(File.Exists(_dbPath));
-        Assert.Equal(56, _provider.SchemaVersion);
+        Assert.Equal(57, _provider.SchemaVersion);
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
     {
         // First boot: apply migrations normally.
         await _provider.InitializeAsync();
-        Assert.Equal(56, _provider.SchemaVersion);
+        Assert.Equal(57, _provider.SchemaVersion);
 
         var factory = (ISqliteConnectionFactory)_provider;
 
@@ -288,7 +288,7 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
         using var probe = factory.CreateConnection();
         var runner = new MigrationRunner(NullLogger<MigrationRunner>.Instance);
         var version = runner.RunPendingMigrations(probe);
-        Assert.Equal(56, version);
+        Assert.Equal(57, version);
     }
 
     [Theory]
@@ -317,7 +317,7 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
 
         using var probe = factory.CreateConnection();
         var runner = new MigrationRunner(NullLogger<MigrationRunner>.Instance);
-        Assert.Equal(56, runner.RunPendingMigrations(probe));
+        Assert.Equal(57, runner.RunPendingMigrations(probe));
     }
 
     [Fact]

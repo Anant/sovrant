@@ -172,8 +172,10 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         Folders.IFolderService? folders = null,
         Engines.IAgentEngineSelector? engines = null,
         Checks.ICheckPlanner? checkPlanner = null,
-        ITokenUsageStore? usageStore = null)
+        ITokenUsageStore? usageStore = null,
+        Library.ILibraryService? library = null)
     {
+        _library = library;
         _usageStore = usageStore;
         _engines = engines;
         _checkPlanner = checkPlanner;
@@ -430,6 +432,11 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         var checks = own is not null && !AlwaysOfferTools && _checkPlanner is not null
             && SessionContext.Current?.CheckCodeChanges != false
             && _toolRegistry.GetDefinitions().Any(t => t.Name == "Bash");
+        // Phase 169: what this reply reads from the Library. An agent started by a chat reads as that chat.
+        var libraryChat = Library.LibraryReply.Current ?? await LibraryChatAsync(ct).ConfigureAwait(false);
+        using var libraryScope = Library.LibraryReply.Begin(libraryChat);
+        _replyLibraryChat = libraryChat;
+        var libraryNote = await LibraryNoteAsync(libraryChat, ct).ConfigureAwait(false);
         var turnFlowWithFolder = ExecutionContext.Capture();
 
         var turn = new TurnState(userMessage, requestMessage, folderNote, usage, turnSw, turnFlowWithFolder, originalCt)
@@ -439,6 +446,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             Working = working,
             Instructions = instructions,
             WorkNote = HostToolsAvailable() ? WorkNote(working, instructions, checks) : string.Empty,
+            LibraryNote = libraryNote,
             CheckChanges = checks,
             ForceChecks = checks && userMessage == Checks.CodeCheckRequests.CheckAgain,
         };
@@ -632,7 +640,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             CapMaxTokens(Model, SessionContext.Current?.MaxTokens ?? _config.MaxTokens),
             MessagesForRequest(turn.RequestMessage, turn.KnowledgeAddendum, turn.FinishNow))
         {
-            System = _systemPrompt + turn.WorkNote + turn.FolderNote + (SessionContext.Current?.ReplyCharts == true ? ChartPrompt.Text + FormPrompt.Text + FollowUpPrompt.Text : string.Empty),
+            System = _systemPrompt + turn.WorkNote + turn.FolderNote + turn.LibraryNote + (SessionContext.Current?.ReplyCharts == true ? ChartPrompt.Text + FormPrompt.Text + FollowUpPrompt.Text : string.Empty),
             Tools = tools.Count > 0 ? tools : null,
             Stream = true,   // runtime always uses streaming internally
             WebSearch = SessionContext.Current?.WebSearch ?? _config.WebSearchOverride,
@@ -1158,9 +1166,13 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         var hasRun = input.TryGetProperty("run_id", out var runProp) && runProp.ValueKind == JsonValueKind.String;
 
         var resolvedUserId = OwnerUserId is { Length: > 0 } u ? u : WorkspaceIdentity.CurrentUserId;
-        var defaultWorkspace = Environment.GetEnvironmentVariable("SOVRANT_WORKSPACE_ID")
+        // Read from the reply's field: an async stream doesn't carry LibraryReply past a yield.
+        var filed = _replyLibraryChat?.ProjectId is null ? null : _replyLibraryChat;
+        var defaultWorkspace = filed?.WorkspaceId
+            ?? Environment.GetEnvironmentVariable("SOVRANT_WORKSPACE_ID")
             ?? WorkspaceIdentity.DefaultPersonalFor(resolvedUserId);
-        var defaultProject = Environment.GetEnvironmentVariable("SOVRANT_PROJECT_ID")
+        var defaultProject = filed?.ProjectId
+            ?? Environment.GetEnvironmentVariable("SOVRANT_PROJECT_ID")
             ?? Artifacts.ArtifactScope.DefaultProjectId;
 
         // Security: the model must not be able to target another user's artifacts by
@@ -1183,7 +1195,8 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             }
         }
 
-        if (hasWorkspace && hasProject && hasRun && !overrideWorkspace)
+        // A conversation filed in a project keeps its files there, whatever the model was told when it started.
+        if (hasWorkspace && hasProject && hasRun && !overrideWorkspace && filed is null)
             return input;
 
         using var buffer = new MemoryStream();
@@ -1199,9 +1212,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
                 prop.WriteTo(writer);
             }
 
-            var finalWorkspace = (!hasWorkspace || overrideWorkspace) ? defaultWorkspace : wsProp.GetString()!;
+            var finalWorkspace = (!hasWorkspace || overrideWorkspace || filed is not null) ? defaultWorkspace : wsProp.GetString()!;
             // A foreign workspace drags its project id with it, so reset the project too.
-            var finalProject = (!hasProject || overrideWorkspace) ? defaultProject : projProp.GetString()!;
+            var finalProject = (!hasProject || overrideWorkspace || filed is not null) ? defaultProject : projProp.GetString()!;
             var finalRun = hasRun ? runProp.GetString() : _sessionId;
 
             writer.WriteString("workspace_id", finalWorkspace);

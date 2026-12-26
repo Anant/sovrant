@@ -280,6 +280,18 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Sovrant.Runtime.UserDashboard.UserDashboardAggregator>();
 
         // Project service (Phase 36)
+        // Phase 169 - the Library: documents and pages the team gives its agents to read.
+        services.AddSingleton<Library.ILibraryStore>(sp =>
+            new Library.SqliteLibraryStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
+        services.AddSingleton<Library.ILibraryTextExtractor, Library.PlainTextExtractor>();
+        services.AddSingleton<Library.ILibraryService>(sp =>
+            new Library.LibraryService(
+                sp.GetRequiredService<Library.ILibraryStore>(),
+                sp.GetRequiredService<IWorkspaceService>(),
+                sp.GetService<IProjectService>(),
+                sp.GetService<ISessionStore>(),
+                sp.GetServices<Library.ILibraryTextExtractor>()));
+
         services.AddSingleton<IProjectService>(sp =>
             new SqliteProjectStore(
                 sp.GetRequiredService<ISqliteConnectionFactory>(),

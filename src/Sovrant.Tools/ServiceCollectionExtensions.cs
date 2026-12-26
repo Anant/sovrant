@@ -88,6 +88,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ITool, SleepTool>();
         services.AddSingleton<ITool, AskUserQuestionTool>();
 
+        // Phase 169: the Library.
+        services.AddSingleton<ITool>(sp => new Library.LibrarySearchTool(
+            sp.GetRequiredService<Sovrant.Runtime.Library.ILibraryService>(), sp.GetService<Sovrant.Runtime.Session.ISessionStore>()));
+        services.AddSingleton<ITool>(sp => new Library.LibraryReadTool(
+            sp.GetRequiredService<Sovrant.Runtime.Library.ILibraryService>(), sp.GetService<Sovrant.Runtime.Session.ISessionStore>()));
+
         // Todo tool
         services.AddSingleton<ITool, TodoWriteTool>();
 

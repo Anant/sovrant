@@ -12,6 +12,9 @@ public sealed class SessionConfig
     /// <summary>The conversation this config belongs to (set by the session pool). Phase 145: approvals are routed by it.</summary>
     public string? SessionId { get; set; }
 
+    /// <summary>The workspace picked in the app, for a conversation that isn't filed in a project.</summary>
+    public string? WorkspaceId { get; set; }
+
     /// <summary>Who owns the conversation (set by the session pool), or null for single-user hosts.</summary>
     public string? OwnerUserId { get; set; }
 
