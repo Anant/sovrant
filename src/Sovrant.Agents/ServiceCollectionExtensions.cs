@@ -71,6 +71,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ITemplateLoader, DbAgentTemplateLoader>();
 
         // Template registry, definition writer, and agent factory
+        services.AddSingleton<Sovrant.Runtime.Conversation.IAgentProfiles, AgentProfiles>();
         services.AddSingleton<AgentTemplateRegistry>(sp =>
             new AgentTemplateRegistry(
                 sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AgentTemplateRegistry>>(),

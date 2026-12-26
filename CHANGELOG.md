@@ -20,6 +20,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Fixed
 
+- **A chat with an agent uses only that agent's tools.** The tools on an agent's list now apply when you chat as that agent, as they already did when it runs a task. An agent with no list still has every tool, and integrations you tick in the chat stay available. On Desktop, a reopened chat also keeps following its agent.
 - **Desktop: approving a command or folder works again.** The card for an action already listed in the reply showed no command and its buttons did nothing.
 - **Web: "Chat as" an agent uses that agent.** The new chat dropped the agent and answered as a plain chat.
 - **Stop closes what was waiting.** An approval still open when you press Stop loses its buttons and is no longer reported as declined by you, and on Desktop a reply stopped before its first word says "[Stopped]".
