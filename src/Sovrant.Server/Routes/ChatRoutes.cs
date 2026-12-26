@@ -333,6 +333,7 @@ internal static class ChatRoutes
         SovrantEvent? presentedPlan = null;
         decimal? estimatedUsd = null;
         string? costSource = null;
+        string? error = null;
 
         await foreach (var ev in runtime.RunTurnAsync(userMessage, ct).ConfigureAwait(false))
         {
@@ -345,6 +346,9 @@ internal static class ChatRoutes
                     inputTokens = inp;
                     outputTokens = outp;
                     sessionConfig?.AddTokens(inp, outp);
+                    break;
+                case RuntimeEvent.RuntimeError { Message: var msg }:
+                    error = msg;
                     break;
                 case RuntimeEvent.ClarificationNeeded { Question: var question }:
                     clarification = question;
@@ -363,6 +367,19 @@ internal static class ChatRoutes
                     costSource = source;
                     break;
             }
+        }
+
+        // A failed turn is not a successful empty reply. Text that did arrive is kept, with the error
+        // after it, as the streamed reply does.
+        if (error is not null)
+        {
+            if (sb.Length == 0)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status502BadGateway;
+                await ctx.Response.WriteAsJsonAsync(new { error }, ct).ConfigureAwait(false);
+                return;
+            }
+            sb.Append("\n\n[Error: ").Append(error).Append(']');
         }
 
         // Build the Sovrant extension if any Phase 59/55 events were captured.

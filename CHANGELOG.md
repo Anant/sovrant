@@ -9,6 +9,18 @@ Versions correspond to tags on the `main` branch.
 
 ## [Unreleased]
 
+### Changed
+
+- **Server listens on this machine only.** Set `SOVRANT_BIND=*` (or one IP address) if apps connect to it from other machines or through a container's port.
+- **Server: members need a workspace that allows its provider.** A member's chat, webhook or run is refused when their workspace doesn't allow the provider Server is set to use. Admins are not limited.
+
+### Fixed
+
+- **Server: saved files are listed and downloaded.** The artifacts API came back empty for files a chat had just saved.
+- **Server: a failed chat reply says so.** Without streaming, a failed turn answered `200` with no text; it now answers `502` with the error.
+- **Server: settings changed with `PUT /v1/config` apply and last.** A changed model now applies to new turns, and changes survive a restart.
+- **Server: browser apps can rename and move.** `PATCH` is allowed from the permitted origins.
+
 ### Removed
 
 - **Automatic model switching.** Sovrant now uses only the provider and model you chose. Gone: intent-based model tiers, the free-models-only mode, the `SOVRANT_INTENT_ROUTING`, `SOVRANT_FREE_MODELS_ONLY`, `SOVRANT_ROUTING_*`, `SOVRANT_TIER_MODELS` settings, the `sovrant router` commands and the workspace **Intent routing** switch. Smart routing returns later as its own designed feature (roadmap Phase 168).
