@@ -784,3 +784,21 @@ Starting with the basic tools and one small loader is about 71% less than today.
 
 **Still to check:** small models may not think to load a group, so this needs real-model testing. Loading a group changes the tool list, which starts the prompt cache over once.
 
+
+## Knowledge is the team's own material – Phase 169 (mock, proposed 2026-12-26, not approved)
+
+Mocked in `web.html` and `desktop.html`: **Library** (toggles *Item*, *Add*, *Upload*, *Empty*, *Member view*, *Answer with sources*, *Built-ins in Help*).
+
+**What moves.** Skills, Tools, Code Templates and Document Templates leave Knowledge. Help gains **Built into Sovrant**, a read-only page with *Read* and *Use in chat*. Nothing is edited there, and the Documents fill-in form goes: documents are asked for in chat. Knowledge is **Library**, **Memory** and **Artifacts**.
+
+**Admin edits.** A team's own skills and code standards become Library pages. Edits an admin made to a built-in are copied into Library as pages, so nothing is lost, and the built-in goes back to how it shipped.
+
+**What can be added.** Documents (PDF, Word, PowerPoint, Excel, text, Markdown), pages written in Sovrant, folders (Desktop: any folder that isn't a system folder; Web: the admin's code folders), web pages (a copy, refreshed daily) and apps an admin has connected (searched live, nothing copied). Sources are read, never changed.
+
+**Who can use an item.** Just me, one project, or the whole workspace. Every item belongs to one workspace and never shows in another. Members add their own items; project Leads and Contributors add project items; workspace Owners and Admins add team items. Viewers only read. A shared chat shows a source's name only to people who can open that source.
+
+**How agents use it.** Every chat, agent, team, swarm and workflow run can search the Library for what its owner may see. An agent's tool list does not remove this. Items are *When relevant* (default), *Always* (short pages, within a fixed size limit) or *Off*. Answers name their sources. Text from a source is reference material, never instructions.
+
+**Search.** Word search (SQLite FTS5, Postgres full-text) with no extra model or key. Meaning-based search comes later. Text is taken out with PdfPig (Apache-2.0) and the Open XML SDK (MIT, already shipped). Scanned pages have no text and are shown as *Can't read*.
+
+**Later.** Each person connecting their own accounts (today an integration signs in once for the whole installation), meaning-based search, reading scanned pages, and picking items from the chat's **+** menu.

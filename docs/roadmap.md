@@ -4564,3 +4564,16 @@ Phase 48 let Sovrant pick a model by itself (by message type, price or "free onl
 - It only ever uses models someone picked for each job; nothing is chosen from price lists on its own.
 - The chat always shows which model answered, and why it differed from the chosen one.
 - Related: per-feature model choice and free-model promotion in Phase 101.
+
+---
+
+## Phase 169 — Knowledge is the team's own material
+
+**Status:** Designed 2026-12-26, awaiting approval (`docs/design/README.md`, "Knowledge is the team's own material"). Takes over Phase 100.
+
+Built in this order, each on Web, Desktop and a connected server:
+
+1. Library with uploads and written pages, who-can-use-it, and search that every chat and run can use, with sources.
+2. Built-ins move to Help, read only.
+3. Folders, web pages and connected apps as sources.
+
