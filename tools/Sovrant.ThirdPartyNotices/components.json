@@ -12,6 +12,7 @@
   },
   "bundled": [
     { "name": ".NET runtime and ASP.NET Core", "license": "MIT", "copyright": "Copyright (c) .NET Foundation and Contributors", "usedIn": "CLI, Desktop, Server, Web", "source": "https://github.com/dotnet" },
+    { "name": "Adobe font metrics, CMaps and Glyph List (in PdfPig)", "license": "BSD-3-Clause and Adobe AFM notice", "copyright": "Copyright 1990-2019 Adobe Systems Incorporated", "usedIn": "CLI, Desktop, Server, Web", "source": "https://github.com/adobe-type-tools", "inside": "PdfPig/0.1.16", "files": ["adobe-pdf-data.txt"] },
     { "name": "Codicons (in Monaco Editor)", "license": "CC-BY-4.0", "copyright": "Copyright (c) Microsoft Corporation", "usedIn": "Web", "source": "https://github.com/microsoft/vscode-codicons", "inside": "BlazorMonaco/3.5.0", "files": ["codicons.txt"] },
     { "name": "DOMPurify 3.2.7 (in Monaco Editor)", "license": "Apache-2.0", "copyright": "Copyright Dr.-Ing. Mario Heiderich, Cure53", "usedIn": "Web", "source": "https://github.com/cure53/DOMPurify", "inside": "BlazorMonaco/3.5.0" },
     { "name": "Inter typeface", "license": "OFL-1.1", "copyright": "Copyright (c) 2016 The Inter Project Authors", "usedIn": "Desktop", "source": "https://github.com/rsms/inter", "inside": "Avalonia.Fonts.Inter/12.2.2", "files": ["inter.txt"] },

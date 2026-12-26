@@ -17,9 +17,7 @@ public enum HelpTarget
     Orchestration,
     Workflows,
     Skills,
-    Tools,
-    Documents,
-    CodeTemplates,
+    BuiltIn,
     Artifacts,
     Memory,
     Settings,
@@ -97,7 +95,7 @@ public static class HelpContent
 
     public static string NameOf(HelpTarget target) => target switch
     {
-        HelpTarget.CodeTemplates => "Code Templates",
+        HelpTarget.BuiltIn => "Built into Sovrant",
         HelpTarget.PlatformIntegrations => "Platform Integrations",
         _ => target.ToString(),
     };
@@ -142,7 +140,7 @@ public static class HelpContent
                     How("Save a conversation as a file", ["Click Export under a reply.", web ? "Choose Markdown or JSON, then Download." : "Choose Markdown or JSON, then Save as…."],
                         "The file is not protected by Sovrant."),
                     How("Attach files", ["Click + under the message box and choose Attach files, or drop files on the chat.", "Wait for ready, then send your message.", "Click Download on a sent file to get it back."],
-                        "Up to 10 files a message, 25 MB each. They stay with the chat and go when you delete it. PDF and Office files can't be read yet."),
+                        "Up to 10 files a message, 25 MB each. They stay with the chat and go when you delete it. The agent reads text, code, PDF, Word, PowerPoint and Excel files."),
                     How("Pick an agent, skill or document", ["These will be in the + menu under the message box."], soon: true),
                 ]),
             new("projects", Basics, IconNames.Projects, "Projects and folders", "Group conversations and files by piece of work.",
@@ -196,16 +194,16 @@ public static class HelpContent
             new("knowledge", Knowledge, IconNames.Knowledge, "Skills and tools", "Ready-made ways of working, and what agents can use.",
                 "Skills are saved instructions you can reuse. Tools are the actions Sovrant can take.",
                 [
-                    How("Use a skill", ["Open Knowledge, then Skills.", "Pick a skill and click Use in chat."], go: HelpTarget.Skills),
-                    How("See what a tool does", ["Open Knowledge, then Tools.", "Click a tool to read what it does and what it needs."], go: HelpTarget.Tools),
+                    How("Use a skill that comes with Sovrant", ["Open Help, then Built into Sovrant.", "On Skills, click Use in chat."], go: HelpTarget.BuiltIn),
+                    How("Use one of your team's skills", ["Open Knowledge, then Skills.", "Pick a skill and click Use in chat."], go: HelpTarget.Skills),
+                    How("See what a tool does", ["Open Help, then Built into Sovrant.", "On Tools, click Read."], go: HelpTarget.BuiltIn),
                 ]),
             new("files", Knowledge, IconNames.File, "Documents, code templates and artifacts", "Make documents and get your files back.",
                 "Templates give Sovrant a shape to follow. Artifacts are the files that agents make.",
                 [
-                    How("Create a document from a template", ["Open Knowledge, then Documents.", "Pick a template.", "Fill in the fields, or click Chat to create."],
-                        go: HelpTarget.Documents),
-                    How("Read a code template", ["Open Knowledge, then Code Templates.", "Click one to read its guidance."], go: HelpTarget.CodeTemplates),
-                    How("Get back what was made", ["Open Knowledge, then Artifacts.", web ? "Open a file to preview it, then download it." : "Open a file to preview it, or use Download .zip or Open folder."],
+                    How("Create a document", ["Ask for it in chat, or open Help, then Built into Sovrant.", "On Document templates, click Use in chat."], go: HelpTarget.BuiltIn),
+                    How("Read a code template", ["Open Help, then Built into Sovrant.", "On Code templates, click Read."], go: HelpTarget.BuiltIn),
+                    How("Get back what was made", ["Open Artifacts.", web ? "Open a file to preview it, then download it." : "Open a file to preview it, or use Download .zip or Open folder."],
                         go: HelpTarget.Artifacts),
                 ]),
             new("memory", Knowledge, IconNames.Rename, "Memory", "What Sovrant remembers between chats.",

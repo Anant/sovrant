@@ -1,0 +1,45 @@
+@using Sovrant.Runtime.Library
+@using Sovrant.Web.Services
+
+@* Phase 169 — "Who can use it", as the upload, page and Add to Library dialogs and the item panel show it. *@
+<div class="lib-opts" role="radiogroup" aria-label="Who can use it">
+    <button type="button" role="radio" class="lib-opt @On(LibraryScope.Me)" aria-checked="@Checked(LibraryScope.Me)" disabled="@Disabled"
+            @onclick="() => Pick(LibraryScope.Me, null)"><b>Just me</b>Only your chats and runs.</button>
+    <button type="button" role="radio" class="lib-opt @On(LibraryScope.Project)" aria-checked="@Checked(LibraryScope.Project)"
+            disabled="@(Disabled || Place.AddableProjects.Count == 0)" @onclick="() => Pick(LibraryScope.Project, DefaultProject)">
+        <b>This project</b>@(Place.AddableProjects.Count == 0 ? "You can't add to a project here." : $"People in {Place.ProjectName(Value.ProjectId ?? DefaultProject)}.")
+    </button>
+    <button type="button" role="radio" class="lib-opt @On(LibraryScope.Team)" aria-checked="@Checked(LibraryScope.Team)"
+            disabled="@(Disabled || !LibraryAccess.CanAdd(Place.Viewer, LibraryScope.Team, null))" @onclick="() => Pick(LibraryScope.Team, null)">
+        <b>Team</b>Everyone in @(Place.WorkspaceName).
+    </button>
+</div>
+@if (Value.Scope == LibraryScope.Project && Place.AddableProjects.Count > 1 && !Disabled)
+{
+    <select class="lib-project" aria-label="Project" value="@Value.ProjectId" @onchange="e => Pick(LibraryScope.Project, e.Value as string)">
+        @foreach (var p in Place.AddableProjects)
+        {
+            <option value="@p.ProjectId">@p.Name</option>
+        }
+    </select>
+}
+
+@code {
+    [Parameter, EditorRequired] public LibraryPlace Place { get; set; } = default!;
+    [Parameter, EditorRequired] public LibraryAudience Value { get; set; } = LibraryAudience.JustMe;
+    [Parameter] public EventCallback<LibraryAudience> ValueChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>The project the sidebar has selected, offered first.</summary>
+    [Parameter] public string? CurrentProjectId { get; set; }
+
+    private string? DefaultProject =>
+        Place.AddableProjects.FirstOrDefault(p => p.ProjectId == CurrentProjectId)?.ProjectId
+        ?? Place.AddableProjects.FirstOrDefault()?.ProjectId;
+
+    private string On(LibraryScope scope) => Value.Scope == scope ? "on" : "";
+
+    private string Checked(LibraryScope scope) => Value.Scope == scope ? "true" : "false";
+
+    private Task Pick(LibraryScope scope, string? projectId) => ValueChanged.InvokeAsync(new LibraryAudience(scope, projectId));
+}

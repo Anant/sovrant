@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Sovrant.Runtime.ChatFiles;
+using Sovrant.Runtime.Library;
 using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Tools;
@@ -116,13 +117,33 @@ public sealed class ChatFileTests : IDisposable
     }
 
     [Fact]
+    public async Task ADocument_IsReadThroughItsTextReader()
+    {
+        var file = await _store.AddAsync("chat-1", "plan.docx", new MemoryStream([1, 2, 3]), "ana", TestContext.Current.CancellationToken);
+        var attached = new AttachedFile(1, file, _store.PathOf("chat-1", file));
+        Task<string> Read() => AttachedFiles.ReadAsync(JsonElement.Parse("""{"file":1}"""), TestContext.Current.CancellationToken);
+
+        using (AttachedFiles.Begin([attached], [new FakeDocumentReader()]))
+            Assert.Contains("the plan", await Read(), StringComparison.Ordinal);
+        using (AttachedFiles.Begin([attached], []))
+            Assert.StartsWith("Error:", await Read(), StringComparison.Ordinal);
+    }
+
+    private sealed class FakeDocumentReader : ILibraryTextExtractor
+    {
+        public IReadOnlyCollection<string> Extensions { get; } = [".docx"];
+
+        public ExtractedText Extract(string fileName, byte[] content) => new([new LibrarySection("page 1", "the plan")], 1);
+    }
+
+    [Fact]
     public async Task TheReadingTool_ReadsOnlyTheChatsFiles()
     {
         var file = await AddAsync("chat-1", "a.csv", "one\ntwo\nthree");
         var attached = new AttachedFile(1, file, _store.PathOf("chat-1", file));
         Task<string> Read(string input) => AttachedFiles.ReadAsync(JsonElement.Parse(input), TestContext.Current.CancellationToken);
 
-        using (AttachedFiles.Begin([attached]))
+        using (AttachedFiles.Begin([attached], []))
         {
             Assert.Contains("two", await Read("""{"file":1,"offset":2,"limit":1}"""), StringComparison.Ordinal);
             Assert.DoesNotContain("three", await Read("""{"file":"1","offset":2,"limit":1}"""), StringComparison.Ordinal);

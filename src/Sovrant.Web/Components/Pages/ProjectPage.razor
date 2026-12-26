@@ -432,15 +432,22 @@
         else
         {
             <table class="pj-table">
-                <thead><tr><th>File</th><th>Run</th><th>Size</th><th>Updated</th></tr></thead>
+                <thead><tr><th>File</th><th>Run</th><th>Size</th><th>Updated</th><th aria-label="Actions"></th></tr></thead>
                 <tbody>
-                    @foreach (var (_, e) in files)
+                    @foreach (var (scope, e) in files)
                     {
                         <tr>
                             <td class="pj-main mono">@e.RelativePath</td>
                             <td class="pj-muted">@(e.RunId ?? "—")</td>
                             <td class="pj-muted">@FormatSize(e.SizeBytes)</td>
                             <td class="pj-muted">@Ago(e.LastModified)</td>
+                            <td>
+                                @if (e.RunId is { } run)
+                                {
+                                    var inRun = e.RelativePath.StartsWith(run + "/", StringComparison.Ordinal) ? e.RelativePath[(run.Length + 1)..] : e.RelativePath;
+                                    <AddToLibraryButton FileName="@System.IO.Path.GetFileName(inRun)" Url="@ArtifactFiles.UrlFor(scope, run, inRun)" />
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>

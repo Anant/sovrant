@@ -207,7 +207,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Mcp.Views.IntegrationViewActions>();
 
         // Phase 146 step 2 — files attached to chats. An app connected to a Server replaces IChatFiles.
-        services.AddSingleton(_ => new ChatFiles.LocalChatFileStore());
+        services.AddSingleton(sp => new ChatFiles.LocalChatFileStore(
+            extractors: sp.GetServices<Library.ILibraryTextExtractor>()));
         services.AddSingleton<ChatFiles.IChatFiles>(sp => sp.GetRequiredService<ChatFiles.LocalChatFileStore>());
 
         // Session store — SQLite primary, optional JSONL dual-write.
@@ -284,6 +285,18 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Sovrant.Runtime.UserDashboard.UserDashboardAggregator>();
 
         // Project service (Phase 36)
+        // Phase 169 - the Library: documents and pages the team gives its agents to read.
+        services.AddSingleton<Library.ILibraryStore>(sp =>
+            new Library.SqliteLibraryStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
+        services.AddSingleton<Library.ILibraryTextExtractor, Library.PlainTextExtractor>();
+        services.AddSingleton<Library.ILibraryService>(sp =>
+            new Library.LibraryService(
+                sp.GetRequiredService<Library.ILibraryStore>(),
+                sp.GetRequiredService<IWorkspaceService>(),
+                sp.GetService<IProjectService>(),
+                sp.GetService<ISessionStore>(),
+                sp.GetServices<Library.ILibraryTextExtractor>()));
+
         services.AddSingleton<IProjectService>(sp =>
             new SqliteProjectStore(
                 sp.GetRequiredService<ISqliteConnectionFactory>(),

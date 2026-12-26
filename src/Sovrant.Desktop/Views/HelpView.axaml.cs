@@ -31,7 +31,7 @@ public partial class HelpView : UserControl
     // A newly opened topic or view starts at its top.
     private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(HelpViewModel.Topic) or nameof(HelpViewModel.ReadAll))
+        if (e.PropertyName is nameof(HelpViewModel.Topic) or nameof(HelpViewModel.ReadAll) or nameof(HelpViewModel.IsBuiltIn))
             Scroller.ScrollToHome();
     }
 

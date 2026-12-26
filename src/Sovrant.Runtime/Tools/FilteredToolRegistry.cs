@@ -26,7 +26,8 @@ public sealed class FilteredToolRegistry : IToolRegistry
         _alsoAllowed = alsoAllowed;
     }
 
-    private bool IsAllowed(string name) => _allowedTools.Contains(name) || _alsoAllowed?.Invoke(name) == true;
+    // Phase 169: every agent can read the Library, whatever its list says.
+    private bool IsAllowed(string name) => _allowedTools.Contains(name) || name is "LibrarySearch" or "LibraryRead" || _alsoAllowed?.Invoke(name) == true;
 
     /// <inheritdoc/>
     public IReadOnlyList<ToolDefinition> GetDefinitions() =>

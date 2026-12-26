@@ -13,8 +13,10 @@ public sealed class LocalChatFileStore : IChatFiles, IDisposable
     private readonly string _root;
     private readonly SemaphoreSlim _records = new(1, 1);
 
-    public LocalChatFileStore(string? root = null, long? maxFileBytes = null)
+    public LocalChatFileStore(
+        string? root = null, long? maxFileBytes = null, IEnumerable<Library.ILibraryTextExtractor>? extractors = null)
     {
+        Extractors = [.. extractors ?? []];
         _root = Path.GetFullPath(root
             ?? Environment.GetEnvironmentVariable("SOVRANT_CHAT_FILES_ROOT")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".sovrant", "chat-files"));
@@ -22,6 +24,9 @@ public sealed class LocalChatFileStore : IChatFiles, IDisposable
     }
 
     public long MaxFileBytes { get; }
+
+    /// <summary>The readers for documents attached to a chat.</summary>
+    internal IReadOnlyList<Library.ILibraryTextExtractor> Extractors { get; }
 
     public void Dispose() => _records.Dispose();
 

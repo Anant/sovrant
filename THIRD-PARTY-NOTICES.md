@@ -9,6 +9,7 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | Component | Licence | Copyright | Used in | Source |
 |---|---|---|---|---|
 | .NET runtime and ASP.NET Core | MIT | Copyright (c) .NET Foundation and Contributors | CLI, Desktop, Server, Web | <https://github.com/dotnet> |
+| Adobe font metrics, CMaps and Glyph List (in PdfPig) | BSD-3-Clause and Adobe AFM notice | Copyright 1990-2019 Adobe Systems Incorporated | CLI, Desktop, Server, Web | <https://github.com/adobe-type-tools> |
 | AGUI.Abstractions 1.0.1 | MIT | Copyright (c) AG-UI Protocol 2025 | Server | <https://github.com/ag-ui-protocol/ag-ui> |
 | AGUI.Formatting 1.0.1 | MIT | Copyright (c) AG-UI Protocol 2025 | Server | <https://github.com/ag-ui-protocol/ag-ui> |
 | Avalonia 12.2.2 | MIT | Copyright 2013-2026 © The AvaloniaUI Project | Desktop | <https://avaloniaui.net/?utm_source=nuget&utm_medium=referral&utm_content=project_homepage_link> |
@@ -102,6 +103,7 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | OpenUI.Lang.Core 1.1.0 | MIT | Copyright (c) 2026 DeepForgeTech | Desktop, Web | <https://github.com/DeepForgeTech/openui-dotnet> |
 | Oxyplot.Avalonia 2.2.0 | MIT | Copyright (c) OxyPlot contributors | Desktop | <http://oxyplot.org/> |
 | OxyPlot.Core 2.2.1 | MIT | Copyright (c) 2014-2022 OxyPlot Contributors | Desktop, Web | <https://oxyplot.github.io/> |
+| PdfPig 0.1.16 | Apache-2.0 | Copyright (c) UglyToad | CLI, Desktop, Server, Web | <https://github.com/UglyToad/PdfPig> |
 | PDFsharp 6.2.4 | MIT | © 2026 empira | CLI, Desktop, Server, Web | <https://docs.pdfsharp.net/> |
 | PDFsharp-MigraDoc 6.2.4 | MIT | © 2026 empira | CLI, Desktop, Server, Web | <https://docs.pdfsharp.net/> |
 | RBush.Signed 4.0.0 | MIT | Copyright © 2017-2024 Turning Code, LLC (and others) | CLI, Desktop, Server, Web | <https://www.nuget.org/packages/RBush.Signed/4.0.0> |
@@ -442,6 +444,51 @@ UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 ~~~~
 
 ## Notices for bundled components
+
+### Adobe font metrics, CMaps and Glyph List (in PdfPig): adobe-pdf-data.txt
+
+~~~~text
+Adobe Core 14 font metrics (AFM files)
+
+This file and the 14 PostScript(R) AFM files it accompanies may be used, copied, and distributed for any purpose and without charge, with or without modification, provided that all copyright notices are retained; that the AFM files are not distributed without this file; that all modifications to this file or any of the AFM files are prominently noted in the modified file(s); and that this paragraph is not modified.
+
+Adobe character maps (CMaps) and Glyph List
+
+Copyright 1997, 1998, 2002, 2007, 2010 Adobe Systems Incorporated.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or
+without modification, are permitted provided that the
+following conditions are met:
+
+Redistributions of source code must retain the above
+copyright notice, this list of conditions and the following
+disclaimer.
+
+Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following
+disclaimer in the documentation and/or other materials
+provided with the distribution.
+
+Neither the name of Adobe Systems Incorporated nor the names
+of its contributors may be used to endorse or promote
+products derived from this software without specific prior
+written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
+CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+~~~~
 
 ### Codicons (in Monaco Editor): codicons.txt
 

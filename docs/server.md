@@ -440,7 +440,7 @@ To send files with a message, name their ids: `"files": ["…"]` on `POST /v1/ch
 
 The limit is 10 files a message and 25 MB a file. `SOVRANT_CHAT_FILE_MAX_MB` lowers the size. Files are kept under `~/.sovrant/chat-files` (`SOVRANT_CHAT_FILES_ROOT`); back it up with the database, and give every Server that shares a database the same folder.
 
-The agent reads them with a tool of its own, `ReadAttachment`, which can open nothing but this chat's files, so it works where the file and shell tools are off. It reads text, code, Markdown and CSV; PDF, Office, picture and archive files can be attached and downloaded but not read yet.
+The agent reads them with a tool of its own, `ReadAttachment`, which can open nothing but this chat's files, so it works where the file and shell tools are off. It reads text, code, Markdown, CSV, PDF, Word (`.docx`), PowerPoint (`.pptx`) and Excel (`.xlsx`) files; pictures, archives and the older Office formats can be attached and downloaded but not read.
 
 ---
 
