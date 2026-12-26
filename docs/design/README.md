@@ -795,7 +795,7 @@ Mocked in `web.html` and `desktop.html`: **Library** (toggles *Item*, *Add*, *Up
 
 **What can be added.** Documents (PDF, Word, PowerPoint, Excel, text, Markdown), pages written in Sovrant, folders (Desktop: any folder that isn't a system folder; Web: the admin's code folders), web pages (a copy, refreshed daily) and apps an admin has connected (searched live, nothing copied). Sources are read, never changed.
 
-**Who can use an item.** Just me, one project, or the whole workspace. Every item belongs to one workspace and never shows in another. Members add their own items; project Leads and Contributors add project items; workspace Owners and Admins add team items. Viewers only read. A shared chat shows a source's name only to people who can open that source.
+**Who can use an item.** Just me, one project, or the whole workspace. Every item belongs to one workspace and never shows in another. Members add their own items; project Leads and Contributors add project items; workspace Owners and Admins add team items. Viewers only read. A chat only searches what everyone who can read it may see: team items always, a project's items in that project's chats, and your own items only while the chat is Private.
 
 **How agents use it.** Every chat, agent, team, swarm and workflow run can search the Library for what its owner may see. An agent's tool list does not remove this. Items are *When relevant* (default), *Always* (short pages, within a fixed size limit) or *Off*. Answers name their sources. Text from a source is reference material, never instructions.
 

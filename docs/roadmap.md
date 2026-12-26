@@ -4569,11 +4569,13 @@ Phase 48 let Sovrant pick a model by itself (by message type, price or "free onl
 
 ## Phase 169 — Knowledge is the team's own material
 
-**Status:** Designed 2026-12-26, awaiting approval (`docs/design/README.md`, "Knowledge is the team's own material"). Takes over Phase 100.
+**Status:** Design approved 2026-12-26 (`docs/design/README.md`, "Knowledge is the team's own material"). Step 1 is built. Takes over Phase 100.
+
+Asked for next (to be designed before any code): skills that people import from a Git repository, write themselves or paste in, then add to a chat.
 
 Built in this order, each on Web, Desktop and a connected server:
 
-1. Library with uploads and written pages, who-can-use-it, and search that every chat and run can use, with sources.
+1. ~~Library with uploads and written pages, who-can-use-it, and search that every chat and run can use, with sources.~~ Built. Left for later: the Library page in apps connected to a server (Phase 146), Postgres storage (it is kept in SQLite), and "last read / used in" on an item.
 2. Built-ins move to Help, read only.
 3. Folders, web pages and connected apps as sources.
 
