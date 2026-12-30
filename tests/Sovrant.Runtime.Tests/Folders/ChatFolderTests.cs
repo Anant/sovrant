@@ -224,8 +224,11 @@ public sealed class ChatFolderTests : IAsyncLifetime
         var result = await CallAsync("Write", In("other/report.md"));
 
         Assert.Equal(FolderQuestion.WhereToSave, Assert.Single(_person.Asked).Question);
-        Assert.Contains(In("site/report.md"), result.Output, StringComparison.Ordinal);
-        Assert.Contains(In("site/report.md"), Assert.Single(_ran).Input, StringComparison.Ordinal);
+        // Written with this system's separators, which the tool's JSON input escapes on Windows.
+        var saved = Path.Combine(_root, "site", "report.md");
+        Assert.Contains(saved, result.Output, StringComparison.Ordinal);
+        using var ran = System.Text.Json.JsonDocument.Parse(Assert.Single(_ran).Input);
+        Assert.Equal(saved, ran.RootElement.GetProperty("file_path").GetString());
         Assert.Equal(In("site"), (await Service().GetAsync(FolderOwner.Project, project)).SaveHere);
     }
 
