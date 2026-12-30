@@ -230,6 +230,19 @@ Server keeps each provider's API key encrypted and never returns it: a provider 
 
 `GET /v1/workspaces?all=true` lists every workspace, for an admin.
 
+### Governance
+
+Admins only. The settings apply as soon as they are saved.
+
+| Call | What it does |
+|---|---|
+| `GET /v1/governance` | The engine, integrations in chat, other apps, level, tool switches, command rules and lists, blocked locations, system folder exceptions, protected files and secret patterns. `locked` names what the environment sets; `active_approvals` counts approvals in force. |
+| `PATCH /v1/governance` | Saves only what you send, with the same names. A value the server can't honour is refused with why. |
+| `POST /v1/governance/test-command` | `{ "command" }`: what the command rules would do. Nothing is run. |
+| `POST /v1/governance/test-path` | `{ "path" }`: what the folder rules say about a path on the server. |
+
+Code folders and who works in them are on `/v1/governance/code-folders`.
+
 ### Your model and preferences
 
 A turn runs on the model its caller picked, from the providers their workspace allows. Nothing is picked for anyone: with no pick, or one that is no longer allowed, the turn is refused with `403` and says why. A request may name a `model` instead, if an allowed provider has it. A caller who is nobody in particular (authentication off) keeps the server's own model.

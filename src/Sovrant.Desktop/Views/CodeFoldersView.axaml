@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:users="using:Sovrant.Runtime.Users"
+             xmlns:folders="using:Sovrant.Runtime.Folders"
+             x:Class="Sovrant.Desktop.Views.CodeFoldersView"
+             x:DataType="vm:CodeFoldersViewModel"
+             x:Name="Root">
+    <!-- Phase 146 step 3: the server's code folders, as Web shows them (docs/design/web.html, Governance). -->
+    <StackPanel Spacing="10">
+        <TextBlock Text="The only server folders outside Sovrant's own artifact folders. Only admins add them and say who works in them." IsVisible="{Binding HasFolders}"
+                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+        <TextBlock Text="No code folders. Sovrant keeps what it creates in its own artifact folders. Add a folder here to let it work on source already on the server." IsVisible="{Binding HasNoFolders}"
+                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusWarnText}" />
+        <ItemsControl ItemsSource="{Binding Folders}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="folders:CodeFolderLocation">
+                    <DockPanel Margin="0,0,0,4">
+                        <Button DockPanel.Dock="Right" Classes="gghost" Content="Remove" FontSize="11"
+                                Command="{Binding #Root.((vm:CodeFoldersViewModel)DataContext).RemoveLocationCommand}" CommandParameter="{Binding}" />
+                        <Border Classes="gmeta" HorizontalAlignment="Left">
+                            <TextBlock Text="{Binding Path}" FontFamily="Consolas,Menlo,monospace" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                        </Border>
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox Grid.Column="0" Text="{Binding NewLocation}" PlaceholderText="Full path of a folder on the server, for example /srv/projects/site" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding AddLocationCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
+            <Button Grid.Column="1" Classes="gpri" Content="Add code folder" Command="{Binding AddLocationCommand}" />
+        </Grid>
+
+        <TextBlock Text="Who works in them" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource TextPrimary}" />
+        <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CodeFolderRow">
+                    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" Padding="0,6">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="2*,3*,Auto" ColumnSpacing="10">
+                                <StackPanel Grid.Column="0" Spacing="1">
+                                    <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                    <TextBlock Text="{Binding Kind}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="1">
+                                    <TextBlock Text="Artifact folders only" IsVisible="{Binding HasNoFolders}" FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                                    <ItemsControl ItemsSource="{Binding Folders}" IsVisible="{Binding !IsOpen}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:GrantedFolder">
+                                                <WrapPanel>
+                                                    <TextBlock Text="{Binding Path}" FontFamily="Consolas,Menlo,monospace" FontSize="12" Margin="0,0,8,0" Foreground="{DynamicResource TextPrimary}" />
+                                                    <Border Classes="gmeta" IsVisible="{Binding IsNewFiles}"><TextBlock Text="New files" Foreground="{DynamicResource TextSecondary}" /></Border>
+                                                </WrapPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <Button Grid.Column="2" Classes="gsec" Content="{Binding ChangeLabel}" VerticalAlignment="Top"
+                                        Command="{Binding #Root.((vm:CodeFoldersViewModel)DataContext).ToggleCommand}" CommandParameter="{Binding}" />
+                            </Grid>
+                            <StackPanel IsVisible="{Binding IsOpen}" Spacing="4">
+                                <ItemsControl ItemsSource="{Binding Folders}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:GrantedFolder">
+                                            <DockPanel Margin="0,0,0,4">
+                                                <Button DockPanel.Dock="Right" Classes="gghost" Content="Remove" FontSize="11"
+                                                        Command="{Binding #Root.((vm:CodeFoldersViewModel)DataContext).RemoveFolderCommand}" CommandParameter="{Binding}" />
+                                                <Button DockPanel.Dock="Right" Classes="gsec" Content="{Binding NewFilesLabel}" Margin="0,0,8,0"
+                                                        Command="{Binding #Root.((vm:CodeFoldersViewModel)DataContext).ToggleNewFilesCommand}" CommandParameter="{Binding}" />
+                                                <TextBlock Text="{Binding Path}" FontFamily="Consolas,Menlo,monospace" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <TextBox Grid.Column="0" Text="{Binding NewFolder}" PlaceholderText="A code folder, or a folder inside one" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                                    <Button Grid.Column="1" Classes="gpri" Content="Add" Command="{Binding #Root.((vm:CodeFoldersViewModel)DataContext).AddFolderCommand}" CommandParameter="{Binding}" />
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ComboBox ItemsSource="{Binding Others}" SelectedItem="{Binding PersonToAdd, Mode=TwoWay}" PlaceholderText="Add a person…" IsVisible="{Binding Others.Count}" Width="260" CornerRadius="8">
+            <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="users:User">
+                    <TextBlock Text="{Binding Email}" />
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Text="{Binding Problem}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusWarnText}"
+                   IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Text="Code folders are on the Sovrant server, not on your own computer." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+    </StackPanel>
+</UserControl>

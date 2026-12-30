@@ -5,17 +5,15 @@
 @using Sovrant.Runtime.Workspaces
 @using Sovrant.Web.Services
 @using Sovrant.Web.Components.Shared
-@inject IWorkspaceSettingsStore SettingsStore
-@inject LiveSettingsRegistry LiveSettings
-@inject Sovrant.Runtime.Permissions.IRememberedApprovalService Approvals
+@inject IGovernanceAdmin Admin
 @inject WebSessionService Session
 @inject NavigationManager Nav
 
 <SettingsPage Title="Governance" Subtitle="What agents may do in this workspace. Every change saves as you make it and applies to everyone in the workspace."
               Status="@_status">
-    @if (Program.IsRemoteMode)
+    @if (_saved is null)
     {
-        <ConnectedCodeFolders />
+        <p class="loading-row">@(_status.Length > 0 ? _status : "Loading…")</p>
     }
     else
     {
@@ -91,9 +89,9 @@
         <div class="gov-field-row">
             <div>
                 <span class="gov-field-label">Governance Level</span>
-                <EnvLockNote Variable="@Lock(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceLevel)" />
+                <EnvLockNote Variable="@Lock("level")" />
             </div>
-            <select class="gov-field-input" @bind="_level" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceLevel)">
+            <select class="gov-field-input" @bind="_level" disabled="@Locked("level")">
                 <option value="minimal">Minimal</option>
                 <option value="standard">Standard</option>
                 <option value="strict">Strict</option>
@@ -104,10 +102,10 @@
             <div>
                 <div class="toggle-title">Audit Logging</div>
                 <div class="toggle-desc">Log all agent actions for audit trail</div>
-                <EnvLockNote Variable="@Lock(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceAuditLog)" />
+                <EnvLockNote Variable="@Lock("audit_log")" />
             </div>
             <label class="switch">
-                <input type="checkbox" @bind="_auditLog" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceAuditLog)" />
+                <input type="checkbox" @bind="_auditLog" disabled="@Locked("audit_log")" />
                 <span class="slider"></span>
             </label>
         </div>
@@ -116,10 +114,10 @@
             <div>
                 <div class="toggle-title">Allow file and shell tools on this server</div>
                 <div class="toggle-desc">Read, write, search and run commands on this server — for everyone, admins included. These tools run as the server's own account, so an agent could reach other people's files, the database and the server's settings. Leave off unless this server is used by one trusted team.</div>
-                <EnvLockNote Variable="@Lock(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceHostFileTools)" />
+                <EnvLockNote Variable="@Lock("host_file_tools")" />
             </div>
             <label class="switch">
-                <input type="checkbox" @bind="_hostFileTools" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceHostFileTools)" />
+                <input type="checkbox" @bind="_hostFileTools" disabled="@Locked("host_file_tools")" />
                 <span class="slider"></span>
             </label>
         </div>
@@ -127,17 +125,27 @@
             <div>
                 <div class="toggle-title">Let members use file and shell tools</div>
                 <div class="toggle-desc">Only applies when file and shell tools are allowed on this server. Off: only admins can use them.</div>
-                <EnvLockNote Variable="@Lock(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceMemberFileTools)" />
+                <EnvLockNote Variable="@Lock("member_file_tools")" />
             </div>
             <label class="switch">
-                <input type="checkbox" @bind="_memberFileTools" disabled="@(!_hostFileTools || Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceMemberFileTools))" />
+                <input type="checkbox" @bind="_memberFileTools" disabled="@(!_hostFileTools || Locked("member_file_tools"))" />
                 <span class="slider"></span>
             </label>
         </div>
     </div>
     </section>
 
-    <section class="scard sfull" id="code-folders">
+    @if (Program.IsRemoteMode)
+    {
+        <ConnectedCodeFolders />
+    }
+    <section class="scard sfull" id="@(Program.IsRemoteMode ? "folder-rules" : "code-folders")">
+    @if (Program.IsRemoteMode)
+    {
+        <h2>Folder rules</h2>
+    }
+    else
+    {
     <h2>Code folders</h2>
     @if (_allowedLocations.Items.Count > 0)
     {
@@ -163,6 +171,7 @@
         </form>
     </div>
     <CodeFolderUseEditor Locations="_allowedLocations.Items" Use="_codeFolderUse" OnChanged="StateHasChanged" />
+    }
     <h3 class="cmdr-h">Blocked inside them</h3>
     @LocationList(string.Empty, "Nothing blocked.", "/srv/projects/site/secrets/**", _blockedLocations)
     <p class="text-muted text-sm">Code folders are on the Sovrant server, not on your own computer. The folders in the left rail are Sovrant's own way of filing conversations and are not affected. A blocked location wins. "No Git" folders work, but their changes can't be shared with Desktop.</p>
@@ -266,16 +275,16 @@
     {
         <p class="cmdr-note text-sm" role="alert">@_commandProblem</p>
     }
-    <p class="text-muted text-sm">People can also allow a command for one chat or one hour from the approval card. Those choices are listed in their Settings and can be revoked there. Right now: @_activeApprovals active.</p>
+    <p class="text-muted text-sm">People can also allow a command for one chat or one hour from the approval card. Those choices are listed in their Settings and can be revoked there. Right now: @_saved.ActiveApprovals active.</p>
     </section>
 
     <section class="scard">
     <h2>Blocked commands</h2>
     <p class="sdesc">Blocks any command that contains this text. To match a program and its flags, add a command rule instead.</p>
-    <EnvLockNote Variable="@Lock(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceBlockedCommands)" />
+    <EnvLockNote Variable="@Lock("blocked_commands")" />
     <div class="input-group input-group-tight">
-        <input type="text" @bind="_newBlockedCmd" placeholder="e.g. rm -rf /" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceBlockedCommands)" />
-        <button class="btn-primary btn-inline-add" @onclick="AddBlockedCommand" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceBlockedCommands)">Add</button>
+        <input type="text" @bind="_newBlockedCmd" placeholder="e.g. rm -rf /" disabled="@Locked("blocked_commands")" />
+        <button class="btn-primary btn-inline-add" @onclick="AddBlockedCommand" disabled="@Locked("blocked_commands")">Add</button>
     </div>
     @if (_blockedCommands.Count == 0)
     {
@@ -285,7 +294,7 @@
     {
         <div class="gov-item gov-item-danger">
             <code class="gov-item-text gov-text-danger">@cmd</code>
-            <button class="btn-sm btn-danger" @onclick="() => _blockedCommands.Remove(cmd)" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceBlockedCommands)">Remove</button>
+            <button class="btn-sm btn-danger" @onclick="() => _blockedCommands.Remove(cmd)" disabled="@Locked("blocked_commands")">Remove</button>
         </div>
     }
 
@@ -293,10 +302,10 @@
 
     <section class="scard">
     <h2>Protected files</h2>
-    <EnvLockNote Variable="@Lock(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceProtectedFiles)" />
+    <EnvLockNote Variable="@Lock("protected_files")" />
     <div class="input-group input-group-tight">
-        <input type="text" @bind="_newProtectedFile" placeholder="e.g. .env, credentials.json" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceProtectedFiles)" />
-        <button class="btn-primary btn-inline-add" @onclick="AddProtectedFile" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceProtectedFiles)">Add</button>
+        <input type="text" @bind="_newProtectedFile" placeholder="e.g. .env, credentials.json" disabled="@Locked("protected_files")" />
+        <button class="btn-primary btn-inline-add" @onclick="AddProtectedFile" disabled="@Locked("protected_files")">Add</button>
     </div>
     @if (_protectedFiles.Count == 0)
     {
@@ -306,7 +315,7 @@
     {
         <div class="gov-item gov-item-warn">
             <code class="gov-item-text gov-text-warn">@f</code>
-            <button class="btn-sm btn-danger" @onclick="() => _protectedFiles.Remove(f)" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceProtectedFiles)">Remove</button>
+            <button class="btn-sm btn-danger" @onclick="() => _protectedFiles.Remove(f)" disabled="@Locked("protected_files")">Remove</button>
         </div>
     }
 
@@ -314,10 +323,10 @@
 
     <section class="scard sfull">
     <h2>Secret detection patterns</h2>
-    <EnvLockNote Variable="@Lock(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceSecretPatterns)" />
+    <EnvLockNote Variable="@Lock("secret_patterns")" />
     <div class="input-group input-group-tight">
-        <input type="text" @bind="_newSecretPattern" placeholder="e.g. sk-[a-zA-Z0-9]+" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceSecretPatterns)" />
-        <button class="btn-primary btn-inline-add" @onclick="AddSecretPattern" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceSecretPatterns)">Add</button>
+        <input type="text" @bind="_newSecretPattern" placeholder="e.g. sk-[a-zA-Z0-9]+" disabled="@Locked("secret_patterns")" />
+        <button class="btn-primary btn-inline-add" @onclick="AddSecretPattern" disabled="@Locked("secret_patterns")">Add</button>
     </div>
     @if (_secretPatterns.Count == 0)
     {
@@ -327,7 +336,7 @@
     {
         <div class="gov-item gov-item-default">
             <code class="gov-item-text">@p</code>
-            <button class="btn-sm btn-danger" @onclick="() => _secretPatterns.Remove(p)" disabled="@Locked(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceSecretPatterns)">Remove</button>
+            <button class="btn-sm btn-danger" @onclick="() => _secretPatterns.Remove(p)" disabled="@Locked("secret_patterns")">Remove</button>
         </div>
     }
 
@@ -375,113 +384,123 @@
     private string _newSecretPattern = string.Empty;
     private string _status = string.Empty;
 
-    // Phase 148: settings the server's environment sets while SOVRANT_ENV_OVERRIDE is on.
-    private static string? Lock(string key) => Sovrant.Runtime.Config.EnvBackedSettings.LockedBy(key);
-    private static bool Locked(string key) => Lock(key) is not null;
+    // Phase 148: settings the environment sets while SOVRANT_ENV_OVERRIDE is on. Connected, the server's.
+    private string? Lock(string name) => _saved?.Locked.GetValueOrDefault(name);
+    private bool Locked(string name) => Lock(name) is not null;
 
     private readonly LocationEditor _alwaysAllowed = new(Sovrant.Runtime.Permissions.RememberableCommand.GetPrefixProblem, "Add");
     private string _commandProblem = string.Empty;
-    private int _activeApprovals;
+
+    /// <summary>The settings as last read or saved. A save sends only what differs from them.</summary>
+    private GovernanceSettings? _saved;
+    private string _views = "ask";
+    private bool _agUi;
 
     protected override async Task OnInitializedAsync()
     {
         if (!Session.IsAdmin) { Nav.NavigateTo("/", forceLoad: false); return; }
-        // Connected to a server, only the code folders can be managed here (Phase 146 step 2).
-        if (Program.IsRemoteMode) return;
-        Load();
-        if (await SettingsStore.GetGlobalAsync(WorkspaceSettingsKeys.AgentEngine) is AgentEngines.Microsoft) _engine = AgentEngines.Microsoft;
-        _views = await SettingsStore.GetGlobalAsync(WorkspaceSettingsKeys.IntegrationViews) switch { "off" => "off", "always" => "always", _ => "ask" };
-        _agUi = await SettingsStore.GetGlobalAsync(WorkspaceSettingsKeys.AgUiEnabled) == "true";
-        _activeApprovals = await Approvals.CountCommandsAsync();
+        try
+        {
+            Show(await Admin.GetAsync());
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _status = $"Couldn't read the settings: {ex.Message}";
+        }
     }
 
-    private string _baseline = string.Empty;
-    private string Snapshot() => string.Join("\u001f", _level, _auditLog, _memberFileTools, _hostFileTools,
-        string.Join("\u001e", _blockedCommands),
-        System.Text.Json.JsonSerializer.Serialize(_codeFolderUse), string.Join("\u001e", _allowedLocations.Items), string.Join("\u001e", _blockedLocations.Items), string.Join("\u001e", _systemFolders.Items),
-        string.Join("\u001e", _alwaysAllowed.Items), string.Join("\u001e", _rules), string.Join("\u001e", _disabledRules.Order(StringComparer.Ordinal)), string.Join("\u001e", _protectedFiles), string.Join("\u001e", _secretPatterns));
-    private bool IsDirty => _baseline.Length > 0 && Snapshot() != _baseline;
+    private void Show(GovernanceSettings settings)
+    {
+        _engine = settings.Engine;
+        _views = settings.IntegrationViews;
+        _agUi = settings.AgUi;
+        _level = settings.Level;
+        _auditLog = settings.AuditLog;
+        _memberFileTools = settings.MemberFileTools;
+        _hostFileTools = settings.HostFileTools;
+        _blockedCommands = [.. settings.BlockedCommands];
+        _rules = [.. settings.CommandRules];
+        _disabledRules = new(settings.DisabledCommandRules, StringComparer.OrdinalIgnoreCase);
+        _alwaysAllowed.Items = [.. settings.AlwaysAllowedCommands];
+        // A copy, so that editing it shows as a change.
+        _codeFolderUse = System.Text.Json.JsonSerializer.Deserialize<CodeFolderUse>(
+            System.Text.Json.JsonSerializer.Serialize(settings.CodeFolderUse ?? new()))!;
+        _allowedLocations.Items = [.. settings.AllowedLocations];
+        _blockedLocations.Items = [.. settings.BlockedLocations];
+        _systemFolders.Items = [.. settings.AllowedSystemFolders];
+        _protectedFiles = [.. settings.ProtectedFiles];
+        _secretPatterns = [.. settings.SecretPatterns];
+        _saved = settings with { DisabledCommandRules = [.. _disabledRules], CodeFolderUse = settings.CodeFolderUse ?? new() };
+    }
+
+    private GovernanceSettings Current() => _saved! with
+    {
+        Engine = _engine,
+        IntegrationViews = _views,
+        AgUi = _agUi,
+        Level = _level,
+        AuditLog = _auditLog,
+        MemberFileTools = _memberFileTools,
+        HostFileTools = _hostFileTools,
+        BlockedCommands = [.. _blockedCommands],
+        CommandRules = [.. _rules],
+        DisabledCommandRules = [.. _disabledRules],
+        AlwaysAllowedCommands = [.. _alwaysAllowed.Items],
+        // Connected, the code folders and who works in them are saved by their own card.
+        AllowedLocations = Program.IsRemoteMode ? _saved.AllowedLocations : [.. _allowedLocations.Items],
+        // There is no "limit off" on Web any more: the code folders are the only server folders (Phase 167).
+        FolderLimitOff = Program.IsRemoteMode && _saved.FolderLimitOff,
+        CodeFolderUse = Program.IsRemoteMode ? null : System.Text.Json.JsonSerializer.Deserialize<CodeFolderUse>(
+            System.Text.Json.JsonSerializer.Serialize(_codeFolderUse)),
+        BlockedLocations = [.. _blockedLocations.Items],
+        AllowedSystemFolders = [.. _systemFolders.Items],
+        ProtectedFiles = [.. _protectedFiles],
+        SecretPatterns = [.. _secretPatterns],
+    };
 
     // Every change saves as it is made (no save bar). A failed save is not retried until something else changes.
     private bool _autoSaving;
-    private string _failedSnapshot = string.Empty;
+    private string _failed = string.Empty;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_autoSaving || !IsDirty || Snapshot() == _failedSnapshot) return;
+        if (_autoSaving || _saved is null) return;
+        var current = Current();
+        if (GovernanceChanges.Between(_saved, current) is not { } changes) return;
+        var attempt = System.Text.Json.JsonSerializer.Serialize(changes);
+        if (attempt == _failed) return;
+
         _autoSaving = true;
         try
         {
-            await SaveConfigAsync();
-            if (IsDirty) _failedSnapshot = Snapshot();
+            if (await Admin.SaveAsync(changes) is { } problem)
+            {
+                _failed = attempt;
+                _status = $"Save failed: {problem}";
+            }
+            else
+            {
+                _saved = current;
+                _failed = string.Empty;
+                _status = "Saved.";
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _failed = attempt;
+            _status = $"Save failed: {ex.Message}";
         }
         finally { _autoSaving = false; }
         StateHasChanged();
     }
 
-    private void Load()
-    {
-        var config = GovernanceConfig.Load(SettingsStore);
-        _level = config.Level switch
-        {
-            GovernanceLevel.Minimal => "minimal",
-            GovernanceLevel.Strict => "strict",
-            _ => "standard",
-        };
-        _auditLog = config.AuditLog;
-        _memberFileTools = config.MemberFileTools;
-        _hostFileTools = config.HostFileTools;
-        _blockedCommands = [.. config.BlockedCommands];
-        _rules = [.. config.CommandRules];
-        _disabledRules = new(config.DisabledCommandRules, StringComparer.OrdinalIgnoreCase);
-        _alwaysAllowed.Items = [.. config.AlwaysAllowedCommands];
-        _codeFolderUse = config.CodeFolderUse ?? new();
-        _allowedLocations.Items = [.. config.AllowedLocations];
-        _blockedLocations.Items = [.. config.BlockedLocations];
-        _systemFolders.Items = [.. config.AllowedSystemFolders];
-        _protectedFiles = [.. config.ProtectedFiles];
-        _secretPatterns = [.. config.SecretPatterns];
-        _baseline = Snapshot();
-    }
-
-    private string _views = "ask";
-    private bool _agUi;
-
     // Phase 163: Sovrant Server reads this on each request, so it applies at once.
-    private async Task ChooseAgUi(ChangeEventArgs e)
-    {
-        var on = e.Value is true;
-        try
-        {
-            await SettingsStore.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.AgUiEnabled, on ? "true" : "false");
-            _agUi = on;
-            _status = "Saved.";
-        }
-        catch (Exception ex) { _status = $"Save failed: {ex.Message}"; }
-    }
+    private void ChooseAgUi(ChangeEventArgs e) => _agUi = e.Value is true;
 
-    private async Task ChooseViews(string views)
-    {
-        try
-        {
-            await SettingsStore.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.IntegrationViews, views);
-            _views = views;
-            _status = "Saved.";
-        }
-        catch (Exception ex) { _status = $"Save failed: {ex.Message}"; }
-    }
+    private void ChooseViews(string views) => _views = views;
 
     // Phase 164: read when a chat starts, so it applies to new chats only.
-    private async Task ChooseEngine(string engine)
-    {
-        try
-        {
-            await SettingsStore.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.AgentEngine, engine);
-            _engine = engine;
-            _status = "Saved.";
-        }
-        catch (Exception ex) { _status = $"Save failed: {ex.Message}"; }
-    }
+    private void ChooseEngine(string engine) => _engine = engine;
 
     private void ToggleBuiltIn(string id)
     {
@@ -500,8 +519,8 @@
         _ruleProgram = _ruleSubcommand = _ruleFlags = _ruleMessage = string.Empty;
     }
 
-    private void TestCommand() =>
-        _testResult = string.IsNullOrWhiteSpace(_testCommand) ? null : CommandRules.Test(BuildConfig(), _testCommand.Trim());
+    private async Task TestCommand() =>
+        _testResult = string.IsNullOrWhiteSpace(_testCommand) ? null : await Admin.TestCommandAsync(_testCommand.Trim());
 
     private RenderFragment LocationList(string title, string empty, string example, LocationEditor list) => @<div class="fold-list">
         @if (title.Length > 0) { <h3 class="cmdr-h">@title</h3> }
@@ -538,8 +557,8 @@
         _pathResult = null;
     }
 
-    private void TryPath() =>
-        _pathResult = string.IsNullOrWhiteSpace(_tryPath) ? null : FolderRules.Check(BuildConfig(), _tryPath.Trim());
+    private async Task TryPath() =>
+        _pathResult = string.IsNullOrWhiteSpace(_tryPath) ? null : await Admin.TestPathAsync(_tryPath.Trim());
 
     private static string ActionLabel(CommandRuleAction action) => action == CommandRuleAction.Deny ? "Deny" : "Ask each time";
 
@@ -575,35 +594,5 @@
             _secretPatterns.Add(_newSecretPattern.Trim());
             _newSecretPattern = string.Empty;
         }
-    }
-
-    private GovernanceConfig BuildConfig()
-    {
-        var config = new GovernanceConfig { GovernanceLevelName = _level, AuditLog = _auditLog, MemberFileTools = _memberFileTools, HostFileTools = _hostFileTools };
-        foreach (var c in _blockedCommands) config.BlockedCommands.Add(c);
-        foreach (var r in _rules) config.CommandRules.Add(r);
-        foreach (var id in _disabledRules) config.DisabledCommandRules.Add(id);
-        foreach (var c in _alwaysAllowed.Items) config.AlwaysAllowedCommands.Add(c);
-        // There is no "limit off" on Web any more: the code folders are the only server folders (Phase 167).
-        config.FolderLimitOff = false;
-        config.CodeFolderUse = _codeFolderUse;
-        foreach (var l in _allowedLocations.Items) config.AllowedLocations.Add(l);
-        foreach (var l in _blockedLocations.Items) config.BlockedLocations.Add(l);
-        foreach (var l in _systemFolders.Items) config.AllowedSystemFolders.Add(l);
-        foreach (var f in _protectedFiles) config.ProtectedFiles.Add(f);
-        foreach (var p in _secretPatterns) config.SecretPatterns.Add(p);
-        return config;
-    }
-
-    private async Task SaveConfigAsync()
-    {
-        try
-        {
-            await BuildConfig().SaveToStoreAsync(SettingsStore);
-            LiveSettings.ReloadAll();
-            _baseline = Snapshot();
-            _status = "Saved.";
-        }
-        catch (Exception ex) { _status = $"Save failed: {ex.Message}"; }
     }
 }

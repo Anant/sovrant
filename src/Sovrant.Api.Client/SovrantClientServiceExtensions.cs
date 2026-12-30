@@ -87,6 +87,8 @@ public static class SovrantClientServiceExtensions
         Add<Sovrant.Runtime.ChatFiles.IChatFiles, RemoteChatFiles>();
         Add<IProjectFiles, RemoteProjectFiles>();
         Add<ICodeFolderAdmin, RemoteCodeFolderAdmin>();
+        services.RemoveAll<Sovrant.Runtime.Governance.IGovernanceAdmin>();
+        Add<Sovrant.Runtime.Governance.IGovernanceAdmin, RemoteGovernanceAdmin>();
         Add<Sovrant.Runtime.Providers.IProviderAdmin, RemoteProviderAdmin>();
         // Replaced, not added to: the local one would otherwise be left needing the services replaced here.
         services.RemoveAll<Sovrant.Runtime.Providers.IPersonModels>();

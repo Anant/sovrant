@@ -1,7 +1,8 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrl="using:Sovrant.Desktop.Controls"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:views="using:Sovrant.Desktop.Views"
              x:Class="Sovrant.Desktop.Views.GovernanceView"
              x:DataType="vm:GovernanceViewModel"
              Background="{DynamicResource SurfaceBackground}">
@@ -178,6 +179,20 @@
                         </Button>
                     </ctrl:AutoGridPanel>
                 </StackPanel>
+            </Border>
+
+            <!-- Phase 163: the server's AG-UI switch, as in Web. -->
+            <Border Classes="gsection" IsVisible="{Binding IsConnected}">
+                <DockPanel Margin="14,12,14,14">
+                    <ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0" OnContent="" OffContent=""
+                                  IsChecked="{Binding IsAgUiOn, Mode=OneWay}" Command="{Binding ToggleAgUiCommand}"
+                                  AutomationProperties.Name="Let other apps use Sovrant (AG-UI)" />
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Other apps" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="Let other apps use Sovrant (AG-UI). Apps built with the open AG-UI standard can chat with Sovrant Server at /v1/ag-ui. Each person signs in with their own token, and every rule on this page still applies."
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                </DockPanel>
             </Border>
 
             <!-- Phase 161: command rules, full width above the grid. -->
@@ -422,10 +437,21 @@
         </Border>
             </ctrl:AutoGridPanel>
 
+            <!-- Phase 146 step 3: connected, these are the server's code folders, as in Web. -->
+            <Border Classes="gsection" IsVisible="{Binding IsConnected}">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <TextBlock Text="Code folders" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <views:CodeFoldersView DataContext="{Binding ServerFolders}" />
+                </StackPanel>
+            </Border>
+
             <!-- Phase 161: last and off by default, because on Desktop people choose their own folders. -->
             <Border Classes="gsection">
                 <StackPanel Margin="14,12,14,14" Spacing="10">
-                    <TextBlock Text="Folder limit for managed computers" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Folder limit for managed computers" IsVisible="{Binding IsLocal}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Folder rules" IsVisible="{Binding IsConnected}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <ContentControl IsVisible="{Binding IsConnected}" Content="{Binding BlockedLocations}" ContentTemplate="{StaticResource LocationList}" />
+                    <StackPanel IsVisible="{Binding IsLocal}" Spacing="10">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsFolderLimitOff}">
                         <TextBlock Grid.Column="0" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}"
                                    Text="Off. Sovrant may use any folder on this computer that you can, except to save in system folders. Set a limit only if your organization manages this computer and needs to control where Sovrant may go." />
@@ -448,8 +474,9 @@
                         <TextBlock Text="A blocked location wins over an allowed one. * matches one level, ** everything inside. The folders in the left rail are Sovrant's own way of filing conversations and are not affected."
                                    FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
                     </StackPanel>
+                    </StackPanel>
                     <TextBlock Text="System folders" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource TextPrimary}" />
-                    <TextBlock Text="Folders the computer needs to run, such as C:\Windows, C:\Program Files, /etc and /usr, or a whole drive. Sovrant does not save there, even with no limit set. To make an exception, allow the folder here. Deleting a system folder is a separate command rule and stays blocked."
+                    <TextBlock Text="Folders the computer Sovrant runs on needs, such as C:\Windows, C:\Program Files, /etc and /usr, or a whole drive. Sovrant does not save there, even with no limit set. To make an exception, allow the folder here. Deleting a system folder is a separate command rule and stays blocked."
                                FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
                     <ContentControl Content="{Binding AllowedSystemFolders}" ContentTemplate="{StaticResource LocationList}" />
                     <TextBlock Text="Try a path" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource TextPrimary}" />
