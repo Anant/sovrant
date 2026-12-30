@@ -74,7 +74,12 @@ jobs:
           check="$RUNNER_TEMP/check"
           for name in web desktop server cli; do
             mkdir -p "$check/$name"
-            unzip -q "dist/sovrant-$name-$VERSION-$RID.zip" -d "$check/$name"
+            # Git Bash on Windows has no unzip.
+            if [[ "$RUNNER_OS" == Windows ]]; then
+              7z x "dist/sovrant-$name-$VERSION-$RID.zip" -o"$check/$name" > /dev/null
+            else
+              unzip -q "dist/sovrant-$name-$VERSION-$RID.zip" -d "$check/$name"
+            fi
           done
           exe=""; [[ "$RUNNER_OS" == Windows ]] && exe=".exe"
           test -f "$check/desktop/Sovrant.Desktop$exe"
