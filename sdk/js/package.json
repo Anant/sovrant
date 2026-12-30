@@ -1,6 +1,6 @@
 {
   "name": "@sovrant/sdk",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "TypeScript/JavaScript client SDK for Sovrant — streaming chat, session management, tool events.",
   "type": "module",
   "main": "dist/index.js",
