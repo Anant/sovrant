@@ -40,6 +40,10 @@ public partial class SettingsViewModel
     [ObservableProperty] private string _generalProblem = string.Empty;
 
     public static bool IsConnected => App.IsConnectedToServer;
+
+    // Connected to a server, a person's name and chat defaults are kept there.
+    private IUserPreferenceStore Personal =>
+        App.IsConnectedToServer && App.Services?.GetService(typeof(IServerPreferences)) is IServerPreferences server ? server : _prefs;
     public static bool IsOnThisComputer => !App.IsConnectedToServer;
 
     public string Email => (_principal as Auth.DesktopPrincipalAccessor)?.Email ?? App.SovrantUserId;
@@ -99,13 +103,12 @@ public partial class SettingsViewModel
         Permission = Permissions.FirstOrDefault(p => p.Value == _permissionModeAccessor.Mode) ?? Permissions[0];
         try
         {
-            if (IsOnThisComputer)
-            {
-                if (App.Services?.GetService(typeof(IWorkspaceService)) is IWorkspaceService workspaces)
-                    SetWorkspaces(await WorkspaceRoleLine.ListAsync(workspaces, App.SovrantUserId, _wsSettings));
-                DisplayName = await PersonName.GetChosenAsync(_prefs, App.SovrantUserId) ?? string.Empty;
-                _defaults = await ChatDefaults.LoadAsync(App.SovrantUserId, _prefs, _wsSettings, _webSearchOptions);
-            }
+            // A server's workspace settings aren't readable from here, so only the roles are listed then.
+            var workspaceSettings = IsOnThisComputer ? _wsSettings : null;
+            if (App.Services?.GetService(typeof(IWorkspaceService)) is IWorkspaceService workspaces)
+                SetWorkspaces(await WorkspaceRoleLine.ListAsync(workspaces, App.SovrantUserId, workspaceSettings));
+            DisplayName = await PersonName.GetChosenAsync(Personal, App.SovrantUserId) ?? string.Empty;
+            _defaults = await ChatDefaults.LoadAsync(App.SovrantUserId, Personal, workspaceSettings, _webSearchOptions);
             MaxTokensText = (_defaults.MaxTokens ?? _config.MaxTokens).ToString(CultureInfo.InvariantCulture);
             IntentCheck = _defaults.IntentCheck;
             ReplyCharts = _defaults.Charts;
@@ -127,7 +130,7 @@ public partial class SettingsViewModel
 
     partial void OnDisplayNameChanged(string value) => _ = SaveGeneralAsync(async () =>
     {
-        var kept = await PersonName.SetAsync(_prefs, App.SovrantUserId, value);
+        var kept = await PersonName.SetAsync(Personal, App.SovrantUserId, value);
         ShowWithoutSaving(() => DisplayName = kept);
         await App.ShowCurrentUserAsync();
     });
@@ -136,14 +139,14 @@ public partial class SettingsViewModel
     {
         if (value is null || !_generalLoaded) return;
         ThemePreference.Apply(value.Value);
-        _ = SaveGeneralAsync(() => _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.Theme, value.Value));
+        _ = SaveGeneralAsync(() => Personal.SetAsync(App.SovrantUserId, UserPreferenceKeys.Theme, value.Value));
     }
 
     partial void OnReduceMotionChanged(bool value)
     {
         if (!_generalLoaded) return;
         ThemePreference.ApplyReduceMotion(value);
-        _ = SaveGeneralAsync(() => _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.ReduceMotion, value ? "true" : "false"));
+        _ = SaveGeneralAsync(() => Personal.SetAsync(App.SovrantUserId, UserPreferenceKeys.ReduceMotion, value ? "true" : "false"));
     }
 
     partial void OnMaxTokensTextChanged(string value) => _ = SaveGeneralAsync(async () =>
@@ -153,26 +156,26 @@ public partial class SettingsViewModel
             ShowWithoutSaving(() => MaxTokensText = _config.MaxTokens.ToString(CultureInfo.InvariantCulture));
             throw new FormatException("Max tokens must be a whole number.");
         }
-        _config.MaxTokens = await ChatDefaults.SaveMaxTokensAsync(_prefs, App.SovrantUserId, tokens);
+        _config.MaxTokens = await ChatDefaults.SaveMaxTokensAsync(Personal, App.SovrantUserId, tokens);
         ShowWithoutSaving(() => MaxTokensText = _config.MaxTokens.ToString(CultureInfo.InvariantCulture));
     });
 
     partial void OnIntentCheckChanged(bool value) => _ = SaveGeneralAsync(
-        () => _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.IntentCheck, value ? "true" : "false"));
+        () => Personal.SetAsync(App.SovrantUserId, UserPreferenceKeys.IntentCheck, value ? "true" : "false"));
 
     partial void OnReplyChartsChanged(bool value) => _ = SaveGeneralAsync(
-        () => _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.ReplyCharts, value ? "true" : "false"));
+        () => Personal.SetAsync(App.SovrantUserId, UserPreferenceKeys.ReplyCharts, value ? "true" : "false"));
 
     partial void OnFollowInstructionsChanged(bool value) => _ = SaveGeneralAsync(
-        () => _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.FollowFolderInstructions, value ? "true" : "false"));
+        () => Personal.SetAsync(App.SovrantUserId, UserPreferenceKeys.FollowFolderInstructions, value ? "true" : "false"));
 
     partial void OnCheckCodeChanged(bool value) => _ = SaveGeneralAsync(
-        () => _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.CheckCodeChanges, value ? "true" : "false"));
+        () => Personal.SetAsync(App.SovrantUserId, UserPreferenceKeys.CheckCodeChanges, value ? "true" : "false"));
 
     partial void OnWebSearchChanged(SettingChoice<WebSearchBackend>? value) => _ = SaveGeneralAsync(async () =>
     {
         if (value is null) return;
-        await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.WebSearch, value.Value.ToString());
+        await Personal.SetAsync(App.SovrantUserId, UserPreferenceKeys.WebSearch, value.Value.ToString());
         _config.WebSearchOverride = value.Value;
     });
 
@@ -181,7 +184,7 @@ public partial class SettingsViewModel
         if (value is null || !_generalLoaded) return;
         _permissionModeAccessor.Mode = value.Value;
         _config.PermissionMode = value.Value;
-        _ = SaveGeneralAsync(() => _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.PermissionMode, value.Value.ToString()));
+        _ = SaveGeneralAsync(() => Personal.SetAsync(App.SovrantUserId, UserPreferenceKeys.PermissionMode, value.Value.ToString()));
     }
 
     private void ShowWithoutSaving(Action show)

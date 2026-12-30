@@ -1360,3 +1360,34 @@ export interface ProviderChange {
   team_workspace_ids?: string[];
   in_default_set?: boolean;
 }
+
+/** A provider you may use, with its models. */
+export interface ProviderModels {
+  provider_id: string;
+  name: string;
+  kind: string;
+  models: string[];
+}
+
+export interface MyModel {
+  provider_id: string | null;
+  model: string | null;
+}
+
+export type PreferenceName =
+  | "display_name"
+  | "max_tokens"
+  | "web_search"
+  | "intent_check"
+  | "reply_charts"
+  | "follow_folder_instructions"
+  | "check_code_changes";
+
+export type PreferenceChanges = Partial<Record<PreferenceName, string | null>>;
+
+export interface MyPreferences {
+  preferences: Partial<Record<PreferenceName, string>>;
+  /** Set by an admin, and used whatever your own value is. */
+  admin_max_tokens: number | null;
+  admin_web_search: string | null;
+}

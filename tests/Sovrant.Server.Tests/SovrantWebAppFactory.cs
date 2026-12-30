@@ -62,6 +62,8 @@ public sealed class SovrantWebAppFactory : WebApplicationFactory<Program>
                     users.CreateAsync(role: "admin", userId: seedUserId).GetAwaiter().GetResult();
                 }
 
+                PickModelAsync(Server.Services, seedUserId).GetAwaiter().GetResult();
+
                 var tokens = Server.Services.GetRequiredService<ITokenService>();
                 var issued = tokens.IssueAsync(seedUserId, name: "test-admin", expiresAt: DateTimeOffset.UtcNow.AddDays(30))
                     .GetAwaiter().GetResult();
@@ -95,6 +97,14 @@ public sealed class SovrantWebAppFactory : WebApplicationFactory<Program>
                 "https://api.example.com/v1", null, null, "none", now, now));
         await services.GetRequiredService<IWorkspaceSettingsStore>().SetAsync(
             WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.PersonalDefaultProfileIds, "test-shared");
+    }
+
+    /// <summary>Nothing is picked for anyone, so a test person who chats picks the fixture's model first.</summary>
+    public static async Task PickModelAsync(IServiceProvider services, string userId, string providerId = "test-shared")
+    {
+        var prefs = services.GetRequiredService<Sovrant.Runtime.Preferences.IUserPreferenceStore>();
+        await prefs.SetAsync(userId, Sovrant.Runtime.Preferences.UserPreferenceKeys.ActiveProviderProfileId, providerId);
+        await prefs.SetAsync(userId, Sovrant.Runtime.Preferences.UserPreferenceKeys.Model, "test-model");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
