@@ -50,6 +50,22 @@ internal static class CliProviderSettings
         }
     }
 
+    /// <summary>True when any account on this computer has saved a provider.</summary>
+    internal static async Task<bool> HasSavedProviderAsync(IServiceProvider services, CancellationToken ct, Func<string, string?>? env = null)
+    {
+        env ??= Environment.GetEnvironmentVariable;
+        var profiles = services.GetRequiredService<IProviderProfileStore>();
+        var owners = (await services.GetRequiredService<IUserService>().ListAsync(ct: ct).ConfigureAwait(false))
+            .Select(u => u.UserId)
+            .Append(env("SOVRANT_USER_ID") ?? Environment.UserName);
+        foreach (var owner in owners)
+        {
+            if ((await profiles.ListAsync(owner, ct).ConfigureAwait(false)).Count > 0)
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>The account signed in with <c>sovrant login</c> on this computer, if any.</summary>
     private static async Task<string?> SignedInUserAsync(IServiceProvider services, string signInKey, CancellationToken ct)
     {
