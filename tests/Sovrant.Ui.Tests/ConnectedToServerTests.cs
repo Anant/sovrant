@@ -53,20 +53,13 @@ public sealed class ConnectedToServerTests
     [InlineData("AdminWorkspaces", "/admin/workspaces", true)]
     [InlineData("Workspaces", "/workspaces", true)]
     [InlineData("Governance", "/governance", true)]
+    [InlineData("Artifacts", "/artifacts", true)]
+    [InlineData("Admin", "/admin", true)]
     [InlineData("Diagnostics", "/diagnostics", false)]
     public void PagesThatWouldShowThisAppsData_AreNotShown(string desktopPage, string webPath, bool works)
     {
         Assert.Equal(works, MainViewModel.WorksWhileConnected(desktopPage));
         Assert.Equal(works, ConnectedPages.Works(webPath));
-    }
-
-    // Web only, so far: these read the server. Desktop has no connected screen for them yet.
-    [Theory]
-    [InlineData("Artifacts", "/artifacts")]
-    public void ScreensOfTheServer_AreShownInWebOnly(string desktopPage, string webPath)
-    {
-        Assert.False(MainViewModel.WorksWhileConnected(desktopPage));
-        Assert.True(ConnectedPages.Works(webPath));
     }
 
     [Theory]
