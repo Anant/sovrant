@@ -16,10 +16,9 @@
 @inject MutableAuthProvider AuthProvider
 @inject SovrantConfig Config
 @inject IUserPreferenceStore Prefs
-@inject IProviderProfileStore ProfileStore
+@inject IProviderAdmin ProviderAdmin
 @inject ICredentialStore Credentials
 @inject IWorkspaceService WorkspaceService
-@inject IWorkspaceSettingsStore WsSettings
 @inject WebSessionService Session
 @inject ActiveContextService ActiveContext
 @inject NavigationManager Nav
@@ -146,7 +145,7 @@
                     else
                     {
                         <div style="display:flex;align-items:center;gap:12px">
-                            <span class="text-muted text-sm">@(string.IsNullOrEmpty(_editing.ApiKey) ? "No key saved" : "•••••••• saved. It is never shown again.")</span>
+                            <span class="text-muted text-sm">@(!_editing.HasKey ? "No key saved" : "•••••••• saved. It is never shown again.")</span>
                             <button type="button" class="btn-outline" @onclick="() => _replacingKey = true">Replace key</button>
                         </div>
                     }
@@ -193,7 +192,6 @@
 
 @code {
     [Inject] private IJSRuntime JS { get; set; } = default!;
-    [Inject] private IHttpClientFactory HttpFactory { get; set; } = default!;
 
     // Phase 153 follow-up: Edit provider. An explicit form (Save / Cancel / Test / Delete): it holds an address
     // and a secret, and a half-typed value must never be stored. The key is never shown.
@@ -208,15 +206,12 @@
     private bool _editMessageIsError;
     private bool _editBusy;
 
-    private IEnumerable<string> TeamWorkspaceIds =>
-        _allWorkspaces.Where(w => w.Type != Sovrant.Runtime.Workspaces.WorkspaceType.Personal).Select(w => w.WorkspaceId);
-
     private void OnCardKey(KeyboardEventArgs e, ProviderProfileVm profile)
     {
-        if (e.Key is "Enter" or " ") _ = OpenEdit(profile);
+        if (e.Key is "Enter" or " ") OpenEdit(profile);
     }
 
-    private async Task OpenEdit(ProviderProfileVm profile)
+    private void OpenEdit(ProviderProfileVm profile)
     {
         _editing = profile;
         _editName = profile.Name;
@@ -226,15 +221,8 @@
         _editMessage = string.Empty;
         _editMessageIsError = false;
         _statusMessage = string.Empty;
-        _editTeamIds = [];
-        _editInDefaultSet = false;
-        try
-        {
-            var availability = await ProviderEditing.GetAvailabilityAsync(WsSettings, profile.ProfileId, TeamWorkspaceIds);
-            _editTeamIds = [.. availability.TeamWorkspaceIds];
-            _editInDefaultSet = availability.InPersonalDefaultSet;
-        }
-        catch (Exception ex) { _editMessage = $"Could not read where this provider is available: {ex.Message}"; _editMessageIsError = true; }
+        _editTeamIds = [.. profile.TeamWorkspaceIds];
+        _editInDefaultSet = profile.InDefaultSet;
     }
 
     private void CloseEdit() => _editing = null;
@@ -262,30 +250,13 @@
                 return;
             }
 
-            var result = await ProviderEditing.SaveAsync(ProfileStore, Credentials,
-                new ProviderEdit(profile.ProfileId, _editName, _editUrl, newKey));
-            if (!result.Saved)
+            var result = await ProviderAdmin.UpdateAsync(profile.ProfileId,
+                new ProviderChange(_editName, _editUrl, newKey, [.. _editTeamIds], _editInDefaultSet));
+            if (result.Provider is null)
             {
                 _editMessage = result.Problem ?? "Could not save.";
                 _editMessageIsError = true;
                 return;
-            }
-
-            await ProviderEditing.SetAvailabilityAsync(WsSettings, profile.ProfileId, TeamWorkspaceIds,
-                new ProviderAvailability(_editTeamIds, _editInDefaultSet));
-
-            // Remote mode keeps one process-wide connection; if this is the active provider, refresh it.
-            var userId = Session.UserId!;
-            if (Sovrant.Web.Program.IsRemoteMode
-                && string.Equals(await Prefs.GetAsync(userId, UserPreferenceKeys.ActiveProviderProfileId), profile.ProfileId, StringComparison.Ordinal))
-            {
-                var key = await Credentials.RetrieveAsync(profile.CredentialId) ?? string.Empty;
-                var url = _editUrl.Trim();
-                var parsed = string.IsNullOrWhiteSpace(url) ? null : new Uri(url);
-                Config.ApiKey = key;
-                Config.BaseUrl = parsed;
-                AuthProvider.ApiKey = key;
-                AuthProvider.BaseUrl = parsed;
             }
 
             var shown = _editName.Trim();
@@ -304,9 +275,7 @@
         _editMessage = string.Empty;
         try
         {
-            var key = _replacingKey ? _editKey : _editing.ApiKey;
-            using var http = HttpFactory.CreateClient("ProviderProbe");
-            var result = await ProviderEditing.TestAsync(http, _editUrl, key);
+            var result = await ProviderAdmin.TestAsync(_editing.ProfileId, _editUrl, _replacingKey ? _editKey : null);
             _editMessage = result.Message;
             _editMessageIsError = !result.Ok;
         }
@@ -408,58 +377,25 @@
         var displayName = string.IsNullOrWhiteSpace(_newProfileName)
             ? _selectedProvider : _newProfileName.Trim();
 
-        var trimmedKey = _apiKey.Trim();
-        var trimmedBase = (_baseUrl ?? string.Empty).Trim();
-        var profileId = MakeProfileId(_selectedProvider, displayName);
-        var credentialId = $"provider.{profileId}.api_key";
         var userId = Session.UserId!;
 
         try
         {
-            await Credentials.StoreAsync(credentialId, trimmedKey);
-
-            var now = DateTimeOffset.UtcNow;
-            var existingRow = await ProfileStore.GetAsync(profileId);
-            var profile = new ProviderProfile(
-                ProfileId: profileId,
-                UserId: userId,
-                Name: displayName,
-                ProviderKind: _selectedProvider,
-                BaseUrl: trimmedBase,
-                DefaultModel: null,
-                MaxTokens: Config.MaxTokens,
-                CredentialId: credentialId,
-                CreatedAt: existingRow?.CreatedAt ?? now,
-                UpdatedAt: now);
-            if (existingRow is null)
-                await ProfileStore.CreateAsync(profile);
-            else
-                await ProfileStore.UpdateAsync(profile);
-
-            await Prefs.DeleteAsync(userId, UserPreferenceKeys.Model);
-            await Prefs.DeleteAsync(userId, UserPreferenceKeys.ActiveProviderProfileId);
-            Config.Model = string.Empty;
-            ActiveContext.SetModel(string.Empty, string.Empty);
-
-            // Every personal workspace, through the default set.
-            if (_addToDefaultSet)
+            var added = await ProviderAdmin.AddAsync(userId,
+                new ProviderDraft(displayName, _selectedProvider, _baseUrl, _apiKey, [.. _selectedWorkspaceIds], _addToDefaultSet));
+            if (added.Provider is null)
             {
-                var raw = await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.PersonalDefaultProfileIds);
-                var set = new HashSet<string>(string.IsNullOrEmpty(raw)
-                    ? []
-                    : raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.Ordinal) { profileId };
-                await WsSettings.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.PersonalDefaultProfileIds, string.Join(',', set));
+                _statusMessage = added.Problem ?? "Could not add the provider.";
+                return;
             }
 
-            // Update enabled_profile_ids for each selected (team) workspace
-            foreach (var wsId in _selectedWorkspaceIds)
+            // All in one, this app holds the admin's own pick, which starts again with a new provider.
+            if (!Sovrant.Web.Program.IsRemoteMode)
             {
-                var existing = await WsSettings.GetAsync(wsId, WorkspaceSettingsKeys.EnabledProviderProfileIds);
-                var ids = new HashSet<string>(string.IsNullOrEmpty(existing)
-                    ? []
-                    : existing.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-                ids.Add(profileId);
-                await WsSettings.SetAsync(wsId, WorkspaceSettingsKeys.EnabledProviderProfileIds, string.Join(',', ids));
+                await Prefs.DeleteAsync(userId, UserPreferenceKeys.Model);
+                await Prefs.DeleteAsync(userId, UserPreferenceKeys.ActiveProviderProfileId);
+                Config.Model = string.Empty;
+                ActiveContext.SetModel(string.Empty, string.Empty);
             }
 
             await LoadProfilesAsync();
@@ -485,11 +421,14 @@
     {
         try
         {
-            await ProfileStore.DeleteAsync(profile.ProfileId);
-            if (!string.IsNullOrWhiteSpace(profile.CredentialId))
-                await Credentials.DeleteAsync(profile.CredentialId);
-
+            await ProviderAdmin.DeleteAsync(profile.ProfileId);
             await LoadProfilesAsync();
+            if (Sovrant.Web.Program.IsRemoteMode)
+            {
+                _statusMessage = $"Profile '{profile.Name}' deleted.";
+                StateHasChanged();
+                return;
+            }
 
             var userId = Session.UserId!;
             var activeId = await Prefs.GetAsync(userId, UserPreferenceKeys.ActiveProviderProfileId);
@@ -527,42 +466,28 @@
     {
         try
         {
-            var rows = await ProfileStore.ListAsync(Session.UserId!);
-            var list = new List<ProviderProfileVm>(rows.Count);
-            foreach (var row in rows)
+            _savedProfiles = [.. (await ProviderAdmin.ListAsync()).Select(p => new ProviderProfileVm
             {
-                var apiKey = await Credentials.RetrieveAsync(row.CredentialId) ?? string.Empty;
-                list.Add(new ProviderProfileVm
-                {
-                    ProfileId = row.ProfileId,
-                    CredentialId = row.CredentialId,
-                    Name = row.Name,
-                    Provider = row.ProviderKind,
-                    ApiKey = apiKey,
-                    BaseUrl = row.BaseUrl ?? string.Empty,
-                    MaxTokens = row.MaxTokens ?? 32000,
-                });
-            }
-            _savedProfiles = list;
+                ProfileId = p.Id,
+                Name = p.Name,
+                Provider = p.Kind,
+                HasKey = p.HasKey,
+                BaseUrl = p.BaseUrl,
+                TeamWorkspaceIds = p.TeamWorkspaceIds,
+                InDefaultSet = p.InDefaultSet,
+            })];
         }
         catch { _savedProfiles = []; }
-    }
-
-    private static string MakeProfileId(string provider, string name)
-    {
-        var slug = $"{provider}-{name}".ToLowerInvariant();
-        var sanitized = new string(slug.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
-        return sanitized.Trim('-');
     }
 
     private class ProviderProfileVm
     {
         public string ProfileId { get; set; } = string.Empty;
-        public string CredentialId { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string Provider { get; set; } = string.Empty;
-        public string ApiKey { get; set; } = string.Empty;
+        public bool HasKey { get; set; }
         public string BaseUrl { get; set; } = string.Empty;
-        public int MaxTokens { get; set; } = 32000;
+        public IReadOnlyList<string> TeamWorkspaceIds { get; set; } = [];
+        public bool InDefaultSet { get; set; }
     }
 }

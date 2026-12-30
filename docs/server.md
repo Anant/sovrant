@@ -212,6 +212,24 @@ Server sends every turn to its own configured provider. A member's chat, webhook
 
 ---
 
+### Providers (admin)
+
+Server keeps each provider's API key encrypted and never returns it: a provider only says whether it `has_key`.
+
+| Call | What it does |
+|---|---|
+| `GET /v1/providers` | Every admin's providers. |
+| `POST /v1/providers` | Add one: `name`, `kind`, `base_url`, `api_key`, `team_workspace_ids`, `in_default_set`. A key is required except for Ollama and LM Studio. |
+| `GET /v1/providers/{id}` | One provider. |
+| `PUT /v1/providers/{id}` | Change `name`, `base_url`, `api_key`, `team_workspace_ids`, `in_default_set`. Omitted `api_key` keeps the saved one, but an address on another host needs the key again. |
+| `DELETE /v1/providers/{id}` | Remove it, its key, and its place in every workspace. |
+| `POST /v1/providers/{id}/test` | Try it from the Server. The saved key is only sent to the saved host. |
+| `GET /v1/providers/{id}/models` | The models it offers. |
+| `GET`, `PUT /v1/workspaces/{id}/providers` | The providers a workspace may use, as `provider_ids`. |
+| `GET`, `PUT /v1/providers/default-set` | The same for every personal workspace. |
+
+`GET /v1/workspaces?all=true` lists every workspace, for an admin.
+
 ### Status — `GET /v1/status`
 
 Returns provider health, session pool state, and current settings.

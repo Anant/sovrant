@@ -42,10 +42,15 @@ internal static class WorkspaceRoutes
     // ── Workspace CRUD ─────────────────────────────────────────────────────
 
     private static async Task<IResult> ListWorkspaces(
-        HttpContext ctx, IWorkspaceService svc, CancellationToken ct)
+        HttpContext ctx, IWorkspaceService svc, CancellationToken ct, bool all = false)
     {
+        // Every workspace on the server, for an admin's screens (Phase 146 step 3).
+        if (all && !ctx.IsAdmin())
+            return Results.Json(new { error = "Only an admin can list every workspace." }, statusCode: StatusCodes.Status403Forbidden);
         var userId = HttpContextAuthExtensions.GetUserId(ctx) ?? string.Empty;
-        var workspaces = await svc.ListForUserAsync(userId, ct).ConfigureAwait(false);
+        var workspaces = all
+            ? await svc.ListAllAsync(ct).ConfigureAwait(false)
+            : await svc.ListForUserAsync(userId, ct).ConfigureAwait(false);
         return Results.Ok(new { workspaces });
     }
 

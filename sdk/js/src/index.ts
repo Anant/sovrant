@@ -74,6 +74,9 @@ export type {
   CodeFolderGrantRequest,
   CodeFolderSettings,
   CodeFolderUse,
+  Provider,
+  NewProvider,
+  ProviderChange,
   ApprovalStatus,
   IssueResetTokenResponse,
   // Cost
