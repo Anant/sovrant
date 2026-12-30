@@ -1,0 +1,12 @@
+# Keep secrets, local data and build output out of the image.
+**/.env
+**/.env.*
+!.env.example
+**/.sovrant
+**/bin
+**/obj
+**/publish
+**/node_modules
+**/TestResults
+.git
+.github

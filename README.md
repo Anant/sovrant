@@ -124,6 +124,12 @@ dotnet run --project src/Sovrant.Web
 # Open http://localhost:5100
 ```
 
+Or with Docker, with your data kept in a volume ([details](docs/docker.md)):
+
+```bash
+docker compose up -d --build
+```
+
 ### CLI
 
 Set your provider credentials. Sovrant stores API keys in an encrypted, on-disk credential store; the `auth` subcommand prompts without echo so the key never lands in shell history.
@@ -1187,6 +1193,8 @@ dotnet publish src/Sovrant.Server/Sovrant.Server.csproj \
 
 ### Docker
 
+**Web** has a ready `Dockerfile` and `compose.yaml` in the repository root; see [Running Sovrant Web in Docker](docs/docker.md). There is no Server image yet; the sketch below is a starting point only.
+
 ```dockerfile
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
@@ -1236,6 +1244,7 @@ All tests use isolated in-memory SQLite databases. No external services or API k
 | [`docs/persistence.md`](docs/persistence.md) | SQLite schema reference — 60 migrations (V001–V060), domain stores, Supabase/PostgreSQL backend, security model, keystore integration |
 | [`docs/agent-systems.md`](docs/agent-systems.md) | Team vs Swarm deep dive — architecture, value analysis, unified orchestration, inter-agent coordination |
 | [`docs/mcp-server.md`](docs/mcp-server.md) | MCP server mode — IDE config, available tools/resources, OAuth, env vars |
+| [`docs/docker.md`](docs/docker.md) | Running Web in Docker: settings, data volume, backup, upgrade |
 | [`docs/webhooks.md`](docs/webhooks.md) | Webhook endpoint, Slack bot setup, Teams/Discord integration guides |
 | [`docs/ci-cd.md`](docs/ci-cd.md) | CI/CD integration — `--ci` flag, GitHub Actions, GitLab CI template |
 | [`docs/engine-status.md`](docs/engine-status.md) | Tool test results, provider compatibility, known issues |
