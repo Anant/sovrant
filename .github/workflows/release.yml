@@ -1,0 +1,140 @@
+name: Release
+
+# Builds the downloadable zips. On a v* tag it also publishes the GitHub Release.
+# On a pull request into main it only builds and checks them. See AGENTS.md.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  zips:
+    # Each system builds its own, so the programs are built and started where they will run.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, rid: linux-x64 }
+          - { os: windows-latest, rid: win-x64 }
+          - { os: macos-latest, rid: osx-arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      RID: ${{ matrix.rid }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Read the version
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $version in Directory.Build.props" >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Publish
+        run: |
+          for app in Web Desktop Server Cli; do
+            name=$(echo "$app" | tr '[:upper:]' '[:lower:]')
+            dotnet publish "src/Sovrant.$app" -c Release -r "$RID" --self-contained true -o "publish/$name" --nologo
+            cp LICENSE LICENSING.md THIRD-PARTY-NOTICES.md "publish/$name/"
+          done
+
+      - name: Zip
+        run: |
+          mkdir dist
+          for name in web desktop server cli; do
+            zip_path="$PWD/dist/sovrant-$name-$VERSION-$RID.zip"
+            if [[ "$RUNNER_OS" == Windows ]]; then
+              (cd "publish/$name" && 7z a -tzip "$zip_path" . > /dev/null)
+            else
+              # zip keeps the programs executable.
+              (cd "publish/$name" && zip -qry "$zip_path" .)
+            fi
+          done
+
+      - name: Check the zips start
+        run: |
+          check="$RUNNER_TEMP/check"
+          for name in web desktop server cli; do
+            mkdir -p "$check/$name"
+            unzip -q "dist/sovrant-$name-$VERSION-$RID.zip" -d "$check/$name"
+          done
+          exe=""; [[ "$RUNNER_OS" == Windows ]] && exe=".exe"
+          test -f "$check/desktop/Sovrant.Desktop$exe"
+
+          # Started from another folder, on purpose.
+          mkdir "$check/elsewhere" && cd "$check/elsewhere"
+          "$check/cli/sovrant$exe" --version
+
+          wait_for() {
+            for _ in $(seq 60); do
+              curl --fail --silent --output /dev/null "$1" && return 0
+              sleep 1
+            done
+            echo "No answer from $1" >&2
+            return 1
+          }
+          "$check/server/sovrant-server$exe" > server.log 2>&1 &
+          server=$!
+          wait_for http://localhost:5200/health || { cat server.log; exit 1; }
+          kill "$server"
+
+          "$check/web/Sovrant.Web$exe" > web.log 2>&1 &
+          web=$!
+          wait_for http://localhost:5100/css/sovrant.css || { cat web.log; exit 1; }
+          wait_for http://localhost:5100/_framework/blazor.web.js || { cat web.log; exit 1; }
+          kill "$web"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zips-${{ matrix.rid }}
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: zips
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # checkout leaves a plain tag behind; the release notes are the annotated tag's message.
+      - run: git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: zips-*
+          merge-multiple: true
+
+      - name: Publish the GitHub Release
+        run: |
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --notes-from-tag --title "Sovrant ${GITHUB_REF_NAME#v}"
+          fi

@@ -66,7 +66,13 @@ public static class Program
         const int WebHttpsPortDefault = 5101;
         var webHttpsPort = bootstrapConfig.GetHttpsPort(WebHttpsPortDefault);
 
-        var builder = WebApplication.CreateBuilder(args);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            Args = args,
+            // A published app has wwwroot beside the program and may be started from any folder.
+            // A development build has none there, so it keeps the usual content root.
+            ContentRootPath = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot")) ? AppContext.BaseDirectory : null,
+        });
         builder.WebHost.ConfigureKestrel(o =>
         {
             o.ListenAnyIP(webHttpPort);

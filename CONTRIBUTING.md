@@ -51,7 +51,7 @@ npm test
 | `development` | Active development — target for all PRs |
 | `feature/*` | Feature branches — branch from `development`, PR back to `development` |
 
-All pull requests must target **`development`**, not `main`. Merges to `main` are done by maintainers as versioned releases.
+All pull requests must target **`development`**, not `main`. Merges to `main` are done by maintainers as versioned releases. [AGENTS.md](AGENTS.md#releasing) has the steps.
 
 ---
 
