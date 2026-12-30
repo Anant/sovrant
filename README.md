@@ -23,7 +23,7 @@ The engine runs as a **CLI agent**, an **OpenAI-compatible HTTP server**, a **de
 
 **Runtime:** .NET 11 / C# 15
 **License:** Business Source License 1.1 — source-available, converts to Apache 2.0 on 2029-12-30. See [LICENSE](LICENSE). Third-party components are credited in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-**Status:** 64 tools. 25 agent templates. 32 built-in skills. 190+ HTTP endpoints + SignalR hub. Conversation folders. Command Center cockpit + User Dashboard (Web + Desktop). Per-record privacy toggles. Optional Supabase/PostgreSQL backend. Multi-user with login, registration, per-user API tokens, workspaces, projects, and ownership scoping. Team orchestration with per-team run profiles. Swarm orchestrator. Workflow engine with background scheduler. Inter-agent coordination. Cost tracking. Eval framework. MCP server mode. Desktop app. Web app (embedded + remote mode). Frontend SDK. 4,038 tests across 13 projects.
+**Status:** 64 tools. 25 agent templates. 32 built-in skills. 190+ HTTP endpoints + SignalR hub. Conversation folders. Command Center cockpit + User Dashboard (Web + Desktop). Per-record privacy toggles. Optional Supabase/PostgreSQL backend. Multi-user with login, registration, per-user API tokens, workspaces, projects, and ownership scoping. Team orchestration with per-team run profiles. Swarm orchestrator. Workflow engine with background scheduler. Inter-agent coordination. Cost tracking. Eval framework. MCP server mode. Desktop app. Web app (embedded + remote mode). Frontend SDK. 4,043 tests across 13 projects.
 
 | Web | Desktop |
 |---|---|
@@ -1218,7 +1218,7 @@ Replace `-r linux-x64` with `-r win-x64` for Windows deployments.
 ## Tests
 
 ```bash
-dotnet test Sovrant.slnx   # 4,038 tests across 13 projects
+dotnet test Sovrant.slnx   # 4,043 tests across 13 projects
 ```
 
 Test projects (12): `Sovrant.Runtime.Tests` (1,242) · `Sovrant.Tools.Tests` (462) · `Sovrant.Agents.Tests` (253) · `Sovrant.Api.Tests` (232) · `Sovrant.Server.Tests` (183) · `Sovrant.Commands.Tests` (65) · `Sovrant.Ui.Tests` (63) · `Sovrant.Runtime.Documents.Tests` (54) · `Sovrant.Mcp.Tests` (34) · `Sovrant.Lsp.Tests` (26) · `Sovrant.Web.Tests` (8) · `Sovrant.Integration.Tests` (5, 4 of them skipped without live services). Counts verified 2026-12-11.
