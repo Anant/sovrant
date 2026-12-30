@@ -58,7 +58,7 @@ public static class McpServerSetup
     public static void ConfigureMcpServerOptions(ModelContextProtocol.Server.McpServerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        options.ServerInfo = new Implementation { Name = "sovrant", Version = "1.0.0" };
+        options.ServerInfo = new Implementation { Name = "sovrant", Version = typeof(McpServerSetup).Assembly.GetName().Version?.ToString(3) ?? "unknown" };
         options.Capabilities = new ServerCapabilities
         {
             Prompts = new PromptsCapability(),
