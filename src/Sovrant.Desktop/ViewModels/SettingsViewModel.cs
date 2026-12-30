@@ -37,6 +37,7 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly IHttpClientFactory _httpFactory;
     private readonly IUserPreferenceStore _prefs;
     private readonly IProviderProfileStore _profileStore;
+    private readonly Sovrant.Runtime.Providers.IProviderAdmin? _providerAdmin;
     private readonly ICredentialStore _credentials;
     private readonly ISmartRouter? _router;
     private readonly IWorkspaceService? _workspaceService;
@@ -134,8 +135,10 @@ public partial class SettingsViewModel : ViewModelBase
         IWorkspaceSettingsStore? wsSettings = null,
         IIdentityService? identity = null,
         IPrincipalAccessor? principal = null,
-        BootstrapConfig? bootstrap = null)
+        BootstrapConfig? bootstrap = null,
+        Sovrant.Runtime.Providers.IProviderAdmin? providerAdmin = null)
     {
+        _providerAdmin = providerAdmin;
         _config = config;
         _permissionModeAccessor = permissionModeAccessor;
         _sidebar = sidebar;

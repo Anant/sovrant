@@ -31,6 +31,9 @@ import type {
   CodeFolderGrantRequest,
   CodeFolderSettings,
   CodeFolderUse,
+  Provider,
+  NewProvider,
+  ProviderChange,
   SignInOptions,
   UseResetTokenRequest,
   ChatCallOptions,
@@ -112,6 +115,10 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 const BASE_RETRY_DELAYS = [1000, 2000, 4000];
 const ALLOWED_PROTOCOLS = ["http:", "https:"];
 const ALLOWED_EXPORT_FORMATS = ["markdown", "json"];
+
+function allowedProvidersUrl(workspaceId?: string): string {
+  return workspaceId ? `/v1/workspaces/${encodeURIComponent(workspaceId)}/providers` : "/v1/providers/default-set";
+}
 
 function projectFilesUrl(projectId: string, route: string, folder?: string, path?: string): string {
   const query = new URLSearchParams();
@@ -388,6 +395,70 @@ export class SovrantClient {
       method: "PUT",
       body: JSON.stringify(grant),
     });
+  }
+
+  // ── Providers (admin) ─────────────────────────────────────────────────
+
+  /** Every provider on the server (GET /v1/providers). A key is never returned. */
+  async listProviders(): Promise<Provider[]> {
+    const res = await this.fetchWithRetry("/v1/providers");
+    return ((await res.json()) as { providers: Provider[] }).providers;
+  }
+
+  async getProvider(id: string): Promise<Provider> {
+    const res = await this.fetchWithRetry(`/v1/providers/${encodeURIComponent(id)}`);
+    return (await res.json()) as Provider;
+  }
+
+  async addProvider(provider: NewProvider): Promise<Provider> {
+    const res = await this.fetchWithRetry("/v1/providers", { method: "POST", body: JSON.stringify(provider) });
+    return (await res.json()) as Provider;
+  }
+
+  /** Leave `api_key` out to keep the stored key. */
+  async updateProvider(id: string, change: ProviderChange): Promise<Provider> {
+    const res = await this.fetchWithRetry(`/v1/providers/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(change),
+    });
+    return (await res.json()) as Provider;
+  }
+
+  async deleteProvider(id: string): Promise<void> {
+    await this.fetchWithRetry(`/v1/providers/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  /** Ask the provider, from the server, whether it answers. */
+  async testProvider(id: string, options?: { base_url?: string; api_key?: string }): Promise<{ ok: boolean; message: string }> {
+    const res = await this.fetchWithRetry(`/v1/providers/${encodeURIComponent(id)}/test`, {
+      method: "POST",
+      body: JSON.stringify(options ?? {}),
+    });
+    return (await res.json()) as { ok: boolean; message: string };
+  }
+
+  async listProviderModels(id: string): Promise<string[]> {
+    const res = await this.fetchWithRetry(`/v1/providers/${encodeURIComponent(id)}/models`);
+    return ((await res.json()) as { models: string[] }).models;
+  }
+
+  /** The providers a team workspace may use. Without an id, those of every personal workspace. */
+  async getAllowedProviders(workspaceId?: string): Promise<string[]> {
+    const res = await this.fetchWithRetry(allowedProvidersUrl(workspaceId));
+    return ((await res.json()) as { provider_ids: string[] }).provider_ids;
+  }
+
+  async setAllowedProviders(providerIds: string[], workspaceId?: string): Promise<void> {
+    await this.fetchWithRetry(allowedProvidersUrl(workspaceId), {
+      method: "PUT",
+      body: JSON.stringify({ provider_ids: providerIds }),
+    });
+  }
+
+  /** Every workspace on the server (admin). */
+  async listAllWorkspaces(): Promise<Workspace[]> {
+    const res = await this.fetchWithRetry("/v1/workspaces?all=true");
+    return ((await res.json()) as { workspaces: Workspace[] }).workspaces;
   }
 
   // ── Webhook ───────────────────────────────────────────────────────────

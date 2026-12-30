@@ -65,8 +65,11 @@ public partial class SettingsViewModel
     public bool IsEditOpen => EditingProfile is not null;
     public string EditTitle => EditingProfile is null ? string.Empty
         : (string.IsNullOrWhiteSpace(EditingProfile.Name) ? EditingProfile.Provider : EditingProfile.Name);
-    public string EditKeyNote => EditingProfile is not null && string.IsNullOrEmpty(EditingProfile.ApiKey)
+    public string EditKeyNote => EditingProfile is not null && !EditingProfile.HasKey && string.IsNullOrEmpty(EditingProfile.ApiKey)
         ? "No key saved" : "•••••••• saved. It is never shown again.";
+
+    /// <summary>The server's providers while connected to one; null when this app keeps its own.</summary>
+    private Sovrant.Runtime.Providers.IProviderAdmin? Server => App.IsConnectedToServer ? _providerAdmin : null;
     public bool IsKeepingKey => !IsReplacingKey;
 
     partial void OnEditingProfileChanged(ProviderProfile? value)
@@ -97,6 +100,13 @@ public partial class SettingsViewModel
         foreach (var w in WorkspaceItems)
             EditWorkspaces.Add(new WorkspaceSelectItem { WorkspaceId = w.WorkspaceId, Name = w.Name, IsSelected = false });
         EditingProfile = profile;
+
+        if (Server is not null)
+        {
+            foreach (var w in EditWorkspaces)
+                w.IsSelected = w.WorkspaceId == PersonalDefaultSetId ? profile.InDefaultSet : profile.TeamWorkspaceIds.Contains(w.WorkspaceId);
+            return;
+        }
 
         if (_wsSettings is null) return;
         try
@@ -144,6 +154,26 @@ public partial class SettingsViewModel
             {
                 EditMessage = "Type the new API key, or choose \"Keep the current key\".";
                 EditMessageIsError = true;
+                return;
+            }
+
+            if (Server is { } server)
+            {
+                var saved = await server.UpdateAsync(profile.ProfileId, new ProviderChange(
+                    EditName, EditUrl, IsReplacingKey ? EditKey : null,
+                    [.. EditWorkspaces.Where(w => w.WorkspaceId != PersonalDefaultSetId && w.IsSelected).Select(w => w.WorkspaceId)],
+                    EditWorkspaces.Any(w => w.WorkspaceId == PersonalDefaultSetId && w.IsSelected)));
+                if (saved.Provider is null)
+                {
+                    EditMessage = saved.Problem ?? "Could not save.";
+                    EditMessageIsError = true;
+                    return;
+                }
+
+                var name = EditName.Trim();
+                EditingProfile = null;
+                await LoadProfilesAsync();
+                StatusMessage = $"'{name}' saved.";
                 return;
             }
 
@@ -200,8 +230,17 @@ public partial class SettingsViewModel
         EditMessage = string.Empty;
         try
         {
-            using var http = _httpFactory.CreateClient("ProviderProbe");
-            var result = await ProviderEditing.TestAsync(http, EditUrl, IsReplacingKey ? EditKey : profile.ApiKey);
+            ProviderTestResult result;
+            if (Server is { } server)
+            {
+                result = await server.TestAsync(profile.ProfileId, EditUrl, IsReplacingKey ? EditKey : null);
+            }
+            else
+            {
+                using var http = _httpFactory.CreateClient("ProviderProbe");
+                result = await ProviderEditing.TestAsync(http, EditUrl, IsReplacingKey ? EditKey : profile.ApiKey);
+            }
+
             EditMessage = result.Message;
             EditMessageIsError = !result.Ok;
         }
@@ -464,6 +503,32 @@ public partial class SettingsViewModel
         var profileId = MakeProfileId(SelectedProvider, displayName);
         var credentialId = $"provider.{profileId}.api_key";
 
+        if (Server is { } server)
+        {
+            var onServer = await server.AddAsync(App.SovrantUserId, new ProviderDraft(
+                displayName, SelectedProvider, BaseUrl, ApiKey,
+                [.. WorkspaceItems.Where(w => w.IsSelected && w.WorkspaceId != PersonalDefaultSetId).Select(w => w.WorkspaceId)],
+                WorkspaceItems.Any(w => w.IsSelected && w.WorkspaceId == PersonalDefaultSetId)));
+            if (onServer.Provider is null)
+            {
+                StatusMessage = onServer.Problem ?? "Could not add the provider.";
+                return;
+            }
+
+            _suppressAutoSave = true;
+            try
+            {
+                NewProfileName = string.Empty;
+                ApiKey = string.Empty;
+            }
+            finally { _suppressAutoSave = false; }
+            foreach (var item in WorkspaceItems) item.IsSelected = false;
+            await LoadProfilesAsync();
+            StatusMessage = $"Provider '{SelectedProvider}' added.";
+            IsAddProviderOpen = false;
+            return;
+        }
+
         // Persist secret to credential store first so the row's reference is valid.
         await _credentials.StoreAsync(credentialId, new string(ApiKey.Where(c => c < 128).ToArray()).Trim());
 
@@ -554,6 +619,9 @@ public partial class SettingsViewModel
     [RelayCommand]
     private async Task LoadProfileAsync(ProviderProfile profile)
     {
+        // Connected, choosing what to talk to is the person's model pick, not this screen's.
+        if (Server is not null) return;
+
         _suppressAutoSave = true;
         try
         {
@@ -587,6 +655,14 @@ public partial class SettingsViewModel
     private async Task DeleteProfileAsync(ProviderProfile profile)
     {
         if (!_sidebar.CanManageProviders) { StatusMessage = "Only admins can remove providers."; return; }
+        if (Server is { } server)
+        {
+            await server.DeleteAsync(profile.ProfileId);
+            SavedProfiles.Remove(profile);
+            StatusMessage = $"Profile '{profile.Name}' deleted.";
+            return;
+        }
+
         await _profileStore.DeleteAsync(profile.ProfileId);
         await _credentials.DeleteAsync(profile.CredentialId);
         SavedProfiles.Remove(profile);
@@ -609,8 +685,26 @@ public partial class SettingsViewModel
 
     private async Task LoadProfilesAsync()
     {
-        var rows = await _profileStore.ListAsync(App.SovrantUserId);
+        var rows = Server is null ? await _profileStore.ListAsync(App.SovrantUserId) : [];
         var hydrated = new List<ProviderProfile>(rows.Count);
+        if (Server is { } server)
+        {
+            // A member is refused, and sees none.
+            foreach (var p in await server.ListAsync())
+            {
+                hydrated.Add(new ProviderProfile
+                {
+                    ProfileId = p.Id,
+                    Name = p.Name,
+                    Provider = p.Kind,
+                    BaseUrl = p.BaseUrl,
+                    HasKey = p.HasKey,
+                    TeamWorkspaceIds = p.TeamWorkspaceIds,
+                    InDefaultSet = p.InDefaultSet,
+                });
+            }
+        }
+
         foreach (var row in rows)
         {
             var apiKey = await _credentials.RetrieveAsync(row.CredentialId) ?? string.Empty;
