@@ -94,6 +94,46 @@
                 </StackPanel>
             </Border>
 
+            <!-- Voice input: speak a message (docs/design: Governance → Voice input). -->
+            <Border Classes="gsection" x:Name="VoiceSection">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <DockPanel>
+                        <ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0" OnContent="" OffContent=""
+                                      IsChecked="{Binding IsVoiceOn, Mode=OneWay}" Command="{Binding ToggleVoiceInputCommand}" IsEnabled="{Binding !IsVoiceBusy}"
+                                      AutomationProperties.Name="Let people speak messages" />
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Voice input" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="Let people speak messages. Speech is turned into text on this computer. No recording is saved or sent to a model provider."
+                                       FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ctrl:AutoGridPanel MinItemWidth="340" Spacing="8" IsVisible="{Binding IsVoiceOn}">
+                        <ctrl:AutoGridPanel.Styles>
+                            <Style Selector="Button.gcard.on /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+                            </Style>
+                        </ctrl:AutoGridPanel.Styles>
+                        <Button Classes="gcard" Classes.on="{Binding IsVoiceBase}" Command="{Binding ChooseVoiceModelCommand}" CommandParameter="base" Padding="12,10" IsEnabled="{Binding !IsVoiceBusy}" AutomationProperties.Name="Base">
+                            <StackPanel Spacing="3">
+                                <WrapPanel>
+                                    <TextBlock Text="Base" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                                    <Border Classes="gmeta"><TextBlock Text="Default" Foreground="{DynamicResource TextSecondary}" /></Border>
+                                </WrapPanel>
+                                <TextBlock Text="142 MB. Quicker, good for short messages." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="gcard" Classes.on="{Binding IsVoiceSmall}" Command="{Binding ChooseVoiceModelCommand}" CommandParameter="small" Padding="12,10" IsEnabled="{Binding !IsVoiceBusy}" AutomationProperties.Name="Small">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Small" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                                <TextBlock Text="466 MB. More accurate, slower." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                    </ctrl:AutoGridPanel>
+                    <TextBlock Text="{Binding VoiceNote}" IsVisible="{Binding VoiceNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+            </Border>
+
             <!-- Phase 102: integrations' own screens in chats. -->
             <Border Classes="gsection">
                 <StackPanel Margin="14,12,14,14" Spacing="10">

@@ -1,0 +1,253 @@
+@using Sovrant.Voice
+@implements IAsyncDisposable
+@inject VoiceInput Voice
+@inject WebSessionService Session
+@inject IJSRuntime JS
+
+@* Voice input — speak a message (docs/design/web.html, Chat → Voice). The words go into the message box
+   and are never sent from here. *@
+@if (_step is Step.Listening or Step.Starting)
+{
+    <span class="voice-strip">
+        <span class="voice-status" role="status"><span class="voice-dot"></span>@(_step == Step.Starting ? "Starting the microphone…" : "Listening")</span>
+        <span id="voice-bars" class="voice-bars" aria-hidden="true">@for (var i = 0; i < 16; i++) { <i></i> }</span>
+        <span id="voice-time" class="voice-time">0:00</span>
+        <button type="button" class="btn-secondary btn-sm voice-cancel" @onclick="CancelAsync">Cancel</button>
+    </span>
+}
+else if (_step == Step.Writing)
+{
+    <span class="voice-strip">
+        <span class="voice-status" role="status"><span class="voice-spin"></span>Writing out what you said…</span>
+        <button type="button" class="btn-secondary btn-sm voice-cancel" @onclick="CancelAsync">Cancel</button>
+    </span>
+}
+
+@if (_step == Step.SetUp)
+{
+    <div class="voice-pop" role="dialog" aria-label="Set up voice">
+        <b>Set up voice</b>
+        <p>Sovrant turns your speech into text on @Where. It downloads a speech model once (@Voice.Model.Size). Recordings are not saved or sent anywhere else.</p>
+        <div class="voice-pop-acts">
+            <button type="button" class="btn-primary btn-sm" @onclick="SetUpAsync">Download and start</button>
+            <button type="button" class="btn-secondary btn-sm voice-cancel" @onclick="Close">Not now</button>
+        </div>
+    </div>
+}
+else if (_step == Step.Downloading)
+{
+    <div class="voice-pop" role="status">
+        <b>Downloading the speech model</b>
+        <p>@(_arrived / 1_048_576) MB of @Voice.Model.Size. You can keep typing.</p>
+    </div>
+}
+else if (_message is not null)
+{
+    <div class="voice-pop" role="alert">
+        <b>@_title</b>
+        <p>@_message</p>
+        <div class="voice-pop-acts"><button type="button" class="btn-secondary btn-sm voice-cancel" @onclick="Close">OK</button></div>
+    </div>
+}
+
+@if (_state != VoiceState.Off && !Hidden)
+{
+    @if (_step is Step.Listening or Step.Starting)
+    {
+        <button type="button" class="voice-mic live" title="Done (Ctrl+Shift+M)" aria-label="Done speaking" disabled="@(_step == Step.Starting)" @onclick="FinishAsync">
+            <SovrantIcon Name="@IconNames.Stop" Size="14" StrokeWidth="2.6" />
+        </button>
+    }
+    else
+    {
+        <button type="button" class="voice-mic" title="Speak your message (Ctrl+Shift+M)" aria-label="Speak your message"
+                disabled="@(_step is Step.Writing or Step.Downloading)" @onclick="BeginAsync">
+            <SovrantIcon Name="@IconNames.Mic" Size="17" />
+        </button>
+    }
+}
+
+@code {
+    private enum Step { Idle, SetUp, Downloading, Starting, Listening, Writing }
+
+    /// <summary>The chat on screen; a recording belongs to the one it was started in.</summary>
+    [Parameter, EditorRequired] public string SessionId { get; set; } = string.Empty;
+
+    /// <summary>No microphone while a reply is arriving.</summary>
+    [Parameter] public bool Hidden { get; set; }
+
+    /// <summary>Raised with the words that were spoken.</summary>
+    [Parameter] public EventCallback<string> OnText { get; set; }
+
+    /// <summary>Raised while recording or writing out, so the composer can make room and hold Send.</summary>
+    [Parameter] public EventCallback<bool> OnActiveChanged { get; set; }
+
+    private Step _step;
+    private VoiceState _state;
+    private string? _title;
+    private string? _message;
+    private long _arrived;
+    private string? _chat;
+    private bool _active;
+    private CancellationTokenSource? _writing;
+    private DotNetObjectReference<VoiceButton>? _self;
+    private bool _gone;
+
+    // On the Web the work happens on the server, which may be someone else's computer.
+    private const string Where = "the computer running Sovrant";
+
+    protected override void OnInitialized() => _state = Voice.State;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var moved = _chat is not null && _chat != SessionId;
+        _chat = SessionId;
+        if (moved) await CancelAsync();
+    }
+
+    private async Task BeginAsync()
+    {
+        _message = null;
+        _state = Voice.State;
+        switch (_state)
+        {
+            case VoiceState.On:
+                await ListenAsync();
+                break;
+            case VoiceState.NotSetUp when Session.IsAdmin:
+                _step = Step.SetUp;
+                break;
+            case VoiceState.NotSetUp:
+                Say("Voice isn’t set up yet", "Ask an admin to turn it on under Governance.");
+                break;
+            default:
+                break;
+        }
+    }
+
+    private async Task SetUpAsync()
+    {
+        if (!Session.IsAdmin) return;
+        _step = Step.Downloading;
+        _arrived = 0;
+        StateHasChanged();
+        try
+        {
+            long shown = 0;
+            var progress = new Progress<long>(bytes =>
+            {
+                if (bytes - shown < 1_048_576 || _gone) return;
+                _arrived = shown = bytes;
+                _ = InvokeAsync(StateHasChanged);
+            });
+            // Carries on if the page is left, so the model is there next time.
+            await Voice.SetUpAsync(Voice.Model, progress, CancellationToken.None);
+        }
+        catch (VoiceException ex)
+        {
+            _step = Step.Idle;
+            Say("Voice isn’t ready", ex.Message);
+            return;
+        }
+        if (_gone) return;
+        _state = Voice.State;
+        await ListenAsync();
+    }
+
+    private async Task ListenAsync()
+    {
+        _step = Step.Starting;
+        await ActiveAsync(true);
+        StateHasChanged();
+        _self ??= DotNetObjectReference.Create(this);
+        var started = await JS.InvokeAsync<string>("sovrantVoice.start", _self);
+        if (_step != Step.Starting) return;
+        if (started == "ok")
+        {
+            _step = Step.Listening;
+            return;
+        }
+
+        _step = Step.Idle;
+        await ActiveAsync(false);
+        if (started == "insecure")
+            Say("Sovrant can’t use your microphone", "A browser only gives a page the microphone on https or on this computer (localhost). Ask an admin to turn on https.");
+        else if (started == "blocked")
+            Say("Sovrant can’t use your microphone", "Allow the microphone for Sovrant in your browser or system settings, then try again.");
+    }
+
+    [JSInvokable]
+    public Task OnVoiceLimit() => InvokeAsync(async () =>
+    {
+        await FinishAsync();
+        StateHasChanged();
+    });
+
+    private async Task FinishAsync()
+    {
+        if (_step != Step.Listening) return;
+        _step = Step.Writing;
+        using var writing = _writing = new CancellationTokenSource();
+        var chat = _chat;
+        StateHasChanged();
+        try
+        {
+            await using var audio = await JS.InvokeAsync<IJSStreamReference>("sovrantVoice.stop", writing.Token);
+            using var held = new MemoryStream();
+            await using (var stream = await audio.OpenReadStreamAsync(VoiceInput.MaxBytes, writing.Token))
+                await stream.CopyToAsync(held, writing.Token);
+            var words = await Voice.TranscribeAsync(held.GetBuffer().AsMemory(0, (int)held.Length), writing.Token);
+            if (writing.IsCancellationRequested || chat != _chat || _gone) return;
+            if (words.Length == 0) Say("Nothing to write out", "Sovrant didn’t hear any words. Check your microphone and try again.");
+            else await OnText.InvokeAsync(words);
+        }
+        catch (OperationCanceledException) { }
+        catch (VoiceException ex) { Say("Voice didn’t work", ex.Message); }
+        catch (Exception ex) when (ex is JSException or IOException) { Say("Voice didn’t work", "The recording didn’t arrive. Try again."); }
+        finally
+        {
+            // A cancel may already have started something new.
+            if (_writing == writing)
+            {
+                _writing = null;
+                _step = Step.Idle;
+                await ActiveAsync(false);
+            }
+        }
+    }
+
+    private async Task CancelAsync()
+    {
+        _message = null;
+        if (_step is Step.Idle or Step.Downloading) return;
+        _writing?.Cancel();
+        _writing = null;
+        _step = Step.Idle;
+        await JS.InvokeVoidAsync("sovrantVoice.cancel");
+        await ActiveAsync(false);
+    }
+
+    private void Close()
+    {
+        _message = null;
+        if (_step == Step.SetUp) _step = Step.Idle;
+    }
+
+    private void Say(string title, string message) => (_title, _message) = (title, message);
+
+    private async Task ActiveAsync(bool active)
+    {
+        if (_active == active || _gone) return;
+        _active = active;
+        await OnActiveChanged.InvokeAsync(active);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _gone = true;
+        _writing?.Cancel();
+        try { await JS.InvokeVoidAsync("sovrantVoice.cancel"); }
+        catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException or OperationCanceledException) { }
+        _self?.Dispose();
+    }
+}

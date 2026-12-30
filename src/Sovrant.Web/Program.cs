@@ -142,6 +142,7 @@ public static class Program
             builder.Services.AddScoped<ActiveSessionsService>();
             builder.Services.AddScoped<ChatSeedService>();
             builder.Services.AddScoped<Sovrant.Rendering.Forms.FormDrafts>();
+            builder.Services.AddSingleton<Sovrant.Voice.VoiceInput>();
             builder.Services.AddSingleton<Sovrant.Web.Services.ViewPages>();
         }
         else
@@ -207,6 +208,7 @@ public static class Program
             builder.Services.AddScoped<ActiveSessionsService>();
             builder.Services.AddScoped<ChatSeedService>();
             builder.Services.AddScoped<Sovrant.Rendering.Forms.FormDrafts>();
+            builder.Services.AddSingleton<Sovrant.Voice.VoiceInput>();
             builder.Services.AddSingleton<Sovrant.Web.Services.ViewPages>();
         }
 
