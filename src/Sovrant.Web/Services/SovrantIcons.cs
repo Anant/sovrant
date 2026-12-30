@@ -49,6 +49,7 @@ internal static class SovrantIcons
         [IconNames.Delete] = Lucide.Trash,
         [IconNames.Send] = Lucide.Send,
         [IconNames.Attach] = Lucide.Paperclip,
+        [IconNames.Mic] = Lucide.Mic,
         [IconNames.Allow] = Lucide.Check,
         [IconNames.AllowAll] = Lucide.CheckCheck,
         [IconNames.Deny] = Lucide.Ban,

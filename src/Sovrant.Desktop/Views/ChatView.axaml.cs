@@ -20,6 +20,8 @@ public partial class ChatView : UserControl
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
         AttachedToVisualTree += OnAttachedToVisualTree;
+        // Leaving the chat stops the microphone.
+        DetachedFromVisualTree += (_, _) => (DataContext as ChatViewModel)?.CancelVoice();
         // Tunnel phase fires before the TextBox's own AcceptsReturn processing,
         // ensuring Enter sends and Shift+Enter inserts a newline.
         InputBox.AddHandler(KeyDownEvent, OnInputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -118,6 +120,22 @@ public partial class ChatView : UserControl
         if (DataContext is not ChatViewModel vm)
             return;
 
+        // Escape — drop a recording, or close the voice card
+        if (e.Key == Key.Escape && (vm.IsVoiceActive || vm.ShowVoiceCard))
+        {
+            vm.CancelVoice();
+            e.Handled = true;
+            return;
+        }
+
+        // Ctrl+Shift+M — speak a message, then finish
+        if (e.Key == Key.M && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            if (vm.ShowMicrophone) vm.ToggleVoiceCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         // Escape — stop current turn
         if (e.Key == Key.Escape && vm.IsSending)
         {
@@ -188,6 +206,7 @@ public partial class ChatView : UserControl
                     ScrollToBottom();
             };
             vm.TurnCompleted += () => InputBox?.Focus();
+            vm.MessageBoxFocusWanted += () => InputBox?.Focus();
             vm.MessageBoxWanted += () =>
             {
                 if (InputBox is not { } box) return;

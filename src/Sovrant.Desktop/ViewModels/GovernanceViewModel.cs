@@ -231,9 +231,11 @@ public partial class GovernanceViewModel : ViewModelBase
     private readonly LiveSettingsRegistry? _liveSettings;
     private readonly IRememberedApprovalService? _approvals;
 
-    public GovernanceViewModel(IWorkspaceSettingsStore? settings = null, LiveSettingsRegistry? liveSettings = null, IRememberedApprovalService? approvals = null)
+    public GovernanceViewModel(IWorkspaceSettingsStore? settings = null, LiveSettingsRegistry? liveSettings = null, IRememberedApprovalService? approvals = null,
+        Sovrant.Voice.VoiceInput? voice = null)
     {
         _approvals = approvals;
+        LoadVoice(voice);
         AlwaysAllowed = new(string.Empty, "Nothing is always allowed.", "Commands start with, for example npm test", "Add", RememberableCommand.GetPrefixProblem, SaveConfig);
         _settings = settings;
         _liveSettings = liveSettings;
