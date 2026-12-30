@@ -14,8 +14,13 @@ concurrency:
 
 jobs:
   dotnet:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Built-in tools run on whichever system Sovrant is installed on, so each is built and tested.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -24,6 +29,7 @@ jobs:
       - run: dotnet build Sovrant.slnx --configuration Release --nologo
       - run: dotnet test Sovrant.slnx --configuration Release --no-build --nologo
       - name: Check third-party notices
+        if: runner.os == 'Linux'
         run: dotnet run --project tools/Sovrant.ThirdPartyNotices --configuration Release --no-build -- --check
 
   sdk-js:
