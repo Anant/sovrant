@@ -1290,6 +1290,23 @@ initCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 });
 root.Add(initCmd);
 
+// ── 'doctor' subcommand ───────────────────────────────────────────────────────
+var doctorCmd = new Command("doctor", "Check that the account, database, provider, model and tools work.");
+doctorCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
+{
+    await using var sp = BuildServices(pr);
+    if (ReportLocalOnly(sp, "'sovrant doctor'"))
+        return;
+    var account = await CliProviderSettings.InitializeAsync(sp, ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false);
+    if (pr.GetValue(modelOpt) is { } chosen)
+        sp.GetRequiredService<SovrantConfig>().Model = chosen;
+    using var http = new HttpClient();
+    var doctor = new Doctor(sp, http, account, ServerSignOut.SessionTokenKey, Environment.GetEnvironmentVariable, Console.WriteLine);
+    if (!await doctor.RunAsync(ct).ConfigureAwait(false))
+        Environment.ExitCode = 1;
+});
+root.Add(doctorCmd);
+
 // ── 'provider' subcommands ────────────────────────────────────────────────────
 var providerCmd = new Command("provider", "List, add, switch or remove model providers.");
 var providerNameArg = new Argument<string>("name") { Description = "A provider's name, as 'sovrant provider list' shows it." };
@@ -1348,13 +1365,24 @@ root.SetAction(async (ParseResult pr, CancellationToken ct) =>
     }
 
     await InitAsync(sp, pr, ct).ConfigureAwait(false);
+    var account = sp.GetRequiredService<CliAccount>();
+    if (CanAskHere()
+        && await CliSignIn.ForChatAsync(sp, new TerminalSetupPrompts(), ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false) is { } signedIn)
+    {
+        account.UserId = signedIn;
+        if (pr.GetValue(modelOpt) is { } chosen)
+            sp.GetRequiredService<SovrantConfig>().Model = chosen;
+        if (sp.GetRequiredService<SovrantConfig>().InactiveProviderReason is null)
+            await sp.GetRequiredService<ISmartRouter>().InitializeAsync(ct).ConfigureAwait(false);
+    }
+    var inUse = await CliSignIn.UsingAsync(sp, account.UserId, ct).ConfigureAwait(false);
     var runtime = sp.GetRequiredService<IConversationRuntime>();
     if (sessionId is not null)
         await runtime.InitializeSessionAsync(sessionId, ownerUserId: null, ct).ConfigureAwait(false);
     var dispatcher = sp.GetRequiredService<SlashCommandDispatcher>();
     var cliUserId = ResolveCliUserId(sp);
     var usage = sp.GetRequiredService<TokenUsageTracker>();
-    await RunReplAsync(runtime, dispatcher, cliUserId, ct, noStream: pr.GetValue(noStreamOpt), usage: usage).ConfigureAwait(false);
+    await RunReplAsync(runtime, dispatcher, cliUserId, ct, noStream: pr.GetValue(noStreamOpt), usage: usage, inUse: inUse).ConfigureAwait(false);
 });
 
 var parseResult = root.Parse(args);

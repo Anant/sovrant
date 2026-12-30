@@ -34,9 +34,12 @@ internal static class TurnRunner
     /// <param name="ct">Ends the session.</param>
     /// <param name="newConversation">Makes /clear switch conversations, for a runtime that can't reset itself.</param>
     internal static async Task RunReplAsync(IConversationRuntime runtime, SlashCommandDispatcher dispatcher, string? ownerUserId, CancellationToken ct,
-        Func<Task<IConversationRuntime>>? newConversation = null, bool noStream = false, TokenUsageTracker? usage = null)
+        Func<Task<IConversationRuntime>>? newConversation = null, bool noStream = false, TokenUsageTracker? usage = null,
+        string? inUse = null)
     {
         StartupBanner.Render(runtime.SessionId);
+        if (inUse is not null)
+            AnsiConsole.MarkupLine($"  {Markup.Escape(inUse)}");
         AnsiConsole.MarkupLine("  Type [grey]/help[/] for commands, [grey]/exit[/] to quit.");
         AnsiConsole.WriteLine();
 
