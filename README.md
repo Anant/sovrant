@@ -1164,21 +1164,21 @@ Every variable works from the shell, a container's environment, or a `.env` file
 
 ### Release downloads
 
-Each [GitHub Release](https://github.com/Anant/sovrant/releases) from 3.0.0 has a zip for each app (Web, Desktop, Server and command line) on Linux x64, Windows x64 and macOS on Apple silicon. Nothing else needs to be installed: unzip into its own folder and run the program.
+Each [GitHub Release](https://github.com/Anant/sovrant/releases) from 3.0.0 has one zip for each app. The same zip runs on Windows, Linux and macOS. Install [.NET 11](https://dotnet.microsoft.com/download/dotnet/11.0) first (Web and Server need the ASP.NET Core runtime), unzip into its own folder, and run it with `dotnet`.
 
-| Zip | Program | Then |
+| Zip | Run | Then |
 |---|---|---|
-| `sovrant-web-…` | `Sovrant.Web` | Open `http://localhost:5100` |
-| `sovrant-desktop-…` | `Sovrant.Desktop` | |
-| `sovrant-server-…` | `sovrant-server` | Listens on `http://localhost:5200` |
-| `sovrant-cli-…` | `sovrant` | Run `sovrant init` |
+| `sovrant-web-<version>.zip` | `dotnet Sovrant.Web.dll` | Open `http://localhost:5100` |
+| `sovrant-desktop-<version>.zip` | `dotnet Sovrant.Desktop.dll` | |
+| `sovrant-server-<version>.zip` | `dotnet sovrant-server.dll` | Listens on `http://localhost:5200` |
+| `sovrant-cli-<version>.zip` | `dotnet sovrant.dll init` | |
 
-On Windows the programs end in `.exe`. They are not code-signed, so Windows and macOS warn the first time. On macOS, `xattr -dr com.apple.quarantine <folder>` clears the warning. How releases are made: [AGENTS.md](AGENTS.md#releasing).
+How releases are made: [AGENTS.md](AGENTS.md#releasing).
 
 To build one yourself:
 
 ```bash
-dotnet publish src/Sovrant.Server -c Release -r linux-x64 --self-contained true -o ./publish/server
+dotnet publish src/Sovrant.Server -c Release -o ./publish/server
 ```
 
 ### Docker
