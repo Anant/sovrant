@@ -136,7 +136,9 @@ builder.Services.AddSignalR()
 
 // Middleware.
 builder.Services.AddSingleton<BearerTokenMiddleware>();
-builder.Services.AddSingleton<Sovrant.Server.Middleware.ProviderAccess>();
+builder.Services.AddSingleton<Sovrant.Server.Middleware.TurnModel>();
+// Each conversation goes to the provider its owner picked.
+Sovrant.Runtime.Conversation.SessionProviderRoutingExtensions.AddSessionProviderRouting(builder.Services);
 builder.Services.AddSingleton<RequestLoggingMiddleware>();
 
 // IPrincipalAccessor — reads the authenticated caller from HttpContext.Items.

@@ -140,7 +140,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
     public bool HasFolders => Folders is not null;
 
     /// <summary>
-    /// While connected, the server picks the model and integrations and keeps the memory. This app's own would have no effect, so they aren't offered.
+    /// While connected, the server picks the integrations and keeps the memory. This app's own would have no effect, so they aren't offered.
     /// </summary>
     public static bool IsServerInCharge => App.IsConnectedToServer;
 

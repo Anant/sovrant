@@ -131,6 +131,12 @@ public sealed record ChatDefaults(int? MaxTokens, WebSearchBackend? WebSearch, b
                 adminSearch = searchThere ?? adminSearch;
             }
         }
+        if (prefs is IAdminSetDefaults server)
+        {
+            var set = await server.GetAdminSetAsync(ct).ConfigureAwait(false);
+            adminTokens = set.MaxTokens ?? adminTokens;
+            adminSearch = set.WebSearch ?? adminSearch;
+        }
         // Web search switched off for the whole install stays off: a personal choice can't turn it back on.
         if (install?.Backend == WebSearchBackend.Off)
             adminSearch = WebSearchBackend.Off;

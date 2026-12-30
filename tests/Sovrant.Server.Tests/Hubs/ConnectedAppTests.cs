@@ -320,6 +320,7 @@ public sealed class ConnectedAppTests : IClassFixture<SovrantWebAppFactory>, IDi
     {
         var user = await _server.Services.GetRequiredService<IUserService>().CreateAsync(role: role);
         var token = await _server.Services.GetRequiredService<ITokenService>().IssueAsync(user.UserId, "test");
+        await SovrantWebAppFactory.PickModelAsync(_server.Services, user.UserId);
         var port = new Uri(_server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First()).Port;
 
         var person = new ScriptedPerson();

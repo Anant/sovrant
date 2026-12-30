@@ -80,26 +80,62 @@ public sealed class HeadlessServerTests : IClassFixture<SovrantWebAppFactory>
     }
 
     [Fact]
-    public async Task AMember_MayOnlyRunOnAProviderTheirWorkspaceAllows()
+    public async Task AMember_RunsOnlyOnAModelTheyPickedAndTheirWorkspaceAllows()
     {
         var (userId, token) = await MemberAsync();
         var chat = new { messages = new[] { new { role = "user", content = "hello" } } };
-        var settings = Service<IWorkspaceSettingsStore>();
-        await settings.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.PersonalDefaultProfileIds, "");
 
-        using var refused = await SendAsync(token, HttpMethod.Post, "/v1/chat/completions", chat);
-        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
-        Assert.False(await Service<ProviderAccess>().IsAllowedAsync(userId, null, default));
+        using var noPick = await SendAsync(token, HttpMethod.Post, "/v1/chat/completions", chat);
+        Assert.Equal(HttpStatusCode.Forbidden, noPick.StatusCode);
+        Assert.Contains("No model is set", await noPick.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
-        var id = "shared-" + Guid.NewGuid().ToString("N");
-        var now = DateTimeOffset.UtcNow;
-        var address = Service<SovrantConfig>().BaseUrl?.ToString() ?? "https://api.example.com/v1";
-        await Service<IProviderProfileStore>().CreateAsync(new ProviderProfile(
-            id, Environment.UserName, "Shared", "OpenAI-compatible", address, null, null, "none", now, now));
-        await settings.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.PersonalDefaultProfileIds, id);
+        await SovrantWebAppFactory.PickModelAsync(_factory.Services, userId, "not-allowed");
+        using var notAllowed = await SendAsync(token, HttpMethod.Post, "/v1/chat/completions", chat);
+        Assert.Equal(HttpStatusCode.Forbidden, notAllowed.StatusCode);
 
+        await SovrantWebAppFactory.PickModelAsync(_factory.Services, userId);
         using var allowed = await SendAsync(token, HttpMethod.Post, "/v1/chat/completions", chat);
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+
+        using var other = await SendAsync(token, HttpMethod.Post, "/v1/chat/completions",
+            new { model = "some-other-model", messages = chat.messages });
+        Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
+    }
+
+    [Fact]
+    public async Task APerson_SeesTheirModelsAndPicksOne()
+    {
+        var (_, token) = await MemberAsync();
+
+        using var models = await SendAsync(token, HttpMethod.Get, "/v1/users/me/models");
+        Assert.Contains("test-shared", await models.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using var bad = await SendAsync(token, HttpMethod.Put, "/v1/users/me/model", new { provider_id = "nope", model = "m" });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+
+        using var saved = await SendAsync(token, HttpMethod.Put, "/v1/users/me/model", new { provider_id = "test-shared", model = "m1" });
+        saved.EnsureSuccessStatusCode();
+        using var read = await SendAsync(token, HttpMethod.Get, "/v1/users/me/model");
+        Assert.Contains("\"model\":\"m1\"", await read.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using var theirs = await SendAsync(token, HttpMethod.Get, "/v1/users/me/models?workspace_id=ws-somebody-else");
+        Assert.Equal(HttpStatusCode.Forbidden, theirs.StatusCode);
+    }
+
+    [Fact]
+    public async Task APerson_KeepsTheirPreferencesOnTheServer()
+    {
+        var (_, token) = await MemberAsync();
+
+        using var saved = await SendAsync(token, HttpMethod.Patch, "/v1/users/me/preferences",
+            new Dictionary<string, string?> { ["display_name"] = "Sam", ["max_tokens"] = "4000" });
+        saved.EnsureSuccessStatusCode();
+        using var read = await SendAsync(token, HttpMethod.Get, "/v1/users/me/preferences");
+        Assert.Contains("\"display_name\":\"Sam\"", await read.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using var unknown = await SendAsync(token, HttpMethod.Patch, "/v1/users/me/preferences",
+            new Dictionary<string, string?> { ["llm.base_url"] = "http://elsewhere" });
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
     }
 
     [Fact]

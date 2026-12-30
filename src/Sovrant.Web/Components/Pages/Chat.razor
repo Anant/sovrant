@@ -212,9 +212,10 @@
                 @* Phase 149 — the model and integrations belong to this chat, so they sit in its composer. *@
                 @if (Program.IsRemoteMode)
                 {
-                    @* The server picks these and keeps the memory; this app's own would have no effect. *@
+                    @* The server runs the tools and keeps the memory; this app's own choices of those would have no effect. *@
                     <ChatAddMenu FilesOnly="true" />
-                    <span class="composer-note">The server picks the model and tools</span>
+                    <ChatContextChips ModelOnly="true" Placement="up" />
+                    <span class="composer-note">The server picks the tools</span>
                 }
                 else
                 {
@@ -1066,6 +1067,13 @@
                 else
                     pooled.Config.PermissionMode = myMode;
                 _modeApplied = (sessionId, myMode);
+            }
+
+            // Connected to a server, it runs the turn on this person's pick; the reply says which.
+            if (Sovrant.Web.Program.IsRemoteMode && !string.IsNullOrEmpty(Me))
+            {
+                var pick = await Services.GetRequiredService<Sovrant.Runtime.Providers.IPersonModels>().GetAsync(Me, ActiveContext.WorkspaceId, ct);
+                assistantMsg.ModelName = pick?.Model ?? string.Empty;
             }
 
             // "Try with another model" is for this one reply: the next message resolves the person's own pick again.

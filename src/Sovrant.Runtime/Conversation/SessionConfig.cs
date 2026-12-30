@@ -30,6 +30,9 @@ public sealed class SessionConfig
     /// </summary>
     public bool MustPickModel { get; set; }
 
+    /// <summary>A model a client asked this conversation to use, in place of its owner's pick.</summary>
+    public string? RequestedModel { get; set; }
+
     private volatile string? _model;
     private volatile int _permissionModeInt = -1; // -1 = use global default
 
