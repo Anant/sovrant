@@ -1,4 +1,4 @@
-using Sovrant.Runtime.Artifacts;
+﻿using Sovrant.Runtime.Artifacts;
 using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Runtime.Projects;
@@ -34,6 +34,52 @@ public static class ProjectArtifacts
         var bare = new ArtifactScope { WorkspaceId = project.WorkspaceId, ProjectId = project.ProjectId };
         var named = bare with { WorkspaceName = ws?.Name, ProjectName = project.Name };
         return named == bare ? [bare] : [bare, named];
+    }
+
+    /// <summary>
+    /// Every saved artifact file in <paramref name="visible"/> workspaces and the projects <paramref name="userId"/>
+    /// can open in them, as the Artifacts page lists them.
+    /// </summary>
+    public static async Task<IReadOnlyList<ListedArtifact>> ListAsync(
+        IArtifactStore store, IWorkspaceService workspaces, IProjectService projects,
+        IEnumerable<Workspace> visible, string userId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(workspaces);
+        ArgumentNullException.ThrowIfNull(projects);
+        ArgumentNullException.ThrowIfNull(visible);
+        var listed = new List<ListedArtifact>();
+        foreach (var workspace in visible)
+        {
+            // A run's folder is named with the bare ids or with the ids and names, depending on what saved it,
+            // so both are listed (as the project page does). Then each project the person can open.
+            var bare = new ArtifactScope { WorkspaceId = workspace.WorkspaceId };
+            var scopes = new List<(ArtifactScope Scope, string? Project)> { (bare, null), (bare with { WorkspaceName = workspace.Name }, null) };
+            try
+            {
+                foreach (var project in await projects.ListVisibleAsync(workspace.WorkspaceId, userId, includeArchived: true, ct: ct).ConfigureAwait(false))
+                {
+                    foreach (var scope in await ScopesAsync(project, workspaces, ct).ConfigureAwait(false))
+                        scopes.Add((scope, project.Name));
+                }
+            }
+            catch (NotSupportedException)
+            {
+                // This storage has no projects.
+            }
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (scope, projectName) in scopes)
+            {
+                await foreach (var entry in store.ListAsync(scope, ct).ConfigureAwait(false))
+                {
+                    if (seen.Add($"{scope.ProjectId}/{entry.RelativePath}") && !string.IsNullOrEmpty(entry.RunId))
+                        listed.Add(new(scope, projectName, entry));
+                }
+            }
+        }
+
+        return listed;
     }
 
     /// <summary>The project's artifacts and documents, each file counted once even when both layouts list it.</summary>
@@ -79,3 +125,6 @@ public static class ProjectArtifacts
             await store.DeleteAsync(scope, ct).ConfigureAwait(false);
     }
 }
+
+/// <summary>A saved file, the scope it was listed under and the project's name, when it is in one.</summary>
+public sealed record ListedArtifact(ArtifactScope Scope, string? ProjectName, ArtifactEntry Entry);

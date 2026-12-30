@@ -342,6 +342,7 @@ public partial class MainViewModel : ViewModelBase
     {
         ArgumentNullException.ThrowIfNull(pageName);
         return pageName is "Chat" or "Projects" or "Settings" or "Help" or "Workspaces" or "AdminWorkspaces" or "AdminProviders" or "Governance"
+            or "Artifacts" or "Admin"
             || pageName.StartsWith("Project:", StringComparison.Ordinal)
             || pageName.StartsWith("Settings:", StringComparison.Ordinal);
     }

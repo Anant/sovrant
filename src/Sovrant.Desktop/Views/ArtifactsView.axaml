@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="using:Sovrant.Api.Ui"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
@@ -119,7 +119,10 @@
                 <Button Classes="gsec" Content="Add to Library" Click="OnAddSelectedToLibrary"
                         IsVisible="{Binding SelectedArtifact.CanAddToLibrary, FallbackValue=False}" />
                 <Button Classes="gsec" Content="Download .zip" Command="{Binding DownloadRunZipCommand}" />
-                <Button Classes="gsec" Content="Open folder" Command="{Binding OpenRunFolderCommand}" />
+                <Button Classes="gsec" Content="Open folder" Command="{Binding OpenRunFolderCommand}" IsVisible="{Binding IsOnThisComputer}" />
+                <TextBlock Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"
+                           MaxWidth="520" VerticalAlignment="Center" />
             </StackPanel>
         </ctrl:GalleryView.DrawerFooter>
     </ctrl:GalleryView>
