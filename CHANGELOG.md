@@ -92,6 +92,7 @@ This is a major version because some setups need a change. Back up `~/.sovrant` 
 ### Changed
 
 - **Web connected to a Server signs in each person separately.** Each browser is its own user with its own token and connection, and the Users page works there. Web no longer reads `SOVRANT_API_TOKEN`.
+- **License Change Date moved to 2029-12-30** for this version. Earlier versions keep theirs.
 - **Server listens on this machine only.** Set `SOVRANT_BIND=*` (or one IP address) if apps connect to it from other machines or through a container's port.
 - **Server: members need a workspace that allows its provider.** A member's chat, webhook or run is refused when their workspace doesn't allow the provider Server is set to use. Admins are not limited.
 - **Knowledge is your own material.** Code Templates, Documents and Tools leave the menu, and **Skills** now shows only your team's own. Nobody can change what Sovrant ships, admins included. Code and document templates a team had edited or added become Library pages, and a skill that took a built-in's name is renamed with "-yours". The Documents fill-in form is gone: ask for a document in chat.

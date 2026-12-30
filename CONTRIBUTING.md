@@ -11,7 +11,7 @@ Sovrant is source-available under the **Business Source License 1.1 (BSL 1.1)**.
 By submitting a pull request you confirm that:
 
 1. You authored the contribution or have the right to submit it.
-2. You grant Anant Corporation the right to use, modify, and distribute your contribution under the BSL 1.1 and any future license (including the Apache 2.0 conversion on 2029-05-15).
+2. You grant Anant Corporation the right to use, modify, and distribute your contribution under the BSL 1.1 and any future license (including the Apache 2.0 conversion on the Change Date in `LICENSE`).
 3. Your contribution does not incorporate third-party code that is incompatible with BSL 1.1.
 
 > **Important:** Do not submit code derived from Anthropic's Claude Code, OpenClaude, or any other source under a contested or proprietary licence. Sovrant is a clean-room implementation and must remain so.
