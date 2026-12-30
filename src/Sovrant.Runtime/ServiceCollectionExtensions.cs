@@ -304,7 +304,8 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<IWorkspaceService>(),
                 sp.GetService<IProjectService>(),
                 sp.GetService<ISessionStore>(),
-                sp.GetServices<Library.ILibraryTextExtractor>()));
+                sp.GetServices<Library.ILibraryTextExtractor>(),
+                SharedHostAdminCheck(sp)));
 
         // Phase 169 - the team's own skills.
         services.AddSingleton<Skills.IGitSkillSource, Skills.GitSkillSource>();
@@ -804,6 +805,17 @@ public static class ServiceCollectionExtensions
         var router = services.GetService<Sovrant.Api.Routing.ISmartRouter>();
         if (router is not null)
             await Sovrant.Api.Routing.ActiveProfileRouting.PinActiveProfileAsync(router, ct).ConfigureAwait(false);
+    }
+
+    // Web and Server register a tool policy because several people share the machine. There, allowing a skill's
+    // scripts to run on it takes an admin of the install, not the owner of a workspace.
+    private static Func<string, CancellationToken, Task<bool>>? SharedHostAdminCheck(IServiceProvider services)
+    {
+        if (services.GetService<IHostToolPolicy>() is null)
+            return null;
+        var users = services.GetRequiredService<IUserService>();
+        return async (userId, ct) => string.Equals(
+            (await users.GetProfileAsync(userId, ct).ConfigureAwait(false))?.Role, "admin", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

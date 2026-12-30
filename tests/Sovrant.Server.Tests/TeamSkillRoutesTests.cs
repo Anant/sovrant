@@ -37,9 +37,9 @@ public sealed class TeamSkillRoutesTests(SovrantWebAppFactory factory) : IClassF
     }
 
     [Fact]
-    public async Task A_member_cannot_allow_scripts_and_the_admin_can()
+    public async Task Only_a_server_admin_allows_scripts()
     {
-        var (owner, member) = (await IssueAsync(), await IssueAsync());
+        var (owner, member, admin) = (await IssueAsync(), await IssueAsync(), await IssueAsync("admin"));
         var workspaces = factory.Services.GetRequiredService<IWorkspaceService>();
         var team = (await workspaces.CreateTeamWorkspaceAsync("Skills", $"skills-{Guid.NewGuid():N}", owner.User)).WorkspaceId;
         await workspaces.AddMemberAsync(team, member.User, WorkspaceRole.Member);
@@ -51,8 +51,14 @@ public sealed class TeamSkillRoutesTests(SovrantWebAppFactory factory) : IClassF
 
         var refused = await Send(HttpMethod.Put, url, member.Token, JsonContent.Create(new { allowed = true }));
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
-        var allowed = await Send(HttpMethod.Put, url, owner.Token, JsonContent.Create(new { allowed = true }));
-        Assert.Equal(owner.User, (await Json(allowed)).GetProperty("scripts_allowed_by").GetString());
+        // Running a script takes the server, so owning the workspace isn't enough, and the member's own skill stays theirs.
+        var byOwner = await Send(HttpMethod.Put, url, owner.Token, JsonContent.Create(new { allowed = true }));
+        Assert.Equal(HttpStatusCode.NotFound, byOwner.StatusCode);
+
+        // A server admin needs no membership: they find it from their own workspace.
+        var own = url.Split('?')[0];
+        var allowed = await Send(HttpMethod.Put, own, admin.Token, JsonContent.Create(new { allowed = true }));
+        Assert.Equal(admin.User, (await Json(allowed)).GetProperty("scripts_allowed_by").GetString());
     }
 
     [Fact]
@@ -81,10 +87,10 @@ public sealed class TeamSkillRoutesTests(SovrantWebAppFactory factory) : IClassF
         return buffer.ToArray();
     }
 
-    private async Task<(string User, string Token)> IssueAsync()
+    private async Task<(string User, string Token)> IssueAsync(string role = "user")
     {
         var users = factory.Services.GetRequiredService<IUserService>();
-        var user = await users.CreateAsync(userId: $"skill-{Guid.NewGuid():N}");
+        var user = await users.CreateAsync(userId: $"skill-{Guid.NewGuid():N}", role: role);
         var workspaces = factory.Services.GetRequiredService<IWorkspaceService>();
         if (await workspaces.GetPersonalAsync(user.UserId) is null)
             await workspaces.CreatePersonalWorkspaceAsync(user.UserId);

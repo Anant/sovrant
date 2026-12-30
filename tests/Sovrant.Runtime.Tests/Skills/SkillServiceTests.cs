@@ -73,6 +73,75 @@ public sealed class SkillServiceTests : IAsyncLifetime
     private async Task<TeamSkill> Add(string user, LibraryScope scope, SkillPackage package) =>
         await _skills.AddAsync(await As(user), new LibraryAudience(scope, null), package, SkillSourceKind.Upload);
 
+    // Web and Server: the same library, told who the server's admins are.
+    private Task<LibraryViewer?> OnSharedHost(string user, string workspaceId)
+    {
+        var workspaces = new SqliteWorkspaceStore(_provider);
+        var shared = new LibraryService(new SqliteLibraryStore(_provider), workspaces, new SqliteProjectStore(_provider, workspaces),
+            new SqliteSessionStore(_provider), [new PlainTextExtractor()], (id, _) => Task.FromResult(id == Admin));
+        return shared.ViewerAsync(user, workspaceId);
+    }
+
+    [Fact]
+    public async Task On_a_shared_host_owning_a_workspace_does_not_allow_scripts()
+    {
+        var personal = WorkspaceIdentity.DefaultPersonalFor(Member);
+        var member = (await OnSharedHost(Member, personal))!;
+        var skill = await _skills.AddAsync(member, LibraryAudience.JustMe, Package("own", "print(1)"), SkillSourceKind.Upload);
+
+        Assert.False(_skills.CanAllowScripts(member));
+        await Assert.ThrowsAsync<SkillException>(() => _skills.SetScriptsAllowedAsync(member, skill.SkillId, true, "me"));
+
+        // The server's admin isn't in that workspace, and still finds it, reads it and allows it.
+        var admin = (await OnSharedHost(Admin, _workspaceId))!;
+        Assert.Equal(skill.SkillId, Assert.Single(await _skills.ListAsync(admin)).SkillId);
+        Assert.False(_skills.CanManage(admin, skill));
+        Assert.Contains(await _skills.FilesAsync(admin, skill.SkillId), f => f.IsScript);
+        await _skills.SetScriptsAllowedAsync(admin, skill.SkillId, true, "Ada");
+
+        await _skills.ScriptForChatAsync(new LibraryChat(Member, personal, null, true), "own", "scripts/run.py");
+    }
+
+    [Fact]
+    public async Task On_a_shared_host_a_server_admin_sees_only_skills_with_scripts_from_elsewhere()
+    {
+        var personal = WorkspaceIdentity.DefaultPersonalFor(Member);
+        await _skills.AddAsync((await OnSharedHost(Member, personal))!, LibraryAudience.JustMe, Package("plain"), SkillSourceKind.Upload);
+
+        Assert.Empty(await _skills.ListAsync((await OnSharedHost(Admin, _workspaceId))!));
+    }
+
+    [Fact]
+    public async Task An_update_to_a_file_a_script_loads_turns_scripts_off()
+    {
+        static SkillPackage Version(string helper) => SkillFileChecks.Check(
+        [
+            ("SKILL.md", Encoding.UTF8.GetBytes("---\nname: notes\ndescription: Notes.\n---\nSteps.")),
+            ("run.sh", Encoding.UTF8.GetBytes("source ./lib.txt")),
+            ("lib.txt", Encoding.UTF8.GetBytes(helper)),
+        ]);
+        var admin = await As(Admin);
+        _git.Find = new GitFind("https://git.example/a/b", string.Empty, "1111111", [new FoundSkill(string.Empty, Version("echo one"), null)]);
+        var skill = Assert.Single(await _skills.ImportAsync(admin, new LibraryAudience(LibraryScope.Team, null), _git.Find, [string.Empty]));
+        await _skills.SetScriptsAllowedAsync(admin, skill.SkillId, true, "Ada");
+
+        _git.Find = _git.Find with { Commit = "2222222", Skills = [new FoundSkill(string.Empty, Version("echo two"), null)] };
+        var updated = await _skills.ApplyUpdateAsync(admin, skill.SkillId, "2222222");
+
+        Assert.False(updated.ScriptsAllowed);
+    }
+
+    [Fact]
+    public async Task A_member_editing_an_allowed_skill_turns_its_scripts_off()
+    {
+        var skill = await Add(Member, LibraryScope.Me, Package("notes", "print(1)"));
+        await _skills.SetScriptsAllowedAsync(await As(Admin), skill.SkillId, true, "Ada");
+
+        var edited = await _skills.EditAsync(await As(Member), skill.SkillId, new SkillMarkdown("notes", "Does notes.", null, "Other steps."));
+
+        Assert.False(edited.ScriptsAllowed);
+    }
+
     [Fact]
     public async Task A_member_adds_their_own_but_not_for_the_team()
     {

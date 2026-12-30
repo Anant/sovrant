@@ -30,14 +30,16 @@ This is a major version because some setups need a change. Back up `~/.sovrant` 
 - **On Web and Server only admins control folders.** Folder lists and folder approvals people had set stop applying.
 - **Send `"stream": true`** to `/v1/chat/completions` if you expect a stream.
 - **Tick your integrations again** in chats that relied on getting every server's tools.
-- **The database upgrades itself** on SQLite (V050 to V060). An existing Postgres database needs the updated schema applied; some new features are SQLite only.
+- **Code and document templates you edited or added become Library pages** and are no longer used as templates.
+- **Skills are added through `/v1/team-skills`.** `POST /v1/knowledge/skills/{slug}` no longer adds them.
+- **The database upgrades itself** on SQLite (V050 to V060). An existing Postgres database needs the updated schema applied (with the Supabase CLI, `supabase db push`); some new features are SQLite only.
 
 ### Added
 
 - **Docker for Web.** `docker compose up -d --build` runs Sovrant Web with its SQLite database, encryption key and files in one volume; a `.env` file is optional. See [docs/docker.md](docs/docker.md).
 - **Artifacts and Users on connected Desktop.** Connected to a Server, Desktop lists what the Server saved, and previews, opens and downloads it. Admins also get the Users page: accounts, registration, approval and password reset.
 - **Speak a message.** A microphone beside Send, in Web and Desktop. Speech is written out on the computer running Sovrant with Whisper, lands in the message box for you to check, and is never sent by itself. An admin sets it up once under **Governance → Voice input**, which downloads the speech model (142 MB).
-- **Your team's own skills.** **Knowledge → Skills**, in Web and Desktop: write one, paste a `SKILL.md`, upload a folder or `.zip`, or import from a public Git repository (the open Agent Skills format). Choose who can use it, then add it to a chat with **+ Skill** or its `/command`. Imports and uploads are checked and nothing is run; a skill's scripts stay off until a workspace admin allows them, and each run still asks. An admin can connect a ClamAV scanner with `SOVRANT_CLAMD`. Server has `/v1/team-skills` and `/v1/sessions/{id}/skills`. Skills written earlier become team skills.
+- **Your team's own skills.** **Knowledge → Skills**, in Web and Desktop: write one, paste a `SKILL.md`, upload a folder or `.zip`, or import from a public Git repository (the open Agent Skills format). Choose who can use it, then add it to a chat with **+ Skill** or its `/command`. Imports and uploads are checked and nothing is run; a skill's scripts stay off until an admin allows them (on Web and Server, a server admin), and each run still asks. A change to the skill's files turns them off again. An admin can connect a ClamAV scanner with `SOVRANT_CLAMD`. Server has `/v1/team-skills` and `/v1/sessions/{id}/skills`. Skills written earlier become team skills.
 - **Windows and macOS are checked.** Every pull request is now built and tested on Linux, Windows and macOS.
 - Web connected to a Server now shows Artifacts, and admins can manage code folders there (Governance), with matching server endpoints and SDK calls.
 - **Command line providers and models.** `/model` and `/provider` in chat switch and remember the choice, and `sovrant provider list|add|use|remove` manages providers, in scripts too.

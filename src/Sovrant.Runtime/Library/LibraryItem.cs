@@ -63,11 +63,16 @@ public sealed record LibraryHit(LibraryItem Item, int Seq, string Location, stri
 
 /// <summary>Someone looking at, or managing, a workspace's Library.</summary>
 /// <param name="Projects">The projects they can open in it, and whether they can add to each.</param>
+/// <param name="ServerAdmin">
+/// On a host that several people share (Web, Server), whether they are one of its admins. Null on Desktop and the
+/// command line, where the workspace role decides.
+/// </param>
 public sealed record LibraryViewer(
     string UserId,
     string WorkspaceId,
     WorkspaceRole Role,
-    IReadOnlyDictionary<string, bool> Projects);
+    IReadOnlyDictionary<string, bool> Projects,
+    bool? ServerAdmin = null);
 
 /// <summary>The chat or run that is reading. It only reads what everyone who can read the chat may see.</summary>
 public sealed record LibraryChat(string UserId, string WorkspaceId, string? ProjectId, bool IsPrivate);
