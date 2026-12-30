@@ -835,6 +835,59 @@ Roadmap Phase 146 step 2. Built: attaching files, the Files tab and the connecte
 | Admin: all code folders and who uses them | `/v1/governance/code-folders` |
 | Artifacts | the existing `/v1/artifacts` routes |
 
+## Models and Governance through a Server (design-only, 2026-12-30)
+
+Roadmap Phase 146 step 3. No `src/` changes yet.
+
+Server has no API for providers, a person's model or the Governance settings, apart from code folders (step 2). This step adds them, with SDK calls, and Web in front of a Server uses them.
+
+**No new screens.** Admin → Providers, Admin → Workspaces, the model picker, Settings and Governance look and behave as they do in Web and Desktop on their own (mocked in `web.html` and `desktop.html`, see "Shared models" above). What changes is where things are kept: on the Server. Everything below holds for Web and Desktop connected to a Server.
+
+**Providers** (admin)
+
+- Add, edit, delete and choose where each provider is available, as now. The Server's own provider from its environment settings is in the list with the others.
+- A key is typed in Web, sent to the Server and stored there encrypted. No call returns it, to anyone. The screen shows that a key is saved and offers **Replace key**.
+- **Test** and the model list run on the Server, so they answer for what the Server can reach. A local address means local to the Server.
+- Web and Desktop keep no provider or key of their own while connected.
+
+**Workspaces** (admin)
+
+- The page lists every workspace on the Server, with *All personal workspaces* (the default set) first. Turning a provider or model on or off applies from each person's next message.
+
+**Your model** (everyone)
+
+- The picker lists what the workspace you are in allows. The pick is yours, and follows you to Web, Desktop, the CLI and your own code.
+- Sovrant never picks a model for anyone. With no pick, or one that is no longer allowed, the app shows *No model* and the Server refuses the message and says why. "The server picks the model" goes.
+- A request may name a model, as now. It must be one the person's workspace allows.
+
+**Settings** (everyone)
+
+- Name and chat defaults work while connected, and are kept on the Server. Theme and motion stay with the browser or device.
+- The workspaces and roles list shows while connected.
+
+**Governance** (admin)
+
+- The whole page works while connected: agent engine, integrations in chat, other apps, level and tools, code folders with blocked locations, system folder exceptions and *Try a path*, command rules with *Test a command*, always-allowed and blocked commands, protected files and secret patterns.
+- Each change is saved as it is made and applies without a restart. A save sends only what changed, so two admins editing different things keep both changes.
+- What the Server's environment sets is shown as it is and can't be changed here.
+
+**Admins on Desktop** manage the Server from Desktop as they would in Web: providers, workspaces, the whole Governance page, and users with their sign-ins. Who is an admin is what the Server says about the person signed in; anyone else doesn't see these screens.
+
+**Artifacts on connected Desktop** (left over from step 2). The Artifacts page lists, opens and downloads what the Server saved, through the existing `/v1/artifacts` routes.
+
+**API** (all with SDK calls, docs and tests; admin only unless it says *everyone*)
+
+| For | Routes |
+|---|---|
+| Providers | `GET`, `POST /v1/providers`; `GET`, `PUT`, `DELETE /v1/providers/{id}`; `POST /v1/providers/{id}/test`; `GET /v1/providers/{id}/models` |
+| What a workspace allows | `GET`, `PUT /v1/workspaces/{id}/providers`; `GET`, `PUT /v1/providers/default-set` |
+| Every workspace | `GET /v1/workspaces?all=true` |
+| Your model (everyone) | `GET /v1/users/me/models?workspace_id=`; `GET`, `PUT /v1/users/me/model` |
+| Your name and chat defaults (everyone) | `GET`, `PATCH /v1/users/me/preferences` |
+| Governance | `GET`, `PATCH /v1/governance`; `POST /v1/governance/test-command`; `POST /v1/governance/test-path` |
+
+**Built in three parts**, each with its own pull request: providers and workspaces; then your model and Settings; then Governance.
+
 ## Knowledge is the team's own material – Phase 169 (approved 2026-12-26)
 
 Mocked in `web.html` and `desktop.html`: **Library** (toggles *Item*, *Add*, *Upload*, *Empty*, *Member view*, *Answer with sources*, *Built-ins in Help*).
@@ -871,6 +924,46 @@ Ask who made it, and whether it is a project's source.
 - A file attached to a chat belongs to that chat until a person adds it to the Library.
 - An artifact belongs to the project of its conversation, and moves with the conversation.
 - Artifacts is output, so it is its own menu item, outside Knowledge (decided 2026-12-26).
+
+## The new Skills page – Phase 169 step 3 (approved 2026-12-30)
+
+Built 2026-12-30, except in apps connected to a Server (they say the page isn't available there; the Server has the API).
+
+Mocked in `web.html` and `desktop.html` under **Knowledge → Skills** (toggles *Skill*, *Add*, *Write*, *Paste*, *Upload*, *Git*, *Found*, *Update*, *Empty*, *Member view*, *In a chat*).
+
+**The page.** The team's own skills as cards, filtered by *All*, *Team*, *This project*, *Just me*. A card shows the name, command, who can use it, where it came from, and whether it has a script or an update. It starts empty. Built-in skills stay in Help.
+
+**Format.** The open [Agent Skills](https://agentskills.io/specification) format: a folder with a `SKILL.md` (name and description, then instructions) and optional `scripts/`, `references/` and `assets/`. Skills from other tools work as they are.
+
+**Four ways to add one.** Write it, paste a `SKILL.md`, upload a folder or `.zip`, or import from a public Git repository over HTTPS (the repository, a folder in it, or one file).
+
+**Importing is careful**, because published skills have carried malware:
+- Nothing is run on import. The skills found are listed to read first, with a warning on any that holds a script or says to download and run something.
+- The commit is pinned. A skill never updates itself; an update shows what changed and waits for a yes.
+- An admin can allow only admins to import from Git.
+
+**File checks** run on every upload and Git import, before anything is saved (toggle *Refused*). One failure refuses the whole skill and says why.
+- Size limits (proposed: 5 MB as a zip, 20 MB unpacked, 100 files), counted while unpacking.
+- No paths outside the skill's folder, no links, no archives inside.
+- Only text, script source, pictures and PDFs, judged by content and not by name. No programs, libraries, installers or files with macros.
+
+These checks lower the risk; they are **not a virus scanner**, and no page should say a skill is safe. *(Proposed, optional: an admin connects a scanner such as ClamAV; a flagged file, or a scanner that can't be reached, refuses the skill.)*
+
+**Scripts are off until an admin allows them** (Eric, 2026-12-30), skill by skill, after reading them. This holds for an admin's own skill too: adding it does not allow it.
+- Only workspace Owners and Admins see **Allow scripts**; it is the one step. Everyone else sees that the skill is waiting.
+- Admins find waiting skills under *Waiting for approval*, including a member's *Just me* skill, whose files they can then read.
+- Until then Sovrant does not write the script to disk or give it to an agent.
+- Once allowed, each run still asks first, in every permission mode. If nobody can answer, it does not run.
+- An update that changes or adds a script turns it off again.
+- A skill's written instructions can still ask an agent to run a command. That command goes through the Governance rules like any other.
+
+**Who can use one** follows the Library: Just me (the default for anything added), this project, or the team. Members add their own; project Leads and Contributors add project skills; workspace Owners and Admins add team skills. Team skills that exist today stay Team.
+
+**In a chat.** **+ Skill** above the message box, or the skill's `/command`. Added skills stay as chips for that chat. The picker lists yours and the built-in ones.
+
+**When agents use it** is set on each skill: *When added* (default) is only the chats it was added to and its command; *Also when it fits* lets an agent pick it up by its description, reading the full instructions only then.
+
+**Connected to a Server** everything goes through the public API (Phase 146). Giving a skill to an agent definition is a later design.
 
 ## Command line: providers, models and first-run setup (approved 2026-12-30; first run, /model and providers built)
 

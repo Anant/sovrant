@@ -273,9 +273,8 @@
                                             <DockPanel><TextBlock DockPanel.Dock="Right" Text="Soon" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                                                 <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Agents}" Size="15" /><TextBlock Text="Agent" FontSize="12.5" VerticalAlignment="Center" /></StackPanel></DockPanel>
                                         </Button>
-                                        <Button Classes="navitem flyitem" Height="32" IsEnabled="False">
-                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="Soon" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
-                                                <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Knowledge}" Size="15" /><TextBlock Text="Skill" FontSize="12.5" VerticalAlignment="Center" /></StackPanel></DockPanel>
+                                        <Button Classes="navitem flyitem" Height="32" Click="OnSkillMenuClick">
+                                            <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Knowledge}" Size="15" /><TextBlock Text="Skill" FontSize="12.5" VerticalAlignment="Center" /></StackPanel>
                                         </Button>
                                         <Button Classes="navitem flyitem" Height="32" IsEnabled="False">
                                             <DockPanel><TextBlock DockPanel.Dock="Right" Text="Soon" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
@@ -300,6 +299,8 @@
                         <views:ContextChipsView x:Name="ComposerChips" Borderless="True" ChatTools="True" IsVisible="{x:Static vm:ChatViewModel.IsThisAppInCharge}" HorizontalAlignment="Left" />
                     </StackPanel>
                     </DockPanel>
+                    <!-- Phase 169: the skills this chat carries -->
+                    <views:ChatSkillsView x:Name="SkillsBar" DockPanel.Dock="Top" DataContext="{Binding Skills}" Margin="0,0,0,8" />
                     <!-- Phase 146 step 2: files waiting to go with the message -->
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="{Binding HasAttachments}">
                         <ItemsControl ItemsSource="{Binding Attachments}">

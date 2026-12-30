@@ -48,6 +48,10 @@ internal static class KnowledgeAuthoringRoutes
             if (await IsBuiltInAsync(kind, slug, knowledgeStore).ConfigureAwait(false))
                 return Results.Json(new { error = "This is built into Sovrant and can't be changed." }, statusCode: StatusCodes.Status403Forbidden);
 
+            // Phase 169 - a team's skills belong to a workspace, with their own rules.
+            if (string.Equals(kind, "skills", StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { error = "Add skills with POST /v1/team-skills." });
+
             using var reader = new StreamReader(request.Body);
             var markdown = await reader.ReadToEndAsync().ConfigureAwait(false);
 

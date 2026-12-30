@@ -544,8 +544,12 @@ public partial class MainViewModel : ViewModelBase
 
     private SkillsViewModel GetOrCreateSkillsViewModel()
     {
-        if (_skillsViewModel is not null) return _skillsViewModel;
-        _skillsViewModel = ActivatorUtilities.CreateInstance<SkillsViewModel>(_services, (Action<string>)LaunchDocumentChat);
+        if (_skillsViewModel is not null)
+        {
+            _ = _skillsViewModel.LoadCommand.ExecuteAsync(null);
+            return _skillsViewModel;
+        }
+        _skillsViewModel = ActivatorUtilities.CreateInstance<SkillsViewModel>(_services, (Action<string>)LaunchSkillChat);
         return _skillsViewModel;
     }
 
@@ -554,6 +558,18 @@ public partial class MainViewModel : ViewModelBase
         ParkCurrentChatIfRunning();
         var chat = CreateChatViewModel();
         chat.SetAgentScope(agentName, systemPrompt);
+        CurrentPage = chat;
+        SelectedGroup = "chat";
+        OnSelectedGroupChanged("chat");
+        Sidebar.SelectedNavItem = "Chat";
+    }
+
+    /// <summary>Phase 169 - "Use in chat" opens a new chat that carries the skill.</summary>
+    private void LaunchSkillChat(string skillId)
+    {
+        ParkCurrentChatIfRunning();
+        var chat = CreateChatViewModel();
+        _ = chat.Skills?.AddAsync(skillId);
         CurrentPage = chat;
         SelectedGroup = "chat";
         OnSelectedGroupChanged("chat");

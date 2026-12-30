@@ -1,253 +1,805 @@
 @page "/skills"
-@using Sovrant.Tools.Skills
+@using System.Text
+@using Sovrant.Api.Ui
+@using Sovrant.Runtime.Library
+@using Sovrant.Runtime.Projects
+@using Sovrant.Runtime.Skills
+@using Sovrant.Runtime.Users
+@using Sovrant.Runtime.Workspaces
 @using Sovrant.Web.Components.Shared
 @using Sovrant.Web.Services
-@using Sovrant.Api.Ui
-@inject NavigationManager Nav
-@using Markdig
+@implements IDisposable
+@inject ISkillService SkillService
+@inject ILibraryService Library
+@inject IWorkspaceService Workspaces
+@inject IProjectService Projects
+@inject IUserService Users
 @inject WebSessionService Session
+@inject ActiveContextService ActiveContext
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 
-@if (_editing is not null)
-{
-    <div class="detail-content" style="padding:0; height:100%;">
-        <MarkdownEditor Value="@_editing.Source"
-                        Title="@(_editing.IsNew ? "New skill" : _editing.Slug)"
-                        OnSave="HandleSave"
-                        OnCancel="@(() => { _editing = null; _error = null; return Task.CompletedTask; })" />
-        @if (_error is not null)
+<PageHeader Title="Skills" Subtitle="@($"How your agents do things your way · {_place?.WorkspaceName ?? "Personal"} workspace")" OnRefresh="LoadAsync">
+    <Actions>
+        @if (CanAddSomething)
         {
-            <div class="text-danger" style="padding:8px 16px;">@_error</div>
+            <button class="btn-primary btn-sm" @onclick="() => OpenDialog(Dialog.Menu)">Add a skill</button>
+        }
+    </Actions>
+</PageHeader>
+
+<div class="gwrap">
+    @if (_error is not null && _dialog == Dialog.None)
+    {
+        <div class="page-error-banner" role="alert">
+            <SovrantIcon Name="@IconNames.Warning" Size="15" StrokeWidth="2" />
+            <span class="error-message">@_error</span>
+            <button class="btn-sm" @onclick="LoadAsync">Retry</button>
+        </div>
+    }
+    <div class="gtools">
+        <div class="gsearch">
+            <SovrantIcon Name="@IconNames.Search" StrokeWidth="2" />
+            <input type="search" placeholder="Search skills…" aria-label="Search skills" @bind="_query" @bind:event="oninput" />
+        </div>
+        <div class="gchips" role="group" aria-label="Which skills">
+            @foreach (var (filter, label) in Chips)
+            {
+                <button type="button" class="gchip @(_filter == filter ? "on" : "")" @onclick="() => { _filter = filter; _selected = null; }">@label<span class="n">@_skills.Count(s => InFilter(s, filter))</span></button>
+            }
+        </div>
+        <a class="skills-builtin" href="/help?view=builtin">Built into Sovrant →</a>
+    </div>
+
+    <div class="ggrid">
+        @if (_skills.Count == 0 && !_loading)
+        {
+            <div class="gempty">
+                <div class="h">Teach your agents how you work</div>
+                <div class="p">Write a skill, paste one, or import from Git. The ones Sovrant ships are in Help.</div>
+                @if (CanAddSomething)
+                {
+                    <button class="btn-primary btn-sm" @onclick="() => OpenDialog(Dialog.Menu)">Add a skill</button>
+                }
+            </div>
+        }
+        else if (Shown.Count == 0 && !_loading)
+        {
+            <div class="gempty"><div class="h">Nothing matches</div><div class="p">Try a different search or filter.</div></div>
+        }
+        else
+        {
+            @foreach (var skill in Shown)
+            {
+                <div class="gcard @(_selected?.SkillId == skill.SkillId ? "on" : "")" role="button" tabindex="0"
+                     @onclick="() => SelectAsync(skill)" @onkeydown="e => OnCardKey(e, skill)">
+                    <div class="gtop">
+                        <span class="gic"><SovrantIcon Name="@IconNames.Knowledge" StrokeWidth="2" /></span>
+                        <div class="gtt">
+                            <div class="gnm">@skill.Title</div>
+                            <div class="gsub">@skill.Command</div>
+                        </div>
+                        @if (skill.UpdateCommit is not null) { <span class="lib-badge fail">Update</span> }
+                    </div>
+                    <div class="gdesc">@skill.Description</div>
+                    <div class="gmeta">
+                        <span class="gm">@Who(skill)</span>
+                        <span class="gm">@SourceLabel(skill)</span>
+                        @if (skill.HasScripts) { <span class="gm">@(skill.ScriptsAllowed ? "Script allowed" : "Script off")</span> }
+                    </div>
+                </div>
+            }
         }
     </div>
-}
-else
-{
-    <a class="skills-builtin" href="/help?view=builtin">Built into Sovrant →</a>
-    <Gallery TItem="SkillItem" DrawerWide="true"
-             Title="Skills" Noun="skill"
-             Items="@_all"
-             SearchText="@(s => $"{s.Name} {s.Description} {s.Trigger}")"
-             SortKey="@(s => s.Name)"
-             OnRefresh="Reload"
-             EmptyMessage="No skills of your own yet. The ones Sovrant ships are in Help, under Built into Sovrant."
-             DrawerTitle="@(s => s.Name)"
-             DrawerSubtitle="@(s => string.IsNullOrEmpty(s.Trigger) ? null : s.Trigger)"
-             DrawerSubtitleIsCode="true"
-             DrawerIcon="@(_ => IconNames.Knowledge)">
-        <HeaderActions>
-            @if (Session.IsAdmin)
+
+    <SideDrawer Open="@(_selected is not null)" Title="@(_selected?.Title ?? "")" Subtitle="@(_selected?.Command)"
+                Icon="@IconNames.Knowledge" Wide="true" OnClose="() => _selected = null" Footer="@(_selected is null ? null : DrawerFooter(_selected))">
+        @if (_selected is { } skill)
+        {
+            var manage = SkillService.CanManage(_place!.Viewer, skill);
+            var admin = SkillService.CanAllowScripts(_place.Viewer);
+            @if (_drawerError is not null)
             {
-                <button class="btn-primary ph-btn" type="button" @onclick="StartNew"><SovrantIcon Name="@IconNames.Add" StrokeWidth="2.4" />New skill</button>
+                <div class="sf-error" role="alert">@_drawerError</div>
             }
-        </HeaderActions>
-        <CardTemplate>
-            <div class="gtop">
-                <span class="gic"><SovrantIcon Name="@IconNames.Knowledge" StrokeWidth="2" /></span>
-                <div class="gtt">
-                    <div class="gnm">@context.Name</div>
-                    @if (!string.IsNullOrEmpty(context.Trigger))
+            <p class="lead">@skill.Description</p>
+            @if (skill.UpdateCommit is not null && manage)
+            {
+                <p class="lib-note">The repository has a newer version. <button type="button" class="btn-sm" disabled="@_busy" @onclick="ReviewUpdateAsync">Review update</button></p>
+            }
+            <div>
+                <h5>Files</h5>
+                <div class="gmeta">
+                    @foreach (var file in _files)
                     {
-                        <div class="gsub">@context.Trigger</div>
+                        <button type="button" class="gm skill-file" @onclick="() => _preview = file">@file.Path</button>
+                    }
+                </div>
+                @if (_preview is not null)
+                {
+                    <pre class="detail-preview lib-preview">@PreviewText(_preview)</pre>
+                }
+            </div>
+            @if (skill.HasScripts)
+            {
+                <div>
+                    <h5>Scripts</h5>
+                    @if (skill.ScriptsAllowed)
+                    {
+                        <p class="lib-note">Allowed by @_allowedBy. Each run still asks first.
+                            @if (admin) { <button type="button" class="btn-sm" @onclick="() => AllowAsync(false)">Turn off</button> }
+                        </p>
+                    }
+                    else if (admin)
+                    {
+                        <p class="lib-note skill-warn">Off. @string.Join(", ", skill.Scripts) won't run until you allow it.</p>
+                        <button type="button" class="btn-sm" @onclick="ReadScript">Read script</button>
+                        <button type="button" class="btn-sm" @onclick="() => AllowAsync(true)">Allow scripts</button>
+                    }
+                    else
+                    {
+                        <p class="lib-note skill-warn">Off. @string.Join(", ", skill.Scripts) can't run until an admin allows it. Your admins can see that it's waiting.</p>
+                    }
+                </div>
+            }
+            <div>
+                <h5>Who can use it</h5>
+                <LibraryAudiencePicker Place="_place" Value="@(new LibraryAudience(skill.Scope, skill.ProjectId))" Disabled="!manage"
+                                       CurrentProjectId="@ActiveContext.ProjectId" ValueChanged="a => ChangeAsync(() => SkillService.SetAudienceAsync(_place!.Viewer, skill.SkillId, a))" />
+            </div>
+            <div>
+                <h5>When agents use it</h5>
+                <div class="lib-opts" role="radiogroup" aria-label="When agents use it">
+                    @foreach (var (use, label, hint) in Uses)
+                    {
+                        <button type="button" role="radio" class="lib-opt @(skill.Use == use ? "on" : "")" aria-checked="@(skill.Use == use ? "true" : "false")"
+                                disabled="@(!manage)" @onclick="() => ChangeAsync(() => SkillService.SetUseAsync(_place!.Viewer, skill.SkillId, use))"><b>@label</b>@hint</button>
                     }
                 </div>
             </div>
-            <div class="gdesc">@context.Description</div>
-            <div class="gmeta">
-                <span class="gm">@Plural(context.AgentCount, "agent")</span>
-                <span class="gm">@Plural(context.ToolCount, "tool")</span>
-                @if (!Session.IsAdmin && !string.IsNullOrEmpty(context.Trigger))
-                {
-                    <span class="use">Use in chat →</span>
-                }
-            </div>
-        </CardTemplate>
-        <DrawerBody>
-            <p class="lead">@context.Description</p>
-            @if (!string.IsNullOrEmpty(context.Body))
-            {
-                <div>
-                    <h5>How it works</h5>
-                    <div class="message-markdown">@((MarkupString)Markdown.ToHtml(context.Body, _pipeline))</div>
-                </div>
-            }
-            @if (context.Agents.Count > 0)
-            {
-                <div><h5>Used by</h5><div class="gmeta">@foreach (var a in context.Agents) { <span class="gm">@a</span> }</div></div>
-            }
-            @if (context.Tools.Count > 0)
-            {
-                <div><h5>Tools</h5><div class="gmeta">@foreach (var t in context.Tools) { <span class="gm">@t</span> }</div></div>
-            }
             <div>
                 <h5>Details</h5>
-                <dl class="gdkv">
-                    <dt>Kind</dt><dd>Skill</dd>
+                <dl class="lib-kv">
+                    <dt>Added by</dt><dd>@_addedBy</dd>
+                    <dt>Source</dt><dd>@SourceDetail(skill)</dd>
+                    <dt>Updated</dt><dd>@skill.UpdatedAt.LocalDateTime.ToString("MMM d, yyyy h:mm tt")</dd>
                 </dl>
             </div>
-        </DrawerBody>
-        <DrawerFooter>
-            @if (!string.IsNullOrEmpty(context.Trigger))
+        }
+    </SideDrawer>
+</div>
+
+@if (_dialog != Dialog.None)
+{
+    <div class="palette-backdrop" @onclick="CloseDialog"></div>
+    <div class="sf-dialog lib-dialog" role="dialog" aria-label="@DialogTitle">
+        <h3>@DialogTitle</h3>
+        @switch (_dialog)
+        {
+            case Dialog.Menu:
+                <p class="sf-dialog-sub">Uses the open SKILL.md format, so skills from other tools work here.</p>
+                <div class="sf-dialog-body lib-menu">
+                    <button type="button" class="lib-opt" @onclick="() => OpenDialog(Dialog.Write)"><b>Write one</b>Name it and say what to do.</button>
+                    <button type="button" class="lib-opt" @onclick="() => OpenDialog(Dialog.Paste)"><b>Paste one</b>Paste a SKILL.md you have.</button>
+                    <button type="button" class="lib-opt" @onclick="() => OpenDialog(Dialog.Upload)"><b>Upload from this computer</b>A skill folder or a .zip of one.</button>
+                    <button type="button" class="lib-opt" @onclick="() => OpenDialog(Dialog.Git)"><b>Import from Git</b>Skills from a repository, such as one on GitHub.</button>
+                </div>
+                break;
+            case Dialog.Write:
+            case Dialog.Edit:
+                <div class="sf-dialog-body">
+                    <h5>Name</h5>
+                    <input class="sf-input" maxlength="64" placeholder="release-notes" aria-label="Name" @bind="_name" @bind:event="oninput" />
+                    <h5>When should it be used?</h5>
+                    <input class="sf-input" maxlength="1024" placeholder="Turn merged changes into release notes. Use when preparing a release." aria-label="When should it be used?" @bind="_description" @bind:event="oninput" />
+                    <h5>Command in chat</h5>
+                    <input class="sf-input" maxlength="65" placeholder="@($"/{(_name.Length > 0 ? _name : "release-notes")}")" aria-label="Command in chat" @bind="_command" @bind:event="oninput" />
+                    <h5>Instructions</h5>
+                    <textarea class="lib-text" rows="9" aria-label="Instructions" @bind="_instructions" @bind:event="oninput"></textarea>
+                    @if (_dialog == Dialog.Write)
+                    {
+                        <h5>Who can use it</h5>
+                        <LibraryAudiencePicker Place="_place!" @bind-Value="_audience" CurrentProjectId="@ActiveContext.ProjectId" />
+                    }
+                </div>
+                break;
+            case Dialog.Paste:
+                <p class="sf-dialog-sub">Paste the whole SKILL.md. The name and description are read from it.</p>
+                <div class="sf-dialog-body">
+                    <textarea class="lib-text" rows="11" aria-label="SKILL.md" placeholder="---&#10;name: meeting-actions&#10;description: Pull decisions and owners out of meeting notes.&#10;---&#10;&#10;Read the notes…" @bind="_pasted" @bind:event="oninput" @bind:after="CheckPasted"></textarea>
+                    @if (_package is not null)
+                    {
+                        <p class="lib-note"><b>@_package.Markdown.Name</b> · command @(_package.Markdown.Command ?? "/" + _package.Markdown.Name)</p>
+                        @foreach (var warning in _package.Warnings) { <p class="lib-note skill-warn">@warning</p> }
+                    }
+                    <h5>Who can use it</h5>
+                    <LibraryAudiencePicker Place="_place!" @bind-Value="_audience" CurrentProjectId="@ActiveContext.ProjectId" />
+                </div>
+                break;
+            case Dialog.Upload:
+                <p class="sf-dialog-sub">Choose a .zip, or a folder. It must hold a SKILL.md.</p>
+                <div class="sf-dialog-body">
+                    <label class="lib-drop">
+                        <InputFile OnChange="ZipChosenAsync" accept=".zip" />
+                        <span>Drop a .zip here, or choose one.</span>
+                    </label>
+                    <label class="skill-folder">Or choose a folder
+                        <InputFile @ref="_folderInput" OnChange="FolderChosenAsync" multiple webkitdirectory="true" />
+                    </label>
+                    @if (_package is not null)
+                    {
+                        <p class="lib-note"><b>@_package.Markdown.Name</b> · @Files(_package.Files.Count, _package.Scripts.Count()). File checks passed. This is not a virus guarantee.</p>
+                        @foreach (var warning in _package.Warnings) { <p class="lib-note skill-warn">@warning</p> }
+                        <h5>Who can use it</h5>
+                        <LibraryAudiencePicker Place="_place!" @bind-Value="_audience" CurrentProjectId="@ActiveContext.ProjectId" />
+                    }
+                </div>
+                break;
+            case Dialog.Refused:
+                <p class="sf-dialog-sub">Nothing from it was saved.</p>
+                <div class="sf-dialog-body">
+                    @foreach (var line in _refused.Split('\n')) { <p class="lib-note skill-warn">@line</p> }
+                </div>
+                break;
+            case Dialog.Git:
+                @if (_gitAdminsOnly && !IsAdmin)
+                {
+                    <p class="sf-dialog-sub">Your admin allows only admins to import from Git here. You can still write, paste or upload a skill.</p>
+                }
+                else
+                {
+                    <p class="sf-dialog-sub">A public repository, a folder in one, or a single SKILL.md.</p>
+                    <div class="sf-dialog-body">
+                        <h5>Address</h5>
+                        <input class="sf-input" placeholder="https://github.com/owner/repository" aria-label="Address" @bind="_address" @bind:event="oninput" />
+                        <p class="lib-note">Nothing is run. You choose what to add on the next step.</p>
+                        @if (IsAdmin)
+                        {
+                            <label class="skill-check"><input type="checkbox" checked="@_gitAdminsOnly" @onchange="SetGitAdminsOnlyAsync" /> Only admins may import from Git in this workspace</label>
+                        }
+                    </div>
+                }
+                break;
+            case Dialog.Found:
+                <p class="sf-dialog-sub">@ShortUrl(_find!.Url) · @Short(_find.Commit)</p>
+                <div class="sf-dialog-body">
+                    @foreach (var found in _find.Skills)
+                    {
+                        <div class="skill-found">
+                            <label class="skill-check">
+                                <input type="checkbox" disabled="@(found.Package is null)" checked="@_chosen.Contains(found.Path)" @onchange="() => Toggle(found.Path)" />
+                                <b>@(found.Package?.Markdown.Name ?? (found.Path.Length == 0 ? "This folder" : found.Path))</b>
+                                @if (found.Package is not null) { <span class="lib-note">@Files(found.Package.Files.Count, found.Package.Scripts.Count())</span> }
+                            </label>
+                            @if (found.Package is { } package)
+                            {
+                                <div class="lib-note">@package.Markdown.Description</div>
+                                @foreach (var warning in package.Warnings) { <p class="lib-note skill-warn">@warning</p> }
+                                <details>
+                                    <summary>Read</summary>
+                                    @foreach (var file in package.Files)
+                                    {
+                                        <div class="lib-note">@file.Path</div>
+                                        <pre class="detail-preview lib-preview">@PreviewText(file)</pre>
+                                    }
+                                </details>
+                            }
+                            else
+                            {
+                                <p class="lib-note skill-warn">Can't be added. @found.Refused</p>
+                            }
+                        </div>
+                    }
+                    <h5>Who can use them</h5>
+                    <LibraryAudiencePicker Place="_place!" @bind-Value="_audience" CurrentProjectId="@ActiveContext.ProjectId" />
+                </div>
+                break;
+            case Dialog.Update:
+                <p class="sf-dialog-sub">@ShortUrl(_selected?.Origin.Url) · @Short(_update!.FromCommit) → @Short(_update.ToCommit). Nothing changes until you choose Update.</p>
+                <div class="sf-dialog-body">
+                    @foreach (var warning in _update.Warnings) { <p class="lib-note skill-warn">@warning</p> }
+                    <pre class="detail-preview skill-diff">@foreach (var line in _update.Diff) { <span class="@(line.StartsWith('+') ? "add" : line.StartsWith('-') ? "del" : "")">@(line + "\n")</span> }</pre>
+                    <p class="lib-note">@(_update.ChangedFiles.Count == 1 ? "1 file changed." : $"{_update.ChangedFiles.Count} files changed.") @(_update.ChangedScripts.Count > 0 ? "A script changed, so its scripts are turned off again." : "No new scripts.")</p>
+                </div>
+                break;
+            case Dialog.Remove:
+                <p class="sf-dialog-sub">Agents stop using “@_selected?.Title” and its files are deleted.</p>
+                break;
+        }
+        @if (_error is not null)
+        {
+            <div class="sf-error" role="alert">@_error</div>
+        }
+        <div class="sf-dialog-ft">
+            <span class="sf-sp"></span>
+            <button class="btn-sm" @onclick="CloseDialog">Cancel</button>
+            @if (_dialog == Dialog.Refused)
             {
-                <button class="btn-primary ph-btn" type="button" @onclick="() => UseInChat(context)">Use in chat</button>
+                <button class="btn-sm btn-primary" @onclick="() => OpenDialog(Dialog.Upload)">Choose another</button>
             }
-            @if (Session.IsAdmin)
+            else if (_dialog != Dialog.Menu)
             {
-                <button class="btn-outline" type="button" @onclick="@(() => StartEdit(context))">Edit</button>
-                <button class="btn-outline" type="button" @onclick="@(() => StartDuplicate(context))">Copy as new</button>
-                <button class="btn-outline" type="button" style="color:var(--status-fail);" @onclick="@(() => DeleteAsync(context))">Delete</button>
+                <button class="btn-sm btn-primary" disabled="@(!CanSubmit)" @onclick="SubmitAsync">@SubmitLabel</button>
             }
-            else
-            {
-                <span class="note">Managed by your admin</span>
-            }
-        </DrawerFooter>
-    </Gallery>
+        </div>
+    </div>
 }
 
 @code {
-    [Inject] private SkillRegistry SkillRegistry { get; set; } = default!;
+    private enum Dialog { None, Menu, Write, Edit, Paste, Upload, Refused, Git, Found, Update, Remove }
 
-    private List<SkillItem> _all = [];
-    private EditorState? _editing;
+    private enum Filter { All, Team, Project, Me, Waiting }
+
+    private static readonly (SkillUse Use, string Label, string Hint)[] Uses =
+    [
+        (SkillUse.Added, "When added", "Only in chats you add it to, or by its command."),
+        (SkillUse.Fits, "Also when it fits", "An agent may pick it up when the task matches."),
+    ];
+
+    private LibraryPlace? _place;
+    private IReadOnlyList<TeamSkill> _skills = [];
+    private TeamSkill? _selected;
+    private IReadOnlyList<SkillFile> _files = [];
+    private SkillFile? _preview;
+    private Filter _filter;
+    private string _query = string.Empty;
+    private string _addedBy = string.Empty;
+    private string _allowedBy = string.Empty;
     private string? _error;
+    private string? _drawerError;
+    private bool _loading = true;
+    private bool _busy;
+    private Dialog _dialog;
+    private LibraryAudience _audience = LibraryAudience.JustMe;
+    private string _name = string.Empty;
+    private string _description = string.Empty;
+    private string _command = string.Empty;
+    private string _instructions = string.Empty;
+    private string _pasted = string.Empty;
+    private string _address = string.Empty;
+    private string _refused = string.Empty;
+    private bool _gitAdminsOnly;
+    private SkillPackage? _package;
+    private GitFind? _find;
+    private readonly HashSet<string> _chosen = new(StringComparer.Ordinal);
+    private SkillUpdate? _update;
+    private InputFile? _folderInput;
 
-    private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions().MakeSafe().Build();
-
-    private const string NewSkillTemplate = """
-        ---
-        name: untitled-skill
-        description: Briefly describe what this skill does and when to use it.
-        trigger: /untitled
-        ---
-        ## Steps
-        1. ...
-        2. ...
-        """;
-
-    protected override void OnInitialized() => Reload();
-
-    private void Reload()
+    protected override async Task OnInitializedAsync()
     {
-        // Only the team's own skills; what Sovrant ships is read in Help.
-        _all = SkillRegistry.All
-            .Where(s => s.Tier != "BuiltIn")
-            .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(s => new SkillItem
-            {
-                Name = s.Name,
-                Description = s.Description,
-                Trigger = s.Trigger,
-                Agents = s.Agents,
-                Tools = s.Tools,
-                AgentCount = s.Agents.Count,
-                ToolCount = s.Tools.Count,
-                Body = s.Body,
-            }).ToList();
+        ActiveContext.OnChanged += OnContextChanged;
+        await LoadAsync();
     }
 
-    private static string Plural(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
+    public void Dispose() => ActiveContext.OnChanged -= OnContextChanged;
 
-    private void UseInChat(SkillItem s) =>
-        Nav.NavigateTo($"/chat?prompt={Uri.EscapeDataString(s.Trigger + " ")}");
-
-    private void StartNew()
+    private void OnContextChanged() => _ = InvokeAsync(async () =>
     {
-        if (!Session.IsAdmin) return;
-        _editing = new EditorState { Slug = string.Empty, Source = NewSkillTemplate, IsNew = true };
-    }
+        _selected = null;
+        _dialog = Dialog.None;
+        await LoadAsync();
+        StateHasChanged();
+    });
 
-    private void StartEdit(SkillItem item) =>
-        _editing = new EditorState { Slug = item.Name, Source = ToMarkdown(item), IsNew = false };
-
-    private void StartDuplicate(SkillItem item) =>
-        _editing = new EditorState { Slug = item.Name, Source = ToMarkdown(item), IsNew = true };
-
-    private static string ToMarkdown(SkillItem s)
+    private async Task LoadAsync()
     {
-        var sb = new System.Text.StringBuilder("---\n");
-        sb.Append("name: ").Append(s.Name).Append('\n');
-        if (!string.IsNullOrWhiteSpace(s.Description)) sb.Append("description: ").Append(s.Description).Append('\n');
-        if (!string.IsNullOrWhiteSpace(s.Trigger)) sb.Append("trigger: ").Append(s.Trigger).Append('\n');
-        if (s.Agents.Count > 0) sb.Append("agents: [").Append(string.Join(", ", s.Agents)).Append("]\n");
-        if (s.Tools.Count > 0) sb.Append("tools: [").Append(string.Join(", ", s.Tools)).Append("]\n");
-        return sb.Append("---\n\n").Append(s.Body).ToString();
-    }
-
-    private Task HandleSave(string markdown)
-    {
-        if (_editing is null || !Session.IsAdmin) return Task.CompletedTask;
-        var slug = ExtractSlug(markdown) ?? _editing.Slug;
-        if (string.IsNullOrWhiteSpace(slug)) return Task.CompletedTask;
-
+        _error = null;
         try
         {
-            SkillRegistry.SaveGlobal(slug, markdown);
+            _place = await LibraryPlace.LoadAsync(Library, Workspaces, Projects, Session.UserId ?? string.Empty, ActiveContext.WorkspaceId);
+            _skills = _place is null ? [] : await SkillService.ListAsync(_place.Viewer);
+            _gitAdminsOnly = _place is not null && await SkillService.GitAdminsOnlyAsync(_place.Viewer.WorkspaceId);
+            _selected = _skills.FirstOrDefault(s => s.SkillId == _selected?.SkillId);
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex) when (ex is SkillException or NotSupportedException or System.Data.Common.DbException)
         {
-            _error = ex.Message;
-            return Task.CompletedTask;
+            _error = $"Skills couldn't be loaded: {ex.Message}";
+            _skills = [];
         }
-        _error = null;
-        _editing = null;
-        Reload();
-        return Task.CompletedTask;
+        _loading = false;
     }
 
-    private Task DeleteAsync(SkillItem item)
+    private bool IsAdmin => _place is not null && SkillService.CanAllowScripts(_place.Viewer);
+
+    private IEnumerable<(Filter, string)> Chips
     {
-        if (!Session.IsAdmin) return Task.CompletedTask;
-        SkillRegistry.DeleteGlobal(item.Name);
-        Reload();
-        return Task.CompletedTask;
+        get
+        {
+            yield return (Filter.All, "All");
+            yield return (Filter.Team, "Team");
+            yield return (Filter.Project, "This project");
+            yield return (Filter.Me, "Just me");
+            if (IsAdmin)
+                yield return (Filter.Waiting, "Waiting for approval");
+        }
     }
 
-    private static string? ExtractSlug(string markdown)
+    private bool InFilter(TeamSkill s, Filter filter) => filter switch
     {
-        if (!markdown.StartsWith("---", StringComparison.Ordinal)) return null;
-        var end = markdown.IndexOf("\n---", 3, StringComparison.Ordinal);
-        if (end < 0) return null;
-        var fm = markdown.Substring(3, end - 3);
-        foreach (var line in fm.Split('\n'))
+        Filter.Team => s.Scope == LibraryScope.Team,
+        Filter.Project => s.Scope == LibraryScope.Project && (string.IsNullOrEmpty(ActiveContext.ProjectId) || s.ProjectId == ActiveContext.ProjectId),
+        Filter.Me => s.Scope == LibraryScope.Me && s.OwnerUserId == Session.UserId,
+        Filter.Waiting => s.Waiting,
+        _ => true,
+    };
+
+    private IReadOnlyList<TeamSkill> Shown =>
+        _skills.Where(s => InFilter(s, _filter)
+            && $"{s.Name} {s.Title} {s.Description} {s.Command}".Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+    private bool CanAddSomething => _place is not null && LibraryAccess.CanAdd(_place.Viewer, LibraryScope.Me, null);
+
+    private string Who(TeamSkill s) => s.Scope switch
+    {
+        LibraryScope.Team => "Team",
+        LibraryScope.Project => _place!.ProjectName(s.ProjectId),
+        _ => s.OwnerUserId == Session.UserId ? "Just me" : "Someone's own",
+    };
+
+    private static string ShortUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.AbsolutePath.Trim('/') : string.Empty;
+
+    private static string Short(string? commit) => commit is { Length: > 7 } ? commit[..7] : commit ?? string.Empty;
+
+    private static string SourceLabel(TeamSkill s) => s.Origin.Kind switch
+    {
+        SkillSourceKind.Git => $"Git · {ShortUrl(s.Origin.Url)}",
+        SkillSourceKind.Upload => "Uploaded",
+        SkillSourceKind.Pasted => "Pasted",
+        _ => "Written here",
+    };
+
+    private static string SourceDetail(TeamSkill s) =>
+        s.Origin.Kind == SkillSourceKind.Git ? $"{SourceLabel(s)} at {Short(s.Origin.Commit)}" : SourceLabel(s);
+
+    private static string Files(int files, int scripts) =>
+        (files == 1 ? "1 file" : $"{files} files") + scripts switch { 0 => string.Empty, 1 => " · 1 script", _ => $" · {scripts} scripts" };
+
+    private static string PreviewText(SkillFile file)
+    {
+        if (Array.IndexOf(file.Content, (byte)0) >= 0 || file.Content.AsSpan().StartsWith("%PDF"u8))
+            return "A picture or PDF, not shown here.";
+        var text = Encoding.UTF8.GetString(file.Content);
+        return text.Length > 20_000 ? text[..20_000] + "\n\n... (the rest is not shown)" : text;
+    }
+
+    private Task OnCardKey(KeyboardEventArgs e, TeamSkill skill) =>
+        e.Key is "Enter" or " " ? SelectAsync(skill) : Task.CompletedTask;
+
+    private async Task SelectAsync(TeamSkill skill)
+    {
+        _selected = skill;
+        _preview = null;
+        _drawerError = null;
+        _files = [];
+        try
         {
-            var trimmed = line.Trim();
-            if (trimmed.StartsWith("name:", StringComparison.OrdinalIgnoreCase))
+            _files = await SkillService.FilesAsync(_place!.Viewer, skill.SkillId);
+            _addedBy = await NameAsync(skill.OwnerUserId);
+            _allowedBy = skill.ScriptsAllowedBy is null ? string.Empty : await NameAsync(skill.ScriptsAllowedBy);
+        }
+        catch (SkillException ex)
+        {
+            _drawerError = ex.Message;
+            return;
+        }
+
+        // Looking for a newer version changes nothing but the badge.
+        if (skill.Origin.Kind == SkillSourceKind.Git && skill.UpdateCommit is null && SkillService.CanManage(_place!.Viewer, skill))
+        {
+            StateHasChanged();
+            try
             {
-                var raw = trimmed.Substring(5).Trim().Trim('"', '\'');
-                return Slugify(raw);
+                if (await SkillService.CheckUpdateAsync(_place.Viewer, skill.SkillId) is not null)
+                    await LoadAsync();
+            }
+            catch (SkillException)
+            {
+                // The repository can't be read now; the skill keeps working as it is.
             }
         }
-        return null;
     }
 
-    private static string Slugify(string raw)
+    private async Task<string> NameAsync(string userId) =>
+        userId == Session.UserId ? "You" : (await Users.GetAsync(userId))?.Email ?? "Someone who has left";
+
+    private void ReadScript() => _preview = _files.FirstOrDefault(f => f.IsScript);
+
+    private void ReadManifest() => _preview = _files.FirstOrDefault(f => f.Path == "SKILL.md");
+
+    private async Task ChangeAsync(Func<Task<TeamSkill>> change)
     {
-        var sb = new System.Text.StringBuilder();
-        foreach (var c in raw.ToLowerInvariant())
+        _drawerError = null;
+        try
         {
-            if (char.IsLetterOrDigit(c)) sb.Append(c);
-            else if (c == ' ' || c == '-' || c == '_') sb.Append('-');
+            _selected = await change();
+            await LoadAsync();
         }
-        return sb.ToString().Trim('-');
+        catch (SkillException ex)
+        {
+            _drawerError = ex.Message;
+        }
     }
 
-    private sealed class SkillItem
+    private async Task AllowAsync(bool allowed)
     {
-        public string Name { get; init; } = string.Empty;
-        public string Description { get; init; } = string.Empty;
-        public string Trigger { get; init; } = string.Empty;
-        public IReadOnlyList<string> Agents { get; init; } = [];
-        public IReadOnlyList<string> Tools { get; init; } = [];
-        public int AgentCount { get; init; }
-        public int ToolCount { get; init; }
-        public string Body { get; init; } = string.Empty;
+        await ChangeAsync(() => SkillService.SetScriptsAllowedAsync(_place!.Viewer, _selected!.SkillId, allowed, Session.UserId ?? string.Empty));
+        _allowedBy = "You";
     }
 
-    private sealed class EditorState
+    private RenderFragment DrawerFooter(TeamSkill skill) => __builder =>
     {
-        public string Slug { get; init; } = string.Empty;
-        public string Source { get; init; } = string.Empty;
-        public bool IsNew { get; init; }
+        <button class="btn-primary" @onclick="() => UseInChat(skill)">Use in chat</button>
+        <button class="btn-outline" @onclick="ReadManifest">Read</button>
+        @if (SkillService.CanManage(_place!.Viewer, skill))
+        {
+            @if (skill.Origin.Kind == SkillSourceKind.Git)
+            {
+                <button class="btn-outline" @onclick="CopyAsync">Copy to edit</button>
+            }
+            else
+            {
+                <button class="btn-outline" @onclick="Edit">Edit</button>
+            }
+            <button class="btn-outline" @onclick="ExportAsync">Export</button>
+            <button class="btn-outline" @onclick="() => OpenDialog(Dialog.Remove)">Remove</button>
+        }
+        else
+        {
+            <span class="note">@(skill.Scope == LibraryScope.Team ? "Your admins manage team skills" : "The project's Lead and contributors manage this")</span>
+        }
+    };
+
+    private void UseInChat(TeamSkill skill) => Nav.NavigateTo($"/chat?skill={Uri.EscapeDataString(skill.SkillId)}");
+
+    private async Task CopyAsync()
+    {
+        await ChangeAsync(() => SkillService.CopyAsync(_place!.Viewer, _selected!.SkillId, Session.UserId ?? string.Empty));
+        if (_selected is not null)
+            await SelectAsync(_selected);
+    }
+
+    private async Task ExportAsync()
+    {
+        try
+        {
+            var zip = await SkillService.ExportAsync(_place!.Viewer, _selected!.SkillId);
+            using var stream = new MemoryStream(zip);
+            using var reference = new DotNetStreamReference(stream);
+            await JS.InvokeVoidAsync("sovrantInterop.downloadStream", _selected.Name + ".zip", reference);
+        }
+        catch (Exception ex) when (ex is SkillException or JSException)
+        {
+            _drawerError = ex.Message;
+        }
+    }
+
+    private void Edit()
+    {
+        var skill = _selected!;
+        OpenDialog(Dialog.Edit);
+        (_name, _description, _command, _instructions) = (skill.Name, skill.Description, skill.Command, skill.Instructions);
+    }
+
+    private async Task ReviewUpdateAsync()
+    {
+        _busy = true;
+        _drawerError = null;
+        try
+        {
+            _update = await SkillService.CheckUpdateAsync(_place!.Viewer, _selected!.SkillId);
+            if (_update is null)
+                await LoadAsync();
+            else
+                OpenDialog(Dialog.Update);
+        }
+        catch (SkillException ex)
+        {
+            _drawerError = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void OpenDialog(Dialog dialog)
+    {
+        _dialog = dialog;
+        _error = null;
+        _package = null;
+        _pasted = _name = _description = _command = _instructions = string.Empty;
+        if (dialog is Dialog.Write or Dialog.Paste or Dialog.Upload or Dialog.Git)
+            _audience = LibraryAudience.JustMe;
+    }
+
+    private void CloseDialog() => _dialog = Dialog.None;
+
+    private void CheckPasted()
+    {
+        _error = null;
+        _package = null;
+        if (_pasted.Trim().Length == 0)
+            return;
+        try
+        {
+            _package = SkillFileChecks.Check([("SKILL.md", Encoding.UTF8.GetBytes(_pasted))]);
+        }
+        catch (SkillException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void Refuse(string why)
+    {
+        _refused = why;
+        _dialog = Dialog.Refused;
+        _error = null;
+    }
+
+    private static async Task<byte[]> BytesAsync(IBrowserFile file, int max)
+    {
+        if (file.Size > max)
+            throw new SkillException($"{file.Name} is too large. A zip can be up to 5 MB.");
+        using var copy = new MemoryStream();
+        await using var stream = file.OpenReadStream(max);
+        await stream.CopyToAsync(copy);
+        return copy.ToArray();
+    }
+
+    private async Task ZipChosenAsync(InputFileChangeEventArgs e)
+    {
+        _package = null;
+        try
+        {
+            _package = SkillFileChecks.Check(SkillFileChecks.Unzip(await BytesAsync(e.File, SkillFileChecks.MaxZipBytes)));
+        }
+        catch (SkillException ex)
+        {
+            Refuse(ex.Message);
+        }
+    }
+
+    private async Task FolderChosenAsync(InputFileChangeEventArgs e)
+    {
+        _package = null;
+        try
+        {
+            if (e.FileCount > SkillFileChecks.MaxFiles)
+                throw new SkillException($"A skill can hold up to {SkillFileChecks.MaxFiles} files.");
+            var chosen = e.GetMultipleFiles(SkillFileChecks.MaxFiles);
+            // The browser gives bare names; where each file sits in the folder is asked for separately.
+            var paths = await JS.InvokeAsync<string[]>("sovrantInterop.folderPaths", _folderInput!.Element);
+            var files = new List<(string, byte[])>();
+            long total = 0;
+            for (var i = 0; i < chosen.Count; i++)
+            {
+                total += chosen[i].Size;
+                if (total > SkillFileChecks.MaxTotalBytes)
+                    throw new SkillException("A skill can be up to 20 MB.");
+                files.Add((i < paths.Length ? paths[i] : chosen[i].Name, await BytesAsync(chosen[i], SkillFileChecks.MaxTotalBytes)));
+            }
+            _package = SkillFileChecks.Check(files);
+        }
+        catch (Exception ex) when (ex is SkillException or JSException)
+        {
+            Refuse(ex.Message);
+        }
+    }
+
+    private void Toggle(string path)
+    {
+        if (!_chosen.Remove(path))
+            _chosen.Add(path);
+    }
+
+    private async Task SetGitAdminsOnlyAsync(ChangeEventArgs e)
+    {
+        try
+        {
+            var value = e.Value is true;
+            await SkillService.SetGitAdminsOnlyAsync(_place!.Viewer, value);
+            _gitAdminsOnly = value;
+        }
+        catch (SkillException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private string DialogTitle => _dialog switch
+    {
+        Dialog.Menu => "Add a skill",
+        Dialog.Write => "Write a skill",
+        Dialog.Edit => "Edit skill",
+        Dialog.Paste => "Paste a skill",
+        Dialog.Upload => "Upload a skill",
+        Dialog.Refused => "This skill can't be added",
+        Dialog.Git => "Import from Git",
+        Dialog.Found => _find!.Skills.Count == 1 ? "1 skill found" : $"{_find.Skills.Count} skills found",
+        Dialog.Update => $"Update {_selected?.Title}",
+        _ => "Remove this skill?",
+    };
+
+    private string SubmitLabel => _dialog switch
+    {
+        Dialog.Git => _busy ? "Looking…" : "Find skills",
+        Dialog.Found => _chosen.Count == 1 ? "Add 1 skill" : $"Add {_chosen.Count} skills",
+        Dialog.Edit => "Save",
+        Dialog.Update => "Update",
+        Dialog.Remove => "Remove",
+        _ => "Add skill",
+    };
+
+    private bool CanSubmit => !_busy && _dialog switch
+    {
+        Dialog.Write or Dialog.Edit => !string.IsNullOrWhiteSpace(_name) && !string.IsNullOrWhiteSpace(_description) && !string.IsNullOrWhiteSpace(_instructions),
+        Dialog.Paste or Dialog.Upload => _package is not null,
+        Dialog.Git => !string.IsNullOrWhiteSpace(_address) && (IsAdmin || !_gitAdminsOnly),
+        Dialog.Found => _chosen.Count > 0,
+        _ => true,
+    };
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+        var viewer = _place!.Viewer;
+        var me = Session.UserId ?? string.Empty;
+        try
+        {
+            switch (_dialog)
+            {
+                case Dialog.Write:
+                    var written = SkillMarkdown.Checked(_name, _description, _command, _instructions);
+                    var file = new SkillFile("SKILL.md", Encoding.UTF8.GetBytes(written.ToText()), false);
+                    await SkillService.AddAsync(viewer, _audience, new SkillPackage(written, [file], []), SkillSourceKind.Written, me);
+                    break;
+                case Dialog.Paste:
+                    await SkillService.AddAsync(viewer, _audience, _package!, SkillSourceKind.Pasted, me);
+                    break;
+                case Dialog.Upload:
+                    await SkillService.AddAsync(viewer, _audience, _package!, SkillSourceKind.Upload, me);
+                    break;
+                case Dialog.Edit:
+                    _selected = await SkillService.EditAsync(viewer, _selected!.SkillId, SkillMarkdown.Checked(_name, _description, _command, _instructions));
+                    _files = await SkillService.FilesAsync(viewer, _selected.SkillId);
+                    _preview = null;
+                    break;
+                case Dialog.Git:
+                    StateHasChanged();
+                    var find = await SkillService.FindAsync(viewer, _address);
+                    _find = find;
+                    _chosen.Clear();
+                    // Nothing with a warning is ticked for the person.
+                    foreach (var found in find.Skills.Where(s => s.Package is { } p && !p.Warnings.Any(w => w.Contains("download", StringComparison.OrdinalIgnoreCase))))
+                        _chosen.Add(found.Path);
+                    _dialog = Dialog.Found;
+                    return;
+                case Dialog.Found:
+                    await SkillService.ImportAsync(viewer, _audience, _find!, _chosen, me);
+                    break;
+                case Dialog.Update:
+                    _selected = await SkillService.ApplyUpdateAsync(viewer, _selected!.SkillId, _update!.ToCommit);
+                    _files = await SkillService.FilesAsync(viewer, _selected.SkillId);
+                    _preview = null;
+                    break;
+                case Dialog.Remove:
+                    await SkillService.RemoveAsync(viewer, _selected!.SkillId);
+                    _selected = null;
+                    break;
+            }
+            _dialog = Dialog.None;
+            await LoadAsync();
+        }
+        catch (SkillException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 }

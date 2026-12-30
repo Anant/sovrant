@@ -11,6 +11,7 @@ Versions correspond to tags on the `main` branch.
 
 ### Added
 
+- **Your team's own skills.** **Knowledge → Skills**, in Web and Desktop: write one, paste a `SKILL.md`, upload a folder or `.zip`, or import from a public Git repository (the open Agent Skills format). Choose who can use it, then add it to a chat with **+ Skill** or its `/command`. Imports and uploads are checked and nothing is run; a skill's scripts stay off until a workspace admin allows them, and each run still asks. An admin can connect a ClamAV scanner with `SOVRANT_CLAMD`. Server has `/v1/team-skills` and `/v1/sessions/{id}/skills`. Skills written earlier become team skills.
 - Web connected to a Server now shows Artifacts, and admins can manage code folders there (Governance), with matching server endpoints and SDK calls.
 - **Command line providers and models.** `/model` and `/provider` in chat switch and remember the choice, and `sovrant provider list|add|use|remove` manages providers, in scripts too.
 - **Command line setup.** `sovrant init` asks for your account, provider, key and model, and saves them where Desktop and Web read them. A bare `sovrant` on a new computer starts it.
