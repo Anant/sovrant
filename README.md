@@ -1162,33 +1162,23 @@ Every variable works from the shell, a container's environment, or a `.env` file
 
 ## Production Deployment
 
-### CLI — Native AOT
+### Release downloads
 
-The CLI is short-lived and invoked repeatedly, so cold start time matters. Native AOT produces a single self-contained binary with no .NET runtime dependency.
+Each [GitHub Release](https://github.com/Anant/sovrant/releases) from 3.0.0 has a zip for each app (Web, Desktop, Server and command line) on Linux x64, Windows x64 and macOS on Apple silicon. Nothing else needs to be installed: unzip into its own folder and run the program.
 
-```bash
-dotnet publish src/Sovrant.Cli/Sovrant.Cli.csproj \
-  -c Release -r linux-x64 \
-  --self-contained true \
-  -p:PublishAot=true \
-  -p:OptimizeSpeed=true \
-  -p:InvariantGlobalization=true \
-  -p:StripSymbols=true \
-  -o ./publish/cli
-```
+| Zip | Program | Then |
+|---|---|---|
+| `sovrant-web-…` | `Sovrant.Web` | Open `http://localhost:5100` |
+| `sovrant-desktop-…` | `Sovrant.Desktop` | |
+| `sovrant-server-…` | `sovrant-server` | Listens on `http://localhost:5200` |
+| `sovrant-cli-…` | `sovrant` | Run `sovrant init` |
 
-### Server — ReadyToRun + Trimming
+On Windows the programs end in `.exe`. They are not code-signed, so Windows and macOS warn the first time. On macOS, `xattr -dr com.apple.quarantine <folder>` clears the warning. How releases are made: [AGENTS.md](AGENTS.md#releasing).
 
-The server is long-running — JIT warmup is paid once. ReadyToRun gives fast startup without AOT compatibility issues.
+To build one yourself:
 
 ```bash
-dotnet publish src/Sovrant.Server/Sovrant.Server.csproj \
-  -c Release -r linux-x64 \
-  --self-contained true \
-  -p:PublishReadyToRun=true \
-  -p:PublishTrimmed=true \
-  -p:TrimMode=link \
-  -o ./publish/server
+dotnet publish src/Sovrant.Server -c Release -r linux-x64 --self-contained true -o ./publish/server
 ```
 
 ### Docker
@@ -1201,14 +1191,10 @@ WORKDIR /src
 COPY . .
 
 RUN dotnet publish src/Sovrant.Server/Sovrant.Server.csproj \
-    -c Release -r linux-x64 --self-contained true \
-    -p:PublishReadyToRun=true -p:PublishTrimmed=true -p:TrimMode=link \
-    -o /publish/server
+    -c Release -r linux-x64 --self-contained true -o /publish/server
 
 RUN dotnet publish src/Sovrant.Cli/Sovrant.Cli.csproj \
-    -c Release -r linux-x64 --self-contained true \
-    -p:PublishAot=true -p:InvariantGlobalization=true -p:StripSymbols=true \
-    -o /publish/cli
+    -c Release -r linux-x64 --self-contained true -o /publish/cli
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 COPY --from=build /publish/server /app/server
