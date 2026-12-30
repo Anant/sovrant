@@ -400,7 +400,7 @@
                     <Grid>
                             <TextBox x:Name="InputBox"
                                      Text="{Binding InputText}"
-                                     CaretIndex="{Binding Caret}"
+                                     CaretIndex="{Binding Caret, Mode=TwoWay}"
                                      PlaceholderText="{Binding InputWatermark}"
                                      AcceptsReturn="True"
                                      TextWrapping="Wrap"

@@ -981,9 +981,9 @@ Mock: `cli.html`. Covers the provider and model gaps from the command line audit
 
 Not covered: projects, chats and agents from the command line, and rich rendering (Phase 70).
 
-## Voice: speak a message (design-only, 2026-12-30)
+## Voice: speak a message (approved and built, 2026-12-30)
 
-Roadmap Phase 62, voice input. No `src/` changes yet. Mock: Chat → **Voice** toggles, and Governance → Voice input.
+Roadmap Phase 62, voice input. Mock: Chat → **Voice** toggles, and Governance → Voice input.
 
 "Voice" here means speaking a message. Hearing replies read aloud is a later step and is not mocked.
 
@@ -995,13 +995,14 @@ Roadmap Phase 62, voice input. No `src/` changes yet. Mock: Chat → **Voice** t
 
 **Rules**
 
-- Off until an admin sets it up (Governance → Voice input). The model is downloaded once, from the whisper.cpp model list, and its checksum is checked.
+- Off until an admin sets it up (Governance → Voice input). The model is downloaded once, from the whisper.cpp model list, and its checksum is checked. It comes from huggingface.co, which hands the file over from us.aws.cdn.hf.co, so a firewall must allow both. A machine without that access can have the file (`ggml-base.en.bin` or `ggml-small.en.bin`) copied into `~/.sovrant/voice/` before an admin turns voice on.
+- Desktop connected to a Server: the model is on the person's own computer, so they set it up themselves from the microphone.
 - A recording stops at 2 minutes.
 - English first, as Phase 62 says.
 - Browsers only give a page the microphone on https or localhost. On plain http the button explains this instead of failing silently.
 - The command line has no voice.
 
-**Proposed libraries**
+**Libraries**
 
 | Part | Choice | Licence |
 |---|---|---|
@@ -1018,6 +1019,6 @@ Both apps hand Whisper the same 16 kHz mono audio, so one shared service serves 
 - *A provider's transcription model* (for example [OpenRouter's](https://openrouter.ai/docs/guides/overview/multimodal/stt)): no download and likely more accurate on a small server, but the audio leaves your machines and costs money. It could be a second choice an admin turns on later.
 - *SoundFlow* for the microphone: MIT, but [its maintainer is on hiatus until 2027](https://github.com/LSXPrime/SoundFlow). *PortAudioSharp2*: its NuGet page states no licence.
 
-**To check when building:** speed on a CPU-only server with several people speaking; microphone permission on macOS (a packaged app needs a usage description); real microphones on Windows and macOS. The new packages go into the third-party notices, and the microphone icon into the shared icon list.
+**Not checked yet:** speed on a CPU-only server with several people speaking; a real microphone on Windows, macOS or Linux (Linux was checked with a recorded file in place of the microphone); microphone permission on macOS, where a packaged app needs a usage description.
 
 **Later:** read replies aloud. Web can use the browser's built-in voices. Desktop has no single built-in voice across the three systems, so that needs its own research.

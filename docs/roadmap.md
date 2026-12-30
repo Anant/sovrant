@@ -715,7 +715,7 @@ Sovrant can talk to Hermes in two ways:
 
 ### Voice Architecture
 
-> A proposed design for voice input (2026-12-30, not yet approved) is in `docs/design/README.md`, "Voice: speak a message". It replaces the browser and Windows speech services below with Whisper on the computer running Sovrant.
+> Voice input is built (2026-12-30); see `docs/design/README.md`, "Voice: speak a message". Voice output is not. It replaces the browser and Windows speech services below with Whisper on the computer running Sovrant.
 
 ```
 User speaks → Browser/Desktop Speech-to-Text → Text prompt

@@ -65,8 +65,10 @@ public sealed class DesktopVoiceTests
             File.WriteAllBytes(Path.Combine(directory, VoiceModel.Base.FileName), model);
             File.WriteAllText(Path.Combine(directory, "voice.json"), """{"Enabled":true,"Model":"base"}""");
 
-            chat.InputText = "Check why the nightly build failed";
-            chat.Caret = chat.InputText.Length;
+            // Typed, as a person would: the words must go in where the cursor was left.
+            view.FindControl<TextBox>("InputBox")!.Focus();
+            window.KeyTextInput("Check why the nightly build failed");
+            Dispatcher.UIThread.RunJobs();
             await chat.ToggleVoiceCommand.ExecuteAsync(null);
             Assert.True(microphone.Recording);
             Assert.False(chat.SendCommand.CanExecute(null));
