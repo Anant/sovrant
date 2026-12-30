@@ -13,7 +13,7 @@ Versions correspond to tags on the `main` branch.
 
 ## [3.0.0] — 2026-12-30
 
-Since 2.1.0: your own **Library** and team **Skills**; charts, tables, forms, diagrams and plan cards in chat; projects and folders you choose on disk, with approvals you can remember; a choice of agent engine; the command line set up and working end to end; and Sovrant on **.NET 11**.
+Since 2.1.0: a much improved interface, with built-in **Help**; **voice input**; your own **Library** and team **Skills**; charts, tables, forms, diagrams and plan cards in chat; projects and folders you choose on disk, with approvals you can remember; a choice of agent engine; the command line set up and working end to end; and Sovrant on **.NET 11**.
 
 ### Upgrading from 2.1.0
 
