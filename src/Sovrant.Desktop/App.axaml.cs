@@ -188,6 +188,8 @@ public partial class App : Application
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<SidebarViewModel>();
         services.AddSingleton<Sovrant.Rendering.Forms.FormDrafts>();
+        services.AddSingleton<Sovrant.Voice.VoiceInput>();
+        services.AddSingleton<Sovrant.Desktop.Voice.IMicrophone, Sovrant.Desktop.Voice.SdlMicrophone>();
         services.AddTransient<ChatViewModel>();
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<DiagnosticsViewModel>();

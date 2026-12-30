@@ -127,6 +127,7 @@ public partial class ChatViewModel
 
     partial void OnSessionIdChanged(string value)
     {
+        CancelVoice(); // a recording belongs to the chat it was started in
         _ = LoadWaitingFilesAsync(value);
         _ = Skills?.ReloadAsync();
     }

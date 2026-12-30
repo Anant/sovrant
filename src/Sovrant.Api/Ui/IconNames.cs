@@ -41,6 +41,7 @@ public static class IconNames
     public const string Delete = "delete";
     public const string Send = "send";
     public const string Attach = "attach";
+    public const string Mic = "mic";
     public const string Allow = "allow";
     public const string AllowAll = "allow-all";
     public const string Deny = "deny";
@@ -91,7 +92,7 @@ public static class IconNames
     [
         Dashboard, Chat, Knowledge, Agents, Projects, Admin, Help, Workflow, Orchestration, Swarm, Team,
         Sequential, Parallel, Integrations, Workspace, Model, Trust, Diagnostics, RailCollapse, RailExpand,
-        Search, Add, Close, More, Rename, Compose, Delete, Send, Attach, Allow, AllowAll, Deny, Expand, Refresh, Stop, Dropdown, Back, SortAscending, SortDescending,
+        Search, Add, Close, More, Rename, Compose, Delete, Send, Attach, Mic, Allow, AllowAll, Deny, Expand, Refresh, Stop, Dropdown, Back, SortAscending, SortDescending,
         Folder, Disk, NewFolder, Tool, Package, Image, Automation, Brand, File, FilePdf, FileWord, FileSheet,
         FileSlides, FileMarkdown,
         Private, Public, Done, Failed, Warning,

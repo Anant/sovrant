@@ -1,0 +1,87 @@
+@using Sovrant.Voice
+@implements IDisposable
+@inject VoiceInput Voice
+
+@* Governance → Voice input (docs/design/web.html). Admin only: the page guards it. *@
+<section class="scard sfull" id="voice">
+    <h2>Voice input</h2>
+    <div class="toggle-card toggle-card-bare">
+        <div>
+            <div class="toggle-title">Let people speak messages</div>
+            <div class="toggle-desc">Speech is turned into text on the computer running Sovrant. No recording is saved or sent to a model provider.</div>
+        </div>
+        <label class="switch">
+            <input type="checkbox" checked="@_on" disabled="@_busy" @onchange="e => ToggleAsync(e.Value is true)" aria-label="Let people speak messages" />
+            <span class="slider"></span>
+        </label>
+    </div>
+    @if (_on)
+    {
+        <div class="eng-opts" role="radiogroup" aria-label="Speech model">
+            <label class="eng-opt @(_model == VoiceModel.Base ? "on" : "")">
+                <input type="radio" name="voice-model" checked="@(_model == VoiceModel.Base)" disabled="@_busy" @onchange="() => UseAsync(VoiceModel.Base)" />
+                <b>Base <span class="outcome-badge unknown">Default</span></b>
+                <span>@VoiceModel.Base.Size. Quicker, good for short messages.</span>
+            </label>
+            <label class="eng-opt @(_model == VoiceModel.Small ? "on" : "")">
+                <input type="radio" name="voice-model" checked="@(_model == VoiceModel.Small)" disabled="@_busy" @onchange="() => UseAsync(VoiceModel.Small)" />
+                <b>Small</b>
+                <span>@VoiceModel.Small.Size. More accurate, slower.</span>
+            </label>
+        </div>
+    }
+    <p class="sdesc voice-note" role="status">
+        @if (_busy) { @($"Downloading: {_arrived / 1_048_576} MB of {_model.Size}.") }
+        else if (_problem is not null) { <span class="voice-problem">@_problem</span> }
+        else if (_on) { @("Downloaded and ready. English.") }
+    </p>
+</section>
+
+@code {
+    private bool _on;
+    private bool _busy;
+    private bool _gone;
+    private VoiceModel _model = VoiceModel.Base;
+    private long _arrived;
+    private string? _problem;
+
+    protected override void OnInitialized()
+    {
+        _on = Voice.State == VoiceState.On;
+        _model = Voice.Model;
+    }
+
+    private async Task ToggleAsync(bool on)
+    {
+        _problem = null;
+        if (on) { await UseAsync(_model); return; }
+        try
+        {
+            Voice.TurnOff();
+            _on = false;
+        }
+        catch (VoiceException ex) { _problem = ex.Message; }
+    }
+
+    private async Task UseAsync(VoiceModel model)
+    {
+        var before = (_on, _model);
+        (_on, _model, _busy, _arrived, _problem) = (true, model, true, 0, null);
+        long shown = 0;
+        var progress = new Progress<long>(bytes =>
+        {
+            if (bytes - shown < 1_048_576 || _gone) return;
+            _arrived = shown = bytes;
+            _ = InvokeAsync(StateHasChanged);
+        });
+        try { await Voice.SetUpAsync(model, progress, CancellationToken.None); }
+        catch (VoiceException ex)
+        {
+            (_on, _model) = before;
+            _problem = ex.Message;
+        }
+        finally { _busy = false; }
+    }
+
+    public void Dispose() => _gone = true;
+}

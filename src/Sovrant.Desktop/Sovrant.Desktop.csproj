@@ -11,6 +11,8 @@
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <!-- SdlMicrophone calls SDL3 through pointers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!-- Tmds.DBus.Protocol is a transitive Avalonia dependency (Linux D-Bus); suppress known vuln. -->
     <NoWarn>$(NoWarn);NU1903</NoWarn>
@@ -45,6 +47,8 @@
     <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.2.0.2" />
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <PackageReference Include="OxyPlot.Avalonia" Version="2.2.0" />
+    <!-- The microphone for voice input. Ships SDL3 for Windows, macOS and Linux. -->
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1217.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.1" />
@@ -54,6 +58,7 @@
     <ProjectReference Include="..\Sovrant.Api\Sovrant.Api.csproj" />
     <ProjectReference Include="..\Sovrant.Api.Client\Sovrant.Api.Client.csproj" />
     <ProjectReference Include="..\Sovrant.Rendering\Sovrant.Rendering.csproj" />
+    <ProjectReference Include="..\Sovrant.Voice\Sovrant.Voice.csproj" />
     <ProjectReference Include="..\Sovrant.Runtime\Sovrant.Runtime.csproj" />
     <ProjectReference Include="..\Sovrant.Engine.Microsoft\Sovrant.Engine.Microsoft.csproj" />
     <ProjectReference Include="..\Sovrant.Tools\Sovrant.Tools.csproj" />

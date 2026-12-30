@@ -106,8 +106,10 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | PdfPig 0.1.16 | Apache-2.0 | Copyright (c) UglyToad | CLI, Desktop, Server, Web | <https://github.com/UglyToad/PdfPig> |
 | PDFsharp 6.2.4 | MIT | © 2026 empira | CLI, Desktop, Server, Web | <https://docs.pdfsharp.net/> |
 | PDFsharp-MigraDoc 6.2.4 | MIT | © 2026 empira | CLI, Desktop, Server, Web | <https://docs.pdfsharp.net/> |
+| ppy.SDL3-CS 2026.1217.0 | MIT | Copyright (c) 2024 ppy Pty Ltd | Desktop | <https://github.com/ppy/SDL3-CS> |
 | RBush.Signed 4.0.0 | MIT | Copyright © 2017-2024 Turning Code, LLC (and others) | CLI, Desktop, Server, Web | <https://www.nuget.org/packages/RBush.Signed/4.0.0> |
 | Scriban 7.7.0 | BSD-2-Clause | Copyright (c) Alexandre Mutel | CLI, Desktop, Server, Web | <https://scriban.github.io/> |
+| SDL 3 (in SDL3-CS) | Zlib | Copyright (C) 1997-2026 Sam Lantinga | Desktop | <https://github.com/libsdl-org/SDL> |
 | ShimSkiaSharp 6.0.0 | MIT | Copyright © Wiesław Šoltés 2026 | Desktop | <https://github.com/wieslawsoltes/Svg.Skia> |
 | SixLabors.Fonts 1.0.0 | Apache-2.0 | Copyright © Six Labors | CLI, Desktop, Server, Web | <https://github.com/SixLabors/Fonts> |
 | SkiaSharp 4.151.1 | MIT | © Microsoft Corporation. All rights reserved. | Desktop | <https://go.microsoft.com/fwlink/?linkid=868515> |
@@ -136,6 +138,8 @@ Sovrant includes the third-party software, fonts and icons listed below. Each re
 | TextMateSharp 3.0.2 | MIT | Copyright (c) Daniel Peñalba | Desktop, Web | <https://github.com/danipen/TextMateSharp> |
 | TextMateSharp.Grammars 3.0.2 | MIT | Copyright (c) Daniel Peñalba | Desktop, Web | <https://github.com/danipen/TextMateSharp> |
 | Tmds.DBus.Protocol 0.94.1 | MIT | Copyright (c) Tom Deseyn | Desktop | <https://www.nuget.org/packages/Tmds.DBus.Protocol/0.94.1> |
+| whisper.cpp and ggml (in Whisper.net runtimes) | MIT | Copyright (c) 2023-2026 The ggml authors | Desktop, Web | <https://github.com/ggml-org/whisper.cpp> |
+| Whisper.net 1.9.6 | MIT | Copyright (c) 2024 sandrohanea | Desktop, Web | <https://github.com/sandrohanea/whisper.net> |
 
 ## Licence texts
 
@@ -1510,6 +1514,28 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 END OF vscode-swift NOTICES AND INFORMATION
 ~~~~
 
+### SDL 3 (in SDL3-CS): sdl3.txt
+
+~~~~text
+Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
+
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+~~~~
+
 ### TextMate grammars (in TextMateSharp.Grammars): textmate-grammars.txt
 
 ~~~~text
@@ -1971,6 +1997,32 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+~~~~
+
+### whisper.cpp and ggml (in Whisper.net runtimes): whisper-cpp.txt
+
+~~~~text
+MIT License
+
+Copyright (c) 2023-2026 The ggml authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ~~~~
 
 ## Notices shipped inside packages
@@ -11482,4 +11534,32 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
 LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
 OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
 ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+~~~~
+
+### Whisper.net 1.9.6 (LICENSE)
+
+~~~~text
+Applies to: Whisper.net 1.9.6 (LICENSE)
+
+MIT License
+
+Copyright (c) 2024 sandrohanea
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ~~~~
