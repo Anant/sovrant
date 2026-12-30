@@ -18,7 +18,7 @@ public partial class AdminViewModel : ViewModelBase
     private readonly IWorkspaceService _workspaces;
     private readonly ActiveContextViewModel _activeContext;
     private readonly IWorkspaceSettingsStore _wsSettings;
-    private readonly IProviderProfileStore _profileStore;
+    private readonly IProviderAdmin _providerAdmin;
     private readonly IMcpServerStore _mcpServerStore;
 
     /// <summary>Set by the View to show a simple confirmation before disabling a user.</summary>
@@ -228,9 +228,12 @@ public partial class AdminViewModel : ViewModelBase
     public IReadOnlyList<string> WebSearchBackends { get; } = ["Auto", "Brave", "Firecrawl", "Native", "Off"];
     public IReadOnlyList<string> MemberRoles { get; } = ["Member", "Admin"];
 
+    /// <summary>False when connected to a server: a workspace's general settings and integrations aren't managed from here yet.</summary>
+    public static bool IsThisAppInCharge => !App.IsConnectedToServer;
+
     public AdminViewModel(IIdentityService identity, IUserService users, IPrincipalAccessor principal,
         IWorkspaceService workspaces, ActiveContextViewModel activeContext,
-        IWorkspaceSettingsStore wsSettings, IProviderProfileStore profileStore,
+        IWorkspaceSettingsStore wsSettings, IProviderAdmin providerAdmin,
         IMcpServerStore mcpServerStore, IWebSignInService? webSignIns = null)
     {
         _webSignIns = webSignIns;
@@ -240,7 +243,7 @@ public partial class AdminViewModel : ViewModelBase
         _workspaces = workspaces;
         _activeContext = activeContext;
         _wsSettings = wsSettings;
-        _profileStore = profileStore;
+        _providerAdmin = providerAdmin;
         _mcpServerStore = mcpServerStore;
     }
 
@@ -263,7 +266,7 @@ public partial class AdminViewModel : ViewModelBase
                 ActiveUsers.Add(u);
             RegistrationOpen = await _identity.IsRegistrationOpenAsync().ConfigureAwait(true);
             ApprovalRequired = await _identity.IsApprovalRequiredAsync().ConfigureAwait(true);
-            await LoadWebSignInsAsync().ConfigureAwait(true);
+            if (IsThisAppInCharge) await LoadWebSignInsAsync().ConfigureAwait(true);
 
             // Phase 148: team workspaces are listed; personal ones are a grid by person (their models
             // come from the default set), not a list of identical "Personal" rows.
@@ -545,20 +548,23 @@ public partial class AdminViewModel : ViewModelBase
             return;
         }
         ConfigWorkspace = ws;
-        ConfigTab = "general";
+        ConfigTab = IsThisAppInCharge ? "general" : "providers";
         Status = string.Empty;
         _configLoading = true;
         try
         {
 
-        // Load general settings
-        var maxRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralMaxTokens);
-        WsMaxTokens = int.TryParse(maxRaw, System.Globalization.NumberStyles.Integer,
-            System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : 32000;
-        var streamRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralStreaming);
-        WsStreaming = !string.Equals(streamRaw, "false", StringComparison.OrdinalIgnoreCase);
-        var wsRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralWebSearchBackend);
-        WsWebSearchBackend = string.IsNullOrEmpty(wsRaw) ? "Auto" : wsRaw;
+        if (IsThisAppInCharge)
+        {
+            // Load general settings
+            var maxRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralMaxTokens);
+            WsMaxTokens = int.TryParse(maxRaw, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : 32000;
+            var streamRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralStreaming);
+            WsStreaming = !string.Equals(streamRaw, "false", StringComparison.OrdinalIgnoreCase);
+            var wsRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralWebSearchBackend);
+            WsWebSearchBackend = string.IsNullOrEmpty(wsRaw) ? "Auto" : wsRaw;
+        }
 
         // Load members
         await LoadConfigMembersAsync(ws.WorkspaceId);
@@ -567,7 +573,7 @@ public partial class AdminViewModel : ViewModelBase
         await LoadProviderTogglesAsync(ws.WorkspaceId);
 
         // Load MCP toggles
-        await LoadMcpTogglesAsync(ws.WorkspaceId);
+        if (IsThisAppInCharge) await LoadMcpTogglesAsync(ws.WorkspaceId);
         }
         finally { _configLoading = false; }
     }
@@ -616,9 +622,8 @@ public partial class AdminViewModel : ViewModelBase
     private async Task SaveWorkspaceProvidersAsync()
     {
         if (ConfigWorkspace is null) return;
-        var enabled = string.Join(',', ProviderToggles.Where(t => t.IsEnabled).Select(t => t.ProfileId));
-        await _wsSettings.SetAsync(ConfigWorkspace.WorkspaceId, WorkspaceSettingsKeys.EnabledProviderProfileIds, enabled);
-        Status = "Provider availability saved.";
+        List<string> enabled = [.. ProviderToggles.Where(t => t.IsEnabled).Select(t => t.ProfileId)];
+        Status = await _providerAdmin.SetAllowedAsync(ConfigWorkspace.WorkspaceId, enabled) ?? "Provider availability saved.";
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
@@ -640,19 +645,16 @@ public partial class AdminViewModel : ViewModelBase
 
     private async Task LoadProviderTogglesAsync(string workspaceId)
     {
-        var allProfiles = await _profileStore.ListAsync(_principal.UserId!);
-        var enabledRaw = await _wsSettings.GetAsync(workspaceId, WorkspaceSettingsKeys.EnabledProviderProfileIds);
-        var enabledIds = string.IsNullOrEmpty(enabledRaw)
-            ? []
-            : new HashSet<string>(enabledRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        var allProfiles = await _providerAdmin.ListAsync();
+        var enabledIds = await _providerAdmin.GetAllowedAsync(workspaceId);
         ProviderToggles.Clear();
         foreach (var p in allProfiles)
             ProviderToggles.Add(new WorkspaceProviderToggleViewModel
             {
-                ProfileId = p.ProfileId,
+                ProfileId = p.Id,
                 Name = p.Name,
-                ProviderKind = p.ProviderKind,
-                IsEnabled = enabledIds.Contains(p.ProfileId),
+                ProviderKind = p.Kind,
+                IsEnabled = enabledIds.Contains(p.Id),
             });
         foreach (var t in ProviderToggles) t.Toggled = () => _ = SaveWorkspaceProvidersAsync();
     }

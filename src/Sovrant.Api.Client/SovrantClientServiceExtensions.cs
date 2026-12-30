@@ -87,6 +87,7 @@ public static class SovrantClientServiceExtensions
         Add<Sovrant.Runtime.ChatFiles.IChatFiles, RemoteChatFiles>();
         Add<IProjectFiles, RemoteProjectFiles>();
         Add<ICodeFolderAdmin, RemoteCodeFolderAdmin>();
+        Add<Sovrant.Runtime.Providers.IProviderAdmin, RemoteProviderAdmin>();
 
         // Projects, workspaces and people, as the server knows them.
         AddSelf<ServerApi>();

@@ -1331,3 +1331,32 @@ export interface CodeFolderGrantRequest {
   folders: string[];
   save_here?: string | null;
 }
+
+/** A provider as an admin sees it. */
+export interface Provider {
+  id: string;
+  name: string;
+  kind: string;
+  base_url: string;
+  has_key: boolean;
+  team_workspace_ids: string[];
+  /** Whether every personal workspace may use it. */
+  in_default_set: boolean;
+}
+
+export interface NewProvider {
+  name?: string;
+  kind: string;
+  base_url?: string;
+  api_key?: string;
+  team_workspace_ids?: string[];
+  in_default_set?: boolean;
+}
+
+export interface ProviderChange {
+  name?: string;
+  base_url?: string;
+  api_key?: string;
+  team_workspace_ids?: string[];
+  in_default_set?: boolean;
+}

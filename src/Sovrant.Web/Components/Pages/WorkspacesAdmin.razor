@@ -12,7 +12,7 @@
 @inject Sovrant.Runtime.Preferences.IUserPreferenceStore Prefs
 @inject IWorkspaceService WorkspaceService
 @inject IWorkspaceSettingsStore WsSettings
-@inject IProviderProfileStore ProfileStore
+@inject IProviderAdmin ProviderAdmin
 @inject IMcpServerStore McpServerStore
 @inject WebSessionService Session
 @inject NavigationManager Nav
@@ -92,11 +92,11 @@
                         <div class="form-group toggle-row">
                             <div>
                                 <div class="toggle-title">@p.Name</div>
-                                <div class="text-sm text-muted">@p.ProviderKind@(string.IsNullOrEmpty(p.DefaultModel) ? "" : " · " + p.DefaultModel)</div>
+                                <div class="text-sm text-muted">@p.Kind</div>
                             </div>
                             <label class="toggle-switch">
-                                <input type="checkbox" checked="@_defaultSetIds.Contains(p.ProfileId)"
-                                       @onchange="e => ToggleDefaultSet(p.ProfileId, (bool)(e.Value ?? false))" />
+                                <input type="checkbox" checked="@_defaultSetIds.Contains(p.Id)"
+                                       @onchange="e => ToggleDefaultSet(p.Id, (bool)(e.Value ?? false))" />
                                 <span class="slider"></span>
                             </label>
                         </div>
@@ -104,27 +104,31 @@
                     <button class="btn-primary btn-sm" style="margin-top:8px" @onclick="SaveDefaultSetAsync">Save default set</button>
                 }
 
-                @* Phase 148: MCP servers everyone gets, plus any enabled for one person under Manage. *@
-                <h5 style="margin-top:18px">Integrations (MCP servers)</h5>
-                <p class="text-sm text-muted" style="margin-bottom:8px">Everyone gets these in their personal workspace, plus any you enable for one person under Manage. <a href="/admin/integrations">Manage servers →</a></p>
-                @if (_allMcpEntries.Count == 0)
+                @* Integrations are this app's own until connected apps read them from the server (Phase 146 step 4). *@
+                @if (!Program.IsRemoteMode)
                 {
-                    <p class="text-secondary">No MCP servers configured yet.</p>
-                }
-                else
-                {
-                    @foreach (var entry in _allMcpEntries)
+                    @* Phase 148: MCP servers everyone gets, plus any enabled for one person under Manage. *@
+                    <h5 style="margin-top:18px">Integrations (MCP servers)</h5>
+                    <p class="text-sm text-muted" style="margin-bottom:8px">Everyone gets these in their personal workspace, plus any you enable for one person under Manage. <a href="/admin/integrations">Manage servers →</a></p>
+                    @if (_allMcpEntries.Count == 0)
                     {
-                        <div class="form-group toggle-row">
-                            <div><div class="toggle-title">@entry.Name</div></div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" checked="@_defaultMcpIds.Contains(entry.Id)"
-                                       @onchange="e => { if ((bool)(e.Value ?? false)) _defaultMcpIds.Add(entry.Id); else _defaultMcpIds.Remove(entry.Id); }" />
-                                <span class="slider"></span>
-                            </label>
-                        </div>
+                        <p class="text-secondary">No MCP servers configured yet.</p>
                     }
-                    <button class="btn-primary btn-sm" style="margin-top:8px" @onclick="SaveDefaultMcpsAsync">Save integrations</button>
+                    else
+                    {
+                        @foreach (var entry in _allMcpEntries)
+                        {
+                            <div class="form-group toggle-row">
+                                <div><div class="toggle-title">@entry.Name</div></div>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" checked="@_defaultMcpIds.Contains(entry.Id)"
+                                           @onchange="e => { if ((bool)(e.Value ?? false)) _defaultMcpIds.Add(entry.Id); else _defaultMcpIds.Remove(entry.Id); }" />
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        }
+                        <button class="btn-primary btn-sm" style="margin-top:8px" @onclick="SaveDefaultMcpsAsync">Save integrations</button>
+                    }
                 }
 
                 @* Phase 148 — one row per person, instead of a list of identical "Personal" workspaces. *@
@@ -186,31 +190,34 @@
         @if (_configWorkspace is not null)
         {
             <div class="admin-config-panel" style="border:none;padding:0;background:transparent">
-                <h5>General Settings</h5>
-                <div class="form-group">
-                    <label>Max Output Tokens</label>
-                    <input type="number" @bind="_wsMaxTokens" min="256" max="128000" step="1000" />
-                </div>
-                <div class="form-group toggle-row">
-                    <div>
-                        <div class="toggle-title">Streaming</div>
+                @if (!Program.IsRemoteMode)
+                {
+                    <h5>General Settings</h5>
+                    <div class="form-group">
+                        <label>Max Output Tokens</label>
+                        <input type="number" @bind="_wsMaxTokens" min="256" max="128000" step="1000" />
                     </div>
-                    <label class="toggle-switch">
-                        <input type="checkbox" @bind="_wsStreaming" />
-                        <span class="slider"></span>
-                    </label>
-                </div>
-                <div class="form-group">
-                    <label>Web Search Backend</label>
-                    <select @bind="_wsWebSearchBackend">
-                        <option>Auto</option>
-                        <option>Brave</option>
-                        <option>Firecrawl</option>
-                        <option>Native</option>
-                        <option>Off</option>
-                    </select>
-                </div>
-                <button class="btn-primary btn-sm" @onclick="SaveWorkspaceGeneralAsync">Save General Settings</button>
+                    <div class="form-group toggle-row">
+                        <div>
+                            <div class="toggle-title">Streaming</div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" @bind="_wsStreaming" />
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label>Web Search Backend</label>
+                        <select @bind="_wsWebSearchBackend">
+                            <option>Auto</option>
+                            <option>Brave</option>
+                            <option>Firecrawl</option>
+                            <option>Native</option>
+                            <option>Off</option>
+                        </select>
+                    </div>
+                    <button class="btn-primary btn-sm" @onclick="SaveWorkspaceGeneralAsync">Save General Settings</button>
+                }
 
                 <h5>Members</h5>
                 @if (_configMembers.Count == 0)
@@ -253,11 +260,11 @@
                         <div class="form-group toggle-row">
                             <div>
                                 <div class="toggle-title">@p.Name</div>
-                                <div class="text-sm text-muted">@p.ProviderKind</div>
+                                <div class="text-sm text-muted">@p.Kind</div>
                             </div>
                             <label class="toggle-switch">
-                                <input type="checkbox" checked="@_enabledProfileIds.Contains(p.ProfileId)"
-                                       @onchange="e => ToggleProvider(p.ProfileId, (bool)(e.Value ?? false))" />
+                                <input type="checkbox" checked="@_enabledProfileIds.Contains(p.Id)"
+                                       @onchange="e => ToggleProvider(p.Id, (bool)(e.Value ?? false))" />
                                 <span class="slider"></span>
                             </label>
                         </div>
@@ -265,28 +272,31 @@
                     <button class="btn-primary btn-sm" style="margin-top:8px" @onclick="SaveWorkspaceProvidersAsync">Save Providers</button>
                 }
 
-                <h5>MCP Servers</h5>
-                <p class="text-sm text-muted" style="margin-bottom:8px">Select which MCP servers are available in this workspace. <a href="/admin/integrations">Manage servers →</a></p>
-                @if (_allMcpEntries.Count == 0)
+                @if (!Program.IsRemoteMode)
                 {
-                    <p class="text-secondary">No MCP servers configured yet.</p>
-                }
-                else
-                {
-                    @foreach (var entry in _allMcpEntries)
+                    <h5>MCP Servers</h5>
+                    <p class="text-sm text-muted" style="margin-bottom:8px">Select which MCP servers are available in this workspace. <a href="/admin/integrations">Manage servers →</a></p>
+                    @if (_allMcpEntries.Count == 0)
                     {
-                        <div class="form-group toggle-row">
-                            <div>
-                                <div class="toggle-title">@entry.Name</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" checked="@_enabledMcpIds.Contains(entry.Id)"
-                                       @onchange="e => ToggleMcp(entry.Id, (bool)(e.Value ?? false))" />
-                                <span class="slider"></span>
-                            </label>
-                        </div>
+                        <p class="text-secondary">No MCP servers configured yet.</p>
                     }
-                    <button class="btn-primary btn-sm" style="margin-top:8px" @onclick="SaveWorkspaceMcpsAsync">Save MCP Servers</button>
+                    else
+                    {
+                        @foreach (var entry in _allMcpEntries)
+                        {
+                            <div class="form-group toggle-row">
+                                <div>
+                                    <div class="toggle-title">@entry.Name</div>
+                                </div>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" checked="@_enabledMcpIds.Contains(entry.Id)"
+                                           @onchange="e => ToggleMcp(entry.Id, (bool)(e.Value ?? false))" />
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        }
+                        <button class="btn-primary btn-sm" style="margin-top:8px" @onclick="SaveWorkspaceMcpsAsync">Save MCP Servers</button>
+                    }
                 }
             </div>
         }
@@ -326,7 +336,7 @@
     private List<MemberRow> _configMembers = [];
 
     private sealed record MemberRow(string UserId, string DisplayName, WorkspaceRole Role);
-    private List<ProviderProfile> _allProfiles = [];
+    private List<ProviderInfo> _allProfiles = [];
     private HashSet<string> _enabledProfileIds = [];
     private List<McpServerEntry> _allMcpEntries = [];
     private HashSet<string> _enabledMcpIds = [];
@@ -405,11 +415,8 @@
         var wsRaw = await WsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralWebSearchBackend);
         _wsWebSearchBackend = string.IsNullOrEmpty(wsRaw) ? "Auto" : wsRaw;
         _configMembers = await LoadMemberRowsAsync(ws.WorkspaceId);
-        _allProfiles = (await ProfileStore.ListAsync(Session.UserId!)).ToList();
-        var enabledRaw = await WsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.EnabledProviderProfileIds);
-        _enabledProfileIds = string.IsNullOrEmpty(enabledRaw)
-            ? []
-            : [..enabledRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+        _allProfiles = [.. await ProviderAdmin.ListAsync()];
+        _enabledProfileIds = [.. (await ProviderAdmin.GetAllowedAsync(ws.WorkspaceId)).Intersect(_allProfiles.Select(p => p.Id))];
 
         var allEntries = await McpServerStore.GetAllEntriesAsync();
         _allMcpEntries = allEntries.OrderBy(e => e.Name, StringComparer.Ordinal).ToList();
@@ -477,9 +484,8 @@
         _defaultSetOpen = !_defaultSetOpen;
         if (!_defaultSetOpen) return;
         _configWorkspace = null;
-        _allProfiles = (await ProfileStore.ListAsync(Session.UserId!)).ToList();
-        var raw = await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.PersonalDefaultProfileIds);
-        _defaultSetIds = new HashSet<string>((raw ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.Ordinal);
+        _allProfiles = [.. await ProviderAdmin.ListAsync()];
+        _defaultSetIds = new HashSet<string>((await ProviderAdmin.GetAllowedAsync(null)).Intersect(_allProfiles.Select(p => p.Id)), StringComparer.Ordinal);
         _allMcpEntries = (await McpServerStore.GetAllEntriesAsync()).OrderBy(e => e.Name, StringComparer.Ordinal).ToList();
         var mcpRaw = await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.PersonalDefaultMcpServerIds);
         _defaultMcpIds = new HashSet<string>((mcpRaw ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.Ordinal);
@@ -501,8 +507,7 @@
 
     private async Task SaveDefaultSetAsync()
     {
-        var ws = WorkspaceSettingsKeys.GlobalWorkspaceId;
-        await WsSettings.SetAsync(ws, WorkspaceSettingsKeys.PersonalDefaultProfileIds, string.Join(',', _defaultSetIds));
+        if (await ProviderAdmin.SetAllowedAsync(null, [.. _defaultSetIds]) is { } problem) { _status = problem; return; }
         _status = $"Default set saved: {_defaultSetIds.Count} {(_defaultSetIds.Count == 1 ? "provider" : "providers")} for every personal workspace.";
     }
 
@@ -515,8 +520,7 @@
     private async Task SaveWorkspaceProvidersAsync()
     {
         if (_configWorkspace is null) return;
-        var value = string.Join(',', _enabledProfileIds);
-        await WsSettings.SetAsync(_configWorkspace.WorkspaceId, WorkspaceSettingsKeys.EnabledProviderProfileIds, value);
+        if (await ProviderAdmin.SetAllowedAsync(_configWorkspace.WorkspaceId, [.. _enabledProfileIds]) is { } problem) { _status = problem; return; }
         _status = "Provider availability saved.";
     }
 
