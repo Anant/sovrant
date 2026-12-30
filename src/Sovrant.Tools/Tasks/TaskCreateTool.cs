@@ -20,8 +20,15 @@ public sealed class TaskCreateTool : ITool
     };
 
     private readonly BackgroundTaskRegistry _registry;
+    private readonly Worktree.WorktreeState _worktree;
 
-    public TaskCreateTool(BackgroundTaskRegistry registry) => _registry = registry;
+    public TaskCreateTool(BackgroundTaskRegistry registry) : this(registry, new Worktree.WorktreeState()) { }
+
+    public TaskCreateTool(BackgroundTaskRegistry registry, Worktree.WorktreeState worktree)
+    {
+        _registry = registry;
+        _worktree = worktree;
+    }
 
     public ToolDefinition Definition => s_definition;
 
@@ -42,7 +49,7 @@ public sealed class TaskCreateTool : ITool
         _registry.Add(info);
 
         // Fire and forget — run the process in background
-        _ = RunProcessAsync(info, command, timeoutMs, Sovrant.Runtime.Folders.WorkingFolder.PathOrCurrent);
+        _ = RunProcessAsync(info, command, timeoutMs, _worktree.CommandDirectory ?? Directory.GetCurrentDirectory());
 
         return Task.FromResult(string.Create(CultureInfo.InvariantCulture, $"Task started. ID: {info.Id}\nCommand: {command}"));
     }

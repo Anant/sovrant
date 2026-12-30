@@ -85,7 +85,9 @@ public static class ServiceCollectionExtensions
                 sp.GetService<Sovrant.Api.Config.WebSearchOptions>()));
         services.AddSingleton<ITool, NotebookEditTool>();
         services.AddSingleton<ITool, ReplTool>();
-        services.AddSingleton<ITool, PowerShellTool>();
+        // PowerShell ships with Windows. Elsewhere it is offered only where someone installed it.
+        if (OperatingSystem.IsWindows() || PowerShellTool.Find() is not null)
+            services.AddSingleton<ITool, PowerShellTool>();
         services.AddSingleton<ITool, SleepTool>();
         services.AddSingleton<ITool, AskUserQuestionTool>();
 
