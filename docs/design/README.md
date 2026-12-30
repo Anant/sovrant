@@ -872,9 +872,9 @@ Ask who made it, and whether it is a project's source.
 - An artifact belongs to the project of its conversation, and moves with the conversation.
 - Artifacts is output, so it is its own menu item, outside Knowledge (decided 2026-12-26).
 
-## Command line: providers, models and first-run setup (approved 2026-12-30; first-run setup built)
+## Command line: providers, models and first-run setup (approved 2026-12-30; first run, /model and providers built)
 
-Built so far: First run (`sovrant init`). In a terminal, Esc stops at a list and Ctrl+C anywhere. The other sections are not built.
+Built so far: First run (`sovrant init`), Choose a model in chat, Providers, and the member rules. In a terminal, Esc stops at a list and Ctrl+C anywhere. Choosing a provider with no model picked for it asks for one. Not built: `sovrant doctor`, and signing in from the chat when several accounts exist.
 
 Mock: `cli.html`. Covers the provider and model gaps from the command line audit, and part of roadmap Phase 110 (`sovrant init`, `sovrant doctor`).
 

@@ -186,6 +186,7 @@ With no command, `sovrant` opens the chat; type `/help` there for its slash comm
 | Command | What it does |
 |---------|--------------|
 | `sovrant init` | Set up your account, provider and model (also starts by itself on a new computer) |
+| `sovrant provider list\|add\|use\|remove` | Manage model providers (in chat, `/provider` and `/model` switch) |
 | `sovrant prompt "<message>"` | Send one message and exit |
 | `sovrant swarm "<task>"` | Split a task across agents (`--file`, `--dry-run`, `--budget`, `--max-agents`) |
 | `sovrant status` | Show provider health (`--json`) |

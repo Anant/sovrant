@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Sovrant.Api.Config;
 using Sovrant.Runtime;
 using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Config;
@@ -21,8 +22,42 @@ internal static class CliProviderSettings
         "A provider is set up on this computer, but the command line can't tell which account's to use, " +
         "so the saved key was not sent. Run 'sovrant login', or set LLM_BASE_URL to the address the key is for.";
 
-    /// <summary>Initialises the runtime with the right account's provider.</summary>
-    internal static async Task InitializeAsync(
+    internal const string NoneChosenMessage =
+        "No provider is chosen. Pick one with /provider or 'sovrant provider use <name>'.";
+
+    /// <summary>Where a person's last model for one provider is remembered, so switching back finds it.</summary>
+    internal static string ModelKey(string profileId) => $"provider.{profileId}.model";
+
+    /// <summary>
+    /// A provider on this computer has no key of its own, and with none set the shared stored key would be
+    /// sent to it. Send a placeholder instead.
+    /// </summary>
+    internal static async Task KeepKeyFromLocalProviderAsync(IServiceProvider services, string userId, CancellationToken ct)
+    {
+        if (await ActiveProfileAsync(services, userId, ct).ConfigureAwait(false) is { } profile
+            && CredentialConfig.IsLocalProvider(profile.ProviderKind)
+            && string.IsNullOrEmpty(await services.GetRequiredService<ICredentialStore>()
+                .RetrieveAsync(profile.CredentialId, ct).ConfigureAwait(false)))
+        {
+            services.GetRequiredService<SovrantConfig>().ApiKey = "no-key";
+        }
+    }
+
+    /// <summary>The provider in use: the workspace's choice for everyone, else the person's.</summary>
+    internal static async Task<ProviderProfile?> ActiveProfileAsync(IServiceProvider services, string userId, CancellationToken ct)
+    {
+        var id = await services.GetRequiredService<IWorkspaceSettingsStore>()
+                .GetGlobalAsync(WorkspaceSettingsKeys.ActiveProviderProfileId, ct).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(id))
+            id = await services.GetRequiredService<IUserPreferenceStore>()
+                .GetAsync(userId, UserPreferenceKeys.ActiveProviderProfileId, ct).ConfigureAwait(false);
+        return string.IsNullOrEmpty(id)
+            ? null
+            : await services.GetRequiredService<IProviderProfileStore>().GetAsync(id, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Initialises the runtime with the right account's provider, and says whose it is.</summary>
+    internal static async Task<string> InitializeAsync(
         IServiceProvider services, string signInKey, CancellationToken ct, Func<string, string?>? env = null)
     {
         env ??= Environment.GetEnvironmentVariable;
@@ -46,8 +81,11 @@ internal static class CliProviderSettings
             && !await HasProviderAsync(services, account, ct).ConfigureAwait(false)
             && await AnotherAddressIsSavedAsync(services, ct).ConfigureAwait(false))
         {
-            config.DeactivateProvider(SignInMessage);
+            var own = await services.GetRequiredService<IProviderProfileStore>().ListAsync(account, ct).ConfigureAwait(false);
+            config.DeactivateProvider(own.Count > 0 ? NoneChosenMessage : SignInMessage);
         }
+        await KeepKeyFromLocalProviderAsync(services, account, ct).ConfigureAwait(false);
+        return account;
     }
 
     /// <summary>True when any account on this computer has saved a provider.</summary>
@@ -96,15 +134,7 @@ internal static class CliProviderSettings
 
     /// <summary>True when the account, or the workspace for everyone, has a provider picked.</summary>
     private static async Task<bool> HasProviderAsync(IServiceProvider services, string userId, CancellationToken ct)
-    {
-        var id = await services.GetRequiredService<IWorkspaceSettingsStore>()
-                .GetGlobalAsync(WorkspaceSettingsKeys.ActiveProviderProfileId, ct).ConfigureAwait(false);
-        if (string.IsNullOrEmpty(id))
-            id = await services.GetRequiredService<IUserPreferenceStore>()
-                .GetAsync(userId, UserPreferenceKeys.ActiveProviderProfileId, ct).ConfigureAwait(false);
-        return !string.IsNullOrEmpty(id)
-            && await services.GetRequiredService<IProviderProfileStore>().GetAsync(id, ct).ConfigureAwait(false) is not null;
-    }
+        => await ActiveProfileAsync(services, userId, ct).ConfigureAwait(false) is not null;
 
     private static async Task<bool> AnotherAddressIsSavedAsync(IServiceProvider services, CancellationToken ct)
     {

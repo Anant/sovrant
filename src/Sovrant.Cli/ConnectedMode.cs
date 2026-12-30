@@ -24,7 +24,7 @@ internal static class ConnectedMode
     }
 
     /// <summary>The slash commands that work while connected. The others act on this computer's runtime.</summary>
-    public static SlashCommandDispatcher Commands() => new([new Help(), new Clear(), new ExitCommand()]);
+    public static SlashCommandDispatcher Commands() => new([new Help(), new Clear(), new ExitCommand(), new ServerChooses("model"), new ServerChooses("provider")]);
 
     /// <summary>Why a command can't run while connected.</summary>
     public static string LocalOnly(string what) =>
@@ -39,6 +39,17 @@ internal static class ConnectedMode
             $"Couldn't reach the server at {url}: {ex.Message}",
         _ => null,
     };
+
+    private sealed class ServerChooses(string name) : ISlashCommand
+    {
+        public string Name => name;
+        public IReadOnlyList<string> Aliases => [];
+        public string Description => $"The server chooses the {name}.";
+
+        public Task<SlashCommandResult> ExecuteAsync(string args, CancellationToken ct = default) =>
+            Task.FromResult(new SlashCommandResult(
+                $"The server chooses the {name} while you're connected.\nRun 'sovrant disconnect' to use this computer's providers."));
+    }
 
     private sealed class Help : ISlashCommand
     {
