@@ -5342,3 +5342,24 @@ label.add-menu-row { cursor: pointer; }
 .hp-how h3 code { font-size: 12px; font-weight: 400; margin-left: 6px; color: var(--text-muted); }
 .hp-how .hp-text { margin-top: 12px; border-top: 1px solid var(--surface-border); padding-top: 10px; font-size: 13px; overflow-x: auto; }
 .skills-builtin { display: block; padding: 10px 24px 0; font-size: 12.5px; color: var(--text-secondary); text-align: right; }
+
+/* Phase 169 - Skills */
+.skill-warn { color: var(--status-warn, #b45309); }
+button.skill-file { border: 0; font-family: var(--font-mono, monospace); cursor: pointer; }
+.skill-folder { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.skill-check { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; }
+.skill-found { border-top: 1px solid var(--surface-border); padding: 10px 0; }
+.skill-found details summary { cursor: pointer; font-size: 12px; color: var(--brand-text); }
+.skill-diff { white-space: pre-wrap; max-height: 320px; overflow: auto; }
+.skill-diff .add { color: var(--status-ok); }
+.skill-diff .del { color: var(--status-fail); }
+.lib-dialog .sf-dialog-body { overflow: auto; }
+.skills-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 0 0 6px; }
+.skills-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--surface-border); border-radius: 8px; background: var(--surface-card); color: var(--text-primary); font-size: 12px; }
+.skills-chip button { border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; padding: 0; }
+.skills-pick { width: min(340px, 100%); max-height: 320px; overflow: auto; border: 1px solid var(--surface-border); border-radius: 12px; background: var(--surface-card); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); padding: 8px 0; margin-bottom: 6px; }
+.skills-pick h6 { margin: 8px 12px 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-secondary); }
+.skills-pick label { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; }
+.skills-pick label:hover { background: var(--surface-hover); }
+.skills-pick label .who { margin-left: auto; font-size: 11px; color: var(--text-secondary); }
+.skills-pick a { display: block; margin: 8px 12px 0; font-size: 12px; }

@@ -31,7 +31,7 @@ public static class HostToolAccess
         // Git worktrees, code navigation and code tools that touch the disk or run commands
         "EnterWorktree", "ExitWorktree",
         "LspHover", "LspDefinition", "LspReferences", "LspDiagnostics", "LspRename",
-        "CodeCreate", "CodeCreateMulti", "CodeValidate", "Verify",
+        "CodeCreate", "CodeCreateMulti", "CodeValidate", "SkillScript", "Verify",
     };
 
     public static bool TouchesHost(string toolName) => Tools.Contains(toolName);

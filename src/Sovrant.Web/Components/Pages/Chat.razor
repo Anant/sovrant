@@ -197,6 +197,10 @@
        focus and Esc can stop the turn. *@
     <div class="chat-input-bar">
         <div class="composer-box @(_isSending ? "busy" : "")">
+            @if (!Program.IsRemoteMode)
+            {
+                <ChatSkills @ref="_skillsBar" SessionId="@_sessionId" />
+            }
             <ChatAttachments @ref="_attachments" SessionId="@_sessionId" OnChanged="StateHasChanged" />
             <textarea @ref="_inputRef"
                       @bind="_inputText"
@@ -238,6 +242,7 @@
 @code {
     private ChatContextChips? _chips;
     private ChatAttachments? _attachments;
+    private ChatSkills? _skillsBar;
     [Inject] private Sovrant.Runtime.ChatFiles.IChatFiles ChatFileStore { get; set; } = default!;
 
     /// <summary>Files of a message being sent again, which go with the new copy.</summary>
@@ -718,7 +723,8 @@
         _inputText = string.Empty;
         await ResetTextareaHeight();
 
-        if (text.StartsWith('/'))
+        // A team skill's command goes to the agent as written, with the skill's instructions.
+        if (text.StartsWith('/') && _skillsBar?.HasCommand(text) != true)
         {
             await HandleSlashCommandAsync(text);
             return;

@@ -175,10 +175,12 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         Checks.ICheckPlanner? checkPlanner = null,
         ITokenUsageStore? usageStore = null,
         ChatFiles.LocalChatFileStore? chatFiles = null,
-        Library.ILibraryService? library = null)
+        Library.ILibraryService? library = null,
+        Skills.ISkillService? skills = null)
     {
         _chatFiles = chatFiles;
         _library = library;
+        _skills = skills;
         _usageStore = usageStore;
         _engines = engines;
         _checkPlanner = checkPlanner;
@@ -442,6 +444,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         using var libraryScope = Library.LibraryReply.Begin(libraryChat);
         _replyLibraryChat = libraryChat;
         var libraryNote = await LibraryNoteAsync(libraryChat, ct).ConfigureAwait(false);
+        libraryNote += await SkillNoteAsync(libraryChat, userMessage, ct).ConfigureAwait(false);
         var turnFlowWithFolder = ExecutionContext.Capture();
 
         var turn = new TurnState(userMessage, requestMessage, folderNote, usage, turnSw, turnFlowWithFolder, originalCt)

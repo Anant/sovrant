@@ -119,6 +119,11 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<Sovrant.Runtime.Knowledge.IKnowledgeStore>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SkillRegistry>>()));
         services.AddSingleton<SkillRunner>();
+        services.AddSingleton<Sovrant.Runtime.Skills.IBuiltInSkills, RegistryBuiltInSkills>();
+        services.AddSingleton<ITool>(sp => new SkillScriptTool(
+            sp.GetRequiredService<Sovrant.Runtime.Skills.ISkillService>(),
+            sp.GetRequiredService<Sovrant.Runtime.Library.ILibraryService>(),
+            sp.GetService<Sovrant.Runtime.Session.ISessionStore>()));
         // Phase 169 - what Sovrant ships, for the read-only Help page. Transient: an app connected to a Server has a tool
         // registry per signed-in person.
         services.AddTransient<Help.BuiltInCatalog>();
@@ -126,10 +131,15 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<SkillRegistry>(),
             sp.GetRequiredService<Sovrant.Agents.Templates.AgentTemplateRegistry>(),
             sp.GetRequiredService<Sovrant.Tools.Templates.UserToolTemplateRegistry>()));
-        services.AddSingleton<ITool, SkillTool>();
+        services.AddSingleton<ITool>(sp => new SkillTool(
+            sp.GetRequiredService<SkillRunner>(),
+            sp.GetService<Sovrant.Runtime.Skills.ISkillService>(),
+            sp.GetService<Sovrant.Runtime.Library.ILibraryService>(),
+            sp.GetService<Sovrant.Runtime.Session.ISessionStore>()));
         services.AddSingleton<ITool>(sp => new SkillCreateTool(
-            sp.GetRequiredService<SkillRegistry>(),
-            sp.GetRequiredService<Sovrant.Runtime.Knowledge.IKnowledgeStore>()));
+            sp.GetRequiredService<Sovrant.Runtime.Skills.ISkillService>(),
+            sp.GetRequiredService<Sovrant.Runtime.Library.ILibraryService>(),
+            sp.GetService<Sovrant.Runtime.Session.ISessionStore>()));
         services.AddSingleton<ITool, ToolSearchTool>();
 
         // User-authored tool templates — DB-backed (Phase 112C).

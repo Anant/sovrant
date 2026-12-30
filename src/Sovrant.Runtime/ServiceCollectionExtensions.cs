@@ -297,6 +297,15 @@ public static class ServiceCollectionExtensions
                 sp.GetService<ISessionStore>(),
                 sp.GetServices<Library.ILibraryTextExtractor>()));
 
+        // Phase 169 - the team's own skills.
+        services.AddSingleton<Skills.IGitSkillSource, Skills.GitSkillSource>();
+        services.AddSingleton<Skills.ISkillScanner>(_ => new Skills.ClamAvScanner(Environment.GetEnvironmentVariable("SOVRANT_CLAMD")));
+        services.AddSingleton<Skills.ISkillService>(sp => new Skills.SkillService(
+            new Skills.SqliteSkillStore(sp.GetRequiredService<ISqliteConnectionFactory>()),
+            sp.GetRequiredService<Skills.IGitSkillSource>(),
+            sp.GetRequiredService<Skills.ISkillScanner>(),
+            sp.GetService<Skills.IBuiltInSkills>()));
+
         services.AddSingleton<IProjectService>(sp =>
             new SqliteProjectStore(
                 sp.GetRequiredService<ISqliteConnectionFactory>(),
