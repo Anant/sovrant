@@ -1,7 +1,7 @@
 # Sovrant Engine — Status Report
 
 **Branch:** `development`
-**Last updated:** 2026-12-30 (v3.0.0: tool, endpoint, test and migration counts updated. Originally 2026-10-02 v1.5.0 + unreleased Phase 129 Missions → Workflows rename; 64 tools, 190+ server endpoints + SignalR hub, conversation folders (Phase 133), 4,096 tests across 13 projects, JS SDK covering the server, V001–V049 migrations)
+**Last updated:** 2026-12-30 (v3.0.0: tool, endpoint, test and migration counts updated. Originally 2026-10-02 v1.5.0 + unreleased Phase 129 Missions → Workflows rename; 64 tools, 190+ server endpoints + SignalR hub, conversation folders (Phase 133), 4,104 tests across 13 projects, JS SDK covering the server, V001–V049 migrations)
 **Test models:** `gemini-2.5-flash` (Google AI Studio, free tier), `gpt-4o-mini` (OpenAI, paid tier)
 
 ---
@@ -33,7 +33,7 @@
 | MCP server mode | ✅ Implemented | `sovrant mcp-server` — stdio transport (JSON-RPC 2.0). Bridges all `IToolRegistry` tools + synthetic `chat` tool + session/config resources to MCP protocol. Zero overlap with HTTP server. Bearer token auth via `SOVRANT_MCP_TOKEN` + `--token`. |
 | Dynamic MCP Tool Proxy (`MCPTool`) | ✅ Implemented | Calls any tool on any connected MCP server dynamically at execution time — no static registration needed. Optional `server` param; searches all clients when omitted. |
 | SQLite persistence layer | ✅ Implemented | `IStorageProvider` + `SqliteStorageProvider` + 60 versioned migrations V001–V060. Stores: sessions (+ titles, entry provider, is_private), memory, audit, credentials, token usage, workspaces, projects, teams (+ run profile), workflows (+ is_private), swarm events, coordination events, hooks, workspace_settings, MCP/LSP servers, user preferences, provider profiles, agent_runs (+ is_private). See [persistence.md](persistence.md). |
-| Unit test suite | ✅ 4,096 tests | 13 projects: Cli, Runtime, Agents, Tools, Server, Api, Runtime.Documents, Commands, Mcp, Lsp, Integration, Ui, Web (4 integration tests skipped without live services) |
+| Unit test suite | ✅ 4,104 tests | 13 projects: Cli, Runtime, Agents, Tools, Server, Api, Runtime.Documents, Commands, Mcp, Lsp, Integration, Ui, Web (4 integration tests skipped without live services) |
 | Cost tracking (Phase 55) | ✅ Implemented | `ICostModel`, `OpenRouterCostModel`, `BudgetEnforcer`, `CostMetricsLogger` (JSONL), `/cost` CLI command, `GET /v1/cost` API, cost display in Desktop + Web, `RuntimeEvent.TurnCost`. |
 | Inter-agent coordination (Phase 57) | ✅ Implemented | `GroupMailbox`, `PMCoordinator`, `LlmPMAgent`, `CoordinationStatusTool`. SQLite V013 migration (`coordination_events`, `group_pm_assignments`). Enables team-to-team and swarm-to-swarm coordination through leader/PM agents. |
 | Remote server mode (Phase 61) | ✅ Implemented | SignalR `ChatHub` at `/hubs/chat`, `RuntimeEventDto` shared DTO, `AddSovrantClient()` DI extension. Web frontend can run in embedded mode (in-process) or remote mode (connecting to Sovrant.Server via SignalR). Controlled by `SOVRANT_RUNTIME_MODE=embedded\|remote`. |
