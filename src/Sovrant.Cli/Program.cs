@@ -1272,9 +1272,30 @@ wsMembersCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 workspaceCmd.Add(wsMembersCmd);
 root.Add(workspaceCmd);
 
+// ── 'init' subcommand ─────────────────────────────────────────────────────────
+var initCmd = new Command("init", "Set up your account, model provider and model.");
+initCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
+{
+    await using var sp = BuildServices(pr);
+    if (sp.GetService<SovrantRemoteOptions>() is not null)
+    {
+        Fail(ConnectedMode.LocalOnly("Setup"));
+        return;
+    }
+    if (!CliFailures.CanAsk("Setup needs a terminal. In a script, set LLM_BASE_URL, LLM_API_KEY and SOVRANT_MODEL."))
+        return;
+
+    if (!await RunSetupAsync(sp, ct).ConfigureAwait(false))
+        Environment.ExitCode = 1;
+});
+root.Add(initCmd);
+
 // ── REPL (default handler) ────────────────────────────────────────────────────
 root.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
+    if (!await SetUpOnFirstRunAsync(pr, ct).ConfigureAwait(false))
+        return;
+
     if (!await CheckApiKeyAsync(ct).ConfigureAwait(false))
         return;
 
@@ -1327,6 +1348,36 @@ return parsed != 0 ? parsed : Environment.ExitCode;
 
 // ── Local helpers ─────────────────────────────────────────────────────────────
 
+async Task<bool> RunSetupAsync(ServiceProvider sp, CancellationToken ct)
+{
+    await sp.GetRequiredService<IStorageProvider>().InitializeAsync(ct).ConfigureAwait(false);
+    using var http = new HttpClient();
+    var setup = new FirstRunSetup(sp, new TerminalSetupPrompts(), http, ServerSignOut.SessionTokenKey, Environment.GetEnvironmentVariable);
+    return await setup.RunAsync(ct).ConfigureAwait(false);
+}
+
+// A bare 'sovrant' with no account and no model to talk to starts setup. False when setup was stopped.
+async Task<bool> SetUpOnFirstRunAsync(ParseResult pr, CancellationToken ct)
+{
+    if (Console.IsInputRedirected || !AnsiConsole.Profile.Capabilities.Interactive)
+        return true;
+
+    await using var sp = BuildServices(pr);
+    if (sp.GetService<SovrantRemoteOptions>() is not null)
+        return true;
+    await sp.GetRequiredService<IStorageProvider>().InitializeAsync(ct).ConfigureAwait(false);
+    var saved = await sp.GetRequiredService<ICredentialStore>().RetrieveAsync(CredentialKeys.LlmApiKey, ct).ConfigureAwait(false);
+    if (ApiKeyValidator.Validate(ConfigLoader.Load(), saved) is null
+        || await CliProviderSettings.HasSavedProviderAsync(sp, ct).ConfigureAwait(false)
+        || !await FirstRunSetup.IsNeededAsync(sp, ct).ConfigureAwait(false))
+        return true;
+
+    if (await RunSetupAsync(sp, ct).ConfigureAwait(false))
+        return true;
+    Environment.ExitCode = 1;
+    return false;
+}
+
 // A turn on this computer needs a model key. Connected to a server, the server has it.
 async Task<bool> CheckApiKeyAsync(CancellationToken ct)
 {
@@ -1344,6 +1395,13 @@ async Task<bool> CheckApiKeyAsync(CancellationToken ct)
 
     var keyError = ApiKeyValidator.Validate(ConfigLoader.Load(), await store.RetrieveAsync(CredentialKeys.LlmApiKey, ct).ConfigureAwait(false));
     if (keyError is null)
+        return true;
+
+    // A saved provider needs no key here: it has its own, or runs on this computer without one.
+    var runtimeServices = new ServiceCollection();
+    runtimeServices.AddSovrantRuntime(ConfigLoader.Load(), BootstrapConfigLoader.Load(args));
+    await using var runtime = runtimeServices.BuildServiceProvider();
+    if (await CliProviderSettings.HasSavedProviderAsync(runtime, ct).ConfigureAwait(false))
         return true;
 
     AnsiConsole.MarkupLine("[red bold]Configuration Error[/]");

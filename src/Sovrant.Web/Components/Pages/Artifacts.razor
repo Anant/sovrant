@@ -179,7 +179,8 @@
             // workspace membership (any role) grants visibility into that workspace's
             // artifacts; global admins see everything. Matches server-side enforcement
             // in WorkspaceAuthGuards.RequireWorkspaceAccessAsync for the /v1/artifacts API.
-            var workspaces = Session.IsAdmin
+            // Connected to a server, it decides what this person can see, so only their own list is asked for.
+            var workspaces = Session.IsAdmin && !Program.IsRemoteMode
                 ? await WorkspaceService.ListAllAsync()
                 : await WorkspaceService.ListForUserAsync(Session.UserId ?? string.Empty);
             var items = new List<ArtifactItem>();

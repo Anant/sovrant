@@ -56,8 +56,20 @@ internal static class DiskFolderRoutes
         app.MapPost(path, (string? id, DiskFolderRequest req, HttpContext ctx, IFolderService folders, IProjectService projects, CancellationToken ct) =>
             ChangeAsync(ctx, owner, id, folders, projects, ownerId => folders.AddAsync(owner, ownerId, req.Folder ?? string.Empty, ct), ct));
 
-        app.MapPut(path, (string? id, DiskFolderListRequest req, HttpContext ctx, IFolderService folders, IProjectService projects, CancellationToken ct) =>
-            ChangeAsync(ctx, owner, id, folders, projects, ownerId => folders.SetAsync(owner, ownerId, req.Folders ?? [], req.SaveHere, ct), ct));
+        app.MapPut(path, async (string? id, DiskFolderListRequest req, HttpContext ctx, IFolderService folders, IProjectService projects,
+            ICodeFolderAdmin admin, CancellationToken ct) =>
+        {
+            // On a shared server only an admin gives a project its folders (Phase 167).
+            if (owner == FolderOwner.Project && folders.ServerManaged && ctx.IsAdmin())
+            {
+                return InputValidation.IsValidResourceId(id) && await projects.GetAsync(id!, ct).ConfigureAwait(false) is not null
+                    ? await CodeFolderRoutes.SetAsync(admin, use => use.Projects, id!, req, ct).ConfigureAwait(false)
+                    : NotFound();
+            }
+
+            return await ChangeAsync(ctx, owner, id, folders, projects, ownerId => folders.SetAsync(owner, ownerId, req.Folders ?? [], req.SaveHere, ct), ct)
+                .ConfigureAwait(false);
+        });
 
         app.MapPut(path + "/save-here", (string? id, DiskFolderRequest req, HttpContext ctx, IFolderService folders, IProjectService projects, CancellationToken ct) =>
             ChangeAsync(ctx, owner, id, folders, projects, ownerId => folders.SetSaveHereAsync(owner, ownerId, req.Folder ?? string.Empty, ct), ct));

@@ -27,6 +27,10 @@ import type {
   RegistrationStatus,
   SessionFile,
   SessionFileList,
+  ProjectFileListing,
+  CodeFolderGrantRequest,
+  CodeFolderSettings,
+  CodeFolderUse,
   SignInOptions,
   UseResetTokenRequest,
   ChatCallOptions,
@@ -108,6 +112,14 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 const BASE_RETRY_DELAYS = [1000, 2000, 4000];
 const ALLOWED_PROTOCOLS = ["http:", "https:"];
 const ALLOWED_EXPORT_FORMATS = ["markdown", "json"];
+
+function projectFilesUrl(projectId: string, route: string, folder?: string, path?: string): string {
+  const query = new URLSearchParams();
+  if (folder) query.set("folder", folder);
+  if (path) query.set("path", path);
+  const text = query.toString();
+  return `/v1/projects/${encodeURIComponent(projectId)}/files${route}${text ? `?${text}` : ""}`;
+}
 
 /**
  * Typed client for the Sovrant server API.
@@ -316,6 +328,66 @@ export class SovrantClient {
       `/v1/sessions/${encodeURIComponent(sessionId)}/files/${encodeURIComponent(fileId)}`,
       { method: "DELETE" }
     );
+  }
+
+  // ── Project code folders ──────────────────────────────────────────────
+
+  /**
+   * What is at a path of a project's code folder (GET /v1/projects/{id}/files).
+   * Without `folder`, the first code folder. Read only.
+   */
+  async listProjectFiles(projectId: string, folder?: string, path?: string): Promise<ProjectFileListing> {
+    const res = await this.fetchWithRetry(projectFilesUrl(projectId, "", folder, path));
+    return (await res.json()) as ProjectFileListing;
+  }
+
+  /** Download one file of a code folder. Read the content with `res.blob()` or `res.arrayBuffer()`. */
+  async downloadProjectFile(projectId: string, folder: string, path: string): Promise<Response> {
+    return this.fetchWithRetry(projectFilesUrl(projectId, "/content", folder, path));
+  }
+
+  /** Download a folder of a code folder as a .zip. */
+  async downloadProjectFolder(projectId: string, folder: string, path?: string): Promise<Response> {
+    return this.fetchWithRetry(projectFilesUrl(projectId, "/zip", folder, path));
+  }
+
+  // ── Code folders (admin) ──────────────────────────────────────────────
+
+  /** The server's code folders, who works in them, and every project (GET /v1/governance/code-folders). */
+  async getCodeFolders(): Promise<CodeFolderSettings> {
+    const res = await this.fetchWithRetry("/v1/governance/code-folders");
+    return (await res.json()) as CodeFolderSettings;
+  }
+
+  /** Replace the code folders and who works in them. */
+  async setCodeFolders(folders: string[], use: CodeFolderUse): Promise<CodeFolderSettings> {
+    const res = await this.fetchWithRetry("/v1/governance/code-folders", {
+      method: "PUT",
+      body: JSON.stringify({ folders, use }),
+    });
+    return (await res.json()) as CodeFolderSettings;
+  }
+
+  /** The code folders given to one person, for their chats outside a project. */
+  async getPersonCodeFolders(userId: string): Promise<CodeFolderGrantRequest> {
+    const res = await this.fetchWithRetry(`/v1/users/${encodeURIComponent(userId)}/disk-folders`);
+    return (await res.json()) as CodeFolderGrantRequest;
+  }
+
+  /** Give a person these folders (inside the code folders). An empty list takes them away. */
+  async setPersonCodeFolders(userId: string, grant: CodeFolderGrantRequest): Promise<void> {
+    await this.fetchWithRetry(`/v1/users/${encodeURIComponent(userId)}/disk-folders`, {
+      method: "PUT",
+      body: JSON.stringify(grant),
+    });
+  }
+
+  /** Give a project these folders (inside the code folders). An empty list takes them away. */
+  async setProjectCodeFolders(projectId: string, grant: CodeFolderGrantRequest): Promise<void> {
+    await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/disk-folders`, {
+      method: "PUT",
+      body: JSON.stringify(grant),
+    });
   }
 
   // ── Webhook ───────────────────────────────────────────────────────────
@@ -1444,6 +1516,15 @@ export class SovrantClient {
     return this.fetchWithRetry(
       `/v1/artifacts/${encodeURIComponent(runId)}/${encodedPath}${qs ? `?${qs}` : ""}`
     );
+  }
+
+  /** Download a run's artifacts as a .zip. */
+  async downloadArtifactsZip(runId: string, scope?: { workspace_id?: string; project_id?: string }): Promise<Response> {
+    const params = new URLSearchParams();
+    if (scope?.workspace_id) params.set("workspace_id", scope.workspace_id);
+    if (scope?.project_id) params.set("project_id", scope.project_id);
+    const qs = params.toString();
+    return this.fetchWithRetry(`/v1/artifacts/${encodeURIComponent(runId)}.zip${qs ? `?${qs}` : ""}`);
   }
 
   /** Delete all artifacts for a run. */

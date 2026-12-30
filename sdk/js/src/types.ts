@@ -1281,3 +1281,53 @@ export interface SessionFileList {
   files: SessionFile[];
   max_file_bytes: number;
 }
+
+/** A file or folder in a project's code folder. */
+export interface ProjectFileEntry {
+  name: string;
+  is_folder: boolean;
+  size: number;
+  modified: string;
+  /** How many files and folders a folder shows; null for a file. */
+  items: number | null;
+}
+
+export interface ProjectFileListing {
+  /** The project's code folders. */
+  folders: string[];
+  /** The one listed, or null when the project has none. */
+  folder: string | null;
+  path: string;
+  entries: ProjectFileEntry[];
+  truncated: boolean;
+}
+
+/** Folders given to a project or person, as stored. */
+export interface CodeFolderGrant {
+  folders: string[];
+  /** Which of them new files go to, or null to keep new files with the task. */
+  new_files?: string | null;
+}
+
+/** Who works in which code folder. */
+export interface CodeFolderUse {
+  /** By project id. */
+  projects: Record<string, CodeFolderGrant>;
+  /** For everyone's chats outside a project. */
+  everyone?: CodeFolderGrant | null;
+  /** By user id, for chats outside a project. */
+  people: Record<string, CodeFolderGrant>;
+}
+
+export interface CodeFolderSettings {
+  /** `git` is null when the server can't find the folder. */
+  folders: { path: string; git: boolean | null }[];
+  use: CodeFolderUse;
+  projects: { project_id: string; name: string }[];
+}
+
+/** One project's or person's folders, on the disk-folders routes. */
+export interface CodeFolderGrantRequest {
+  folders: string[];
+  save_here?: string | null;
+}

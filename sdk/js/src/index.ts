@@ -68,6 +68,12 @@ export type {
   SignInOptions,
   SessionFile,
   SessionFileList,
+  ProjectFileEntry,
+  ProjectFileListing,
+  CodeFolderGrant,
+  CodeFolderGrantRequest,
+  CodeFolderSettings,
+  CodeFolderUse,
   ApprovalStatus,
   IssueResetTokenResponse,
   // Cost

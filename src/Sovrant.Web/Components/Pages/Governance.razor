@@ -13,6 +13,12 @@
 
 <SettingsPage Title="Governance" Subtitle="What agents may do in this workspace. Every change saves as you make it and applies to everyone in the workspace."
               Status="@_status">
+    @if (Program.IsRemoteMode)
+    {
+        <ConnectedCodeFolders />
+    }
+    else
+    {
     <section class="scard sfull" id="engine">
         <h2>Agent engine</h2>
         <p class="sdesc">The part of Sovrant that talks to the model, runs tools and decides when a reply is finished. Your models, tools, approvals and folder rules are the same with either.</p>
@@ -324,6 +330,7 @@
     }
 
     </section>
+    }
 </SettingsPage>
 
 @code {
@@ -377,6 +384,8 @@
     protected override async Task OnInitializedAsync()
     {
         if (!Session.IsAdmin) { Nav.NavigateTo("/", forceLoad: false); return; }
+        // Connected to a server, only the code folders can be managed here (Phase 146 step 2).
+        if (Program.IsRemoteMode) return;
         Load();
         if (await SettingsStore.GetGlobalAsync(WorkspaceSettingsKeys.AgentEngine) is AgentEngines.Microsoft) _engine = AgentEngines.Microsoft;
         _views = await SettingsStore.GetGlobalAsync(WorkspaceSettingsKeys.IntegrationViews) switch { "off" => "off", "always" => "always", _ => "ask" };

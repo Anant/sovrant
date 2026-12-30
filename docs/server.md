@@ -304,7 +304,20 @@ A list looks like this, and every change returns the new one:
 }
 ```
 
-A system folder, or one outside the admin limit, is refused with `400` and the reason. Only a project's Lead can change its list; others get `403`.
+A system folder, or one outside the admin limit, is refused with `400` and the reason. On a shared server only an admin gives folders; others get `403`.
+
+### Code folders (admin)
+
+Phase 146. An admin adds the server's code folders and says who works in them. Others get `403`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /v1/governance/code-folders` | `{ "folders": [ { "path", "git" } ], "use": { "projects", "everyone", "people" }, "projects": [ { "project_id", "name" } ] }` |
+| `PUT /v1/governance/code-folders` | Replaces them with `{ "folders": [ "/srv/site" ], "use": { … } }`. Each entry of `use` is `{ "folders": [ … ], "new_files": null }` |
+| `GET`, `PUT /v1/users/{id}/disk-folders` | One person's folders, `{ "folders": [ … ], "save_here": null }` |
+| `PUT /v1/projects/{id}/disk-folders` | One project's folders, in the same shape |
+
+A folder given to someone must be a code folder or inside one. An empty list takes the folders away.
 
 ---
 
@@ -441,6 +454,20 @@ To send files with a message, name their ids: `"files": ["…"]` on `POST /v1/ch
 The limit is 10 files a message and 25 MB a file. `SOVRANT_CHAT_FILE_MAX_MB` lowers the size. Files are kept under `~/.sovrant/chat-files` (`SOVRANT_CHAT_FILES_ROOT`); back it up with the database, and give every Server that shares a database the same folder.
 
 The agent reads them with a tool of its own, `ReadAttachment`, which can open nothing but this chat's files, so it works where the file and shell tools are off. It reads text, code, Markdown, CSV, PDF, Word (`.docx`), PowerPoint (`.pptx`) and Excel (`.xlsx`) files; pictures, archives and the older Office formats can be attached and downloaded but not read.
+
+---
+
+### A project's files — `/v1/projects/{id}/files`
+
+Phase 146. Look at and download the files in a project's code folders. Read only, for whoever can open the project. Everything else is `404`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /v1/projects/{id}/files?folder=&path=` | `{ "folders", "folder", "path", "entries": [ { "name", "is_folder", "size", "modified", "items" } ], "truncated" }`. Without `folder`, the first code folder |
+| `GET /v1/projects/{id}/files/content?folder=&path=` | Downloads one file |
+| `GET /v1/projects/{id}/files/zip?folder=&path=` | Downloads a folder as a .zip. `413` over 500 MB or 20,000 files |
+
+`folder` is one of the listed code folders, and `path` is from there, with forward slashes. Hidden files and folders (`.git`, `.env` and the like), system folders, blocked locations and links that leave the code folder are never listed or downloaded. A listing holds at most 2,000 entries, and `truncated` says when there are more.
 
 ---
 
