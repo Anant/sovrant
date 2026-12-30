@@ -14,6 +14,7 @@ Versions correspond to tags on the `main` branch.
 - **Artifacts and Users on connected Desktop.** Connected to a Server, Desktop lists what the Server saved, and previews, opens and downloads it. Admins also get the Users page: accounts, registration, approval and password reset.
 - **Speak a message.** A microphone beside Send, in Web and Desktop. Speech is written out on the computer running Sovrant with Whisper, lands in the message box for you to check, and is never sent by itself. An admin sets it up once under **Governance → Voice input**, which downloads the speech model (142 MB).
 - **Your team's own skills.** **Knowledge → Skills**, in Web and Desktop: write one, paste a `SKILL.md`, upload a folder or `.zip`, or import from a public Git repository (the open Agent Skills format). Choose who can use it, then add it to a chat with **+ Skill** or its `/command`. Imports and uploads are checked and nothing is run; a skill's scripts stay off until a workspace admin allows them, and each run still asks. An admin can connect a ClamAV scanner with `SOVRANT_CLAMD`. Server has `/v1/team-skills` and `/v1/sessions/{id}/skills`. Skills written earlier become team skills.
+- **Windows and macOS are checked.** Every pull request is now built and tested on Linux, Windows and macOS.
 - Web connected to a Server now shows Artifacts, and admins can manage code folders there (Governance), with matching server endpoints and SDK calls.
 - **Command line providers and models.** `/model` and `/provider` in chat switch and remember the choice, and `sovrant provider list|add|use|remove` manages providers, in scripts too.
 - **Governance through a Server.** Admins manage the whole Governance page from Web or Desktop connected to a Server, including command rules, code folders and who works in them. Server has `/v1/governance`, `/test-command` and `/test-path`, with matching SDK calls.
@@ -28,10 +29,21 @@ Versions correspond to tags on the `main` branch.
 
 - **Web connected to a Server signs in each person separately.** Each browser is its own user with its own token and connection, and the Users page works there. Web no longer reads `SOVRANT_API_TOKEN`.
 - **Server listens on this machine only.** Set `SOVRANT_BIND=*` (or one IP address) if apps connect to it from other machines or through a container's port.
+- **Commands don't get Sovrant's own keys.** Commands that tools run no longer see `OPENAI_API_KEY`, `LLM_API_KEY`, the other provider and search keys, or `SOVRANT_*` secrets from the environment. A command that needs one has to be given it.
+- **PowerShell** is offered only where it is installed.
 - **Server: a turn runs on the caller's own model pick.** No model is picked for anyone, admins included: without a pick (or a `model` in the request that an allowed provider has), a chat, webhook or run is refused. Pick one with `PUT /v1/users/me/model` before upgrading scripts that relied on the Server's configured model.
 
 ### Fixed
 
+- **Commands stop when they should.** A timeout or cancel stops the command and everything it started, output keeps its start and end, a program left running no longer hangs the chat, and a command waiting for typing gets end of input.
+- **File tools.** Editing through a link changes the file it points to, searches skip folders they can't read and looping links, pipes no longer hang, binary files are not dumped, large files can be read in parts, and notebooks with either form of cell text can be edited.
+- **Code templates** for .NET and the Node monorepo build and pass their tests, and Kotlin, Python, Ruby and Lua list the right commands.
+- **Code intelligence** (definitions, references, rename, diagnostics) now starts the language server and sends it the file.
+- **Worktrees.** Commands run in the new worktree after `EnterWorktree`.
+- **Web search** says when nothing was searched instead of answering from the model's memory.
+- **Background tasks, swarm status and teams** are listed for the person they belong to.
+- **Built-in skills** name tools and agents that exist and say how to load them.
+- **First start.** Two copies of Sovrant starting for the first time at once no longer collide over the encryption key file.
 - **Clearer messages.** `/mcp` points to the Integrations page, and the no-model message says what to do on the command line. The README lists the commands.
 - **Command line: settings that did nothing now work.** `/cost` counts the session, `--no-stream` and `--no-color` (or `NO_COLOR`) take effect, piped output has no control codes, a misspelled `--permission-mode` is refused, and `/permissions <mode>` says how to change it.
 - **Command line: a step nobody could approve fails the command.** Without a terminal, a tool that needs approval says so and the exit code is 1.

@@ -65,6 +65,8 @@ public sealed class GrepTool(IFolderAccess? folders = null) : ITool
             if (folders?.CanRead(file) == false) continue;
             try
             {
+                var info = new FileInfo(file);
+                if (FileKind.IsStream(info) || await FileKind.BinaryStartAsync(file, ct).ConfigureAwait(false) is not null) continue;
                 var fileLines = await File.ReadAllLinesAsync(file, ct).ConfigureAwait(false);
                 var fileMatched = false;
 
@@ -103,7 +105,7 @@ public sealed class GrepTool(IFolderAccess? folders = null) : ITool
         var pattern = globPattern.AsSpan().IndexOfAny('/', '\\') < 0 ? "**/" + globPattern : globPattern;
         var matcher = new Matcher();
         matcher.AddInclude(pattern);
-        var dirInfo = new DirectoryInfoWrapper(new DirectoryInfo(root));
+        var dirInfo = new SearchDirectory(root);
         var searched = SearchFolders.Filter(root, pattern);
         return matcher.Execute(dirInfo).Files.Where(f => searched(f.Path)).Select(f => Path.Combine(root, f.Path));
     }

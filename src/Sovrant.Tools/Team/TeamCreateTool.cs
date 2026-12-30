@@ -126,6 +126,8 @@ public sealed class TeamCreateTool : ITool
             var existing = _registry.ListTeams(workspaceId)
                 .FirstOrDefault(t =>
                     string.Equals(t.Name, teamName, StringComparison.Ordinal) &&
+                    // With no workspace named, the fallback can be shared by people, so each keeps their own team.
+                    (_workspace?.ArtifactScope is not null || string.Equals(t.CreatedBy, createdBy, StringComparison.Ordinal)) &&
                     string.Equals(t.ProjectId ?? string.Empty, projectId, StringComparison.Ordinal));
             if (existing is not null)
                 return existing.Id;

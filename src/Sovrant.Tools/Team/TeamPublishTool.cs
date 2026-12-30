@@ -2,6 +2,9 @@ using System.Text.Json;
 using Sovrant.Agents.Swarm;
 using Sovrant.Agents.Teams;
 using Sovrant.Api.Types;
+using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Session;
+using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Tools.Team;
 
@@ -22,21 +25,28 @@ public sealed class TeamPublishTool : ITool
 
     private readonly ITeamRegistry _teamRegistry;
 
-    public TeamPublishTool(ITeamRegistry teamRegistry)
+    private readonly IWorkspaceService? _workspaces;
+    private readonly ISessionStore? _sessions;
+
+    public TeamPublishTool(ITeamRegistry teamRegistry, IWorkspaceService? workspaces = null, ISessionStore? sessions = null)
     {
         _teamRegistry = teamRegistry;
+        _workspaces = workspaces;
+        _sessions = sessions;
     }
 
     public ToolDefinition Definition => s_definition;
 
-    public Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
+    public async Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
     {
         var name = input.GetStringProp("name");
         if (string.IsNullOrWhiteSpace(name))
-            return Task.FromResult("Error: 'name' is required.");
+            return "Error: 'name' is required.";
 
         var workspaceId = input.GetStringProp("workspace_id", "");
-        var userId = input.GetStringProp("user_id", "system");
+        // In a chat the team belongs to the person, whatever the model passed.
+        var userId = await ChatOwner.GetAsync(_sessions, ct).ConfigureAwait(false)
+            ?? input.GetStringProp("user_id", "system");
         var description = GetStringOrNull(input, "description");
 
         var teamId = $"team-{Guid.NewGuid():N}";
@@ -49,6 +59,11 @@ public sealed class TeamPublishTool : ITool
             Origin: "swarm-published",
             CreatedBy: userId,
             CreatedAt: DateTimeOffset.UtcNow);
+
+        // Publishing into a workspace takes membership of it (the team's maker alone would always pass).
+        if (workspaceId.Length > 0
+            && !await TeamAccess.CanUseAsync(team with { CreatedBy = string.Empty }, _workspaces, _sessions, ct).ConfigureAwait(false))
+            return "Error: you are not a member of that workspace.";
 
         _teamRegistry.CreateTeam(team);
 
@@ -85,7 +100,7 @@ public sealed class TeamPublishTool : ITool
             origin = "swarm-published",
         });
 
-        return Task.FromResult(result);
+        return result;
     }
 
     private static string? GetStringOrNull(JsonElement el, string prop) =>

@@ -52,10 +52,30 @@ internal sealed class TextFile
         if (content is ['\uFEFF', ..] && _encoding.Preamble.Length > 0)
             content = content[1..];
 
-        var tmpPath = _path + ".tmp";
-        await File.WriteAllTextAsync(tmpPath, content, _encoding, ct).ConfigureAwait(false);
-        if (!OperatingSystem.IsWindows() && File.Exists(_path))
-            File.SetUnixFileMode(tmpPath, File.GetUnixFileMode(_path));
-        File.Move(tmpPath, _path, overwrite: true);
+        // Writing to a link changes the file it leads to, and the link stays a link.
+        var link = new FileInfo(_path);
+        var path = link.LinkTarget is null ? _path : link.ResolveLinkTarget(returnFinalTarget: true)!.FullName;
+
+        // A name of its own, so no file that happens to be there is written over.
+        var tmpPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, $".sovrant-{Guid.NewGuid():N}.tmp");
+        UnixFileMode? mode = !OperatingSystem.IsWindows() && File.Exists(path) ? File.GetUnixFileMode(path) : null;
+        try
+        {
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows() && mode is { } atCreation)
+                options.UnixCreateMode = atCreation | UnixFileMode.UserWrite;
+            var writer = new StreamWriter(tmpPath, _encoding, options);
+            await using (writer.ConfigureAwait(false))
+                await writer.WriteAsync(content.AsMemory(), ct).ConfigureAwait(false);
+
+            if (!OperatingSystem.IsWindows() && mode is { } kept)
+                File.SetUnixFileMode(tmpPath, kept);
+            File.Move(tmpPath, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tmpPath))
+                File.Delete(tmpPath);
+        }
     }
 }

@@ -12,6 +12,9 @@ public interface ISwarmStateTracker
     /// <summary>Returns the most recently updated swarm result, or <c>null</c> if none.</summary>
     SwarmResult? GetLatest();
 
+    /// <summary>Who started a swarm, or <c>null</c> when nobody was named or it is not known.</summary>
+    string? OwnerOf(string swarmId) => null;
+
     /// <summary>Returns all tracked swarm IDs.</summary>
     IReadOnlyList<string> ListIds();
 }

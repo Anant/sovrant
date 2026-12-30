@@ -13,13 +13,14 @@ namespace Sovrant.Lsp;
 /// </summary>
 public sealed class LspClient : ILspClient
 {
+    private static readonly string[] s_windowsExtensions = [".exe", ".cmd", ".bat"];
+
     private readonly LspServerConfig _config;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<string, Diagnostic[]> _diagnostics = new(StringComparer.OrdinalIgnoreCase);
 
     private Process? _process;
     private JsonRpcTransport? _transport;
-    private string _workspaceRoot = string.Empty;
     private int _documentVersion;
 
     public LspClient(LspServerConfig config, ILogger logger)
@@ -39,11 +40,13 @@ public sealed class LspClient : ILspClient
     {
         if (IsRunning) return;
 
-        _workspaceRoot = workspaceRoot;
+        // A server that exited on its own still holds its process and pipes.
+        if (_process is not null)
+            await StopAsync(ct).ConfigureAwait(false);
 
         var psi = new ProcessStartInfo
         {
-            FileName = _config.Command,
+            FileName = ResolveCommand(_config.Command),
             UseShellExecute = false,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
@@ -67,19 +70,16 @@ public sealed class LspClient : ILspClient
         {
             try
             {
-                while (!stderrProcess.HasExited && !ct.IsCancellationRequested)
-                {
-                    var line = await stderrProcess.StandardError.ReadLineAsync(ct).ConfigureAwait(false);
-                    if (line is not null)
-                        _logger.LogDebug("[{Language} stderr] {Line}", Language, line);
-                }
+                // Not tied to the caller's token: an undrained pipe would block the server.
+                while (await stderrProcess.StandardError.ReadLineAsync(CancellationToken.None).ConfigureAwait(false) is { } line)
+                    _logger.LogDebug("[{Language} stderr] {Line}", Language, line);
             }
             catch (OperationCanceledException) { /* expected on shutdown */ }
             catch (Exception ex)
             {
                 _logger.LogDebug(ex, "LSP stderr drain for {Language} ended with error", Language);
             }
-        }, ct);
+        }, CancellationToken.None);
 
         _transport = new JsonRpcTransport(
             _process.StandardOutput.BaseStream,
@@ -135,8 +135,10 @@ public sealed class LspClient : ILspClient
         {
             try
             {
-                await _transport.SendRequestAsync("shutdown", null, ct).ConfigureAwait(false);
-                await _transport.SendNotificationAsync("exit", null, ct).ConfigureAwait(false);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromSeconds(3));
+                await _transport.SendRequestAsync("shutdown", null, timeout.Token).ConfigureAwait(false);
+                await _transport.SendNotificationAsync("exit", null, timeout.Token).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)
             {
@@ -152,7 +154,7 @@ public sealed class LspClient : ILspClient
             if (!_process.HasExited)
             {
                 _process.Kill(entireProcessTree: true);
-                await _process.WaitForExitAsync(ct).ConfigureAwait(false);
+                await _process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
             }
             _process.Dispose();
             _process = null;
@@ -208,9 +210,11 @@ public sealed class LspClient : ILspClient
     /// <inheritdoc/>
     public IReadOnlyList<Diagnostic> GetDiagnostics(string filePath)
     {
-        var uri = PathToUri(filePath);
-        return _diagnostics.TryGetValue(uri, out var diags) ? diags : [];
+        return _diagnostics.TryGetValue(DiagnosticsKey(filePath), out var diags) ? diags : [];
     }
+
+    /// <inheritdoc/>
+    public bool HasDiagnostics(string filePath) => _diagnostics.ContainsKey(DiagnosticsKey(filePath));
 
     /// <inheritdoc/>
     public async Task<WorkspaceEdit?> RenameAsync(string filePath, int line, int character, string newName, CancellationToken ct)
@@ -251,6 +255,7 @@ public sealed class LspClient : ILspClient
     {
         var transport = EnsureTransport();
         var version = Interlocked.Increment(ref _documentVersion);
+        _diagnostics.TryRemove(DiagnosticsKey(filePath), out _);
         await transport.SendNotificationAsync("textDocument/didChange", new
         {
             textDocument = new { uri = PathToUri(filePath), version },
@@ -275,7 +280,7 @@ public sealed class LspClient : ILspClient
         {
             var diag = Deserialize<PublishDiagnosticsParams>(@params.Value);
             if (diag is not null)
-                _diagnostics[diag.Uri] = diag.Diagnostics;
+                _diagnostics[DiagnosticsKey(UriToPath(diag.Uri))] = diag.Diagnostics;
         }
     }
 
@@ -302,23 +307,44 @@ public sealed class LspClient : ILspClient
     private static T? Deserialize<T>(JsonElement element) =>
         JsonSerializer.Deserialize<T>(element.GetRawText(), JsonOptions.Default);
 
-    public static string PathToUri(string path)
+    // Servers encode URIs in different ways, so diagnostics are kept by path.
+    private static string DiagnosticsKey(string path) => Path.GetFullPath(path);
+
+    // Windows only finds ".exe" files by bare name, and many language servers are installed as ".cmd".
+    private static string ResolveCommand(string command)
     {
-        var fullPath = Path.GetFullPath(path);
-        // Convert Windows backslashes to forward slashes and encode as file URI.
-        var normalized = fullPath.Replace('\\', '/');
-        if (!normalized.StartsWith('/', StringComparison.Ordinal))
-            normalized = "/" + normalized;
-        return "file://" + normalized;
+        if (!OperatingSystem.IsWindows() || Path.HasExtension(command) || Path.IsPathRooted(command))
+            return command;
+
+        var folders = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        return folders
+            .SelectMany(folder => s_windowsExtensions.Select(ext => Path.Combine(folder, command + ext)))
+            .FirstOrDefault(File.Exists) ?? command;
     }
 
+    /// <summary>Converts a file path to a percent-encoded <c>file://</c> URI.</summary>
+    public static string PathToUri(string path)
+    {
+        var normalized = Path.GetFullPath(path).Replace(Path.DirectorySeparatorChar, '/');
+        var parts = normalized.TrimStart('/').Split('/')
+            .Select((part, index) => index == 0 && part.EndsWith(':', StringComparison.Ordinal) ? part : Uri.EscapeDataString(part));
+        var prefix = normalized.StartsWith("//", StringComparison.Ordinal) ? "file://" : "file:///";
+        return prefix + string.Join('/', parts);
+    }
+
+    /// <summary>Converts a <c>file://</c> URI back to a path. Anything else is returned unchanged.</summary>
     public static string UriToPath(string uri)
     {
         ArgumentNullException.ThrowIfNull(uri);
-        if (uri.StartsWith("file:///", StringComparison.OrdinalIgnoreCase))
-            return uri[8..].Replace('/', Path.DirectorySeparatorChar);
-        if (uri.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
-            return uri[7..].Replace('/', Path.DirectorySeparatorChar);
-        return uri;
+        if (!uri.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+            return uri;
+
+        var path = Uri.UnescapeDataString(uri[7..]);
+        if (path.Length >= 3 && path[0] == '/' && char.IsAsciiLetter(path[1]) && path[2] == ':')
+            path = path[1..];                 // "/C:/x" -> "C:/x"
+        else if (!path.StartsWith('/', StringComparison.Ordinal))
+            path = "//" + path;               // a network share: "server/share"
+        return path.Replace('/', Path.DirectorySeparatorChar);
     }
 }

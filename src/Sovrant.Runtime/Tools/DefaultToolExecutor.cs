@@ -458,7 +458,13 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard, IVi
         // Sanitize tool name to prevent path traversal in temp file names.
         var safeName = SanitizeToolName(toolName);
         var tempPath = Path.Combine(Path.GetTempPath(), $"{OffloadPrefix}{safeName}_{Guid.NewGuid():N}.txt");
-        await File.WriteAllTextAsync(tempPath, content, ct).ConfigureAwait(false);
+        // Only this user may read it: a command's output can hold anything.
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows())
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        var writer = new StreamWriter(tempPath, new System.Text.UTF8Encoding(false), options);
+        await using (writer.ConfigureAwait(false))
+            await writer.WriteAsync(content.AsMemory(), ct).ConfigureAwait(false);
         return $"[Large output ({content.Length:N0} bytes) written to: {tempPath}]";
     }
 

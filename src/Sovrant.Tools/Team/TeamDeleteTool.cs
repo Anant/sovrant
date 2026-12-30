@@ -2,6 +2,8 @@ using System.Text.Json;
 using Sovrant.Agents.Abstractions;
 using Sovrant.Agents.Teams;
 using Sovrant.Api.Types;
+using Sovrant.Runtime.Session;
+using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Tools.Team;
 
@@ -16,35 +18,42 @@ public sealed class TeamDeleteTool : ITool
     private readonly ITeamRegistry _registry;
     private readonly IOrchestrationSystem _agentSystem;
 
-    public TeamDeleteTool(ITeamRegistry registry, IOrchestrationSystem agentSystem)
+    private readonly IWorkspaceService? _workspaces;
+    private readonly ISessionStore? _sessions;
+
+    public TeamDeleteTool(
+        ITeamRegistry registry, IOrchestrationSystem agentSystem,
+        IWorkspaceService? workspaces = null, ISessionStore? sessions = null)
     {
+        _workspaces = workspaces;
+        _sessions = sessions;
         _registry = registry;
         _agentSystem = agentSystem;
     }
 
     public ToolDefinition Definition => s_definition;
 
-    public Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
+    public async Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
     {
         var memberId = input.GetStringProp("member_id");
         if (string.IsNullOrWhiteSpace(memberId))
-            return Task.FromResult("Error: 'member_id' is required.");
+            return "Error: 'member_id' is required.";
 
         var member = _registry.GetMember(memberId);
-        if (member is null)
-            return Task.FromResult($"Error: no team member found with ID '{memberId}'.");
+        if (member is null || !await TeamAccess.CanUseAsync(member, _registry, _workspaces, _sessions, ct).ConfigureAwait(false))
+            return $"Error: no team member found with ID '{memberId}'.";
 
         // Cancel any running task for this member
         _agentSystem.CancelTask(memberId);
 
         _registry.RemoveMember(memberId);
 
-        return Task.FromResult(JsonSerializer.Serialize(new
+        return JsonSerializer.Serialize(new
         {
             member_id = memberId,
             name = member.Name,
             status = "deleted",
-        }));
+        });
     }
 
 

@@ -107,6 +107,7 @@ public sealed class DotNetWorkerScaffold : IProjectTemplate
                     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
                     <AnalysisMode>All</AnalysisMode>
                     <LangVersion>latest</LangVersion>
+                    <NoWarn>$(NoWarn);CA1515;CA1707;CA2007</NoWarn>
                   </PropertyGroup>
                 </Project>
                 """),

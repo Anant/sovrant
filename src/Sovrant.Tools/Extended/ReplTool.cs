@@ -35,6 +35,12 @@ public sealed class ReplTool : ITool
             "Returns combined stdout and stderr.",
     };
 
+    private readonly Worktree.WorktreeState _worktree;
+
+    public ReplTool() : this(new Worktree.WorktreeState()) { }
+
+    public ReplTool(Worktree.WorktreeState worktree) => _worktree = worktree;
+
     public ToolDefinition Definition => s_definition;
 
     public async Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
@@ -59,7 +65,7 @@ public sealed class ReplTool : ITool
         {
             var result = await ProcessExecutor.RunWithTempFileAsync(
                 runtime.Exe, [], code, runtime.Extension, timeoutMs,
-                workingDirectory: Sovrant.Runtime.Folders.WorkingFolder.Current?.Path, ct: ct).ConfigureAwait(false);
+                workingDirectory: _worktree.CommandDirectory, ct: ct).ConfigureAwait(false);
             return result.Output;
         }
         catch (InvalidOperationException ex) { return $"Error starting {runtime.Exe}: {ex.Message}"; }

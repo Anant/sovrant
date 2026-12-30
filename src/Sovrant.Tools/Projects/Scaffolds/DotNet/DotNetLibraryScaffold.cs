@@ -65,6 +65,8 @@ public sealed class DotNetLibraryScaffold : IProjectTemplate
                   <PropertyGroup>
                     <TargetFramework>net10.0</TargetFramework>
                     <IsPackable>false</IsPackable>
+                    <!-- The strict analyzer rules are for the app, not its tests. -->
+                    <AnalysisMode>Default</AnalysisMode>
                     <Nullable>enable</Nullable>
                     <ImplicitUsings>enable</ImplicitUsings>
                   </PropertyGroup>
@@ -78,6 +80,9 @@ public sealed class DotNetLibraryScaffold : IProjectTemplate
                   </ItemGroup>
                   <ItemGroup>
                     <ProjectReference Include="../{{pascal}}/{{pascal}}.csproj" />
+                  </ItemGroup>
+                  <ItemGroup>
+                    <Using Include="Xunit" />
                   </ItemGroup>
                 </Project>
                 """),
@@ -142,6 +147,7 @@ public sealed class DotNetLibraryScaffold : IProjectTemplate
                     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
                     <AnalysisMode>All</AnalysisMode>
                     <LangVersion>latest</LangVersion>
+                    <NoWarn>$(NoWarn);CA1515;CA1707;CA2007</NoWarn>
                   </PropertyGroup>
                 </Project>
                 """),

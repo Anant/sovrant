@@ -5,6 +5,8 @@ using Sovrant.Agents.Models;
 using Sovrant.Agents.Teams;
 using Sovrant.Api.Types;
 using Sovrant.Runtime.Knowledge;
+using Sovrant.Runtime.Session;
+using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Tools.Team;
 
@@ -24,14 +26,19 @@ public sealed class TeamDelegateTool : ITool
 
     private readonly ITeamRegistry _registry;
     private readonly IOrchestrationSystem _agentSystem;
+    private readonly IWorkspaceService? _workspaces;
+    private readonly ISessionStore? _sessions;
     private readonly Func<TeamMemberInfo, IAgent> _agentFactory;
     private readonly ConcurrentDictionary<string, byte> _initialized = new(StringComparer.Ordinal);
 
     public TeamDelegateTool(
         ITeamRegistry registry,
         IOrchestrationSystem agentSystem,
-        Func<TeamMemberInfo, IAgent> agentFactory)
+        Func<TeamMemberInfo, IAgent> agentFactory,
+        IWorkspaceService? workspaces = null, ISessionStore? sessions = null)
     {
+        _workspaces = workspaces;
+        _sessions = sessions;
         _registry = registry;
         _agentSystem = agentSystem;
         _agentFactory = agentFactory;
@@ -50,7 +57,7 @@ public sealed class TeamDelegateTool : ITool
             return "Error: 'prompt' is required.";
 
         var member = _registry.GetMember(memberId);
-        if (member is null)
+        if (member is null || !await TeamAccess.CanUseAsync(member, _registry, _workspaces, _sessions, ct).ConfigureAwait(false))
             return $"Error: no team member found with ID '{memberId}'.";
 
         // Lazy-create and register the agent on first delegation

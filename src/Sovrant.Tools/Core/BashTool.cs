@@ -79,6 +79,7 @@ public sealed class BashTool : ITool
                 // errors out; `$LASTEXITCODE` is preserved because the
                 // Write-Output doesn't overwrite it (only external commands do).
                 var wrapped =
+                    "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n" +
                     command +
                     "\n" +
                     "$__sovrantExit = if ($?) { 0 } elseif ($LASTEXITCODE) { $LASTEXITCODE } else { 1 }\n" +
