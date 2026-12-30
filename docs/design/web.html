@@ -420,6 +420,16 @@
   .strip.run .cnt::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn,#F5A623);margin-right:7px;vertical-align:1px}
   .cbox.busy .ta{color:var(--t3);font-style:italic}
   .send.stop svg{width:14px;height:14px}
+  .ib.mic{width:34px;height:34px;border-radius:50%}
+  .ib.mic.live{background:var(--brand-soft);color:var(--brand);box-shadow:0 0 0 2px var(--brand)}
+  .ib.mic:disabled{opacity:.45;cursor:default}
+  .vrec{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--t2)}
+  .vdot{width:8px;height:8px;border-radius:50%;background:var(--fail)}
+  .vbars{display:inline-flex;align-items:center;gap:2px;height:22px} .vbars i{width:3px;border-radius:2px;background:var(--brand)}
+  .vspin{width:13px;height:13px;border-radius:50%;border:2px solid var(--border);border-top-color:var(--brand);animation:vspin .9s linear infinite}
+  @keyframes vspin{to{transform:rotate(360deg)}}
+  .vpop{position:absolute;right:max(22px, calc((100% - 840px) / 2));bottom:calc(100% + 2px);width:330px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.25);z-index:20;font-size:13px}
+  .vpop p{margin:6px 0 10px;font-size:12.5px;line-height:1.5;color:var(--t2)} .vpop .acts{display:flex;gap:8px}
   /* Phase 140 — first-run login, Welcome page, bigger chat welcome */
   .linfo{font-size:12.5px;line-height:1.5;color:var(--t1);background:var(--brand-soft);border:1px solid color-mix(in srgb,var(--brand) 35%,transparent);border-radius:9px;padding:10px 12px}
   .linfo b{font-weight:600}
@@ -1303,7 +1313,7 @@ function toolChatHTML(){
       <div class="msg a"><div class="who">${sv(I.chat,2)}</div><div>${reply}</div></div>
     </div>
     <div class="composer"><div class="cbox"><div class="ta">Type a message or / for commands…</div>
-      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span><button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button></div></div></div>
+      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span>${micHTML()}<button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button></div></div></div>
   </div>`;
 }
 function setHomeTab(v){ homeTab=v; render(); }
@@ -1819,7 +1829,7 @@ function settingsHTML(s){
   /* Phase 153: sections sit in a responsive grid (two or more columns on a wide window) instead of one 760px column;
      Every setting saves as soon as it changes (no save bar); Diagnostics leads with a status summary. */
   const strip = s.t==='Diagnostics' ? `<div class="stats"><div class="stat"><div class="lab">Healthy</div><div class="val">3</div></div><div class="stat"><div class="lab">Failing</div><div class="val" style="color:var(--fail)">1</div></div><div class="stat"><div class="lab">Offline</div><div class="val">1</div></div><div class="stat"><div class="lab">Last checked</div><div class="val" style="font-size:16px;padding-top:6px">just now</div></div></div>` : '';
-  return `${phHTML(s)}${strip}${s.t==='Governance'?govSafetyHTML():''}${s.t==='Settings'?settingsColsHTML(s.secs):`<div class="sgrid">${s.t==='Governance'?engineHTML():''}${fsecHTML(s.secs)}</div>`}${s.t==='Settings'?myFsHTML():''}`;
+  return `${phHTML(s)}${strip}${s.t==='Governance'?govSafetyHTML():''}${s.t==='Settings'?settingsColsHTML(s.secs):`<div class="sgrid">${s.t==='Governance'?engineHTML()+voiceGovHTML():''}${fsecHTML(s.secs)}</div>`}${s.t==='Settings'?myFsHTML():''}`;
 }
 
 /* Orchestration's detail pane is richer than a generic Browse detail —
@@ -2472,7 +2482,7 @@ function attachChatHTML(){
     <div class="composer"><div class="cbox">
       <div style="display:flex;gap:8px;flex-wrap:wrap;padding:4px 4px 8px">${fileCardHTML('contract.pdf','240 KB · ready',x('contract.pdf'))}${fileCardHTML('photos.zip','Uploading 60%',x('photos.zip'))}<span style="color:var(--fail)">${fileCardHTML('backup.tar','Not added: over 25 MB',x('backup.tar'))}</span></div>
       <div class="ta">Type a message or / for commands…</div>
-      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span><button class="send">${sv(I.send,2)}</button></div></div></div>
+      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span>${micHTML()}<button class="send">${sv(I.send,2)}</button></div></div></div>
   </div>`;
 }
 function projectHTML(s){
@@ -2567,14 +2577,52 @@ function overlaysHTML(){
   return '';
 }
 
+/* Voice input (design-only): speak a message. The words land in the box and are never sent by themselves. */
+const MIC_SVG='<path d="M12 19v3"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><rect x="9" y="2" width="6" height="13" rx="3"></rect>';
+const VOICE_STATES=[['voice-rec','Listening'],['voice-busy','Writing it out'],['voice-done','Words in the box'],['voice-setup','First use'],['voice-member','Not set up (member)'],['voice-blocked','No microphone']];
+let voiceModel='base', voiceOn=true;
+function micHTML(){ return voiceOn?`<button class="ib mic" title="Speak your message (Ctrl+Shift+M)" aria-label="Speak your message" onclick="setChatState('voice-rec')">${sv(MIC_SVG,2)}</button>`:''; }
+function voiceChatHTML(){
+  const st=chatState, typed='Check why the nightly build failed';
+  const spoken=' and tell me which test broke it. Don\u2019t change any files yet.';
+  const pop={
+    'voice-setup':`<div class="vpop" role="dialog" aria-label="Set up voice"><b>Set up voice</b><p>Sovrant turns your speech into text on this computer. It downloads a speech model once (142 MB). Recordings are not saved or sent anywhere else.</p><div class="acts"><button class="btn pri sm" onclick="setChatState('voice-rec')">Download and start</button><button class="btn sm" onclick="setChatState('thread')">Not now</button></div></div>`,
+    'voice-member':`<div class="vpop" role="dialog" aria-label="Voice is not set up"><b>Voice isn\u2019t set up yet</b><p>Ask an admin to turn it on under Governance.</p><div class="acts"><button class="btn sm" onclick="setChatState('thread')">OK</button></div></div>`,
+    'voice-blocked':`<div class="vpop" role="alert"><b>Sovrant can\u2019t use your microphone</b><p>Allow the microphone for Sovrant in your browser or system settings, then try again. A browser also needs Sovrant to be on https or on this computer (localhost).</p><div class="acts"><button class="btn sm" onclick="setChatState('voice-rec')">Try again</button><button class="btn sm" onclick="setChatState('thread')">Close</button></div></div>`}[st]||'';
+  const text=st==='voice-done'?`<span style="color:var(--t1)">${typed}${spoken}</span><span class="caret"></span>`:(st==='voice-rec'||st==='voice-busy')?`<span style="color:var(--t1)">${typed}</span>`:'Type a message or / for commands\u2026';
+  const bars=[5,9,14,8,18,12,6,15,20,11,7,13,17,9,5,10].map(h=>`<i style="height:${h}px"></i>`).join('');
+  const left=st==='voice-rec'?`<span class="vrec" role="status"><span class="vdot"></span>Listening<span class="vbars" aria-hidden="true">${bars}</span><span class="mono">0:07</span></span><button class="btn sm" onclick="setChatState('thread')">Cancel</button>`
+    :st==='voice-busy'?`<span class="vrec" role="status"><span class="vspin"></span>Writing out what you said\u2026</span><button class="btn sm" onclick="setChatState('thread')">Cancel</button>`
+    :`${plusHTML()}${modelChipHTML()}${mcpChipHTML()}`;
+  const mic=st==='voice-rec'?`<button class="ib mic live" title="Done (Ctrl+Shift+M)" aria-label="Done speaking" onclick="setChatState('voice-busy')">${sv(ICONS.stop,2.6)}</button>`
+    :st==='voice-busy'?`<button class="ib mic" aria-label="Speak your message" disabled>${sv(MIC_SVG,2)}</button>`:micHTML();
+  const off=st==='voice-rec'||st==='voice-busy';
+  return `<div class="convo" style="position:relative">${chatHeadHTML()}
+    <div class="msgs">
+      <div class="msg u"><div class="who">AM</div><div><div class="bub">Why are OpenRouter chats failing?</div>${cxEdit()}</div></div>
+      <div class="msg a"><div class="who">${sv(I.chat,2)}</div><div><div class="bub">Your OpenRouter key is expired. The API returns <code>401 API key expired</code> on every request.</div>${cxMeta({t:'6.2s'})}</div></div>
+    </div>
+    <div class="composer" style="position:relative">${pop}<div class="cbox"><div class="ta">${text}</div>
+      <div class="cbar">${left}<span class="sp"></span>${mic}<button class="send" title="Send message (Enter)" aria-label="Send message"${off?' disabled style="opacity:.45"':''}>${sv(I.send,2)}</button></div></div></div>
+  </div>`;
+}
+function voiceGovHTML(){
+  const o=(k,t,b,d)=>`<div class="vopt${voiceModel===k?' on':''}" role="radio" aria-checked="${voiceModel===k}" tabindex="0" onclick="voiceModel='${k}';render()"><b>${t}${b?`<span class="badge b-mut" style="margin:0">${b}</span>`:''}</b>${d}</div>`;
+  return `<div class="fsec" id="voice"><h4>Voice input</h4><div style="padding:12px 16px 14px">
+    <div class="frowi" style="padding:0;border:none"><div class="fl"><div class="ft">Let people speak messages</div><div class="fd">Speech is turned into text on the computer running Sovrant. No recording is saved or sent to a model provider.</div></div><div class="sw${voiceOn?' on':''}" role="switch" aria-checked="${voiceOn}" tabindex="0" onclick="voiceOn=!voiceOn;render()"></div></div>
+    ${voiceOn?`<div class="visopts" role="radiogroup" aria-label="Speech model" style="margin-top:12px">${o('base','Base','Default','142 MB. Quicker, good for short messages.')}${o('small','Small',null,'466 MB. More accurate, slower.')}</div>
+    <div style="margin-top:10px;font-size:12px;color:var(--t2)">Downloaded and ready. English.</div>`:''}</div></div>`;
+}
+
 function chatHTML(s){
+  if(VOICE_STATES.some(x=>x[0]===chatState)) return voiceChatHTML();
   if(cxIs(chatState)) return cxHTML();
   if(chatState==='toolsload'||chatState==='toolsoff') return toolChatHTML();
   if(chatState==='empty') return onboardingHTML();
   if(chatState==='attach') return attachChatHTML();
   if(chatState==='welcome') return `<div class="convo">${welcomeHTML()}
     <div class="composer"><div class="cbox"><div class="ta">Type a message or / for commands…</div>
-      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span><button class="send">${sv(I.send,2)}</button></div></div></div>
+      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span>${micHTML()}<button class="send">${sv(I.send,2)}</button></div></div></div>
   </div>`;
   return `<div class="convo" style="position:relative">${chatHeadHTML()}
     <div class="msgs">
@@ -2588,7 +2636,7 @@ function chatHTML(s){
     </div>
     ${['folderask','savewhere','approve','approveno'].includes(chatState)?fsApprovalHTML():''}
     <div class="composer"><div class="cbox"><div class="ta">Type a message or / for commands…</div>
-      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span><button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button></div></div></div>
+      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span>${micHTML()}<button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button></div></div></div>
   </div>`;
 }
 
@@ -2788,6 +2836,7 @@ function renderInner(){
       +`<button class="cbtn${diskPop?' on':''}" onclick="diskPop=!diskPop;render()">Folders list</button><button class="cbtn${hdrMenu?' on':''}" onclick="hdrMenu=!hdrMenu;diskPop=false;render()">More menu</button><button class="cbtn${fsOpen?' on':''}" onclick="fsOpen=!fsOpen;render()">No code folders</button><button class="cbtn${projNone?' on':''}" onclick="projNone=!projNone;render()">Project: no folders</button><button class="cbtn${welcomeRole==='member'?' on':''}" onclick="setWelcomeRole(welcomeRole==='admin'?'member':'admin')">Member view</button>`+sep
       +'<b style="font-size:11.5px;align-self:center">Replies</b>'+CX_STATES.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Charts, forms and views</b>'+CX_STATES2.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Engine</b>'+CX_STATES3.map(([k,t])=>cb(k,t)).join('')+sep+'<b style="font-size:11.5px;align-self:center">Your folder</b>'+CX_STATES4.map(([k,t])=>cb(k,t)).join('')+sep
       +`<b style="font-size:11.5px;align-self:center">Tools</b><button class="cbtn${mcpMenu?' on':''}" onclick="toggleMcpMenu()">Tools menu</button>${[['toolsload','Group loaded'],['toolsoff','Group off']].map(([k,t])=>`<button class="cbtn${chatState===k?' on':''}" onclick="showTools('${k}')">${t}</button>`).join('')}<span class="tsep"></span>`
+      +'<b style="font-size:11.5px;align-self:center">Voice</b>'+VOICE_STATES.map(([k,t])=>cb(k,t)).join('')+sep
       +cb('attach','Attached files')+`<button class="cbtn${multiWs?'':' on'}" onclick="toggleMultiWs()">Single workspace</button><button class="cbtn${convPriv?' on':''}" onclick="toggleConvPriv()">Private conversation</button><button class="cbtn${plusMenu?' on':''}" onclick="togglePlusMenu()">Add menu</button>`;
   } else if(cur==='projects'){
     ct.style.display='flex';
@@ -3455,7 +3504,7 @@ function cxHTML(){
   const busy=chatState==='stream'||chatState==='formdone', wait=chatState==='planask'||chatState==='planedit';
   return `<div class="convo" style="position:relative">${chatHeadHTML()}<div class="msgs">${CX[chatState]()}</div>${chatState==='appact'?cxApproval():''}
     <div class="composer"><div class="cbox${busy?' busy':''}"><div class="ta">${busy?'Generating a reply…':wait?'Approve the plan, or say what to change…':'Type a message or / for commands…'}</div>
-      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span>${busy?`<button class="send stop" title="Stop generating (Esc)" aria-label="Stop generating">${sv(ICONS.stop,2.6)}</button>`:`<button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button>`}</div></div></div></div>`;
+      <div class="cbar">${plusHTML()}${modelChipHTML()}${mcpChipHTML()}<span class="sp"></span>${busy?'':micHTML()}${busy?`<button class="send stop" title="Stop generating (Esc)" aria-label="Stop generating">${sv(ICONS.stop,2.6)}</button>`:`<button class="send" title="Send message (Enter)" aria-label="Send message">${sv(I.send,2)}</button>`}</div></div></div></div>`;
 }
 let cxFmt='md', cxWork=false;
 function cxExportHTML(){
@@ -3495,6 +3544,7 @@ function wfDiagramHTML(){ return `<div class="fsec" style="margin-bottom:16px"><
   /* Phase 149 */
   if(h.has('chat')) cur='chat';
   for(const st of ['toolsload','toolsoff']) if(h.has(st)) { cur='chat'; chatState=st; if(st==='toolsoff') toolMode.docs='off'; }
+  for(const [st] of VOICE_STATES) if(h.has(st)) { cur='chat'; chatState=st; }
   if(h.has('toolsmenu')) { cur='chat'; mcpMenu=true; }
   if(h.has('toolsmixed')) { toolMode.docs='on'; toolMode.agents='off'; }
   if(h.has('tall')) document.body.classList.add('tall');

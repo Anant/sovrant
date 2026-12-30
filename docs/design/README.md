@@ -980,3 +980,44 @@ Mock: `cli.html`. Covers the provider and model gaps from the command line audit
 - **Connected to a server,** the server chooses, until Phase 146 covers it.
 
 Not covered: projects, chats and agents from the command line, and rich rendering (Phase 70).
+
+## Voice: speak a message (design-only, 2026-12-30)
+
+Roadmap Phase 62, voice input. No `src/` changes yet. Mock: Chat → **Voice** toggles, and Governance → Voice input.
+
+"Voice" here means speaking a message. Hearing replies read aloud is a later step and is not mocked.
+
+**The control.** A microphone button sits just left of Send. Click to start, click again to finish (Ctrl+Shift+M does both, Esc cancels). The words are added at the cursor in the message box. They are **never sent by themselves**, so they can be checked and edited, and no tool runs because of something misheard.
+
+**States:** listening (level bars, time, Cancel; Send is off), writing it out, words in the box, first use (admin downloads the speech model), not set up (member), and no microphone.
+
+**Where speech becomes text.** On the computer running Sovrant, with Whisper. Desktop does it locally. Web records in the browser and sends the audio to its own Web server. The recording is kept in memory only and dropped once written out. No model provider or other company receives it. Connected to a Server, only the finished text goes to the Server.
+
+**Rules**
+
+- Off until an admin sets it up (Governance → Voice input). The model is downloaded once, from the whisper.cpp model list, and its checksum is checked.
+- A recording stops at 2 minutes.
+- English first, as Phase 62 says.
+- Browsers only give a page the microphone on https or localhost. On plain http the button explains this instead of failing silently.
+- The command line has no voice.
+
+**Proposed libraries**
+
+| Part | Choice | Licence |
+|---|---|---|
+| Speech to text | [Whisper.net](https://www.nuget.org/packages/Whisper.net/) (whisper.cpp), with OpenAI's Whisper weights | MIT |
+| Microphone, Desktop | [ppy.SDL3-CS](https://www.nuget.org/packages/ppy.SDL3-CS), ships SDL3 for Windows, macOS and Linux | MIT (SDL3: zlib) |
+| Microphone, Web | The browser's own recording, a small script of ours | none added |
+
+Both apps hand Whisper the same 16 kHz mono audio, so one shared service serves both.
+
+**Looked at and not chosen**
+
+- *The browser's speech recognition* (the Phase 62 sketch). No work to add, but [Chrome sends the audio to a server by default](https://yapapp.cc/questions/does-web-speech-api-send-audio-to-google), [Firefox does not support it](https://caniuse.com/speech-recognition), and Desktop would get nothing.
+- *Windows speech recognition*: Windows only.
+- *A provider's transcription model* (for example [OpenRouter's](https://openrouter.ai/docs/guides/overview/multimodal/stt)): no download and likely more accurate on a small server, but the audio leaves your machines and costs money. It could be a second choice an admin turns on later.
+- *SoundFlow* for the microphone: MIT, but [its maintainer is on hiatus until 2027](https://github.com/LSXPrime/SoundFlow). *PortAudioSharp2*: its NuGet page states no licence.
+
+**To check when building:** speed on a CPU-only server with several people speaking; microphone permission on macOS (a packaged app needs a usage description); real microphones on Windows and macOS. The new packages go into the third-party notices, and the microphone icon into the shared icon list.
+
+**Later:** read replies aloud. Web can use the browser's built-in voices. Desktop has no single built-in voice across the three systems, so that needs its own research.
