@@ -803,7 +803,7 @@ Web in front of a Server looks and behaves like Web on its own. The Sign in page
 
 ## Files and folders through a Server (design-only, 2026-12-26)
 
-Roadmap Phase 146 step 2. Attaching files and the Files tab are built; the connected screens are not yet. Everything here is the same in all-in-one Web, Web in front of a Server, and Desktop, and everything Web does is a public API call.
+Roadmap Phase 146 step 2. Built: attaching files, the Files tab and the connected screens. Everything here is the same in all-in-one Web, Web in front of a Server, and Desktop, and everything Web does is a public API call.
 
 **Attach files to a chat** (Chat, toggle: *Attached files*)
 
@@ -832,6 +832,7 @@ Roadmap Phase 146 step 2. Attaching files and the Files tab are built; the conne
 | Chat attachments | `POST`, `GET /v1/sessions/{id}/files`; `GET`, `DELETE /v1/sessions/{id}/files/{fileId}`; a message names its files in `files`, on the REST, live and AG-UI chat |
 | Code folder files | `GET /v1/projects/{id}/files?folder=&path=`; `…/files/content`; `…/files/zip` |
 | Admin: a person's code folders | `/v1/users/{id}/disk-folders`, beside the project routes that exist |
+| Admin: all code folders and who uses them | `/v1/governance/code-folders` |
 | Artifacts | the existing `/v1/artifacts` routes |
 
 ## Knowledge is the team's own material – Phase 169 (approved 2026-12-26)

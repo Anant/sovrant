@@ -1,0 +1,107 @@
+@using Sovrant.Runtime.Folders
+@inject ICodeFolderAdmin Admin
+
+@* Phase 146 step 2: Governance → Code folders while Web is connected to a Server (Phase 167). Saved as each change is made. *@
+
+<section class="scard sfull" id="code-folders">
+    <h2>Code folders</h2>
+    @if (_problem.Length > 0)
+    {
+        <p class="cmdr-note text-sm" role="alert">@_problem</p>
+    }
+    @if (_settings is null)
+    {
+        @if (_problem.Length == 0)
+        {
+            <p class="loading-row">Loading code folders…</p>
+        }
+    }
+    else
+    {
+        @if (_settings.Folders.Count > 0)
+        {
+            <div class="fold-state fold-ok" role="status"><SovrantIcon Name="@IconNames.Done" /><div><b>The only server folders outside Sovrant's own artifact folders.</b> Only admins add them and say who works in them. Nobody else can add, pick or change a server folder.</div></div>
+        }
+        else
+        {
+            <div class="fold-state fold-warn" role="status"><SovrantIcon Name="@IconNames.Warning" /><div><b>No code folders.</b> Sovrant keeps what it creates in its own artifact folders. Add a folder here to let it work on source already on the server.</div></div>
+        }
+        <div class="fold-list">
+            @foreach (var folder in _settings.Folders)
+            {
+                <div class="gov-item gov-item-default" @key="folder.Path">
+                    <code class="gov-item-text">@folder.Path</code>
+                    <span class="fold-src">@(folder.Git is null ? "Not found on the server" : folder.Git.Value ? "Git checkout" : "No Git")</span>
+                    <button class="btn-sm btn-danger" disabled="@_busy" @onclick="() => RemoveAsync(folder.Path)" aria-label="Remove @folder.Path">Remove</button>
+                </div>
+            }
+            <form class="input-group input-group-tight cmdr-test" @onsubmit="AddAsync" @onsubmit:preventDefault="true">
+                <input type="text" @bind="_new" placeholder="Full path of a folder on the server, for example /srv/projects/site" aria-label="Code folder on the server" />
+                <button type="submit" class="btn-primary btn-inline-add" disabled="@_busy">Add code folder</button>
+            </form>
+        </div>
+        <CodeFolderUseEditor @key="_loaded" Locations="_locations" Use="_settings.Use" OnChanged="SaveUseAsync"
+                             KnownProjects="_settings.Projects" />
+        <p class="text-muted text-sm">Code folders are on the Sovrant server, not on your own computer. The rest of Governance isn't available while connected to a server.</p>
+    }
+</section>
+
+@code {
+    private CodeFolderSettings? _settings;
+    private List<string> _locations = [];
+    private string _new = string.Empty;
+    private string _problem = string.Empty;
+    private bool _busy;
+    private int _loaded;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _settings = await Admin.GetAsync();
+            _locations = [.. _settings.Folders.Select(f => f.Path)];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            _problem = $"Couldn't read the code folders: {ex.Message}";
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        var path = _new.Trim();
+        if (path.Length == 0 || _locations.Contains(path)) return;
+        if (await SaveAsync([.. _locations, path])) _new = string.Empty;
+    }
+
+    private Task RemoveAsync(string path) => SaveAsync([.. _locations.Where(l => l != path)]);
+
+    // The editor may have added a code folder itself, so its list is the one saved.
+    private Task SaveUseAsync() => SaveAsync(_locations);
+
+    private async Task<bool> SaveAsync(List<string> locations)
+    {
+        _busy = true;
+        _problem = string.Empty;
+        try
+        {
+            var problem = await Admin.SaveAsync(locations, _settings!.Use);
+            _problem = problem ?? string.Empty;
+            await LoadAsync();
+            // A refused change is gone from what was read back, so the editor starts again from that.
+            if (problem is not null) _loaded++;
+            return problem is null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException)
+        {
+            _problem = $"Couldn't save: {ex.Message}";
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

@@ -101,12 +101,14 @@
     [Parameter, EditorRequired] public List<string> Locations { get; set; } = [];
     [Parameter, EditorRequired] public CodeFolderUse Use { get; set; } = default!;
     [Parameter] public EventCallback OnChanged { get; set; }
+    /// <summary>The projects, when the caller already has them (connected to a server). Otherwise read here.</summary>
+    [Parameter] public IReadOnlyList<CodeFolderProject>? KnownProjects { get; set; }
 
     private const string EveryoneKey = "everyone";
     private const string ProjectPrefix = "project:";
     private const string PersonPrefix = "person:";
 
-    private readonly List<Project> _projects = [];
+    private readonly List<CodeFolderProject> _projects = [];
     private IReadOnlyList<User> _people = [];
     private readonly List<OldFolder> _old = [];
     private string? _openKey;
@@ -134,10 +136,14 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (Services.GetService<IWorkspaceService>() is { } workspaces && Services.GetService<IProjectService>() is { } projects)
+        if (KnownProjects is not null)
+        {
+            _projects.AddRange(KnownProjects);
+        }
+        else if (Services.GetService<IWorkspaceService>() is { } workspaces && Services.GetService<IProjectService>() is { } projects)
         {
             foreach (var workspace in await workspaces.ListAllAsync())
-                _projects.AddRange(await projects.ListAsync(workspace.WorkspaceId));
+                _projects.AddRange((await projects.ListAsync(workspace.WorkspaceId)).Select(p => new CodeFolderProject(p.ProjectId, p.Name)));
         }
 
         if (Services.GetService<IUserService>() is { } users)

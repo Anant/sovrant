@@ -48,7 +48,6 @@ public sealed class ConnectedToServerTests
     [InlineData("Settings", "/settings", true)]
     [InlineData("Help", "/help", true)]
     [InlineData("Dashboard", "/dashboard", false)]
-    [InlineData("Governance", "/governance", false)]
     [InlineData("Memory", "/memory", false)]
     [InlineData("AdminProviders", "/admin/providers", false)]
     [InlineData("Settings:Providers", "/projectsX", false)]
@@ -56,6 +55,16 @@ public sealed class ConnectedToServerTests
     {
         Assert.Equal(works, MainViewModel.WorksWhileConnected(desktopPage));
         Assert.Equal(works, ConnectedPages.Works(webPath));
+    }
+
+    // Web only, so far: these read the server. Desktop has no connected screen for them yet.
+    [Theory]
+    [InlineData("Artifacts", "/artifacts")]
+    [InlineData("Governance", "/governance")]
+    public void ScreensOfTheServer_AreShownInWebOnly(string desktopPage, string webPath)
+    {
+        Assert.False(MainViewModel.WorksWhileConnected(desktopPage));
+        Assert.True(ConnectedPages.Works(webPath));
     }
 
     [Theory]
