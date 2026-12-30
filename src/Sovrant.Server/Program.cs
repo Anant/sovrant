@@ -295,6 +295,7 @@ DiskFolderRoutes.Map(app);
 ChatFileRoutes.Map(app);
 ProjectFileRoutes.Map(app);
 CodeFolderRoutes.Map(app);
+GovernanceRoutes.Map(app);
 ProviderRoutes.Map(app);
 UsageRoutes.Map(app);
 WebhookRoutes.Map(app);
