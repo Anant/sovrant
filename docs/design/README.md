@@ -871,9 +871,9 @@ Ask who made it, and whether it is a project's source.
 - An artifact belongs to the project of its conversation, and moves with the conversation.
 - Artifacts is output, so it is its own menu item, outside Knowledge (decided 2026-12-26).
 
-## The new Skills page – Phase 169 step 3 (proposed 2026-12-26, not approved)
+## The new Skills page – Phase 169 step 3 (approved 2026-12-30)
 
-Mocked in `web.html` and `desktop.html` under **Knowledge → Skills** (toggles *Skill*, *Add*, *Write*, *Paste*, *Upload*, *Git*, *Found*, *Update*, *Empty*, *Member view*, *In a chat*). Nothing is built.
+Mocked in `web.html` and `desktop.html` under **Knowledge → Skills** (toggles *Skill*, *Add*, *Write*, *Paste*, *Upload*, *Git*, *Found*, *Update*, *Empty*, *Member view*, *In a chat*).
 
 **The page.** The team's own skills as cards, filtered by *All*, *Team*, *This project*, *Just me*. A card shows the name, command, who can use it, where it came from, and whether it has a script or an update. It starts empty. Built-in skills stay in Help.
 
@@ -894,6 +894,8 @@ Mocked in `web.html` and `desktop.html` under **Knowledge → Skills** (toggles 
 These checks lower the risk; they are **not a virus scanner**, and no page should say a skill is safe. *(Proposed, optional: an admin connects a scanner such as ClamAV; a flagged file, or a scanner that can't be reached, refuses the skill.)*
 
 **Scripts are off until an admin allows them** (Eric, 2026-12-30), skill by skill, after reading them. This holds for an admin's own skill too: adding it does not allow it.
+- Only workspace Owners and Admins see **Allow scripts**; it is the one step. Everyone else sees that the skill is waiting.
+- Admins find waiting skills under *Waiting for approval*, including a member's *Just me* skill, whose files they can then read.
 - Until then Sovrant does not write the script to disk or give it to an agent.
 - Once allowed, each run still asks first, in every permission mode. If nobody can answer, it does not run.
 - An update that changes or adds a script turns it off again.

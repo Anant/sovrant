@@ -3399,9 +3399,10 @@ function skDialog(){
 let skGitAdminsOnly=false;
 function skillsHTML(){
   const none=skScope==='Empty';
-  const list=none?[]:SK.filter(x=>skScope==='All'||x.scope===skScope);
-  const n=s=>none?0:s==='All'?SK.length:SK.filter(x=>x.scope===s).length;
-  const chips=[['All','All'],['Team','Team'],['Project','This project'],['Just me','Just me']].map(([k,t])=>`<button class="gchip${skScope===k?' on':''}" onclick="libSet(()=>{skScope='${k}';skSel=-1})">${t}<span class="n">${n(k)}</span></button>`).join('');
+  const waits=x=>x.scripts&&!x.ok;
+  const list=none?[]:SK.filter(x=>skScope==='All'||(skScope==='Waiting'?waits(x):x.scope===skScope));
+  const n=s=>none?0:s==='All'?SK.length:s==='Waiting'?SK.filter(waits).length:SK.filter(x=>x.scope===s).length;
+  const chips=[['All','All'],['Team','Team'],['Project','This project'],['Just me','Just me'],...(libMember()?[]:[['Waiting','Waiting for approval']])].map(([k,t])=>`<button class="gchip${skScope===k?' on':''}" onclick="libSet(()=>{skScope='${k}';skSel=-1})">${t}<span class="n">${n(k)}</span></button>`).join('');
   const cards=list.map(x=>`<div class="gcard" tabindex="0" onclick="libSet(()=>skSel=${SK.indexOf(x)})"><div class="gtop"><span class="gic">${sv(ICONS.knowledge,2)}</span><div class="gtt"><div class="gnm">${x.n}</div><div class="gsub">${x.c}</div></div>${x.upd?'<span class="badge b-warn" style="margin:0">Update</span>':''}</div><div class="gdesc">${x.d}</div><div class="gmeta"><span class="gm">${x.scope==='Project'?'Billing revamp':x.scope}</span><span class="gm">${x.src}</span>${x.scripts?`<span class="gm">${x.ok?'Script allowed':'Script off'}</span>`:''}</div></div>`).join('');
   const empty=`<div class="empty" style="grid-column:1/-1;padding:60px 20px">${sv(ICONS.knowledge,1.6)}<div class="h">Teach your agents how you work</div><div class="p">Write a skill, paste one, or import from Git. The ones Sovrant ships are in Help.</div><button class="btn pri" onclick="libSet(()=>skAdd='menu')">Add a skill</button></div>`;
   const x=skSel>=0?SK[skSel]:null, mine=x&&(x.scope==='Just me'||!libMember());
@@ -3410,7 +3411,7 @@ function skillsHTML(){
     <div class="gdbody"><p class="lead">${x.d}</p>
       ${x.upd?`<div class="cx-note w">${sv(ICONS.warning,2)}<span>The repository has a newer version. <button class="btn sm" onclick="libSet(()=>skAdd='update')">Review update</button></span></div>`:''}
       <div><h5>Files</h5><div class="gmeta">${x.files.map(f=>`<span class="gm mono">${f}</span>`).join('')}</div></div>
-      ${x.scripts?`<div><h5>Scripts</h5>${x.ok?`<div class="cx-note">${sv(ICONS.done,2)}<span>Allowed by Alex Morgan. Each run still asks first. ${libMember()?'':`<button class="btn sm" onclick="libSet(()=>SK[${skSel}].ok=false)">Turn off</button>`}</span></div>`:`<div class="cx-note w">${sv(ICONS.warning,2)}<span>Off. scripts/compare.py can’t run until an admin allows it. ${libMember()?'':`<button class="btn sm">Read script</button> <button class="btn sm" onclick="libSet(()=>SK[${skSel}].ok=true)">Allow scripts</button>`}</span></div>`}</div>`:''}
+      ${x.scripts?`<div><h5>Scripts</h5>${x.ok?`<div class="cx-note">${sv(ICONS.done,2)}<span>Allowed by Alex Morgan. Each run still asks first. ${libMember()?'':`<button class="btn sm" onclick="libSet(()=>SK[${skSel}].ok=false)">Turn off</button>`}</span></div>`:`<div class="cx-note w">${sv(ICONS.warning,2)}<span>${libMember()?'Off. scripts/compare.py can’t run until an admin allows it. Your admins can see that it’s waiting.':'Off. scripts/compare.py won’t run until you allow it.'} ${libMember()?'':`<button class="btn sm">Read script</button> <button class="btn sm" onclick="libSet(()=>SK[${skSel}].ok=true)">Allow scripts</button>`}</span></div>`}</div>`:''}
       <div><h5>Who can use it</h5>${skWho(x.scope)}</div>
       <div><h5>When agents use it</h5><div class="visopts" role="radiogroup">${[['When added','Only in chats you add it to, or by its command.'],['Also when it fits','An agent may pick it up when the task matches.']].map(([k,t])=>`<div class="vopt${x.when===k?' on':''}" role="radio" aria-checked="${x.when===k}"><b>${k}</b>${t}</div>`).join('')}</div></div>
       <div><h5>Details</h5><dl class="kv" style="border-top:none;padding:0"><dt>Added by</dt><dd>${x.who}</dd><dt>Source</dt><dd>${x.src}${x.git?' at 4f2c9e1':''}</dd></dl></div></div>

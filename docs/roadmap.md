@@ -4602,7 +4602,7 @@ Phase 48 let Sovrant pick a model by itself (by message type, price or "free onl
 
 **Status:** Design approved 2026-12-26 (`docs/design/README.md`, "Knowledge is the team's own material"). Steps 1 and 2 are built. Takes over Phase 100.
 
-Next: skills that people import from a Git repository, write themselves or paste in, then add to a chat. Design proposed 2026-12-26 (`docs/design/README.md`, "The new Skills page"); not approved, nothing built.
+Next: skills that people import from a Git repository, write themselves or paste in, then add to a chat. Design approved 2026-12-30 (`docs/design/README.md`, "The new Skills page"); being built.
 
 Built in this order, each on Web, Desktop and a connected server:
 
