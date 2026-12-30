@@ -350,7 +350,8 @@ public sealed class ChatFolderTests : IAsyncLifetime
 
     private static string SystemFolder => OperatingSystem.IsWindows() ? @"C:\Windows" : "/etc";
 
-    private static string Resolved(string path) => FolderPath.FollowLinks(path) ?? path;
+    // FollowLinks answers with forward slashes on Windows, so the separators are put back.
+    private static string Resolved(string path) => Path.GetFullPath(FolderPath.FollowLinks(path) ?? path);
 
     private string In(string relative) => Path.Combine(_root, relative);
 
