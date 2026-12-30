@@ -25,13 +25,11 @@ Do these in order.
    ```
 
    Without `--cleanup=verbatim`, git drops the Markdown headings as comments.
-6. **Check the downloads.** The tag starts [the Release workflow](.github/workflows/release.yml), which publishes the GitHub Release with the notes and these zips:
+6. **Check the downloads.** The tag starts [the Release workflow](.github/workflows/release.yml), which publishes the GitHub Release with the notes, `SHA256SUMS.txt` and four zips:
 
-   | App | Linux x64 | Windows x64 | macOS (Apple silicon) |
-   |---|---|---|---|
-   | Web | `sovrant-web-<version>-linux-x64.zip` | `…-win-x64.zip` | `…-osx-arm64.zip` |
-   | Desktop | `sovrant-desktop-…` | `…` | `…` |
-   | Server | `sovrant-server-…` | `…` | `…` |
-   | Command line | `sovrant-cli-…` | `…` | `…` |
+   - `sovrant-web-<version>.zip`
+   - `sovrant-desktop-<version>.zip`
+   - `sovrant-server-<version>.zip`
+   - `sovrant-cli-<version>.zip`
 
-   Each zip runs without installing .NET. `SHA256SUMS.txt` lists their checksums. The programs are not code-signed.
+   Each zip runs on Windows, Linux and macOS and needs .NET 11 installed. To publish a pre-release, put a line reading exactly `Pre-release.` in the notes.

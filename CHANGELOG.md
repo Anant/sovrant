@@ -36,7 +36,7 @@ This is a major version because some setups need a change. Back up `~/.sovrant` 
 
 ### Added
 
-- **Release downloads.** A zip of Web, Desktop, Server and the command line for Linux x64, Windows x64 and macOS on Apple silicon, built by a Release workflow. Nothing else needs installing. A published Web app can now be started from any folder, and [AGENTS.md](AGENTS.md) records how releases are made.
+- **Release downloads.** One zip each for Web, Desktop, Server and the command line, built by a Release workflow. Each runs on Windows, Linux and macOS with .NET 11 installed. A published Web app can now be started from any folder, and [AGENTS.md](AGENTS.md) records how releases are made.
 - **Docker for Web.** `docker compose up -d --build` runs Sovrant Web with its SQLite database, encryption key and files in one volume; a `.env` file is optional. See [docs/docker.md](docs/docker.md).
 - **Artifacts and Users on connected Desktop.** Connected to a Server, Desktop lists what the Server saved, and previews, opens and downloads it. Admins also get the Users page: accounts, registration, approval and password reset.
 - **Speak a message.** A microphone beside Send, in Web and Desktop. Speech is written out on the computer running Sovrant with Whisper, lands in the message box for you to check, and is never sent by itself. An admin sets it up once under **Governance → Voice input**, which downloads the speech model (142 MB).
