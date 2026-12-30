@@ -18,11 +18,13 @@ internal sealed class LibraryService : ILibraryService
     private readonly IWorkspaceService _workspaces;
     private readonly IProjectService? _projects;
     private readonly ISessionStore? _sessions;
+    private readonly Func<string, CancellationToken, Task<bool>>? _serverAdmin;
     private readonly Dictionary<string, ILibraryTextExtractor> _extractors = new(StringComparer.OrdinalIgnoreCase);
 
     public LibraryService(ILibraryStore store, IWorkspaceService workspaces, IProjectService? projects, ISessionStore? sessions,
-        IEnumerable<ILibraryTextExtractor> extractors)
+        IEnumerable<ILibraryTextExtractor> extractors, Func<string, CancellationToken, Task<bool>>? serverAdmin = null)
     {
+        _serverAdmin = serverAdmin;
         _store = store;
         _workspaces = workspaces;
         _projects = projects;
@@ -59,7 +61,8 @@ internal sealed class LibraryService : ILibraryService
                     || members.Any(m => m.UserId == userId && m.Role is ProjectRole.Lead or ProjectRole.Contributor);
             }
         }
-        return new LibraryViewer(userId, workspaceId, role, projects);
+        bool? admin = _serverAdmin is null ? null : await _serverAdmin(userId, ct).ConfigureAwait(false);
+        return new LibraryViewer(userId, workspaceId, role, projects, admin);
     }
 
     public async Task<IReadOnlyList<LibraryItem>> ListAsync(LibraryViewer viewer, CancellationToken ct = default)

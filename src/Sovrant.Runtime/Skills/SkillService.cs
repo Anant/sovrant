@@ -21,9 +21,13 @@ internal sealed class SkillService(SqliteSkillStore store, IGitSkillSource git, 
             _ => skill.OwnerUserId == viewer.UserId,
         };
 
+    // On a shared host a script runs on the host, so only its admins decide. Everyone owns their personal workspace.
+    private static bool MayAllowScripts(LibraryViewer viewer) => viewer.ServerAdmin ?? IsAdmin(viewer);
+
     // An admin has to be able to read a script before allowing it, whoever added it.
     private static bool CanSee(LibraryViewer viewer, TeamSkill skill) =>
-        InAudience(viewer, skill) || (skill.WorkspaceId == viewer.WorkspaceId && skill.HasScripts && IsAdmin(viewer));
+        InAudience(viewer, skill)
+        || (skill.HasScripts && MayAllowScripts(viewer) && (viewer.ServerAdmin == true || skill.WorkspaceId == viewer.WorkspaceId));
 
     public bool CanManage(LibraryViewer viewer, TeamSkill skill)
     {
@@ -35,13 +39,16 @@ internal sealed class SkillService(SqliteSkillStore store, IGitSkillSource git, 
     public bool CanAllowScripts(LibraryViewer viewer)
     {
         ArgumentNullException.ThrowIfNull(viewer);
-        return IsAdmin(viewer);
+        return MayAllowScripts(viewer);
     }
 
     public async Task<IReadOnlyList<TeamSkill>> ListAsync(LibraryViewer viewer, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(viewer);
-        var all = await store.ListAsync(viewer.WorkspaceId, ct).ConfigureAwait(false);
+        // A server admin also finds the skills with scripts in workspaces they aren't in, to allow them.
+        var all = viewer.ServerAdmin == true
+            ? await store.ListWithScriptsElsewhereAsync(viewer.WorkspaceId, ct).ConfigureAwait(false)
+            : await store.ListAsync(viewer.WorkspaceId, ct).ConfigureAwait(false);
         return all.Where(s => CanSee(viewer, s)).ToList();
     }
 
@@ -129,7 +136,12 @@ internal sealed class SkillService(SqliteSkillStore store, IGitSkillSource git, 
         var rewritten = files.Count == 0 ? null
             : files.Select(f => f.Path == "SKILL.md" ? f with { Content = Encoding.UTF8.GetBytes((markdown with { Command = command }).ToText()) } : f).ToList();
         if (rewritten is not null)
+        {
             await scanner.ScanAsync(rewritten, ct).ConfigureAwait(false);
+            // A script can read SKILL.md, so changing it asks for approval again unless an admin made the change.
+            if (!MayAllowScripts(viewer) && !SameFiles(files, rewritten))
+                skill = skill with { ScriptsAllowedBy = null };
+        }
         await store.SaveAsync(skill, rewritten, ct).ConfigureAwait(false);
         return skill;
     }
@@ -176,13 +188,20 @@ internal sealed class SkillService(SqliteSkillStore store, IGitSkillSource git, 
     public async Task<TeamSkill> SetScriptsAllowedAsync(LibraryViewer viewer, string skillId, bool allowed, string adminName, CancellationToken ct = default)
     {
         if (!CanAllowScripts(viewer))
-            throw new SkillException("Only workspace owners and admins can allow a skill's scripts.");
+            throw new SkillException("Only an admin can allow a skill's scripts.");
         var skill = await SeenAsync(viewer, skillId, ct).ConfigureAwait(false) with
         {
             ScriptsAllowedBy = allowed ? (string.IsNullOrWhiteSpace(adminName) ? viewer.UserId : adminName) : null,
         };
         await store.SaveAsync(skill, null, ct).ConfigureAwait(false);
         return skill;
+    }
+
+    private static bool SameFiles(IEnumerable<SkillFile> before, IEnumerable<SkillFile> after)
+    {
+        var old = before.ToDictionary(f => f.Path, f => f.Content, StringComparer.Ordinal);
+        var now = after.ToList();
+        return old.Count == now.Count && now.All(f => old.TryGetValue(f.Path, out var was) && was.AsSpan().SequenceEqual(f.Content));
     }
 
     private async Task<IReadOnlyList<SkillFile>> AllFilesAsync(TeamSkill skill, CancellationToken ct)
@@ -327,8 +346,8 @@ internal sealed class SkillService(SqliteSkillStore store, IGitSkillSource git, 
         await CheckNamesAsync(viewer, markdown.Name, command, skillId, ct).ConfigureAwait(false);
 
         var old = (await store.FilesAsync(skillId, ct).ConfigureAwait(false)).ToDictionary(f => f.Path, StringComparer.Ordinal);
-        // A changed or added script is not the one an admin allowed.
-        var newScripts = package.Scripts.Any(f => !old.TryGetValue(f.Path, out var was) || !was.IsScript || !was.Content.AsSpan().SequenceEqual(f.Content));
+        // A script can load any of the skill's files, so a change to one is not what an admin allowed.
+        var changed = !SameFiles(old.Values, package.Files);
         skill = skill with
         {
             Name = markdown.Name,
@@ -337,7 +356,7 @@ internal sealed class SkillService(SqliteSkillStore store, IGitSkillSource git, 
             Instructions = markdown.Instructions,
             Origin = skill.Origin with { Commit = commit },
             UpdateCommit = null,
-            ScriptsAllowedBy = newScripts ? null : skill.ScriptsAllowedBy,
+            ScriptsAllowedBy = changed ? null : skill.ScriptsAllowedBy,
             UpdatedAt = DateTimeOffset.UtcNow,
             Files = package.Files.Select(f => f.Path).ToList(),
             Scripts = package.Scripts.Select(f => f.Path).ToList(),

@@ -217,7 +217,12 @@ public partial class SkillsViewModel : ViewModelBase
 
     public string Note => Selected is null || Manages
         ? string.Empty
-        : Selected.Skill.Scope == LibraryScope.Team ? "Your admins manage team skills" : "The project's Lead and contributors manage this";
+        : Selected.Skill.Scope switch
+        {
+            LibraryScope.Team => "Your admins manage team skills",
+            LibraryScope.Project => "The project's Lead and contributors manage this",
+            _ => "Its owner manages this",
+        };
 
     public string DrawerTitle => Panel switch
     {
@@ -615,7 +620,9 @@ public partial class SkillsViewModel : ViewModelBase
             Diff = string.Join("\n", _update.Diff);
             Warnings = string.Join("\n", _update.Warnings);
             CheckedNote = (_update.ChangedFiles.Count == 1 ? "1 file changed. " : $"{_update.ChangedFiles.Count} files changed. ")
-                + (_update.ChangedScripts.Count > 0 ? "A script changed, so its scripts are turned off again." : "No new scripts.");
+                + (Selected.Skill.HasScripts || _update.ChangedScripts.Count > 0
+                    ? "Its files changed, so its scripts are off until an admin allows them again."
+                    : "No scripts.");
             Panel = SkillPanel.Update;
         }
         catch (SkillException ex)

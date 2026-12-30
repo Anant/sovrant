@@ -162,7 +162,7 @@ internal static class TeamSkillRoutes
             skills.CanAllowScripts(viewer)
                 ? Results.Ok(TeamSkillDto.From(skills, viewer,
                     await skills.SetScriptsAllowedAsync(viewer, id, req.Allowed, ctx.GetUserId()!, ct).ConfigureAwait(false)))
-                : Results.Json(new { error = "Only workspace owners and admins can allow a skill's scripts." }, statusCode: StatusCodes.Status403Forbidden), ct);
+                : Results.Json(new { error = "Only an admin can allow a skill's scripts." }, statusCode: StatusCodes.Status403Forbidden), ct);
 
     private static Task<IResult> CheckUpdate(string id, HttpContext ctx, ILibraryService library, ISkillService skills, string? workspace_id, CancellationToken ct) =>
         WithSkill(id, ctx, library, skills, workspace_id, async (viewer, _) =>

@@ -61,6 +61,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     private readonly IHookRunner _hookRunner;
     private readonly MemoryInjector? _memoryInjector;
     private readonly Workspaces.IWorkspaceService? _workspaceService;
+    private readonly Projects.IProjectService? _projectService;
     private readonly IModelCapabilityRegistry? _capabilityRegistry;
     private readonly Governance.IIntentGate? _intentGate;
     private readonly Metrics.CostModelLoggerFacade? _costFacade;
@@ -116,6 +117,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Artifact scope override: caller '{UserId}' is not a member of requested workspace '{WorkspaceId}'; using their own workspace instead")]
     private static partial void LogScopeOverride(ILogger logger, string workspaceId, string userId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Artifact scope override: caller '{UserId}' can't open requested project '{ProjectId}'; using the default project instead")]
+    private static partial void LogProjectOverride(ILogger logger, string projectId, string userId);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Tool complete: tool={ToolName}, duration_ms={DurationMs}, is_error={IsError}")]
     private static partial void LogToolResult(ILogger logger, string toolName, long durationMs, bool isError);
@@ -176,8 +180,10 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         ITokenUsageStore? usageStore = null,
         ChatFiles.LocalChatFileStore? chatFiles = null,
         Library.ILibraryService? library = null,
-        Skills.ISkillService? skills = null)
+        Skills.ISkillService? skills = null,
+        Projects.IProjectService? projects = null)
     {
+        _projectService = projects;
         _chatFiles = chatFiles;
         _library = library;
         _skills = skills;
@@ -1155,6 +1161,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         "DocumentGenerate",
         "DocumentFromTemplate",
         "DocumentPackage",
+        "CodeCreate",
+        "CodeCreateMulti",
+        "CodeValidate",
     };
 
     /// <summary>
@@ -1163,7 +1172,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     /// <see cref="JsonElement"/> when augmentation is needed; otherwise
     /// returns the original.
     /// </summary>
-    private async Task<JsonElement> AugmentScopeIfNeededAsync(string toolName, JsonElement input, CancellationToken ct)
+    internal async Task<JsonElement> AugmentScopeIfNeededAsync(string toolName, JsonElement input, CancellationToken ct)
     {
         if (!s_scopeAwareTools.Contains(toolName))
             return input;
@@ -1205,8 +1214,28 @@ public sealed partial class ConversationRuntime : IConversationRuntime
             }
         }
 
+        // Being in the workspace isn't enough: a named project has to be in it and open to the caller.
+        var overrideProject = false;
+        if (hasProject && filed is null && !overrideWorkspace && _projectService is not null)
+        {
+            var requested = projProp.GetString();
+            if (!string.IsNullOrEmpty(requested)
+                && !string.Equals(requested, defaultProject, StringComparison.Ordinal)
+                && !string.Equals(requested, Artifacts.ArtifactScope.DefaultProjectId, StringComparison.Ordinal))
+            {
+                var workspace = hasWorkspace ? wsProp.GetString() : defaultWorkspace;
+                var project = await _projectService.GetAsync(requested, ct).ConfigureAwait(false);
+                if (project?.WorkspaceId != workspace
+                    || !await _projectService.HasAccessAsync(requested, resolvedUserId, ct).ConfigureAwait(false))
+                {
+                    overrideProject = true;
+                    LogProjectOverride(_logger, requested, resolvedUserId);
+                }
+            }
+        }
+
         // A conversation filed in a project keeps its files there, whatever the model was told when it started.
-        if (hasWorkspace && hasProject && hasRun && !overrideWorkspace && filed is null)
+        if (hasWorkspace && hasProject && hasRun && !overrideWorkspace && !overrideProject && filed is null)
             return input;
 
         using var buffer = new MemoryStream();
@@ -1224,7 +1253,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
 
             var finalWorkspace = (!hasWorkspace || overrideWorkspace || filed is not null) ? defaultWorkspace : wsProp.GetString()!;
             // A foreign workspace drags its project id with it, so reset the project too.
-            var finalProject = (!hasProject || overrideWorkspace || filed is not null) ? defaultProject : projProp.GetString()!;
+            var finalProject = (!hasProject || overrideWorkspace || overrideProject || filed is not null) ? defaultProject : projProp.GetString()!;
             var finalRun = hasRun ? runProp.GetString() : _sessionId;
 
             writer.WriteString("workspace_id", finalWorkspace);

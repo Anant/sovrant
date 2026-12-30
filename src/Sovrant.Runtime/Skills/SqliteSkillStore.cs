@@ -53,12 +53,18 @@ internal sealed class SqliteSkillStore(ISqliteConnectionFactory factory)
         await tx.CommitAsync(ct).ConfigureAwait(false);
     }
 
-    public async Task<IReadOnlyList<TeamSkill>> ListAsync(string workspaceId, CancellationToken ct)
+    public Task<IReadOnlyList<TeamSkill>> ListAsync(string workspaceId, CancellationToken ct) => ReadAsync(workspaceId, "s.workspace_id = $ws", ct);
+
+    /// <summary>A workspace's skills, and those with scripts in every other one.</summary>
+    public Task<IReadOnlyList<TeamSkill>> ListWithScriptsElsewhereAsync(string workspaceId, CancellationToken ct) => ReadAsync(workspaceId,
+        "s.workspace_id = $ws OR EXISTS (SELECT 1 FROM team_skill_files x WHERE x.skill_id = s.skill_id AND x.is_script = 1)", ct);
+
+    private async Task<IReadOnlyList<TeamSkill>> ReadAsync(string workspaceId, string where, CancellationToken ct)
     {
         using var conn = factory.CreateConnection();
         var files = new Dictionary<string, List<(string Path, bool Script)>>(StringComparer.Ordinal);
         using (var cmd = Command(conn, null,
-            "SELECT f.skill_id, f.path, f.is_script FROM team_skill_files f JOIN team_skills s ON s.skill_id = f.skill_id WHERE s.workspace_id = $ws ORDER BY f.path",
+            $"SELECT f.skill_id, f.path, f.is_script FROM team_skill_files f JOIN team_skills s ON s.skill_id = f.skill_id WHERE {where} ORDER BY f.path",
             ("$ws", workspaceId)))
         using (var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false))
         {
@@ -71,7 +77,7 @@ internal sealed class SqliteSkillStore(ISqliteConnectionFactory factory)
         }
 
         var skills = new List<TeamSkill>();
-        using (var cmd = Command(conn, null, $"SELECT {Columns} FROM team_skills WHERE workspace_id = $ws ORDER BY name", ("$ws", workspaceId)))
+        using (var cmd = Command(conn, null, $"SELECT {Columns} FROM team_skills s WHERE {where} ORDER BY name", ("$ws", workspaceId)))
         using (var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false))
         {
             while (await reader.ReadAsync(ct).ConfigureAwait(false))

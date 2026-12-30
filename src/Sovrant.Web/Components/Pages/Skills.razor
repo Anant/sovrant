@@ -299,7 +299,7 @@
                 <div class="sf-dialog-body">
                     @foreach (var warning in _update.Warnings) { <p class="lib-note skill-warn">@warning</p> }
                     <pre class="detail-preview skill-diff">@foreach (var line in _update.Diff) { <span class="@(line.StartsWith('+') ? "add" : line.StartsWith('-') ? "del" : "")">@(line + "\n")</span> }</pre>
-                    <p class="lib-note">@(_update.ChangedFiles.Count == 1 ? "1 file changed." : $"{_update.ChangedFiles.Count} files changed.") @(_update.ChangedScripts.Count > 0 ? "A script changed, so its scripts are turned off again." : "No new scripts.")</p>
+                    <p class="lib-note">@(_update.ChangedFiles.Count == 1 ? "1 file changed." : $"{_update.ChangedFiles.Count} files changed.") @ScriptsAfterUpdate</p>
                 </div>
                 break;
             case Dialog.Remove:
@@ -400,6 +400,10 @@
     }
 
     private bool IsAdmin => _place is not null && SkillService.CanAllowScripts(_place.Viewer);
+
+    private string ScriptsAfterUpdate => _selected?.HasScripts == true || _update?.ChangedScripts.Count > 0
+        ? "Its files changed, so its scripts are off until an admin allows them again."
+        : "No scripts.";
 
     private IEnumerable<(Filter, string)> Chips
     {
@@ -546,7 +550,7 @@
         }
         else
         {
-            <span class="note">@(skill.Scope == LibraryScope.Team ? "Your admins manage team skills" : "The project's Lead and contributors manage this")</span>
+            <span class="note">@(skill.Scope switch { LibraryScope.Team => "Your admins manage team skills", LibraryScope.Project => "The project's Lead and contributors manage this", _ => "Its owner manages this" })</span>
         }
     };
 
