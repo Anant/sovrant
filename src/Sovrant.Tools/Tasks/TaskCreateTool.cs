@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Sovrant.Api.Types;
+using Sovrant.Tools.Processes;
+using Sovrant.Tools.Shell;
 
 namespace Sovrant.Tools.Tasks;
 
@@ -50,75 +52,49 @@ public sealed class TaskCreateTool : ITool
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(info.Cts.Token);
         cts.CancelAfter(timeoutMs);
 
-        // Write command to a temp file to avoid shell injection via argument escaping.
+        // The command goes to a temp file, to avoid shell injection via argument escaping. The shell is the one the
+        // Bash tool uses, so the same syntax works in both.
         string shell;
-        string scriptFile;
+        string[] prefix;
+        string script;
+        string extension;
         if (OperatingSystem.IsWindows())
         {
-            var pwsh = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                "PowerShell", "7", "pwsh.exe");
-            if (File.Exists(pwsh))
-            {
-                shell = pwsh;
-                scriptFile = Path.Combine(Path.GetTempPath(), $"sovrant_task_{Guid.NewGuid():N}.ps1");
-            }
-            else
-            {
-                shell = "cmd.exe";
-                scriptFile = Path.Combine(Path.GetTempPath(), $"sovrant_task_{Guid.NewGuid():N}.cmd");
-            }
+            shell = ShellEnvironment.FindPowerShellExecutable() ?? "powershell.exe";
+            prefix = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"];
+            script = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n" + command;
+            extension = ".ps1";
         }
         else
         {
             shell = "/bin/bash";
-            scriptFile = Path.Combine(Path.GetTempPath(), $"sovrant_task_{Guid.NewGuid():N}.sh");
+            prefix = [];
+            // Waits for what the command started with "&", so the task runs as long as it does and stopping it stops it.
+            script = command + "\n__sovrant_exit=$?\nwait\nexit $__sovrant_exit\n";
+            extension = ".sh";
         }
 
+        string? scriptFile = null;
         try
         {
-            await File.WriteAllTextAsync(scriptFile, command, cts.Token).ConfigureAwait(false);
+            scriptFile = await ChildProcess.WriteScriptAsync("sovrant_task_", extension, script, cts.Token).ConfigureAwait(false);
 
-            using var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = shell,
-                    WorkingDirectory = directory,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                },
-            };
+            using var process = new Process { StartInfo = ChildProcess.StartInfo(shell, [.. prefix, scriptFile], directory) };
+            ChildProcess.Start(process);
+            var reading = Task.WhenAll(
+                ChildProcess.ReadAsync(process.StandardOutput, text => info.OutputBuffer.Append(text.Span)),
+                ChildProcess.ReadAsync(process.StandardError, text => info.OutputBuffer.Append(text.Span)));
 
-            if (shell == "cmd.exe")
+            try
             {
-                process.StartInfo.ArgumentList.Add("/c");
+                await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
+                await reading.WaitAsync(cts.Token).ConfigureAwait(false);
             }
-            else if (shell.EndsWith("pwsh.exe", StringComparison.OrdinalIgnoreCase))
+            catch (OperationCanceledException)
             {
-                process.StartInfo.ArgumentList.Add("-NonInteractive");
-                process.StartInfo.ArgumentList.Add("-File");
+                ChildProcess.Kill(process);
+                throw;
             }
-            process.StartInfo.ArgumentList.Add(scriptFile);
-
-            process.OutputDataReceived += (_, e) =>
-            {
-                if (e.Data is not null)
-                    lock (info.OutputBuffer) { info.OutputBuffer.AppendLine(e.Data); }
-            };
-            process.ErrorDataReceived += (_, e) =>
-            {
-                if (e.Data is not null)
-                    lock (info.OutputBuffer) { info.OutputBuffer.AppendLine(CultureInfo.InvariantCulture, $"[stderr] {e.Data}"); }
-            };
-
-            process.Start();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-
-            await process.WaitForExitAsync(cts.Token).ConfigureAwait(false);
 
             info.ExitCode = process.ExitCode;
             info.Status = process.ExitCode == 0 ? BackgroundTaskStatus.Completed : BackgroundTaskStatus.Failed;
@@ -127,15 +103,16 @@ public sealed class TaskCreateTool : ITool
         {
             info.Status = BackgroundTaskStatus.Cancelled;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {
-            lock (info.OutputBuffer) { info.OutputBuffer.AppendLine(CultureInfo.InvariantCulture, $"[error] {ex.Message}"); }
+            info.OutputBuffer.Append($"[error] {ex.Message}\n");
             info.Status = BackgroundTaskStatus.Failed;
         }
         finally
         {
             info.CompletedAt = DateTimeOffset.UtcNow;
-            try { File.Delete(scriptFile); } catch (IOException) { /* best-effort cleanup */ }
+            if (scriptFile is not null)
+                ChildProcess.DeleteScript(scriptFile);
         }
     }
 

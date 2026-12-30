@@ -26,7 +26,7 @@ public sealed class BackgroundTaskInfo
     public string Command { get; init; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public BackgroundTaskStatus Status { get; set; } = BackgroundTaskStatus.Running;
-    public System.Text.StringBuilder OutputBuffer { get; } = new();
+    public Processes.BoundedOutput OutputBuffer { get; } = new();
     public CancellationTokenSource Cts { get; } = new();
     public DateTimeOffset StartedAt { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? CompletedAt { get; set; }

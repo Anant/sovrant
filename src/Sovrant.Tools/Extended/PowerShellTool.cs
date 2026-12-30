@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using Sovrant.Api.Types;
 
@@ -24,25 +23,22 @@ public sealed class PowerShellTool : ITool
         if (string.IsNullOrWhiteSpace(command))
             return "Error: command is required.";
 
-        // Guard against excessively large commands that would OOM when base64-encoded.
-        const int MaxCommandLength = 512 * 1024; // 512 KB
-        if (command.Length > MaxCommandLength)
-            return $"Error: command too large ({command.Length} chars). Maximum is {MaxCommandLength}.";
-
         var timeoutMs = input.GetIntProp("timeout", DefaultTimeoutMs);
         var shell = FindPowerShell();
 
-        // Use -EncodedCommand with Base64 to avoid all shell escaping issues.
-        var encodedCommand = Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
+        // Run from a file: Windows limits how long a command line can be, and nothing needs escaping.
+        var script = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n" + command
+            + "\nif (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }\n";
 
         try
         {
-            var result = await ProcessExecutor.RunAsync(
-                shell, ["-NonInteractive", "-EncodedCommand", encodedCommand],
+            var result = await ProcessExecutor.RunWithTempFileAsync(
+                shell, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"], script, ".ps1",
                 timeoutMs, workingDirectory: Sovrant.Runtime.Folders.WorkingFolder.Current?.Path, ct: ct).ConfigureAwait(false);
             return result.Output;
         }
         catch (InvalidOperationException ex) { return $"Error starting PowerShell: {ex.Message}"; }
+        catch (IOException ex) { return $"Error running PowerShell: {ex.Message}"; }
     }
 
     private static string FindPowerShell()
