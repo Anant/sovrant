@@ -841,14 +841,14 @@ Roadmap Phase 146 step 3. No `src/` changes yet.
 
 Server has no API for providers, a person's model or the Governance settings, apart from code folders (step 2). This step adds them, with SDK calls, and Web in front of a Server uses them.
 
-**No new screens.** Admin → Providers, Admin → Workspaces, the model picker, Settings and Governance look and behave as they do in Web on its own (mocked in `web.html`, see "Shared models" above). What changes is where things are kept: on the Server.
+**No new screens.** Admin → Providers, Admin → Workspaces, the model picker, Settings and Governance look and behave as they do in Web and Desktop on their own (mocked in `web.html` and `desktop.html`, see "Shared models" above). What changes is where things are kept: on the Server. Everything below holds for Web and Desktop connected to a Server.
 
 **Providers** (admin)
 
 - Add, edit, delete and choose where each provider is available, as now. The Server's own provider from its environment settings is in the list with the others.
 - A key is typed in Web, sent to the Server and stored there encrypted. No call returns it, to anyone. The screen shows that a key is saved and offers **Replace key**.
 - **Test** and the model list run on the Server, so they answer for what the Server can reach. A local address means local to the Server.
-- Web keeps no provider or key of its own while connected.
+- Web and Desktop keep no provider or key of their own while connected.
 
 **Workspaces** (admin)
 
@@ -859,7 +859,6 @@ Server has no API for providers, a person's model or the Governance settings, ap
 - The picker lists what the workspace you are in allows. The pick is yours, and follows you to Web, Desktop, the CLI and your own code.
 - Sovrant never picks a model for anyone. With no pick, or one that is no longer allowed, the app shows *No model* and the Server refuses the message and says why. "The server picks the model" goes.
 - A request may name a model, as now. It must be one the person's workspace allows.
-- Desktop connected to a Server has the same picker.
 
 **Settings** (everyone)
 
@@ -872,7 +871,7 @@ Server has no API for providers, a person's model or the Governance settings, ap
 - Each change is saved as it is made and applies without a restart. A save sends only what changed, so two admins editing different things keep both changes.
 - What the Server's environment sets is shown as it is and can't be changed here.
 
-**Desktop connected to a Server** gets the model picker and Settings. Admins manage providers, workspaces and Governance in Web, or through the SDK.
+**Admins on Desktop** manage the Server from Desktop as they would in Web: providers, workspaces, the whole Governance page, and users with their sign-ins. Who is an admin is what the Server says about the person signed in; anyone else doesn't see these screens.
 
 **API** (all with SDK calls, docs and tests; admin only unless it says *everyone*)
 
