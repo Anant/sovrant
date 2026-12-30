@@ -57,7 +57,8 @@ public sealed class DesktopRailFlyoutTests
             FlyoutBase.ShowAttachedFlyout(owner);
             Dispatcher.UIThread.RunJobs();
 
-            var at = item!.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value;
+            var row = item!;
+            var at = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
             window.MouseMove(at);
             window.MouseDown(at, MouseButton.Left);
             window.MouseUp(at, MouseButton.Left);

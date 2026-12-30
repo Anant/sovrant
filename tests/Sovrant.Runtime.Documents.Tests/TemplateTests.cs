@@ -82,7 +82,7 @@ public class TemplateTests : IDisposable
         Assert.Equal(TemplateFieldType.ObjectArray, roundtripped[1].Type);
         Assert.NotNull(roundtripped[1].ItemFields);
         Assert.Equal(2, roundtripped[1].ItemFields!.Count);
-        Assert.Equal("task", roundtripped[1].ItemFields[0].Name);
+        Assert.Equal("task", roundtripped[1].ItemFields![0].Name);
     }
 
     // ── DbDocumentTemplate rendering ──────────────────────────────────────────

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Media.Imaging;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -63,7 +64,7 @@ public sealed class ChatMarkdownOverflowTests
                 .ToList();
 
             if (Environment.GetEnvironmentVariable("SOVRANT_UI_SHOT_DIR") is { Length: > 0 } dir)
-                window.CaptureRenderedFrame()?.Save(Path.Combine(dir, "chat-markdown-overflow.png"));
+                window.CaptureRenderedFrame()?.Save(Path.Combine(dir, "chat-markdown-overflow.png"), PngBitmapEncoderOptions.Default);
 
             Assert.True(overflowing.Count == 0, "Overflowing:\n" + string.Join('\n', overflowing.Distinct()));
         }

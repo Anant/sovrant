@@ -39,7 +39,7 @@ public class OpenXmlRoundTripTests : IDisposable
 
         using var wordDoc = WordprocessingDocument.Open(copy, isEditable: false);
         Assert.NotNull(wordDoc.MainDocumentPart);
-        var documentBody = wordDoc.MainDocumentPart!.Document.Body;
+        var documentBody = wordDoc.MainDocumentPart!.Document!.Body;
         Assert.NotNull(documentBody);
         Assert.True(documentBody!.ChildElements.Count > 0);
     }
@@ -74,7 +74,7 @@ public class OpenXmlRoundTripTests : IDisposable
         // opens everywhere, not just in lenient PowerPoint.
         foreach (var slidePart in pptx.PresentationPart.SlideParts)
         {
-            var shapes = slidePart.Slide.Descendants<Shape>().ToList();
+            var shapes = slidePart.Slide!.Descendants<Shape>().ToList();
             Assert.NotEmpty(shapes);
             foreach (var shape in shapes)
             {
@@ -82,8 +82,8 @@ public class OpenXmlRoundTripTests : IDisposable
                 Assert.NotNull(xfrm);
                 Assert.NotNull(xfrm!.Offset);
                 Assert.NotNull(xfrm.Extents);
-                Assert.True(xfrm.Extents!.Cx > 0);
-                Assert.True(xfrm.Extents.Cy > 0);
+                Assert.True(xfrm.Extents!.Cx! > 0);
+                Assert.True(xfrm.Extents.Cy! > 0);
             }
 
             var groupXfrm = slidePart.Slide.CommonSlideData?.ShapeTree?.GroupShapeProperties?.TransformGroup;
