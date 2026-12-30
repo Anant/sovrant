@@ -68,6 +68,8 @@ export type {
   SignInOptions,
   SessionFile,
   SessionFileList,
+  ProjectFileEntry,
+  ProjectFileListing,
   ApprovalStatus,
   IssueResetTokenResponse,
   // Cost

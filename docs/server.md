@@ -444,6 +444,20 @@ The agent reads them with a tool of its own, `ReadAttachment`, which can open no
 
 ---
 
+### A project's files — `/v1/projects/{id}/files`
+
+Phase 146. Look at and download the files in a project's code folders. Read only, for whoever can open the project. Everything else is `404`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /v1/projects/{id}/files?folder=&path=` | `{ "folders", "folder", "path", "entries": [ { "name", "is_folder", "size", "modified", "items" } ], "truncated" }`. Without `folder`, the first code folder |
+| `GET /v1/projects/{id}/files/content?folder=&path=` | Downloads one file |
+| `GET /v1/projects/{id}/files/zip?folder=&path=` | Downloads a folder as a .zip. `413` over 500 MB or 20,000 files |
+
+`folder` is one of the listed code folders, and `path` is from there, with forward slashes. Hidden files and folders (`.git`, `.env` and the like), system folders, blocked locations and links that leave the code folder are never listed or downloaded. A listing holds at most 2,000 entries, and `truncated` says when there are more.
+
+---
+
 ### Session Config — `GET /v1/sessions/{id}/config`
 
 Returns the effective configuration for an active session (model, permission mode).

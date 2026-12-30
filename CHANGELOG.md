@@ -12,6 +12,7 @@ Versions correspond to tags on the `main` branch.
 ### Added
 
 - **Attach files to a chat.** **+ → Attach files** or drop them on the chat, in Web and Desktop, connected or not. Up to 10 a message, 25 MB each. Server has `/v1/sessions/{id}/files`, a `files` field on its chat routes, and the JavaScript SDK has calls for them.
+- **A project's files.** A new **Files** tab on the project page, in Web and Desktop, shows the project's code folders, read only: look at a file, download it, or download a folder as a .zip. Server has `/v1/projects/{id}/files`, and the JavaScript SDK has calls for it.
 
 ### Changed
 

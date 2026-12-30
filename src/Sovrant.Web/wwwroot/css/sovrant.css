@@ -5342,3 +5342,21 @@ label.add-menu-row { cursor: pointer; }
 .hp-how h3 code { font-size: 12px; font-weight: 400; margin-left: 6px; color: var(--text-muted); }
 .hp-how .hp-text { margin-top: 12px; border-top: 1px solid var(--surface-border); padding-top: 10px; font-size: 13px; overflow-x: auto; }
 .skills-builtin { display: block; padding: 10px 24px 0; font-size: 12.5px; color: var(--text-secondary); text-align: right; }
+
+/* Phase 146 step 2 — a project's files (see docs/design/web.html, Project → Files). */
+.pf-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pf-folder { max-width: 320px; height: 32px; border-radius: 8px; border: 1px solid var(--surface-border); background: var(--surface-input); color: var(--text-primary); padding: 0 8px; font-family: monospace; font-size: 12px; }
+.pf-path { font-family: monospace; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.pf-sp { flex: 1; }
+.pf-split { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); border: 1px solid var(--surface-border); border-radius: 11px; background: var(--surface-card); min-height: 320px; }
+.pf-list { border-right: 1px solid var(--surface-border); max-height: 65vh; overflow-y: auto; }
+.pf-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 9px 14px; border: none; border-bottom: 1px solid var(--surface-border); background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; font: inherit; }
+.pf-row:hover, .pf-row.on { background: var(--surface-hover); }
+.pf-name { display: flex; align-items: center; gap: 6px; font-family: monospace; font-size: 12.5px; overflow-wrap: anywhere; }
+.pf-meta { font-size: 11px; color: var(--text-muted); }
+.pf-detail { padding: 16px 18px; min-width: 0; }
+.pf-detail h3 { margin: 0 0 10px; font-family: monospace; font-size: 14px; overflow-wrap: anywhere; }
+.pf-detail pre { margin: 0 0 12px; max-height: 55vh; overflow: auto; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pf-note { font-size: 12.5px; color: var(--text-muted); padding: 10px 14px; margin: 0; }
+.pf-detail .pf-note { padding: 0 0 12px; }
+@media (max-width: 760px) { .pf-split { grid-template-columns: minmax(0, 1fr); } .pf-list { border-right: none; max-height: 40vh; } }

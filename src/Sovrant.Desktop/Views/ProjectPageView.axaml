@@ -4,6 +4,7 @@
              xmlns:ui="using:Sovrant.Api.Ui"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
              xmlns:shared="using:Sovrant.Desktop.Views.Shared"
+             xmlns:views="using:Sovrant.Desktop.Views"
              x:Class="Sovrant.Desktop.Views.ProjectPageView"
              x:DataType="vm:ProjectPageViewModel"
              Background="{DynamicResource SurfaceBackground}">
@@ -105,6 +106,8 @@
                         Command="{Binding SelectTabCommand}" CommandParameter="documents" />
                 <Button Classes="ptab" Classes.on="{Binding IsMemoryTab}" Content="{Binding MemoryLabel}"
                         Command="{Binding SelectTabCommand}" CommandParameter="memory" />
+                <Button Classes="ptab" Classes.on="{Binding IsFilesTab}" Content="Files"
+                        Command="{Binding SelectTabCommand}" CommandParameter="files" />
                 <Button Classes="ptab" Classes.on="{Binding IsSettingsTab}" Content="Settings"
                         Command="{Binding SelectTabCommand}" CommandParameter="settings" />
             </StackPanel>
@@ -176,6 +179,11 @@
                         </ItemsControl>
                         <TextBlock Text="No project memory yet." IsVisible="{Binding !HasMemory}" Margin="10,12" Foreground="{DynamicResource TextMuted}" />
                     </StackPanel>
+
+                    <!-- Files -->
+                    <Border IsVisible="{Binding IsFilesTab}">
+                        <views:ProjectFilesView DataContext="{Binding CodeFiles}" />
+                    </Border>
 
                     <!-- Settings -->
                     <StackPanel IsVisible="{Binding IsSettingsTab}" Spacing="12" MaxWidth="900" HorizontalAlignment="Left">

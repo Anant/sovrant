@@ -1281,3 +1281,23 @@ export interface SessionFileList {
   files: SessionFile[];
   max_file_bytes: number;
 }
+
+/** A file or folder in a project's code folder. */
+export interface ProjectFileEntry {
+  name: string;
+  is_folder: boolean;
+  size: number;
+  modified: string;
+  /** How many files and folders a folder shows; null for a file. */
+  items: number | null;
+}
+
+export interface ProjectFileListing {
+  /** The project's code folders. */
+  folders: string[];
+  /** The one listed, or null when the project has none. */
+  folder: string | null;
+  path: string;
+  entries: ProjectFileEntry[];
+  truncated: boolean;
+}
