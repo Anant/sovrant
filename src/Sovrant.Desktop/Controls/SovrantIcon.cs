@@ -79,6 +79,7 @@ public static class SovrantIconMap
         [IconNames.Delete] = LucideIconKind.Trash,
         [IconNames.Send] = LucideIconKind.Send,
         [IconNames.Attach] = LucideIconKind.Paperclip,
+        [IconNames.Mic] = LucideIconKind.Mic,
         [IconNames.Allow] = LucideIconKind.Check,
         [IconNames.AllowAll] = LucideIconKind.CheckCheck,
         [IconNames.Deny] = LucideIconKind.Ban,

@@ -73,21 +73,11 @@ internal sealed class FirstRunSetup(
         }
 
         ask.Say("Sign in with your Sovrant Desktop or Web account.");
-        while (true)
-        {
-            var email = await ask.AskAsync("Email", secret: false, ct).ConfigureAwait(false);
-            if (email.Length == 0)
-                return null;
-            var password = await ask.AskAsync("Password", secret: true, ct).ConfigureAwait(false);
-            var result = await identity.LoginAsync(email, password, ct: ct).ConfigureAwait(false);
-            if (result is { Success: true, Token: { } issued, UserId: { } id })
-            {
-                await store.StoreAsync(signInKey, issued, ct).ConfigureAwait(false);
-                ask.Say("✓ Signed in.");
-                return await users.GetAsync(id, ct).ConfigureAwait(false);
-            }
-            ask.Say($"✗ {result.Error ?? "Sign-in failed."} Leave the email empty to stop.");
-        }
+        var id = await CliSignIn.AskAsync(services, ask, signInKey, ct).ConfigureAwait(false);
+        if (id is null)
+            return null;
+        ask.Say("✓ Signed in.");
+        return await users.GetAsync(id, ct).ConfigureAwait(false);
     }
 
     private async Task<User?> CreateAccountAsync(IIdentityService identity, IUserService users, CancellationToken ct)

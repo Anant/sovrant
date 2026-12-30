@@ -94,8 +94,13 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         Sovrant.Runtime.ChatFiles.IChatFiles? chatFiles = null,
         Sovrant.Runtime.Skills.ISkillService? skills = null,
         Sovrant.Runtime.Library.ILibraryService? library = null,
-        Sovrant.Runtime.Skills.IBuiltInSkills? builtInSkills = null)
+        Sovrant.Runtime.Skills.IBuiltInSkills? builtInSkills = null,
+        Sovrant.Voice.VoiceInput? voice = null,
+        Sovrant.Desktop.Voice.IMicrophone? microphone = null,
+        Sovrant.Runtime.Auth.IPrincipalAccessor? principal = null)
     {
+        // Connected to a server, the model is downloaded to this person's own computer.
+        UseVoice(voice, microphone, App.IsConnectedToServer || principal?.IsAdmin == true);
         _chatFiles = chatFiles;
         Drafts = formDrafts ?? new();
         _sessionPool = sessionPool;
@@ -135,7 +140,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
     public bool HasFolders => Folders is not null;
 
     /// <summary>
-    /// While connected, the server picks the model and integrations and keeps the memory. This app's own would have no effect, so they aren't offered.
+    /// While connected, the server picks the integrations and keeps the memory. This app's own would have no effect, so they aren't offered.
     /// </summary>
     public static bool IsServerInCharge => App.IsConnectedToServer;
 
@@ -571,6 +576,8 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
     {
         if (disposing)
         {
+            CancelVoice();
+            _voiceWriting?.Dispose();
             if (_isBackgroundSession && _activeSessions.HasSession(SessionId))
                 _activeSessions.Detach(SessionId);
 
@@ -843,7 +850,7 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private bool CanSend() => !IsSending && !Uploading && !string.IsNullOrWhiteSpace(InputText);
+    private bool CanSend() => !IsSending && !IsVoiceActive && !Uploading && !string.IsNullOrWhiteSpace(InputText);
 
     partial void OnInputTextChanged(string value)
     {

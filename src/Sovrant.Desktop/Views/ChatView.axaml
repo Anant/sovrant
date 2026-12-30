@@ -62,6 +62,23 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
+        <Style Selector="Button.composer-mic">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="17" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.composer-mic.live">
+            <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BrandPrimary}" />
+            <Setter Property="Foreground" Value="{DynamicResource BrandPrimary}" />
+        </Style>
         <Style Selector="Button.composer-send">
             <Setter Property="Width" Value="34" />
             <Setter Property="Height" Value="34" />
@@ -237,7 +254,37 @@
                 <DockPanel>
                     <!-- Phase 149: model and integrations live here, at chat level (not in the top bar) -->
                     <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                    <Panel DockPanel.Dock="Right" HorizontalAlignment="Right">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <!-- Voice input: left of Send (docs/design: Chat → Voice). -->
+                    <Button x:Name="MicButton" Classes="composer-mic" Classes.live="{Binding IsListening}"
+                            Command="{Binding ToggleVoiceCommand}"
+                            IsVisible="{Binding ShowMicrophone}"
+                            IsEnabled="{Binding IsVoiceButtonEnabled}"
+                            ToolTip.Tip="{Binding VoiceTip}"
+                            AutomationProperties.Name="{Binding VoiceTip}">
+                        <Panel>
+                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Mic}" Size="17" IsVisible="{Binding IsVoiceIdleButton}" />
+                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Stop}" Size="14" StrokeWidth="2.6" IsVisible="{Binding IsListening}" />
+                        </Panel>
+                    </Button>
+                    <Popup IsOpen="{Binding ShowVoiceCard}" PlacementTarget="{Binding #MicButton}" Placement="TopEdgeAlignedRight" VerticalOffset="-10">
+                        <Border Width="330" Padding="16,14" CornerRadius="12" BorderThickness="1"
+                                Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource SurfaceBorder}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Set up voice" FontWeight="SemiBold" FontSize="13" IsVisible="{Binding IsVoiceSetUp}" />
+                                <TextBlock Text="{Binding VoiceSetUpText}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding IsVoiceSetUp}" />
+                                <TextBlock Text="Downloading the speech model" FontWeight="SemiBold" FontSize="13" IsVisible="{Binding IsVoiceDownloading}" />
+                                <TextBlock Text="{Binding VoiceTitle}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding IsVoiceMessage}" />
+                                <TextBlock Text="{Binding VoiceText}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding !IsVoiceSetUp}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsVoiceSetUp}">
+                                    <Button Classes="gpri" Content="Download and start" Command="{Binding SetUpVoiceCommand}" />
+                                    <Button Content="Not now" Command="{Binding CancelVoiceCommand}" />
+                                </StackPanel>
+                                <Button Content="OK" Command="{Binding CancelVoiceCommand}" IsVisible="{Binding IsVoiceMessage}" />
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                    <Panel>
                         <Button Classes="composer-send"
                                 Command="{Binding SendCommand}"
                                 IsVisible="{Binding !IsSending}"
@@ -253,9 +300,29 @@
                             <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Stop}" Size="14" StrokeWidth="2.6" />
                         </Button>
                     </Panel>
+                    </StackPanel>
                     <!-- "+" adds things to this chat (docs/design: Chat → Add menu). Only Tools & integrations is wired today;
                          the rest need runtime support. Managed knowledge is admin-only, so the manage link is too. -->
-                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Panel>
+                    <!-- While speaking, the recording takes the place of the chat's tools. -->
+                    <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center" IsVisible="{Binding IsVoiceActive}">
+                        <Ellipse Width="8" Height="8" Fill="{DynamicResource StatusFailText}" IsVisible="{Binding IsListening}" />
+                        <TextBlock Text="Listening" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding IsListening}" />
+                        <ItemsControl ItemsSource="{Binding VoiceLevels}" Height="22" VerticalAlignment="Center" IsVisible="{Binding IsListening}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Width="3" Height="{Binding}" CornerRadius="2" VerticalAlignment="Center" Background="{DynamicResource BrandPrimary}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding VoiceTime}" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding IsListening}" />
+                        <TextBlock Text="Writing out what you said…" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding IsWritingVoice}" />
+                        <Button Content="Cancel" FontSize="12" Command="{Binding CancelVoiceCommand}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding ShowComposerTools}">
                         <Button x:Name="ComposerPlus" Classes="composer-plus" ToolTip.Tip="Add to this chat" AutomationProperties.Name="Add to this chat">
                             <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Add}" Size="17" StrokeWidth="2.2" />
                             <Button.Flyout>
@@ -299,6 +366,7 @@
                         <TextBlock Text="The server picks the tools" FontSize="12" Margin="6,0" VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextMuted}" IsVisible="{x:Static vm:ChatViewModel.IsServerInCharge}" />
                     </StackPanel>
+                    </Panel>
                     </DockPanel>
                     <!-- Phase 169: the skills this chat carries -->
                     <views:ChatSkillsView x:Name="SkillsBar" DockPanel.Dock="Top" DataContext="{Binding Skills}" Margin="0,0,0,8" />
@@ -333,6 +401,7 @@
                     <Grid>
                             <TextBox x:Name="InputBox"
                                      Text="{Binding InputText}"
+                                     CaretIndex="{Binding Caret, Mode=TwoWay}"
                                      PlaceholderText="{Binding InputWatermark}"
                                      AcceptsReturn="True"
                                      TextWrapping="Wrap"
