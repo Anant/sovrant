@@ -42,6 +42,7 @@ Versions correspond to tags on the `main` branch.
 - **Web search** says when nothing was searched instead of answering from the model's memory.
 - **Background tasks, swarm status and teams** are listed for the person they belong to.
 - **Built-in skills** name tools and agents that exist and say how to load them.
+- **First start.** Two copies of Sovrant starting for the first time at once no longer collide over the encryption key file.
 - **Clearer messages.** `/mcp` points to the Integrations page, and the no-model message says what to do on the command line. The README lists the commands.
 - **Command line: settings that did nothing now work.** `/cost` counts the session, `--no-stream` and `--no-color` (or `NO_COLOR`) take effect, piped output has no control codes, a misspelled `--permission-mode` is refused, and `/permissions <mode>` says how to change it.
 - **Command line: a step nobody could approve fails the command.** Without a terminal, a tool that needs approval says so and the exit code is 1.

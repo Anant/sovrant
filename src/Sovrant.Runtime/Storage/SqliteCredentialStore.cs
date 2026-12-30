@@ -160,7 +160,8 @@ internal sealed class SqliteCredentialStore : ICredentialStore, IDisposable
         var fromDb = await ReadKeyFromDbAsync(ct).ConfigureAwait(false);
         if (fromDb is not null)
         {
-            if (TryWriteKeyFile(fromDb))
+            var kept = await TryCreateKeyFileAsync(fromDb, ct).ConfigureAwait(false);
+            if (kept is not null && kept.AsSpan().SequenceEqual(fromDb))
                 await DeleteKeyFromDbAsync(ct).ConfigureAwait(false);
             return fromDb;
         }
@@ -168,9 +169,8 @@ internal sealed class SqliteCredentialStore : ICredentialStore, IDisposable
         // 3 — First run: generate a new key and persist it to the file.
         var key = new byte[KeySize];
         RandomNumberGenerator.Fill(key);
-        if (!TryWriteKeyFile(key))
-            throw new IOException($"Unable to write the credential key file at '{_keyFilePath}'.");
-        return key;
+        return await TryCreateKeyFileAsync(key, ct).ConfigureAwait(false)
+            ?? throw new IOException($"Unable to write the credential key file at '{_keyFilePath}'.");
     }
 
     private async Task<byte[]?> ReadKeyFromFileAsync(CancellationToken ct)
@@ -178,11 +178,22 @@ internal sealed class SqliteCredentialStore : ICredentialStore, IDisposable
         if (!File.Exists(_keyFilePath))
             return null;
 
-        var hex = (await File.ReadAllTextAsync(_keyFilePath, ct).ConfigureAwait(false)).Trim();
-        return hex.Length == KeySize * 2 ? Convert.FromHexString(hex) : null;
+        try
+        {
+            var hex = (await File.ReadAllTextAsync(_keyFilePath, ct).ConfigureAwait(false)).Trim();
+            return hex.Length == KeySize * 2 ? Convert.FromHexString(hex) : null;
+        }
+        catch (IOException)
+        {
+            return null; // another copy of Sovrant is writing it
+        }
     }
 
-    private bool TryWriteKeyFile(byte[] key)
+    // Creates the key file, or takes the key already in it: two copies of Sovrant starting for the first time
+    // would otherwise each encrypt with a key the other overwrites. Creating with CreateNew is the one step only
+    // one of them can win (File.Move without overwrite is not, on Linux). Returns the key the file now holds, or
+    // null when it can't be written.
+    private async Task<byte[]?> TryCreateKeyFileAsync(byte[] key, CancellationToken ct)
     {
         try
         {
@@ -190,18 +201,42 @@ internal sealed class SqliteCredentialStore : ICredentialStore, IDisposable
             if (!string.IsNullOrEmpty(dir))
                 Directory.CreateDirectory(dir);
 
-            File.WriteAllText(_keyFilePath, Convert.ToHexString(key));
+            try
+            {
+                await WriteKeyFileAsync(FileMode.CreateNew, key, ct).ConfigureAwait(false);
+                return key;
+            }
+            catch (IOException) when (File.Exists(_keyFilePath))
+            {
+                // Someone else made it and may still be writing it.
+                for (var attempt = 0; attempt < 20; attempt++)
+                {
+                    if (await ReadKeyFromFileAsync(ct).ConfigureAwait(false) is { } existing)
+                        return existing;
+                    await Task.Delay(100, ct).ConfigureAwait(false);
+                }
 
-            // Restrict to the owner on POSIX; Windows relies on profile-directory ACLs.
-            if (!OperatingSystem.IsWindows())
-                File.SetUnixFileMode(_keyFilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-
-            return true;
+                await WriteKeyFileAsync(FileMode.Create, key, ct).ConfigureAwait(false); // what is there is not a key
+                return key;
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return null;
         }
+    }
+
+    private async Task WriteKeyFileAsync(FileMode mode, byte[] key, CancellationToken ct)
+    {
+        // Restrict to the owner on POSIX; Windows relies on profile-directory ACLs.
+        var options = new FileStreamOptions { Mode = mode, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows())
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        var writer = new StreamWriter(_keyFilePath, Encoding.ASCII, options);
+        await using (writer.ConfigureAwait(false))
+            await writer.WriteAsync(Convert.ToHexString(key).AsMemory(), ct).ConfigureAwait(false);
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(_keyFilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
 
     private async Task<byte[]?> ReadKeyFromDbAsync(CancellationToken ct)
