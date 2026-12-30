@@ -40,7 +40,7 @@ if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR")) ||
 
 // ── Global options ────────────────────────────────────────────────────────────
 var modelOpt = new Option<string?>("--model")
-    { Description = "Override the active LLM model." };
+    { Description = "Override the active LLM model.", Recursive = true };
 var providerOpt = new Option<string?>("--provider")
     { Description = "Pin to a specific provider by name." };
 var permModeOpt = new Option<string?>("--permission-mode")
@@ -1290,6 +1290,42 @@ initCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 });
 root.Add(initCmd);
 
+// ── 'provider' subcommands ────────────────────────────────────────────────────
+var providerCmd = new Command("provider", "List, add, switch or remove model providers.");
+var providerNameArg = new Argument<string>("name") { Description = "A provider's name, as 'sovrant provider list' shows it." };
+var providerKindArg = new Argument<string?>("kind")
+    { Description = "openrouter, openai, google, deepseek, groq, mistral, \"together ai\", \"azure openai\", ollama, \"lm studio\" or custom.", Arity = ArgumentArity.ZeroOrOne };
+var providerAddressOpt = new Option<string?>("--address") { Description = "The provider's address, for custom and Azure, or to override the usual one." };
+var providerKeyStdinOpt = new Option<bool>("--key-stdin") { Description = "Read the API key from stdin." };
+
+var providerListCmd = new Command("list", "Show the providers your account may use.");
+providerListCmd.SetAction((pr, ct) => WithProvidersAsync(pr, ct, (p, _) => p.ListAsync(ct)));
+providerCmd.Add(providerListCmd);
+
+var providerAddCmd = new Command("add", "Add a provider (admins). In a script, give the kind, --model and --key-stdin.");
+providerAddCmd.Add(providerKindArg);
+providerAddCmd.Add(providerAddressOpt);
+providerAddCmd.Add(providerKeyStdinOpt);
+providerAddCmd.SetAction((pr, ct) => WithProvidersAsync(pr, ct, async (p, _) =>
+    await p.AddAsync(pr.GetValue(providerKindArg), pr.GetValue(providerAddressOpt),
+        pr.GetValue(providerKeyStdinOpt) ? await Console.In.ReadToEndAsync(ct).ConfigureAwait(false) : null,
+        pr.GetValue(modelOpt), CanAskHere(), ct).ConfigureAwait(false)));
+providerCmd.Add(providerAddCmd);
+
+var providerUseCmd = new Command("use", "Switch to another provider.");
+providerUseCmd.Add(providerNameArg);
+providerUseCmd.SetAction((pr, ct) => WithProvidersAsync(pr, ct,
+    (p, _) => p.UseAsync(pr.GetValue(providerNameArg)!, pr.GetValue(modelOpt), CanAskHere(), ct)));
+providerCmd.Add(providerUseCmd);
+
+var providerRemoveCmd = new Command("remove", "Remove a provider and its key (admins).");
+providerRemoveCmd.Add(providerNameArg);
+providerRemoveCmd.SetAction((pr, ct) => WithProvidersAsync(pr, ct, async (p, _) =>
+    CliFailures.CanAsk("Removing a provider asks you to confirm.")
+    && await p.RemoveAsync(pr.GetValue(providerNameArg)!, ct).ConfigureAwait(false)));
+providerCmd.Add(providerRemoveCmd);
+root.Add(providerCmd);
+
 // ── REPL (default handler) ────────────────────────────────────────────────────
 root.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
@@ -1347,6 +1383,24 @@ catch (Exception ex)
 return parsed != 0 ? parsed : Environment.ExitCode;
 
 // ── Local helpers ─────────────────────────────────────────────────────────────
+
+static bool CanAskHere() => !Console.IsInputRedirected && AnsiConsole.Profile.Capabilities.Interactive;
+
+// Runs a 'sovrant provider' command against this computer's saved settings.
+async Task WithProvidersAsync(ParseResult pr, CancellationToken ct, Func<CliProviders, ServiceProvider, Task<bool>> run)
+{
+    await using var sp = BuildServices(pr);
+    if (sp.GetService<SovrantRemoteOptions>() is not null)
+    {
+        Fail(ConnectedMode.LocalOnly("Managing providers"));
+        return;
+    }
+    var account = await CliProviderSettings.InitializeAsync(sp, ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false);
+    using var http = new HttpClient();
+    var providers = new CliProviders(sp, new TerminalSetupPrompts(), http, account, Environment.GetEnvironmentVariable);
+    if (!await run(providers, sp).ConfigureAwait(false))
+        Environment.ExitCode = 1;
+}
 
 async Task<bool> RunSetupAsync(ServiceProvider sp, CancellationToken ct)
 {
@@ -1588,6 +1642,13 @@ ServiceProvider BuildServices(ParseResult pr)
         services.AddMicrosoftAgentEngine();
         services.AddOrchestrationSystem();
         services.AddSovrantCommands();
+        // The command line's /model and /provider choose; the apps' versions of them only report.
+        services.AddSingleton<CliAccount>();
+        if (!ciMode)
+        {
+            services.AddSingleton<ISlashCommand, CliModelCommand>();
+            services.AddSingleton<ISlashCommand, CliProviderCommand>();
+        }
 
         if (ciMode)
         {
@@ -1634,7 +1695,8 @@ async Task InitAsync(ServiceProvider sp, ParseResult pr, CancellationToken ct)
     }
 
     // Load the configured provider and connect MCP servers first, so the ping goes to that provider.
-    await CliProviderSettings.InitializeAsync(sp, ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false);
+    sp.GetRequiredService<CliAccount>().UserId =
+        await CliProviderSettings.InitializeAsync(sp, ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false);
 
     // --model wins over the saved and environment defaults that loading just applied.
     if (pr.GetValue(modelOpt) is { } chosenModel)
