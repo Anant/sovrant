@@ -49,8 +49,10 @@ public sealed class ConnectedToServerTests
     [InlineData("Help", "/help", true)]
     [InlineData("Dashboard", "/dashboard", false)]
     [InlineData("Memory", "/memory", false)]
-    [InlineData("AdminProviders", "/admin/providers", false)]
-    [InlineData("Settings:Providers", "/projectsX", false)]
+    [InlineData("AdminProviders", "/admin/providers", true)]
+    [InlineData("AdminWorkspaces", "/admin/workspaces", true)]
+    [InlineData("Workspaces", "/workspaces", true)]
+    [InlineData("Diagnostics", "/diagnostics", false)]
     public void PagesThatWouldShowThisAppsData_AreNotShown(string desktopPage, string webPath, bool works)
     {
         Assert.Equal(works, MainViewModel.WorksWhileConnected(desktopPage));

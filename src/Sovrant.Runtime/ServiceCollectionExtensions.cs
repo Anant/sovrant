@@ -268,6 +268,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Onboarding.OnboardingService>();
         services.AddSingleton<IProviderProfileStore>(sp =>
             new SqliteProviderProfileStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
+        services.AddSingleton<IProviderAdmin>(sp => new ProviderAdmin(
+            sp.GetRequiredService<IProviderProfileStore>(), sp.GetRequiredService<ICredentialStore>(),
+            sp.GetRequiredService<IWorkspaceSettingsStore>(), sp.GetRequiredService<IWorkspaceService>(),
+            sp.GetRequiredService<Users.IUserService>(),
+            () => sp.GetService<IHttpClientFactory>()?.CreateClient("ProviderProbe") ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
 
         // Phase 88-F — legacy config migrator. Runs once on startup; ingests
         // ~/.sovrant/{settings,providers,governance}.json into the DB +

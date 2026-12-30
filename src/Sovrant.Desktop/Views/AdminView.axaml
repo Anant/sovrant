@@ -547,10 +547,10 @@
         <ctrl:SideDrawer.Body>
             <StackPanel Spacing="14">
                 <WrapPanel>
-                <Button Classes="gchip" Classes.on="{Binding IsConfigGeneral}" Content="General" Command="{Binding SelectConfigTabCommand}" CommandParameter="general" />
+                <Button Classes="gchip" Classes.on="{Binding IsConfigGeneral}" Content="General" Command="{Binding SelectConfigTabCommand}" CommandParameter="general" IsVisible="{x:Static vm:AdminViewModel.IsThisAppInCharge}" />
                 <Button Classes="gchip" Classes.on="{Binding IsConfigMembers}" Content="Members" Command="{Binding SelectConfigTabCommand}" CommandParameter="members" />
                 <Button Classes="gchip" Classes.on="{Binding IsConfigProviders}" Content="Providers" Command="{Binding SelectConfigTabCommand}" CommandParameter="providers" />
-                <Button Classes="gchip" Classes.on="{Binding IsConfigMcp}" Content="MCP servers" Command="{Binding SelectConfigTabCommand}" CommandParameter="mcp" />
+                <Button Classes="gchip" Classes.on="{Binding IsConfigMcp}" Content="MCP servers" Command="{Binding SelectConfigTabCommand}" CommandParameter="mcp" IsVisible="{x:Static vm:AdminViewModel.IsThisAppInCharge}" />
                 </WrapPanel>
 
                 <StackPanel Spacing="12" IsVisible="{Binding IsConfigGeneral}">

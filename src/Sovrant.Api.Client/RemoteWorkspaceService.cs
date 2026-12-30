@@ -29,7 +29,9 @@ internal sealed class RemoteWorkspaceService(ServerApi api) : IWorkspaceService
     public async Task<IReadOnlyList<Workspace>> ListForUserAsync(string userId, CancellationToken ct = default) =>
         await api.GetAsync<List<Workspace>>("/v1/workspaces", "workspaces", ct) ?? [];
 
-    public Task<IReadOnlyList<Workspace>> ListAllAsync(CancellationToken ct = default) => throw ServerApi.OnServerOnly();
+    // The server answers this for an admin only.
+    public async Task<IReadOnlyList<Workspace>> ListAllAsync(CancellationToken ct = default) =>
+        await api.GetAsync<List<Workspace>>("/v1/workspaces?all=true", "workspaces", ct) ?? [];
 
     public Task<Workspace?> UpdateAsync(string workspaceId, string? name, string? slug, CancellationToken ct = default) =>
         api.TryAsync<Workspace>(HttpMethod.Put, Workspace(workspaceId), new { name, slug }, ct);

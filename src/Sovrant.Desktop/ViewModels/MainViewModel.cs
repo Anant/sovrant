@@ -341,9 +341,9 @@ public partial class MainViewModel : ViewModelBase
     public static bool WorksWhileConnected(string pageName)
     {
         ArgumentNullException.ThrowIfNull(pageName);
-        return pageName is "Chat" or "Projects" or "Settings" or "Help"
+        return pageName is "Chat" or "Projects" or "Settings" or "Help" or "Workspaces" or "AdminWorkspaces" or "AdminProviders"
             || pageName.StartsWith("Project:", StringComparison.Ordinal)
-            || (pageName.StartsWith("Settings:", StringComparison.Ordinal) && !IsAdminOnlyPage(pageName));
+            || pageName.StartsWith("Settings:", StringComparison.Ordinal);
     }
 
     /// <summary>Says that the server doesn't answer, unless that would take away a conversation being read or written.</summary>
