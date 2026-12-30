@@ -7,6 +7,7 @@ namespace Sovrant.Runtime.Governance;
 public sealed record BuiltInCommandRule(string Id, string Name, string Matches);
 
 /// <summary>What the command rules would do with a command.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<CommandTestOutcome>))]
 public enum CommandTestOutcome
 {
     /// <summary>No rule matches. The usual approval still applies.</summary>

@@ -1,7 +1,6 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sovrant.Runtime.Mcp.Views;
-using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Desktop.ViewModels;
 
@@ -19,15 +18,9 @@ public partial class GovernanceViewModel
     public bool AreViewsShown => ViewMode == IntegrationViewMode.Always;
 
     [RelayCommand]
-    private async Task ChooseViewsAsync(string choice)
+    private Task ChooseViewsAsync(string choice)
     {
-        if (_settings is null) return;
-        await _settings.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.IntegrationViews, choice);
         ViewMode = IntegrationViews.ModeFrom(choice);
+        return SaveConfigAsync();
     }
-
-    private async Task LoadViewsAsync() =>
-        ViewMode = _settings is null
-            ? IntegrationViewMode.Ask
-            : IntegrationViews.ModeFrom(await _settings.GetGlobalAsync(WorkspaceSettingsKeys.IntegrationViews));
 }

@@ -1391,3 +1391,53 @@ export interface MyPreferences {
   admin_max_tokens: number | null;
   admin_web_search: string | null;
 }
+
+export interface CommandRule {
+  program: string;
+  subcommand?: string;
+  flags?: string;
+  action?: "deny" | "ask" | "Deny" | "Ask";
+  message?: string;
+}
+
+/** The settings you can change. Code folders have their own calls. */
+export interface GovernanceChanges {
+  engine?: "sovrant" | "microsoft";
+  integration_views?: "off" | "ask" | "always";
+  ag_ui?: boolean;
+  level?: "minimal" | "standard" | "strict";
+  audit_log?: boolean;
+  host_file_tools?: boolean;
+  member_file_tools?: boolean;
+  blocked_commands?: string[];
+  command_rules?: CommandRule[];
+  disabled_command_rules?: string[];
+  always_allowed_commands?: string[];
+  blocked_locations?: string[];
+  allowed_system_folders?: string[];
+  protected_files?: string[];
+  secret_patterns?: string[];
+}
+
+export interface GovernanceSettings extends Required<GovernanceChanges> {
+  /** The code folders. Read only here. */
+  allowed_locations: string[];
+  /** Settings the server's environment sets: the setting's name and the variable. */
+  locked: Record<string, string>;
+  /** Commands people have allowed for a chat or an hour, still in force. */
+  active_approvals: number;
+}
+
+export interface CommandTestResult {
+  command: string;
+  outcome: string;
+  reason: string;
+  label: string;
+}
+
+export interface FolderPathResult {
+  path: string;
+  outcome: string;
+  reason: string;
+  label: string;
+}

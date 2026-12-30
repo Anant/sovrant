@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using Sovrant.Agents.Swarm;
@@ -341,7 +341,7 @@ public partial class MainViewModel : ViewModelBase
     public static bool WorksWhileConnected(string pageName)
     {
         ArgumentNullException.ThrowIfNull(pageName);
-        return pageName is "Chat" or "Projects" or "Settings" or "Help" or "Workspaces" or "AdminWorkspaces" or "AdminProviders"
+        return pageName is "Chat" or "Projects" or "Settings" or "Help" or "Workspaces" or "AdminWorkspaces" or "AdminProviders" or "Governance"
             || pageName.StartsWith("Project:", StringComparison.Ordinal)
             || pageName.StartsWith("Settings:", StringComparison.Ordinal);
     }
