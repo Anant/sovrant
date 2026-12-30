@@ -1,5 +1,6 @@
 using System.Reflection;
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
@@ -118,7 +119,7 @@ public sealed class McpUnavailableRenderTests
     private static void Save(Window w, string name)
     {
         if (Environment.GetEnvironmentVariable("SOVRANT_UI_SHOT_DIR") is { Length: > 0 } dir)
-            w.CaptureRenderedFrame()?.Save(Path.Combine(dir, name));
+            w.CaptureRenderedFrame()?.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
     }
 }
 

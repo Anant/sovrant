@@ -22,6 +22,7 @@ public class WorkspaceContextTests : IDisposable
             Directory.Delete(_tempDir, recursive: true);
     }
 
+#pragma warning disable CS0618 // These cover the obsolete members until they are removed.
     [Fact]
     public void ArtifactsRoot_DefaultsToArtifactsSubdir()
     {
@@ -51,6 +52,7 @@ public class WorkspaceContextTests : IDisposable
 
         Assert.Equal(dir1, dir2);
     }
+#pragma warning restore CS0618
 
     [Theory]
     [InlineData("Hello World!", "hello-world")]

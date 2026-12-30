@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
@@ -105,6 +106,6 @@ public sealed class DesktopVoiceTests
         Dispatcher.UIThread.RunJobs();
         using var frame = window.CaptureRenderedFrame();
         if (Environment.GetEnvironmentVariable("SOVRANT_UI_SHOTS") is { Length: > 0 } shots)
-            frame?.Save(Path.Combine(shots, name));
+            frame?.Save(Path.Combine(shots, name), PngBitmapEncoderOptions.Default);
     }
 }

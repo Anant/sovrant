@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
@@ -42,7 +43,7 @@ public sealed class HomeGuideRenderTests
             Assert.All(targets, page => Assert.False(MainViewModel.IsAdminOnlyPage(page), page));
 
             if (Environment.GetEnvironmentVariable("SOVRANT_UI_SHOT_DIR") is { Length: > 0 } dir)
-                window.CaptureRenderedFrame()?.Save(Path.Combine(dir, "home-guide-member.png"));
+                window.CaptureRenderedFrame()?.Save(Path.Combine(dir, "home-guide-member.png"), PngBitmapEncoderOptions.Default);
         }
         finally
         {

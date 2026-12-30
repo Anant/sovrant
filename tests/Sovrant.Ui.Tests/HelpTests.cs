@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
@@ -127,6 +128,6 @@ public sealed class HelpTests
     private static void Shot(Window window, string name)
     {
         if (Environment.GetEnvironmentVariable("SOVRANT_UI_SHOT_DIR") is { Length: > 0 } dir)
-            window.CaptureRenderedFrame()?.Save(Path.Combine(dir, name));
+            window.CaptureRenderedFrame()?.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
     }
 }

@@ -192,8 +192,8 @@
 
                         <Border Classes="pcard"><StackPanel Spacing="8">
                             <TextBlock Text="General" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
-                            <TextBox Text="{Binding EditName}" Watermark="Name" MaxLength="80" IsEnabled="{Binding CanManage}" />
-                            <TextBox Text="{Binding EditDescription}" Watermark="Description" MaxLength="300" IsEnabled="{Binding CanManage}" />
+                            <TextBox Text="{Binding EditName}" PlaceholderText="Name" MaxLength="80" IsEnabled="{Binding CanManage}" />
+                            <TextBox Text="{Binding EditDescription}" PlaceholderText="Description" MaxLength="300" IsEnabled="{Binding CanManage}" />
                             <Button Content="Save" Command="{Binding SaveGeneralCommand}" IsEnabled="{Binding CanManage}" HorizontalAlignment="Left"
                                     Padding="14,6" CornerRadius="8" Background="{DynamicResource BrandPrimary}" Foreground="White" />
                         </StackPanel></Border>
