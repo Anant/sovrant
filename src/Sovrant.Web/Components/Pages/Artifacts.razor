@@ -1,4 +1,4 @@
-@page "/artifacts"
+﻿@page "/artifacts"
 @using Sovrant.Runtime.Artifacts
 @using Sovrant.Runtime.Projects
 @using Sovrant.Web.Components.Shared
@@ -185,64 +185,48 @@
                 : await WorkspaceService.ListForUserAsync(Session.UserId ?? string.Empty);
             var items = new List<ArtifactItem>();
 
-            foreach (var ws in workspaces)
+            foreach (var (scope, projectName, entry) in await ProjectArtifacts.ListAsync(
+                         ArtifactStore, WorkspaceService, Projects, workspaces, Session.UserId ?? string.Empty))
             {
-                // A run's folder is named with the bare ids or with the ids and names, depending on what saved it,
-                // so both are listed (as the project page does). Then each project the person can open.
-                var bare = new ArtifactScope { WorkspaceId = ws.WorkspaceId };
-                var scopes = new List<(ArtifactScope Scope, string? Project)> { (bare, null), (bare with { WorkspaceName = ws.Name }, null) };
-                foreach (var project in await VisibleProjectsAsync(ws.WorkspaceId))
+                var runId = entry.RunId ?? string.Empty;
+
+                // RelativePath when listing without RunId = "{run}/{artifactPath}"
+                var artifactPath = entry.RelativePath.Length > runId.Length + 1
+                    ? entry.RelativePath[(runId.Length + 1)..]
+                    : entry.RelativePath;
+
+                var fileName = System.IO.Path.GetFileName(artifactPath);
+                var ext = System.IO.Path.GetExtension(artifactPath);
+                var isCode = CodeExtensions.Contains(ext);
+
+                // URL layout: /artifacts/{ws}/{proj}/{run}/{file} — FindRunDir in
+                // Program.cs resolves this against the real on-disk layout
+                // {root}/{ws}/projects/{proj}/artifacts/{run}.
+                var escapedTail = string.Join('/', artifactPath.Split('/').Select(Uri.EscapeDataString));
+                var accessUrl = $"/artifacts/{Uri.EscapeDataString(scope.WorkspaceId)}/{Uri.EscapeDataString(scope.ProjectId)}/{Uri.EscapeDataString(runId)}/{escapedTail}";
+                var zipUrl = $"/artifacts/{Uri.EscapeDataString(scope.WorkspaceId)}/{Uri.EscapeDataString(scope.ProjectId)}/{Uri.EscapeDataString(runId)}.zip";
+
+                items.Add(new ArtifactItem
                 {
-                    foreach (var scope in await ProjectArtifacts.ScopesAsync(project, WorkspaceService))
-                        scopes.Add((scope, project.Name));
-                }
-                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-                foreach (var (scope, projectName) in scopes)
-                await foreach (var entry in ArtifactStore.ListAsync(scope))
-                {
-                    if (!seen.Add($"{scope.ProjectId}/{entry.RelativePath}")) continue;
-                    var runId = entry.RunId ?? string.Empty;
-                    if (string.IsNullOrEmpty(runId)) continue;
-
-                    // RelativePath when listing without RunId = "{run}/{artifactPath}"
-                    var artifactPath = entry.RelativePath.Length > runId.Length + 1
-                        ? entry.RelativePath[(runId.Length + 1)..]
-                        : entry.RelativePath;
-
-                    var fileName = System.IO.Path.GetFileName(artifactPath);
-                    var ext = System.IO.Path.GetExtension(artifactPath);
-                    var isCode = CodeExtensions.Contains(ext);
-
-                    // URL layout: /artifacts/{ws}/{proj}/{run}/{file} — FindRunDir in
-                    // Program.cs resolves this against the real on-disk layout
-                    // {root}/{ws}/projects/{proj}/artifacts/{run}.
-                    var escapedTail = string.Join('/', artifactPath.Split('/').Select(Uri.EscapeDataString));
-                    var accessUrl = $"/artifacts/{Uri.EscapeDataString(ws.WorkspaceId)}/{Uri.EscapeDataString(scope.ProjectId)}/{Uri.EscapeDataString(runId)}/{escapedTail}";
-                    var zipUrl = $"/artifacts/{Uri.EscapeDataString(ws.WorkspaceId)}/{Uri.EscapeDataString(scope.ProjectId)}/{Uri.EscapeDataString(runId)}.zip";
-
-                    items.Add(new ArtifactItem
-                    {
-                        WorkspaceId = ws.WorkspaceId,
-                        WorkspaceName = scope.WorkspaceName,
-                        ProjectId = scope.ProjectId,
-                        ProjectName = projectName,
-                        RunId = runId,
-                        FileName = fileName,
-                        Extension = ext,
-                        ArtifactRelPath = artifactPath,
-                        SizeBytes = entry.SizeBytes,
-                        SizeDisplay = FormatSize(entry.SizeBytes),
-                        ContentType = GuessMime(ext),
-                        LastModified = entry.LastModified,
-                        IsMarkdown = ext.Equals(".md", StringComparison.OrdinalIgnoreCase),
-                        IsPdf = ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase),
-                        IsCode = isCode,
-                        MonacoLanguage = isCode ? GetMonacoLanguage(ext) : "plaintext",
-                        AccessUrl = accessUrl,
-                        ZipUrl = zipUrl,
-                    });
-                }
+                    WorkspaceId = scope.WorkspaceId,
+                    WorkspaceName = scope.WorkspaceName,
+                    ProjectId = scope.ProjectId,
+                    ProjectName = projectName,
+                    RunId = runId,
+                    FileName = fileName,
+                    Extension = ext,
+                    ArtifactRelPath = artifactPath,
+                    SizeBytes = entry.SizeBytes,
+                    SizeDisplay = FormatSize(entry.SizeBytes),
+                    ContentType = GuessMime(ext),
+                    LastModified = entry.LastModified,
+                    IsMarkdown = ext.Equals(".md", StringComparison.OrdinalIgnoreCase),
+                    IsPdf = ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase),
+                    IsCode = isCode,
+                    MonacoLanguage = isCode ? GetMonacoLanguage(ext) : "plaintext",
+                    AccessUrl = accessUrl,
+                    ZipUrl = zipUrl,
+                });
             }
 
             // Group multi-file runs into folder items; single-file runs stay flat.
@@ -285,18 +269,6 @@
         {
             _loadError = $"Failed to load artifacts: {ex.Message}";
             _all = [];
-        }
-    }
-
-    private async Task<IReadOnlyList<Sovrant.Runtime.Projects.Project>> VisibleProjectsAsync(string workspaceId)
-    {
-        try
-        {
-            return await Projects.ListVisibleAsync(workspaceId, Session.UserId ?? string.Empty, includeArchived: true);
-        }
-        catch (NotSupportedException)
-        {
-            return [];
         }
     }
 
