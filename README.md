@@ -23,7 +23,7 @@ The engine runs as a **CLI agent**, an **OpenAI-compatible HTTP server**, a **de
 
 **Runtime:** .NET 11 / C# 15
 **License:** Business Source License 1.1 — source-available, converts to Apache 2.0 on 2029-12-30. See [LICENSE](LICENSE). Third-party components are credited in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-**Status:** 64 tools. 25 agent templates. 32 built-in skills. 190+ HTTP endpoints + SignalR hub. Conversation folders. Command Center cockpit + User Dashboard (Web + Desktop). Per-record privacy toggles. Optional Supabase/PostgreSQL backend. Multi-user with login, registration, per-user API tokens, workspaces, projects, and ownership scoping. Team orchestration with per-team run profiles. Swarm orchestrator. Workflow engine with background scheduler. Inter-agent coordination. Cost tracking. Eval framework. MCP server mode. Desktop app. Web app (embedded + remote mode). Frontend SDK. 4,045 tests across 13 projects.
+**Status:** 64 tools. 25 agent templates. 32 built-in skills. 190+ HTTP endpoints + SignalR hub. Conversation folders. Command Center cockpit + User Dashboard (Web + Desktop). Per-record privacy toggles. Optional Supabase/PostgreSQL backend. Multi-user with login, registration, per-user API tokens, workspaces, projects, and ownership scoping. Team orchestration with per-team run profiles. Swarm orchestrator. Workflow engine with background scheduler. Inter-agent coordination. Cost tracking. Eval framework. MCP server mode. Desktop app. Web app (embedded + remote mode). Frontend SDK. 4,096 tests across 13 projects.
 
 | Web | Desktop |
 |---|---|
@@ -491,7 +491,7 @@ Rolling file logs, JSON structured output for log aggregators, configurable log 
 | `Sovrant.Server` | ASP.NET Core Minimal API — OpenAI-compatible endpoints plus management APIs. 190+ HTTP endpoints + SignalR hub. |
 | `Sovrant.Desktop` | Avalonia desktop app — full GUI with streaming chat, tool use, settings, and management pages. |
 | `Sovrant.Web` | Blazor Server web app — browser-based UI with embedded or remote runtime. Port 5100. Dual-mode: `SOVRANT_RUNTIME_MODE=embedded` (default) or `remote` (connects to Sovrant.Server via SignalR). |
-| `Sovrant.Runtime` | Core agentic loop, workflow engine, planner/executor, SQLite persistence (59 migrations V001–V059), permission system, tool executor, MCP client, cost tracking. |
+| `Sovrant.Runtime` | Core agentic loop, workflow engine, planner/executor, SQLite persistence (60 migrations V001–V060), permission system, tool executor, MCP client, cost tracking. |
 | `Sovrant.Api` | LLM provider abstraction: OpenAI-compat, Ollama, native messages API. SmartRouter with health/latency/cost scoring. |
 | `Sovrant.Tools` | All 64 tool implementations. 32 built-in skill `.md` files. |
 | `Sovrant.Storage.Postgres` | Optional PostgreSQL/Supabase backend — overrides `ISessionStore` and `ICredentialStore` with Npgsql implementations. Schema mirrors SQLite through V048 (V049 `web_sign_ins` is SQLite-only so far; see `db/postgres/PostgresSchema.sql` and `db/supabase/migrations/`). Activated at boot when `system.database_backend = "supabase"` is set via the Admin → System Integrations UI. |
@@ -1009,7 +1009,7 @@ Any language server that speaks LSP over stdio can be plugged in.
 
 All durable state is stored in a single SQLite database at `~/.sovrant/data/sovrant.db`. The database is created automatically on first run — no installer or manual setup required.
 
-**59 migrations (V001–V059).** Covers sessions (with FTS5 full-text search and titles), agent memory, audit logs, credentials (AES-256-GCM encrypted), token usage, workspaces, projects, users (with password hashes + reset tokens), per-user API tokens (with sliding-TTL `last_used_at`), swarm events (with user ownership), runtime traces, workflows (renamed from missions in V047), teams (with per-team run profiles), agent runs, inter-agent coordination, hooks, workspace settings, MCP/LSP server registry (incl. MCP HTTP transport), user preferences, provider profiles (encrypted API keys via the keystore), per-session MCP gating, unified workspace identity, workspace provider profiles, agent run prompts, swarm federation (`parent_swarm_id`), and per-record privacy (`is_private` on workflows/agent_runs/sessions — V030), conversation folders (V048), and per-browser Web sign-ins (V049), remembered approvals, message versions, tool group choices, the Library and team skills.
+**60 migrations (V001–V060).** Covers sessions (with FTS5 full-text search and titles), agent memory, audit logs, credentials (AES-256-GCM encrypted), token usage, workspaces, projects, users (with password hashes + reset tokens), per-user API tokens (with sliding-TTL `last_used_at`), swarm events (with user ownership), runtime traces, workflows (renamed from missions in V047), teams (with per-team run profiles), agent runs, inter-agent coordination, hooks, workspace settings, MCP/LSP server registry (incl. MCP HTTP transport), user preferences, provider profiles (encrypted API keys via the keystore), per-session MCP gating, unified workspace identity, workspace provider profiles, agent run prompts, swarm federation (`parent_swarm_id`), and per-record privacy (`is_private` on workflows/agent_runs/sessions — V030), conversation folders (V048), and per-browser Web sign-ins (V049), remembered approvals, message versions, tool group choices, the Library and team skills.
 
 ### Optional Supabase / PostgreSQL Backend
 
@@ -1218,7 +1218,7 @@ Replace `-r linux-x64` with `-r win-x64` for Windows deployments.
 ## Tests
 
 ```bash
-dotnet test Sovrant.slnx   # 4,045 tests across 13 projects
+dotnet test Sovrant.slnx   # 4,096 tests across 13 projects
 ```
 
 Test projects (12): `Sovrant.Runtime.Tests` (1,242) · `Sovrant.Tools.Tests` (462) · `Sovrant.Agents.Tests` (253) · `Sovrant.Api.Tests` (232) · `Sovrant.Server.Tests` (183) · `Sovrant.Commands.Tests` (65) · `Sovrant.Ui.Tests` (63) · `Sovrant.Runtime.Documents.Tests` (54) · `Sovrant.Mcp.Tests` (34) · `Sovrant.Lsp.Tests` (26) · `Sovrant.Web.Tests` (8) · `Sovrant.Integration.Tests` (5, 4 of them skipped without live services). Counts verified 2026-12-11.
@@ -1233,7 +1233,7 @@ All tests use isolated in-memory SQLite databases. No external services or API k
 |---|---|
 | [`docs/server.md`](docs/server.md) | Full server API reference — all HTTP endpoints + SignalR hub, Command Center, auth, CORS, streaming format, cost tracking, remote mode |
 | [`docs/frontend-integration.md`](docs/frontend-integration.md) | SDK reference, proxy setup, browser SSE, multi-tenant LLM keys, React hook, remote mode (dual-mode web frontend) |
-| [`docs/persistence.md`](docs/persistence.md) | SQLite schema reference — 59 migrations (V001–V059), domain stores, Supabase/PostgreSQL backend, security model, keystore integration |
+| [`docs/persistence.md`](docs/persistence.md) | SQLite schema reference — 60 migrations (V001–V060), domain stores, Supabase/PostgreSQL backend, security model, keystore integration |
 | [`docs/agent-systems.md`](docs/agent-systems.md) | Team vs Swarm deep dive — architecture, value analysis, unified orchestration, inter-agent coordination |
 | [`docs/mcp-server.md`](docs/mcp-server.md) | MCP server mode — IDE config, available tools/resources, OAuth, env vars |
 | [`docs/webhooks.md`](docs/webhooks.md) | Webhook endpoint, Slack bot setup, Teams/Discord integration guides |

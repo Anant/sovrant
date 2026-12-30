@@ -25,11 +25,12 @@ This is a major version because some setups need a change. Back up `~/.sovrant` 
 - **Server listens on this machine only.** Set `SOVRANT_BIND` if other machines or a container's port connect to it.
 - **Web connected to a Server no longer reads `SOVRANT_API_TOKEN`;** each person signs in.
 - **Back up `~/.sovrant/credentials/.keystore`** along with the database, and copy it to every server that shares one.
+- **Commands that tools run no longer get Sovrant's own keys** (provider and search keys, `SOVRANT_*` secrets) from the environment. Pass any a script needs explicitly.
 - **Approvals are asked more often,** and dangerous commands are blocked at the default governance level.
 - **On Web and Server only admins control folders.** Folder lists and folder approvals people had set stop applying.
 - **Send `"stream": true`** to `/v1/chat/completions` if you expect a stream.
 - **Tick your integrations again** in chats that relied on getting every server's tools.
-- **The database upgrades itself** on SQLite (V050 to V059). An existing Postgres database needs the updated schema applied; some new features are SQLite only.
+- **The database upgrades itself** on SQLite (V050 to V060). An existing Postgres database needs the updated schema applied; some new features are SQLite only.
 
 ### Added
 

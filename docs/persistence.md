@@ -1,6 +1,6 @@
 # Sovrant — Persistence Layer
 
-**Phases 32–42.5, 51, 52, 55, 57, 78, 85, 87, 88, 90, 93, 98, 108–116, 123–126, 145** | **Last updated:** 2026-12-30 | **Current schema:** V059
+**Phases 32–42.5, 51, 52, 55, 57, 78, 85, 87, 88, 90, 93, 98, 108–116, 123–126, 145** | **Last updated:** 2026-12-30 | **Current schema:** V060
 
 This document describes how Sovrant stores durable operational data. All persistent state (sessions, memory, audit, credentials, token usage, workspaces, projects, users, knowledge, hooks, MCP/LSP config) is managed by a relational database. Three deployment modes are supported:
 
@@ -124,6 +124,7 @@ Migrations are embedded SQL resources named `V{NNN}__{description}.sql` inside t
 | V057 | `V057__library.sql` | `library_items`, `library_chunks` and a full-text index: the Library. SQLite only. Additive. |
 | V058 | `V058__builtins_read_only.sql` | Data move: built-in material becomes read-only; a team's edits are kept as renamed skills or Library pages. |
 | V059 | `V059__team_skills.sql` | `team_skills`, `team_skill_files`, `session_skills`, `skill_settings`: the team's own skills. SQLite only. |
+| V060 | `V060__builtin_text_fixes.sql` | Data only: built-in skill text now names tools and agents that exist. |
 
 V008, V009, V022, V035, V037, V044–V046 ship no new tables — they are data backfills or seed inserts. V014–V016, V023–V025, V027–V031, V034, V036, V040–V043 add only columns to existing tables. V047 only renames existing tables and columns. V048 adds one table and two columns. V049 adds one table.
 
@@ -208,7 +209,7 @@ A failing probe flips `db.status` to `"error"` and overall `status` to `"degrade
 
 ## Database Inventory (authoritative)
 
-The current schema spans **59 migrations (V001–V059)**. The tables below reflect the schema as of V043; later migrations add no tables except `session_folders` (V048), `web_sign_ins` (V049), `remembered_approvals` (V052), the Library (V057) and team skills (V059) — see the migration table above.
+The current schema spans **60 migrations (V001–V060)**. The tables below reflect the schema as of V043; later migrations add no tables except `session_folders` (V048), `web_sign_ins` (V049), `remembered_approvals` (V052), the Library (V057) and team skills (V059) — see the migration table above.
 
 ### Tables by purpose
 
@@ -776,7 +777,7 @@ The persistence layer is exercised by the full solution test suite (**2,627 test
 | `SqliteMemoryStoreTests` | Summaries, patterns, instincts, reinforcement, correction, pruning, owner scoping |
 | `SqliteAuditStoreTests` | Governance events, bash commands, batch writes |
 | `SqliteTokenUsageStoreTests` | Record/aggregate, empty session, cost tracking |
-| `MigrationRunnerTests` | All V001–V059 migrations apply in order; idempotency; expected tables present; backfill behavior |
+| `MigrationRunnerTests` | All V001–V060 migrations apply in order; idempotency; expected tables present; backfill behavior |
 | `SqliteWorkspaceStoreTests` | Workspace CRUD, personal-workspace idempotency, members, invites, config, memory with privacy filtering |
 | `SqliteProjectStoreTests` | Project CRUD, archive/unarchive, open-by-default access, member roles, 3-tier config inheritance |
 | `SqliteUserStoreTests` | Server-generated IDs, validation, duplicate detection, soft-delete, FK preservation, usage aggregation |
@@ -792,7 +793,7 @@ After a fresh install and first run, `~/.sovrant/` contains:
 ```
 ~/.sovrant/
 ├── data/
-│   └── sovrant.db          ← SQLite database — all persistent state (V059 schema)
+│   └── sovrant.db          ← SQLite database — all persistent state (V060 schema)
 │                             sessions, memory, audit, credentials, keystore,
 │                             workspaces, projects, users, knowledge, hooks,
 │                             MCP/LSP config, teams, workflows, swarm, evals
@@ -807,7 +808,7 @@ After a fresh install and first run, `~/.sovrant/` contains:
 Note: `credentials/.keystore` holds the master encryption key. Back it up with `sovrant.db`; saved credentials can't be read without it.
 
 A fresh boot with no existing DB produces:
-- `data/sovrant.db` at schema version 59 (V001–V059 applied in order)
+- `data/sovrant.db` at schema version 60 (V001–V060 applied in order)
 - A `users` row for `SOVRANT_USER_ID` (or OS username) via `SeedDefaultUser`
 - A `workspaces` row `ws-personal-{userId}` via `SeedPersonalWorkspace`
 - A `workspace_members` row linking the seeded user as `owner`
