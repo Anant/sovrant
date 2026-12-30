@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sovrant.Runtime.Session;
@@ -71,7 +72,8 @@ public sealed class PostgresFactAttribute : FactAttribute
 {
     public const string Variable = "SOVRANT_TEST_PG";
 
-    public PostgresFactAttribute()
+    public PostgresFactAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Variable)))
             Skip = $"Set {Variable} to a Postgres connection string to run Postgres tests.";

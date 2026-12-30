@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
@@ -156,7 +157,7 @@ public sealed class DesktopCommandRulesTests
             Assert.Contains("Releases go through the release manager.", texts);
             Assert.Contains("Blocked", texts);
             if (Environment.GetEnvironmentVariable("SOVRANT_UI_SHOT_DIR") is { Length: > 0 } dir)
-                window.CaptureRenderedFrame()?.Save(Path.Combine(dir, "desktop-rules.png"));
+                window.CaptureRenderedFrame()?.Save(Path.Combine(dir, "desktop-rules.png"), PngBitmapEncoderOptions.Default);
         }
         finally
         {
