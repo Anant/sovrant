@@ -26,8 +26,7 @@ public sealed class TaskOutputTool : ITool
         if (!_registry.TryGet(taskId, out var info) || info is null)
             return Task.FromResult($"Error: task '{taskId}' not found.");
 
-        string output;
-        lock (info.OutputBuffer) { output = info.OutputBuffer.ToString(); }
+        var output = info.OutputBuffer.ToString();
 
         return Task.FromResult(string.IsNullOrEmpty(output) ? "(no output yet)" : output);
     }

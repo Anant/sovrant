@@ -36,7 +36,8 @@ public sealed class WriteFileTool : ITool
 
         // Prevent writes into the artifact store — those must go through the Artifact tool.
         var fullPath = Path.GetFullPath(filePath);
-        if (Sovrant.Runtime.Config.PathGuard.IsUnder(s_artifactsRoot, fullPath))
+        var linked = new FileInfo(fullPath) is { LinkTarget: not null } link ? link.ResolveLinkTarget(returnFinalTarget: true)!.FullName : fullPath;
+        if (Sovrant.Runtime.Config.PathGuard.IsUnder(s_artifactsRoot, fullPath) || Sovrant.Runtime.Config.PathGuard.IsUnder(s_artifactsRoot, linked))
             return $"Error: cannot write directly to the artifact store at '{s_artifactsRoot}'. " +
                    "Use the Artifact tool (action='write') instead.";
 
@@ -50,6 +51,9 @@ public sealed class WriteFileTool : ITool
             var dir = Path.GetDirectoryName(filePath);
             if (!string.IsNullOrEmpty(dir))
                 Directory.CreateDirectory(dir);
+
+            if (File.Exists(filePath) && FileKind.IsStream(new FileInfo(filePath)))
+                return $"Error: {filePath} is a pipe or a device, not a file.";
 
             // Overwriting keeps the file's byte-order mark, encoding and permissions.
             var existing = File.Exists(filePath)

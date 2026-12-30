@@ -90,7 +90,8 @@ public sealed class KotlinConsoleScaffold : IProjectTemplate
                         with:
                           java-version: '21'
                           distribution: 'temurin'
-                      - run: ./gradlew build
+                      - uses: gradle/actions/setup-gradle@v4
+                      - run: gradle build
                 """),
 
             new(".gitignore", """
@@ -108,13 +109,13 @@ public sealed class KotlinConsoleScaffold : IProjectTemplate
                 ## Run
 
                 ```bash
-                ./gradlew run --args="World"
+                gradle run --args="World"
                 ```
 
                 ## Test
 
                 ```bash
-                ./gradlew test
+                gradle test
                 ```
                 """),
         ];

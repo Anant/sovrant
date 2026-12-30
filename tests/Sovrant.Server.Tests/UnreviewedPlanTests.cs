@@ -12,6 +12,8 @@ namespace Sovrant.Server.Tests;
 /// These run the real scheduler, planning service and workflow executor together; only the planner
 /// and the engine (the parts that call a model) are fakes.
 /// </summary>
+// Both classes set the workflow poll settings in the process's environment, so they take turns.
+[Collection("workflow-environment")]
 public sealed class UnreviewedPlanTests : IClassFixture<SovrantWebAppFactory>
 {
     private const string Owner = "unreviewed-plan-owner";

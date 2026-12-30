@@ -18,6 +18,12 @@ public interface ILspClientManager : IAsyncDisposable
     /// </summary>
     ILspClient? GetClientForFile(string filePath);
 
+    /// <summary>
+    /// Makes a client ready to answer about a file: starts its server if it is not running and sends
+    /// the file's current text. Returns an error message when that is not possible, otherwise <see langword="null"/>.
+    /// </summary>
+    Task<string?> PrepareAsync(ILspClient client, string filePath, CancellationToken ct = default);
+
     /// <summary>Starts all configured language servers for the given workspace root.</summary>
     Task StartAllAsync(string workspaceRoot, CancellationToken ct = default);
 

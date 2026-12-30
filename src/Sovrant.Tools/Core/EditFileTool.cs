@@ -40,6 +40,9 @@ public sealed class EditFileTool : ITool
 
         try
         {
+            if (FileKind.IsStream(new FileInfo(filePath)))
+                return $"Error: {filePath} is a pipe or a device, not a file.";
+
             var file = await TextFile.ReadAsync(filePath, ct).ConfigureAwait(false);
             if (file is null)
                 return $"Error: {filePath} is not UTF-8 or UTF-16 text, so editing it would damage it.";

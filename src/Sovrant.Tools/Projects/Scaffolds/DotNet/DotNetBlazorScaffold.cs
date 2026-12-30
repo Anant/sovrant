@@ -79,6 +79,17 @@ public sealed class DotNetBlazorScaffold : IProjectTemplate
                 </html>
                 """),
 
+            new($"{pascal}/Components/_Imports.razor", $$"""
+                @using System.Net.Http
+                @using Microsoft.AspNetCore.Components.Forms
+                @using Microsoft.AspNetCore.Components.Routing
+                @using Microsoft.AspNetCore.Components.Web
+                @using static Microsoft.AspNetCore.Components.Web.RenderMode
+                @using Microsoft.JSInterop
+                @using {{pascal}}
+                @using {{pascal}}.Components
+                """),
+
             new($"{pascal}/Components/Routes.razor", """
                 <Router AppAssembly="typeof(App).Assembly">
                     <Found Context="routeData">
@@ -154,9 +165,12 @@ public sealed class DotNetBlazorScaffold : IProjectTemplate
                     <Nullable>enable</Nullable>
                     <ImplicitUsings>enable</ImplicitUsings>
                     <IsPackable>false</IsPackable>
+                    <!-- The strict analyzer rules are for the app, not its tests. -->
+                    <AnalysisMode>Default</AnalysisMode>
                   </PropertyGroup>
                   <ItemGroup>
                     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.*" />
+                    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
                     <PackageReference Include="xunit" Version="2.9.*" />
                     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.*">
                       <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
@@ -165,6 +179,9 @@ public sealed class DotNetBlazorScaffold : IProjectTemplate
                   </ItemGroup>
                   <ItemGroup>
                     <ProjectReference Include="../{{pascal}}/{{pascal}}.csproj" />
+                  </ItemGroup>
+                  <ItemGroup>
+                    <Using Include="Xunit" />
                   </ItemGroup>
                 </Project>
                 """),
@@ -234,6 +251,7 @@ public sealed class DotNetBlazorScaffold : IProjectTemplate
                     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
                     <AnalysisMode>All</AnalysisMode>
                     <LangVersion>latest</LangVersion>
+                    <NoWarn>$(NoWarn);CA1515;CA1707;CA2007</NoWarn>
                   </PropertyGroup>
                 </Project>
                 """),

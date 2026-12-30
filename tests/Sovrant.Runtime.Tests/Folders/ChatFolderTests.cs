@@ -20,7 +20,8 @@ public sealed class ChatFolderTests : IAsyncLifetime
     private const string Member = "member";
     private const string Chat = "chat-1";
 
-    private readonly string _root = Directory.CreateTempSubdirectory("sovrant-folders-").FullName;
+    // Folders are kept where links lead, and on macOS the temporary folder is behind one (/var).
+    private readonly string _root = Resolved(Directory.CreateTempSubdirectory("sovrant-folders-").FullName);
     private readonly SqliteStorageProvider _provider;
     private readonly SqliteProjectStore _projects;
     private readonly SqliteRememberedApprovalStore _approvals;
@@ -224,8 +225,11 @@ public sealed class ChatFolderTests : IAsyncLifetime
         var result = await CallAsync("Write", In("other/report.md"));
 
         Assert.Equal(FolderQuestion.WhereToSave, Assert.Single(_person.Asked).Question);
-        Assert.Contains(In("site/report.md"), result.Output, StringComparison.Ordinal);
-        Assert.Contains(In("site/report.md"), Assert.Single(_ran).Input, StringComparison.Ordinal);
+        // Written with this system's separators, which the tool's JSON input escapes on Windows.
+        var saved = Path.Combine(_root, "site", "report.md");
+        Assert.Contains(saved, result.Output, StringComparison.Ordinal);
+        using var ran = System.Text.Json.JsonDocument.Parse(Assert.Single(_ran).Input);
+        Assert.Equal(saved, ran.RootElement.GetProperty("file_path").GetString());
         Assert.Equal(In("site"), (await Service().GetAsync(FolderOwner.Project, project)).SaveHere);
     }
 
@@ -345,6 +349,9 @@ public sealed class ChatFolderTests : IAsyncLifetime
     }
 
     private static string SystemFolder => OperatingSystem.IsWindows() ? @"C:\Windows" : "/etc";
+
+    // FollowLinks answers with forward slashes on Windows, so the separators are put back.
+    private static string Resolved(string path) => Path.GetFullPath(FolderPath.FollowLinks(path) ?? path);
 
     private string In(string relative) => Path.Combine(_root, relative);
 

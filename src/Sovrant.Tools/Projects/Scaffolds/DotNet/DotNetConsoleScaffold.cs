@@ -35,8 +35,14 @@ public sealed class DotNetConsoleScaffold : IProjectTemplate
                 """),
 
             new($"{pascal}/Program.cs", $$"""
+                using {{pascal}};
+
                 var name = args.Length > 0 ? args[0] : "World";
                 Console.WriteLine(Greeter.Greet(name));
+                """),
+
+            new($"{pascal}/Greeter.cs", $$"""
+                namespace {{pascal}};
 
                 public static class Greeter
                 {
@@ -49,6 +55,8 @@ public sealed class DotNetConsoleScaffold : IProjectTemplate
                   <PropertyGroup>
                     <TargetFramework>net10.0</TargetFramework>
                     <IsPackable>false</IsPackable>
+                    <!-- The strict analyzer rules are for the app, not its tests. -->
+                    <AnalysisMode>Default</AnalysisMode>
                     <Nullable>enable</Nullable>
                     <ImplicitUsings>enable</ImplicitUsings>
                   </PropertyGroup>
@@ -62,6 +70,9 @@ public sealed class DotNetConsoleScaffold : IProjectTemplate
                   </ItemGroup>
                   <ItemGroup>
                     <ProjectReference Include="../{{pascal}}/{{pascal}}.csproj" />
+                  </ItemGroup>
+                  <ItemGroup>
+                    <Using Include="Xunit" />
                   </ItemGroup>
                 </Project>
                 """),
@@ -127,6 +138,7 @@ public sealed class DotNetConsoleScaffold : IProjectTemplate
                     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
                     <AnalysisMode>All</AnalysisMode>
                     <LangVersion>latest</LangVersion>
+                    <NoWarn>$(NoWarn);CA1515;CA1707;CA2007</NoWarn>
                   </PropertyGroup>
                 </Project>
                 """),

@@ -106,15 +106,15 @@ public sealed class VerifyTool : ITool
             return refusal;
 
         var shellName = OperatingSystem.IsWindows() ? "cmd" : "sh";
-        var shellArgs = OperatingSystem.IsWindows()
-            ? new[] { "/c", $"cd /d \"{workDir}\" && {command}" }
-            : new[] { "-c", $"cd \"{workDir}\" && {command}" };
+        // The folder is where the shell starts, never part of the command: its name could hold shell syntax.
+        var shellArgs = new[] { OperatingSystem.IsWindows() ? "/c" : "-c", command };
 
         var proc = await ProcessExecutor.RunAsync(
             shellName,
             shellArgs,
             DefaultTimeoutMs,
             OutputCapChars,
+            workingDirectory: workDir,
             ct: ct).ConfigureAwait(false);
 
         return new PhaseResult(phase, proc.ExitCode == 0, proc.Output);
@@ -150,14 +150,15 @@ public sealed class VerifyTool : ITool
         // Get staged + unstaged diff
         var shellName = OperatingSystem.IsWindows() ? "cmd" : "sh";
         var shellArgs = OperatingSystem.IsWindows()
-            ? new[] { "/c", $"cd /d \"{workDir}\" && git diff HEAD 2>NUL" }
-            : new[] { "-c", $"cd \"{workDir}\" && git diff HEAD 2>/dev/null" };
+            ? new[] { "/c", "git diff HEAD 2>NUL" }
+            : new[] { "-c", "git diff HEAD 2>/dev/null" };
 
         var proc = await ProcessExecutor.RunAsync(
             shellName,
             shellArgs,
             60_000,
             OutputCapChars,
+            workingDirectory: workDir,
             ct: ct).ConfigureAwait(false);
 
         if (proc.ExitCode != 0)

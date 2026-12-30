@@ -120,7 +120,13 @@ public sealed class NotebookEditTool : ITool
         {
             if (cells[i] is not JsonObject cell) continue;
             var type = cell["cell_type"]?.GetValue<string>() ?? "unknown";
-            var source = cell["source"]?.GetValue<string>() ?? string.Empty;
+            // Jupyter saves a cell's text as a list of lines; a single string is allowed too.
+            var source = cell["source"] switch
+            {
+                JsonArray lines => string.Concat(lines.Select(l => l?.GetValue<string>())),
+                JsonNode text => text.GetValue<string>(),
+                null => string.Empty,
+            };
             sb.AppendLine(CultureInfo.InvariantCulture, $"## Cell {i} [{type}]");
             sb.AppendLine(source);
             sb.AppendLine();

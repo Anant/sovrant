@@ -107,6 +107,8 @@ public sealed class LspToolTests
         public IReadOnlyList<string> Languages => [];
         public ILspClient? GetClient(string language) => null;
         public ILspClient? GetClientForFile(string filePath) => null;
+        public Task<string?> PrepareAsync(ILspClient client, string filePath, CancellationToken ct) =>
+            Task.FromResult(client.IsRunning ? null : $"Error: language server for {client.Language} is not running.");
         public Task StartAllAsync(string workspaceRoot, CancellationToken ct) => Task.CompletedTask;
         public Task StopAllAsync(CancellationToken ct) => Task.CompletedTask;
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -121,6 +123,8 @@ public sealed class LspToolTests
             string.Equals(language, "csharp", StringComparison.OrdinalIgnoreCase) ? _client : null;
         public ILspClient? GetClientForFile(string filePath) =>
             filePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) ? _client : null;
+        public Task<string?> PrepareAsync(ILspClient client, string filePath, CancellationToken ct) =>
+            Task.FromResult(client.IsRunning ? null : $"Error: language server for {client.Language} is not running.");
         public Task StartAllAsync(string workspaceRoot, CancellationToken ct) => Task.CompletedTask;
         public Task StopAllAsync(CancellationToken ct) => Task.CompletedTask;
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -174,6 +178,8 @@ public sealed class LspToolTests
                 Message = "Null reference",
             },
         ];
+
+        public bool HasDiagnostics(string filePath) => true;
 
         public Task<WorkspaceEdit?> RenameAsync(string filePath, int line, int character, string newName, CancellationToken ct) =>
             Task.FromResult<WorkspaceEdit?>(new WorkspaceEdit

@@ -62,6 +62,29 @@ public sealed class SqliteCredentialStoreKeyFileTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task StoresStartingAtOnce_AllUseTheSameKey()
+    {
+        // A race shows only now and then, so there are several first starts.
+        for (var round = 0; round < 25; round++)
+        {
+            File.Delete(_keyFilePath);
+            var stores = Enumerable.Range(0, 8).Select(_ => new SqliteCredentialStore(_provider, _keyFilePath)).ToList();
+            try
+            {
+                await Task.WhenAll(stores.Select((store, i) => Task.Run(() => store.StoreAsync($"key-{i}", $"value-{i}"))));
+
+                using var reader = new SqliteCredentialStore(_provider, _keyFilePath);
+                for (var i = 0; i < stores.Count; i++)
+                    Assert.Equal($"value-{i}", await reader.RetrieveAsync($"key-{i}"));
+            }
+            finally
+            {
+                stores.ForEach(store => store.Dispose());
+            }
+        }
+    }
+
+    [Fact]
     public async Task V039Key_InDatabase_IsMigratedToFileAndRemovedFromDb()
     {
         // Simulate a V039-era install: master key sitting in the keystore table, no key file.

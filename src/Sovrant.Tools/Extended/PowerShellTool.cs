@@ -1,6 +1,6 @@
-using System.Text;
 using System.Text.Json;
 using Sovrant.Api.Types;
+using Sovrant.Tools.Shell;
 
 namespace Sovrant.Tools.Extended;
 
@@ -8,6 +8,7 @@ namespace Sovrant.Tools.Extended;
 public sealed class PowerShellTool : ITool
 {
     private const int DefaultTimeoutMs = 120_000;
+    private static readonly string[] s_usualFolders = ["/usr/local/bin", "/opt/homebrew/bin", "/usr/bin", "/snap/bin"];
 
     private static readonly ToolDefinition s_definition = new("PowerShell", CreateSchema())
     {
@@ -15,6 +16,12 @@ public sealed class PowerShellTool : ITool
             "Executes a PowerShell command using pwsh (PowerShell 7+) or powershell.exe. " +
             "Returns combined stdout and stderr. Primarily useful on Windows.",
     };
+
+    private readonly Worktree.WorktreeState _worktree;
+
+    public PowerShellTool() : this(new Worktree.WorktreeState()) { }
+
+    public PowerShellTool(Worktree.WorktreeState worktree) => _worktree = worktree;
 
     public ToolDefinition Definition => s_definition;
 
@@ -24,39 +31,36 @@ public sealed class PowerShellTool : ITool
         if (string.IsNullOrWhiteSpace(command))
             return "Error: command is required.";
 
-        // Guard against excessively large commands that would OOM when base64-encoded.
-        const int MaxCommandLength = 512 * 1024; // 512 KB
-        if (command.Length > MaxCommandLength)
-            return $"Error: command too large ({command.Length} chars). Maximum is {MaxCommandLength}.";
-
         var timeoutMs = input.GetIntProp("timeout", DefaultTimeoutMs);
-        var shell = FindPowerShell();
+        var shell = Find() ?? (OperatingSystem.IsWindows() ? "powershell.exe" : "pwsh");
 
-        // Use -EncodedCommand with Base64 to avoid all shell escaping issues.
-        var encodedCommand = Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
+        // Run from a file: Windows limits how long a command line can be, and nothing needs escaping.
+        var script = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n" + command
+            + "\nif (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }\n";
 
         try
         {
-            var result = await ProcessExecutor.RunAsync(
-                shell, ["-NonInteractive", "-EncodedCommand", encodedCommand],
-                timeoutMs, workingDirectory: Sovrant.Runtime.Folders.WorkingFolder.Current?.Path, ct: ct).ConfigureAwait(false);
+            var result = await ProcessExecutor.RunWithTempFileAsync(
+                shell, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"], script, ".ps1",
+                timeoutMs, workingDirectory: _worktree.CommandDirectory, ct: ct).ConfigureAwait(false);
             return result.Output;
         }
         catch (InvalidOperationException ex) { return $"Error starting PowerShell: {ex.Message}"; }
+        catch (IOException ex) { return $"Error running PowerShell: {ex.Message}"; }
     }
 
-    private static string FindPowerShell()
+    /// <summary>The PowerShell to run, or <see langword="null"/> when none is installed.</summary>
+    internal static string? Find()
     {
-        // Prefer pwsh (cross-platform PS7+), fall back to powershell.exe on Windows
         if (OperatingSystem.IsWindows())
-        {
-            var pwsh = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                "PowerShell", "7", "pwsh.exe");
-            return File.Exists(pwsh) ? pwsh : "powershell.exe";
-        }
+            return ShellEnvironment.FindPowerShellExecutable();
 
-        return "pwsh";
+        // An app opened from the macOS Finder has a short PATH, so the usual places are looked in too.
+        return (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Concat(s_usualFolders)
+            .Select(folder => Path.Combine(folder, "pwsh"))
+            .FirstOrDefault(File.Exists);
     }
 
     private static JsonElement CreateSchema() => JsonElement.Parse("""

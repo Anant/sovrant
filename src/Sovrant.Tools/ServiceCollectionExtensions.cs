@@ -82,10 +82,13 @@ public static class ServiceCollectionExtensions
                 sp.GetService<Sovrant.Runtime.Mcp.ICredentialStore>(),
                 sp.GetService<Sovrant.Api.Routing.ISmartRouter>(),
                 sp.GetService<Sovrant.Runtime.Config.SovrantConfig>(),
-                sp.GetService<Sovrant.Api.Config.WebSearchOptions>()));
+                sp.GetService<Sovrant.Api.Config.WebSearchOptions>(),
+                sp.GetService<Sovrant.Api.Capabilities.IModelCapabilityRegistry>()));
         services.AddSingleton<ITool, NotebookEditTool>();
         services.AddSingleton<ITool, ReplTool>();
-        services.AddSingleton<ITool, PowerShellTool>();
+        // PowerShell ships with Windows. Elsewhere it is offered only where someone installed it.
+        if (OperatingSystem.IsWindows() || PowerShellTool.Find() is not null)
+            services.AddSingleton<ITool, PowerShellTool>();
         services.AddSingleton<ITool, SleepTool>();
         services.AddSingleton<ITool, AskUserQuestionTool>();
 
@@ -176,7 +179,8 @@ public static class ServiceCollectionExtensions
             var logger = sp.GetRequiredService<ILogger<Sovrant.Agents.Shared.InProcessOrchestrationSystem>>();
             var agentSystem = new Sovrant.Agents.Shared.InProcessOrchestrationSystem(coordinator, workspace, logger);
 
-            return new TeamDelegateTool(registry, agentSystem, member => factory.Create(member));
+            return new TeamDelegateTool(registry, agentSystem, member => factory.Create(member),
+                sp.GetService<Sovrant.Runtime.Workspaces.IWorkspaceService>(), sp.GetService<Sovrant.Runtime.Session.ISessionStore>());
         });
 
         // Team run + publish tools (Phase 52)

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Sovrant.Api.Types;
@@ -20,27 +21,36 @@ public sealed class LspDiagnosticsTool : ITool
     };
 
     private readonly ILspClientManager _manager;
+    private static readonly TimeSpan s_diagnosticsWait = TimeSpan.FromSeconds(15);
 
     public LspDiagnosticsTool(ILspClientManager manager) => _manager = manager;
 
     public ToolDefinition Definition => s_definition;
 
-    public Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
+    public async Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
     {
         var filePath = input.GetStringProp("file_path");
         if (string.IsNullOrWhiteSpace(filePath))
-            return Task.FromResult("Error: file_path is required.");
+            return "Error: file_path is required.";
 
         var client = _manager.GetClientForFile(filePath);
         if (client is null)
-            return Task.FromResult($"Error: no language server configured for {Path.GetExtension(filePath)} files.");
+            return $"Error: no language server configured for {Path.GetExtension(filePath)} files.";
 
-        if (!client.IsRunning)
-            return Task.FromResult($"Error: language server for {client.Language} is not running.");
+        var error = await _manager.PrepareAsync(client, filePath, ct).ConfigureAwait(false);
+        if (error is not null)
+            return error;
+
+        // The server reports on its own time after it is sent the file.
+        var waited = Stopwatch.StartNew();
+        while (!client.HasDiagnostics(filePath) && waited.Elapsed < s_diagnosticsWait)
+            await Task.Delay(100, ct).ConfigureAwait(false);
+        if (!client.HasDiagnostics(filePath))
+            return "The language server has not reported on this file yet. Try again shortly.";
 
         var diagnostics = client.GetDiagnostics(filePath);
         if (diagnostics.Count == 0)
-            return Task.FromResult("No diagnostics for this file.");
+            return "No diagnostics for this file.";
 
         var sb = new StringBuilder();
         sb.Append(System.Globalization.CultureInfo.InvariantCulture,
@@ -52,7 +62,7 @@ public sealed class LspDiagnosticsTool : ITool
             sb.Append(System.Globalization.CultureInfo.InvariantCulture,
                 $"  {severity}{code} L{d.Range.Start.Line + 1}:{d.Range.Start.Character + 1} — {d.Message}").AppendLine();
         }
-        return Task.FromResult(sb.ToString().TrimEnd());
+        return sb.ToString().TrimEnd();
     }
 
 

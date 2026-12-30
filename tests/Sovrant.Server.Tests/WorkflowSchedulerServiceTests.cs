@@ -12,6 +12,8 @@ namespace Sovrant.Server.Tests;
 /// <see cref="SovrantWebAppFactory"/> (so workflow rows are real, durable
 /// state) but a fake <see cref="IWorkflowExecutor"/> so no LLM call happens.
 /// </summary>
+// Both classes set the workflow poll settings in the process's environment, so they take turns.
+[Collection("workflow-environment")]
 public sealed class WorkflowSchedulerServiceTests : IClassFixture<SovrantWebAppFactory>
 {
     private readonly SovrantWebAppFactory _factory;

@@ -5,6 +5,7 @@ using Sovrant.Agents.Teams;
 using Sovrant.Api.Types;
 using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Session;
+using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Tools.Team;
 
@@ -25,12 +26,14 @@ public sealed class TeamRunTool : ITool
     private readonly IAgentOrchestrator _orchestrator;
     private readonly ITeamRegistry _teamRegistry;
     private readonly ISessionStore? _sessions;
+    private readonly IWorkspaceService? _workspaces;
 
-    public TeamRunTool(IAgentOrchestrator orchestrator, ITeamRegistry teamRegistry, ISessionStore? sessions = null)
+    public TeamRunTool(IAgentOrchestrator orchestrator, ITeamRegistry teamRegistry, ISessionStore? sessions = null, IWorkspaceService? workspaces = null)
     {
         _orchestrator = orchestrator;
         _teamRegistry = teamRegistry;
         _sessions = sessions;
+        _workspaces = workspaces;
     }
 
     public ToolDefinition Definition => s_definition;
@@ -46,7 +49,7 @@ public sealed class TeamRunTool : ITool
             return "Error: 'task' is required.";
 
         var team = _teamRegistry.GetTeam(teamId);
-        if (team is null)
+        if (team is null || !await TeamAccess.CanUseAsync(team, _workspaces, _sessions, ct).ConfigureAwait(false))
             return $"Error: team '{teamId}' not found.";
 
         // All tool-level flags are nullable overrides. When omitted, the team's

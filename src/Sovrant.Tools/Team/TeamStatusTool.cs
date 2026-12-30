@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Sovrant.Agents.Teams;
 using Sovrant.Api.Types;
+using Sovrant.Runtime.Session;
+using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Tools.Team;
 
@@ -16,11 +18,19 @@ public sealed class TeamStatusTool : ITool
 
     private readonly ITeamRegistry _registry;
 
-    public TeamStatusTool(ITeamRegistry registry) => _registry = registry;
+    private readonly IWorkspaceService? _workspaces;
+    private readonly ISessionStore? _sessions;
+
+    public TeamStatusTool(ITeamRegistry registry, IWorkspaceService? workspaces = null, ISessionStore? sessions = null)
+    {
+        _registry = registry;
+        _workspaces = workspaces;
+        _sessions = sessions;
+    }
 
     public ToolDefinition Definition => s_definition;
 
-    public Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
+    public async Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
     {
         var memberId = GetStringOrNull(input, "member_id");
 
@@ -28,13 +38,19 @@ public sealed class TeamStatusTool : ITool
         if (memberId is not null)
         {
             var member = _registry.GetMember(memberId);
-            if (member is null)
-                return Task.FromResult($"Error: no team member found with ID '{memberId}'.");
+            if (member is null || !await TeamAccess.CanUseAsync(member, _registry, _workspaces, _sessions, ct).ConfigureAwait(false))
+                return $"Error: no team member found with ID '{memberId}'.";
             members = [member];
         }
         else
         {
-            members = _registry.GetAllMembers();
+            var visible = new List<TeamMemberInfo>();
+            foreach (var each in _registry.GetAllMembers())
+            {
+                if (await TeamAccess.CanUseAsync(each, _registry, _workspaces, _sessions, ct).ConfigureAwait(false))
+                    visible.Add(each);
+            }
+            members = visible;
         }
 
         var result = members.Select(m => new
@@ -50,7 +66,7 @@ public sealed class TeamStatusTool : ITool
             last_error = m.LastError,
         });
 
-        return Task.FromResult(JsonSerializer.Serialize(result));
+        return JsonSerializer.Serialize(result);
     }
 
     private static string? GetStringOrNull(JsonElement el, string prop) =>
