@@ -28,6 +28,10 @@ public sealed class ChatCompletionRequest
     [JsonPropertyName("session_id")]
     public string? SessionId { get; init; }
 
+    /// <summary>Extension field: ids of files attached to the chat that go with this message. Needs <c>session_id</c>.</summary>
+    [JsonPropertyName("files")]
+    public IReadOnlyList<string>? Files { get; init; }
+
     /// <summary>
     /// Extension field: per-session MCP connection allow-list. Names of MCP
     /// servers whose tools should be exposed for this turn (and persisted as

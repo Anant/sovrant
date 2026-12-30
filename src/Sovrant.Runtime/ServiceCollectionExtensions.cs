@@ -206,9 +206,14 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IViewToolExecutor>(sp => (Tools.DefaultToolExecutor)sp.GetRequiredService<IToolExecutor>());
         services.AddSingleton<Mcp.Views.IntegrationViewActions>();
 
+        // Phase 146 step 2 — files attached to chats. An app connected to a Server replaces IChatFiles.
+        services.AddSingleton(sp => new ChatFiles.LocalChatFileStore(
+            extractors: sp.GetServices<Library.ILibraryTextExtractor>()));
+        services.AddSingleton<ChatFiles.IChatFiles>(sp => sp.GetRequiredService<ChatFiles.LocalChatFileStore>());
+
         // Session store — SQLite primary, optional JSONL dual-write.
         services.AddSingleton<ISessionStore>(sp =>
-            new SqliteSessionStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
+            new SqliteSessionStore(sp.GetRequiredService<ISqliteConnectionFactory>(), sp.GetRequiredService<ChatFiles.LocalChatFileStore>()));
 
         // Phase 133 — conversation folders live beside sessions (the Postgres
         // backend replaces both together); labels always read SQLite, where
@@ -308,7 +313,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IUserService>(sp =>
             new SqliteUserStore(
                 sp.GetRequiredService<ISqliteConnectionFactory>(),
-                sp.GetRequiredService<ILogger<SqliteUserStore>>()));
+                sp.GetRequiredService<ILogger<SqliteUserStore>>(),
+                sp.GetRequiredService<ChatFiles.LocalChatFileStore>()));
 
         // Token service (Phase 38) — per-user API tokens.
         services.AddSingleton<Sovrant.Runtime.Auth.ITokenService>(sp =>

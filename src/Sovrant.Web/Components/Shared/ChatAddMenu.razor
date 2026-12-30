@@ -5,7 +5,7 @@
 
 @*
     Phase 149 follow-up — the composer's "+": adds things to this chat (docs/design/web.html, Chat → Add menu).
-    Only "Tools & integrations" is wired today (it opens the integrations list beside it); attaching files and picking an
+    "Attach files" and "Tools & integrations" are wired (the latter opens the integrations list beside it); picking an
     agent, skill or knowledge item need runtime support and show as "Soon". "Manage in Knowledge" is admins only —
     managed knowledge is admin-curated; members will manage their own through folders later.
 *@
@@ -19,15 +19,18 @@
         <div class="add-menu-scrim" @onclick="Close"></div>
         <div class="add-menu" role="menu" aria-label="Add to this chat">
             <div class="add-menu-head">Add to this chat</div>
-            <button class="add-menu-row" role="menuitem" disabled aria-disabled="true"><SovrantIcon Name="@IconNames.Attach" Size="15" /><span class="add-menu-label">Attach files</span><span class="add-menu-hint">Soon</span></button>
-            <button class="add-menu-row" role="menuitem" disabled aria-disabled="true"><SovrantIcon Name="@IconNames.Agents" Size="15" /><span class="add-menu-label">Agent</span><span class="add-menu-hint">Soon</span></button>
-            <button class="add-menu-row" role="menuitem" disabled aria-disabled="true"><SovrantIcon Name="@IconNames.Knowledge" Size="15" /><span class="add-menu-label">Skill</span><span class="add-menu-hint">Soon</span></button>
-            <button class="add-menu-row" role="menuitem" disabled aria-disabled="true"><SovrantIcon Name="@IconNames.Knowledge" Size="15" /><span class="add-menu-label">Knowledge</span><span class="add-menu-hint">Soon</span></button>
-            <button class="add-menu-row" role="menuitem" @onclick="OpenIntegrations"><SovrantIcon Name="@IconNames.Integrations" Size="15" /><span class="add-menu-label">Tools &amp; integrations</span><SovrantIcon Name="@IconNames.Expand" Size="13" /></button>
-            @if (Session.IsAdmin)
+            <label class="add-menu-row" role="menuitem" tabindex="0" for="chat-file-input" @onclick="Close"><SovrantIcon Name="@IconNames.Attach" Size="15" /><span class="add-menu-label">Attach files</span></label>
+            @if (!FilesOnly)
             {
-                <div class="add-menu-sep"></div>
-                <button class="add-menu-foot" role="menuitem" @onclick="ManageKnowledge">Manage in Knowledge →</button>
+                <button class="add-menu-row" role="menuitem" disabled aria-disabled="true"><SovrantIcon Name="@IconNames.Agents" Size="15" /><span class="add-menu-label">Agent</span><span class="add-menu-hint">Soon</span></button>
+                <button class="add-menu-row" role="menuitem" disabled aria-disabled="true"><SovrantIcon Name="@IconNames.Knowledge" Size="15" /><span class="add-menu-label">Skill</span><span class="add-menu-hint">Soon</span></button>
+                <button class="add-menu-row" role="menuitem" disabled aria-disabled="true"><SovrantIcon Name="@IconNames.Knowledge" Size="15" /><span class="add-menu-label">Knowledge</span><span class="add-menu-hint">Soon</span></button>
+                <button class="add-menu-row" role="menuitem" @onclick="OpenIntegrations"><SovrantIcon Name="@IconNames.Integrations" Size="15" /><span class="add-menu-label">Tools &amp; integrations</span><SovrantIcon Name="@IconNames.Expand" Size="13" /></button>
+                @if (Session.IsAdmin)
+                {
+                    <div class="add-menu-sep"></div>
+                    <button class="add-menu-foot" role="menuitem" @onclick="ManageKnowledge">Manage in Knowledge →</button>
+                }
             }
         </div>
     }
@@ -36,6 +39,9 @@
 @code {
     /// <summary>"Tools &amp; integrations" — the composer opens the integrations list.</summary>
     [Parameter] public EventCallback OnOpenIntegrations { get; set; }
+
+    /// <summary>Only offers attaching files: what a Web connected to a Server has in this menu.</summary>
+    [Parameter] public bool FilesOnly { get; set; }
 
     private bool _open;
 

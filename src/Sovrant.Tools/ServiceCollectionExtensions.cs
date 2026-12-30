@@ -65,6 +65,7 @@ public static class ServiceCollectionExtensions
 
         // Core tools
         services.AddSingleton<ITool, ReadFileTool>();
+        services.AddSingleton<ITool, Chat.ReadAttachmentTool>();
         services.AddSingleton<ITool, WriteFileTool>();
         services.AddSingleton<ITool, EditFileTool>();
         services.AddSingleton<ITool, BashTool>();

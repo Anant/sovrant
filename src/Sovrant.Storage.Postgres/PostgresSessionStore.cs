@@ -5,7 +5,8 @@ using Sovrant.Runtime.Session;
 
 namespace Sovrant.Storage.Postgres;
 
-internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) : ISessionStore
+internal sealed class PostgresSessionStore(
+    IPostgresConnectionFactory factory, Sovrant.Runtime.ChatFiles.LocalChatFileStore? chatFiles = null) : ISessionStore
 {
     private const string UtcNow =
         "to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')";
@@ -266,7 +267,11 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
             cmd.Parameters.AddWithValue(sessionId);
             cmd.Parameters.AddWithValue(ownerUserId);
         }
-        return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
+        var deleted = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
+        // With an owner filter, nothing deleted can mean the chat is someone else's. Then its files stay.
+        if (deleted || ownerUserId is null)
+            chatFiles?.DeleteChat(sessionId);
+        return deleted;
     }
 
     public async Task<int> DeleteAllAsync(CancellationToken ct = default)
@@ -274,7 +279,9 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
         using var conn = factory.CreateConnection();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "DELETE FROM sessions";
-        return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        var rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        chatFiles?.DeleteAll();
+        return rows;
     }
 
     public async Task<string?> GetOwnerAsync(string sessionId, CancellationToken ct = default)

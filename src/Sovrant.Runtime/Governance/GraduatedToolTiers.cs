@@ -21,6 +21,7 @@ public static class GraduatedToolTiers
         // ── Safe (read-only, no side effects) ───────────────────────
         ["ReadFile"]            = ToolTier.Safe,
         ["Read"]                = ToolTier.Safe,
+        ["ReadAttachment"]      = ToolTier.Safe,
         ["Glob"]                = ToolTier.Safe,
         ["Grep"]                = ToolTier.Safe,
         ["LS"]                  = ToolTier.Safe,

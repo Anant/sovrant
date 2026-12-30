@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Sovrant.Api.Routing;
+using Sovrant.Runtime.ChatFiles;
 using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Hooks;
@@ -44,6 +45,7 @@ internal static class ChatRoutes
         ILoggerFactory loggerFactory,
         IWorkspaceSettingsStore? workspaceSettings,
         IMcpServerStore? mcpServerStore,
+        IChatFiles chatFiles,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(req);
@@ -138,6 +140,13 @@ internal static class ChatRoutes
             return;
         }
 
+        if (await ChatFileRoutes.CheckMessageFilesAsync(ctx, req.SessionId, req.Files, chatFiles, sessionStore, ct).ConfigureAwait(false) is { } fileProblem)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await ctx.Response.WriteAsJsonAsync(new { error = fileProblem }, ct).ConfigureAwait(false);
+            return;
+        }
+
         var completionId = $"chatcmpl-{Guid.NewGuid():N}";
         var model = req.Model ?? sessionConfig?.Model ?? serverConfig.Model;
 
@@ -194,6 +203,7 @@ internal static class ChatRoutes
         // Set the session config on the AsyncLocal so EnterPlanMode/ExitPlanMode
         // write to this session's config instead of the global singleton.
         SessionAwarePermissionModeAdapter.SetCurrent(sessionConfig);
+        using var attached = TurnFiles.Begin(req.Files);
 
         try
         {

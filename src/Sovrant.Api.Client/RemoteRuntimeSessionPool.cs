@@ -133,7 +133,7 @@ public sealed class RemoteConversationRuntime : IConversationRuntime
             // Only a change is sent, so plan mode, which the server switches itself, is not undone by the next message.
             var mode = _config.PermissionMode == _sentMode ? null : _config.PermissionMode;
             _sentMode = _config.PermissionMode;
-            await foreach (var dto in _signalR.StreamTurnAsync(SessionId, userMessage, mode, ct))
+            await foreach (var dto in _signalR.StreamTurnAsync(SessionId, userMessage, mode, Sovrant.Runtime.ChatFiles.TurnFiles.Current, ct))
             {
                 if (dto is { Type: RuntimeEventDto.ApprovalRequested, Approval: { } question })
                 {

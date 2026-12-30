@@ -76,12 +76,16 @@ public sealed class SignalRStreamingClient : IAsyncDisposable
         string sessionId,
         string userMessage,
         PermissionMode? permissionMode = null,
+        IReadOnlyList<string>? files = null,
         [EnumeratorCancellation] CancellationToken ct = default)
     {
         await EnsureConnectedAsync(ct);
 
-        await foreach (var dto in _connection.StreamAsync<RuntimeEventDto>(
-            "StreamTurnWithApprovals", sessionId, userMessage, permissionMode, ct))
+        // Without files, the method every server since Phase 161 has.
+        var events = files is { Count: > 0 }
+            ? _connection.StreamAsync<RuntimeEventDto>("StreamTurnWithFiles", sessionId, userMessage, permissionMode, files.ToArray(), ct)
+            : _connection.StreamAsync<RuntimeEventDto>("StreamTurnWithApprovals", sessionId, userMessage, permissionMode, ct);
+        await foreach (var dto in events)
         {
             yield return dto;
         }
