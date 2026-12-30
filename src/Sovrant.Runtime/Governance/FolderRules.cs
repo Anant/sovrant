@@ -1,6 +1,7 @@
 namespace Sovrant.Runtime.Governance;
 
 /// <summary>What the admin's folder rules say about a path.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<FolderOutcome>))]
 public enum FolderOutcome
 {
     /// <summary>Sovrant may use it.</summary>

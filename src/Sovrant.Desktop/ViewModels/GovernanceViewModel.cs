@@ -1,9 +1,13 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Conversation.Engines;
+using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Governance;
+using Sovrant.Runtime.Mcp.Views;
 using Sovrant.Runtime.Permissions;
+using Sovrant.Runtime.Users;
 using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Desktop.ViewModels;
@@ -77,29 +81,22 @@ public partial class GovernanceViewModel : ViewModelBase
 
     /// <summary>Saves the engine for new chats. Open chats keep the one they started with.</summary>
     [RelayCommand]
-    private async Task ChooseEngineAsync(string engine)
+    private Task ChooseEngineAsync(string engine)
     {
-        if (_settings is null)
-        {
-            StatusMessage = "Settings store unavailable.";
-            return;
-        }
-
-        try
-        {
-            await _settings.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.AgentEngine, engine);
-            IsMicrosoftEngine = engine == AgentEngines.Microsoft;
-            StatusMessage = "Saved.";
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = $"Save failed: {ex.Message}";
-        }
+        IsMicrosoftEngine = engine == AgentEngines.Microsoft;
+        return SaveConfigAsync();
     }
 
-    private async Task LoadEngineAsync() =>
-        IsMicrosoftEngine = _settings is not null
-            && await _settings.GetGlobalAsync(WorkspaceSettingsKeys.AgentEngine) == AgentEngines.Microsoft;
+    /// <summary>Whether apps built with AG-UI may use the server (Phase 163).</summary>
+    [ObservableProperty]
+    private bool _isAgUiOn;
+
+    [RelayCommand]
+    private Task ToggleAgUiAsync()
+    {
+        IsAgUiOn = !IsAgUiOn;
+        return SaveConfigAsync();
+    }
 
     [ObservableProperty]
     private bool _auditLogEnabled;
@@ -130,15 +127,27 @@ public partial class GovernanceViewModel : ViewModelBase
         SaveConfig();
     }
 
-    public Sovrant.Runtime.Config.EnvLock LevelLock { get; } = Sovrant.Runtime.Config.EnvLock.ForSetting(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceLevel);
+    // Phase 148: controls the environment sets while SOVRANT_ENV_OVERRIDE is on. Connected, the server's.
+    [ObservableProperty]
+    private EnvLock _levelLock = new((string?)null);
 
-    // Phase 148: controls the server's environment sets while SOVRANT_ENV_OVERRIDE is on.
-    public Sovrant.Runtime.Config.EnvLock AuditLogLock { get; } = Sovrant.Runtime.Config.EnvLock.ForSetting(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceAuditLog);
-    public Sovrant.Runtime.Config.EnvLock HostToolsLock { get; } = Sovrant.Runtime.Config.EnvLock.ForSetting(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceHostFileTools);
-    public Sovrant.Runtime.Config.EnvLock MemberToolsLock { get; } = Sovrant.Runtime.Config.EnvLock.ForSetting(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceMemberFileTools);
-    public Sovrant.Runtime.Config.EnvLock BlockedLock { get; } = Sovrant.Runtime.Config.EnvLock.ForSetting(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceBlockedCommands);
-    public Sovrant.Runtime.Config.EnvLock ProtectedLock { get; } = Sovrant.Runtime.Config.EnvLock.ForSetting(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceProtectedFiles);
-    public Sovrant.Runtime.Config.EnvLock SecretsLock { get; } = Sovrant.Runtime.Config.EnvLock.ForSetting(Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GovernanceSecretPatterns);
+    [ObservableProperty]
+    private EnvLock _auditLogLock = new((string?)null);
+
+    [ObservableProperty]
+    private EnvLock _hostToolsLock = new((string?)null);
+
+    [ObservableProperty]
+    private EnvLock _memberToolsLock = new((string?)null);
+
+    [ObservableProperty]
+    private EnvLock _blockedLock = new((string?)null);
+
+    [ObservableProperty]
+    private EnvLock _protectedLock = new((string?)null);
+
+    [ObservableProperty]
+    private EnvLock _secretsLock = new((string?)null);
 
     [ObservableProperty]
     private string _newBlockedCommand = string.Empty;
@@ -227,40 +236,43 @@ public partial class GovernanceViewModel : ViewModelBase
     public bool IsPathAllowed => PathResult?.Outcome == FolderOutcome.Allowed;
     public bool IsPathRefused => HasPathResult && !IsPathAllowed;
 
-    private readonly IWorkspaceSettingsStore? _settings;
-    private readonly LiveSettingsRegistry? _liveSettings;
-    private readonly IRememberedApprovalService? _approvals;
+    private readonly IGovernanceAdmin? _admin;
+
+    /// <summary>The settings as last read or saved. A save sends only what differs from them.</summary>
+    private GovernanceSettings? _saved;
+
+    /// <summary>The server's code folders, while connected to one. Null otherwise.</summary>
+    public CodeFoldersViewModel? ServerFolders { get; }
+
+    public bool IsConnected => ServerFolders is not null;
+    public bool IsLocal => ServerFolders is null;
 
     public GovernanceViewModel(IWorkspaceSettingsStore? settings = null, LiveSettingsRegistry? liveSettings = null, IRememberedApprovalService? approvals = null,
-        Sovrant.Voice.VoiceInput? voice = null)
+        Sovrant.Voice.VoiceInput? voice = null, IGovernanceAdmin? admin = null, ICodeFolderAdmin? codeFolders = null,
+        IUserService? users = null)
     {
-        _approvals = approvals;
+        _admin = admin ?? (settings is null ? null : new GovernanceAdmin(settings, liveSettings ?? new LiveSettingsRegistry(), approvals));
+        if (App.IsConnectedToServer && codeFolders is not null)
+        {
+            ServerFolders = new CodeFoldersViewModel(codeFolders, users);
+            ServerFolders.Changed += (_, _) => PathResult = null;
+        }
+
         LoadVoice(voice);
         AlwaysAllowed = new(string.Empty, "Nothing is always allowed.", "Commands start with, for example npm test", "Add", RememberableCommand.GetPrefixProblem, SaveConfig);
-        _settings = settings;
-        _liveSettings = liveSettings;
         AllowedLocations = new("Allowed locations", "Empty means anywhere.", @"C:\Projects\** or /home/me/work/**", "Add", FolderRules.GetLocationProblem, FoldersChanged);
         BlockedLocations = new("Blocked locations", "Nothing blocked.", @"C:\Users\*\AppData\**", "Add", FolderRules.GetLocationProblem, FoldersChanged);
         AllowedSystemFolders = new(string.Empty, "No exceptions.", @"C:\ProgramData\OurApp", "Allow this system folder", FolderRules.GetSystemFolderProblem, FoldersChanged);
-        LoadConfig();
-        _ = LoadEngineAsync();
-        _ = LoadViewsAsync();
-        _ = CountApprovalsAsync();
+        _ = LoadConfigAsync();
+        _ = ServerFolders?.LoadAsync();
     }
 
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        LoadConfig();
-        await LoadEngineAsync();
-        await LoadViewsAsync();
-        await CountApprovalsAsync();
-    }
-
-    private async Task CountApprovalsAsync()
-    {
-        var active = _approvals is null ? 0 : await _approvals.CountCommandsAsync();
-        ActiveApprovalsText = $"People can also allow a command for one chat or one hour from the approval card. Those choices are listed in their Settings and can be revoked there. Right now: {active} active.";
+        await LoadConfigAsync();
+        if (ServerFolders is not null)
+            await ServerFolders.LoadAsync();
     }
 
     [RelayCommand]
@@ -310,8 +322,8 @@ public partial class GovernanceViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void TestCommand() =>
-        TestResult = string.IsNullOrWhiteSpace(TestCommandText) ? null : CommandRules.Test(BuildConfig(), TestCommandText.Trim());
+    private async Task TestCommandAsync() =>
+        TestResult = _admin is null || string.IsNullOrWhiteSpace(TestCommandText) ? null : await _admin.TestCommandAsync(TestCommandText.Trim());
 
     private void RulesChanged()
     {
@@ -344,8 +356,8 @@ public partial class GovernanceViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void TryPath() =>
-        PathResult = string.IsNullOrWhiteSpace(PathToTry) ? null : FolderRules.Check(BuildConfig(), PathToTry.Trim());
+    private async Task TryPathAsync() =>
+        PathResult = _admin is null || string.IsNullOrWhiteSpace(PathToTry) ? null : await _admin.TestPathAsync(PathToTry.Trim());
 
     private void FoldersChanged()
     {
@@ -409,89 +421,113 @@ public partial class GovernanceViewModel : ViewModelBase
         SaveConfig();
     }
 
-    private void LoadConfig()
+    private async Task LoadConfigAsync()
     {
-        var config = GovernanceConfig.Load(_settings);
+        if (_admin is null) return;
+        try
+        {
+            Show(await _admin.GetAsync());
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            StatusMessage = $"Couldn't read the settings: {ex.Message}";
+        }
+    }
 
+    private void Show(GovernanceSettings settings)
+    {
         _loading = true;
-        GovernanceLevel = config.Level.ToString();
-        SelectedLevel = LevelOptions.FirstOrDefault(l => string.Equals(l, GovernanceLevel, StringComparison.OrdinalIgnoreCase)) ?? "Standard";
+        IsMicrosoftEngine = settings.Engine == AgentEngines.Microsoft;
+        ViewMode = IntegrationViews.ModeFrom(settings.IntegrationViews);
+        GovernanceLevel = LevelOptions.FirstOrDefault(l => string.Equals(l, settings.Level, StringComparison.OrdinalIgnoreCase)) ?? "Standard";
+        SelectedLevel = GovernanceLevel;
         _loading = false;
-        AuditLogEnabled = config.AuditLog;
-        MemberFileToolsEnabled = config.MemberFileTools;
-        HostFileToolsEnabled = config.HostFileTools;
+        IsAgUiOn = settings.AgUi;
+        AuditLogEnabled = settings.AuditLog;
+        MemberFileToolsEnabled = settings.MemberFileTools;
+        HostFileToolsEnabled = settings.HostFileTools;
 
         BlockedCommands.Clear();
-        foreach (var cmd in config.BlockedCommands)
+        foreach (var cmd in settings.BlockedCommands)
             BlockedCommands.Add(cmd);
 
         _rules.Clear();
-        _rules.AddRange(config.CommandRules);
+        _rules.AddRange(settings.CommandRules);
         _disabledRules.Clear();
-        _disabledRules.UnionWith(config.DisabledCommandRules);
+        _disabledRules.UnionWith(settings.DisabledCommandRules);
         ShowRules();
 
-        AlwaysAllowed.Show(config.AlwaysAllowedCommands);
-        AllowedLocations.Show(config.AllowedLocations);
-        BlockedLocations.Show(config.BlockedLocations);
-        AllowedSystemFolders.Show(config.AllowedSystemFolders);
-        IsFolderLimitOn = config.HasFolderLimit;
+        AlwaysAllowed.Show(settings.AlwaysAllowedCommands);
+        AllowedLocations.Show(settings.AllowedLocations);
+        BlockedLocations.Show(settings.BlockedLocations);
+        AllowedSystemFolders.Show(settings.AllowedSystemFolders);
+        IsFolderLimitOn = !settings.FolderLimitOff && settings.AllowedLocations.Count + settings.BlockedLocations.Count > 0;
 
         ProtectedFiles.Clear();
-        foreach (var f in config.ProtectedFiles)
+        foreach (var f in settings.ProtectedFiles)
             ProtectedFiles.Add(f);
 
         SecretPatterns.Clear();
-        foreach (var p in config.SecretPatterns)
+        foreach (var p in settings.SecretPatterns)
             SecretPatterns.Add(p);
+
+        EnvLock Lock(string name) => new(settings.Locked.GetValueOrDefault(name));
+        LevelLock = Lock("level");
+        AuditLogLock = Lock("audit_log");
+        HostToolsLock = Lock("host_file_tools");
+        MemberToolsLock = Lock("member_file_tools");
+        BlockedLock = Lock("blocked_commands");
+        ProtectedLock = Lock("protected_files");
+        SecretsLock = Lock("secret_patterns");
+        ActiveApprovalsText = $"People can also allow a command for one chat or one hour from the approval card. Those choices are listed in their Settings and can be revoked there. Right now: {settings.ActiveApprovals} active.";
+
+        _saved = Current(settings);
     }
 
-    private GovernanceConfig BuildConfig()
+    /// <summary>What the screen says now, on top of <paramref name="basis"/>.</summary>
+    private GovernanceSettings Current(GovernanceSettings basis) => basis with
     {
-        var config = new GovernanceConfig
-        {
-            GovernanceLevelName = Enum.TryParse<Sovrant.Runtime.Governance.GovernanceLevel>(GovernanceLevel, ignoreCase: true, out var lvl)
-                ? lvl.ToString() // the loader parses it ignoring case
-                : "standard",
-            AuditLog = AuditLogEnabled,
-            MemberFileTools = MemberFileToolsEnabled,
-            HostFileTools = HostFileToolsEnabled,
-        };
+        Engine = IsMicrosoftEngine ? AgentEngines.Microsoft : AgentEngines.Sovrant,
+        IntegrationViews = ViewMode switch { IntegrationViewMode.Off => "off", IntegrationViewMode.Always => "always", _ => "ask" },
+        Level = GovernanceLevel,
+        AgUi = IsAgUiOn,
+        AuditLog = AuditLogEnabled,
+        MemberFileTools = MemberFileToolsEnabled,
+        HostFileTools = HostFileToolsEnabled,
+        BlockedCommands = [.. BlockedCommands],
+        CommandRules = [.. _rules],
+        DisabledCommandRules = [.. _disabledRules],
+        AlwaysAllowedCommands = [.. AlwaysAllowed.Items],
+        // Connected, the server's code folders are saved by their own card.
+        AllowedLocations = IsConnected ? basis.AllowedLocations : [.. AllowedLocations.Items],
+        FolderLimitOff = IsConnected ? basis.FolderLimitOff : !IsFolderLimitOn,
+        BlockedLocations = [.. BlockedLocations.Items],
+        AllowedSystemFolders = [.. AllowedSystemFolders.Items],
+        ProtectedFiles = [.. ProtectedFiles],
+        SecretPatterns = [.. SecretPatterns],
+    };
 
-        foreach (var cmd in BlockedCommands)
-            config.BlockedCommands.Add(cmd);
-        foreach (var rule in _rules)
-            config.CommandRules.Add(rule);
-        foreach (var id in _disabledRules)
-            config.DisabledCommandRules.Add(id);
-        foreach (var command in AlwaysAllowed.Items)
-            config.AlwaysAllowedCommands.Add(command);
-        config.FolderLimitOff = !IsFolderLimitOn;
-        foreach (var l in AllowedLocations.Items)
-            config.AllowedLocations.Add(l);
-        foreach (var l in BlockedLocations.Items)
-            config.BlockedLocations.Add(l);
-        foreach (var l in AllowedSystemFolders.Items)
-            config.AllowedSystemFolders.Add(l);
-        foreach (var f in ProtectedFiles)
-            config.ProtectedFiles.Add(f);
-        foreach (var p in SecretPatterns)
-            config.SecretPatterns.Add(p);
-        return config;
-    }
+    private async void SaveConfig() => await SaveConfigAsync();
 
-    private async void SaveConfig()
+    private async Task SaveConfigAsync()
     {
-        if (_settings is null)
+        if (_admin is null || _saved is null)
         {
             StatusMessage = "Settings store unavailable.";
             return;
         }
 
+        var current = Current(_saved);
+        if (GovernanceChanges.Between(_saved, current) is not { } changes) return;
         try
         {
-            await BuildConfig().SaveToStoreAsync(_settings).ConfigureAwait(false);
-            _liveSettings?.ReloadAll();
+            if (await _admin.SaveAsync(changes) is { } problem)
+            {
+                StatusMessage = $"Save failed: {problem}";
+                return;
+            }
+
+            _saved = current;
             StatusMessage = "Saved.";
         }
         catch (Exception ex)

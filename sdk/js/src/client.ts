@@ -31,6 +31,10 @@ import type {
   CodeFolderGrantRequest,
   CodeFolderSettings,
   CodeFolderUse,
+  GovernanceSettings,
+  GovernanceChanges,
+  CommandTestResult,
+  FolderPathResult,
   Provider,
   ProviderModels,
   MyModel,
@@ -367,6 +371,39 @@ export class SovrantClient {
   }
 
   // ── Code folders (admin) ──────────────────────────────────────────────
+
+  /** Everything on the Governance page, apart from code folders (admin). */
+  async getGovernance(): Promise<GovernanceSettings> {
+    const res = await this.fetchWithRetry("/v1/governance");
+    return (await res.json()) as GovernanceSettings;
+  }
+
+  /** Change the named settings; the rest stay as they are (admin). */
+  async updateGovernance(changes: GovernanceChanges): Promise<GovernanceSettings> {
+    const res = await this.fetchWithRetry("/v1/governance", {
+      method: "PATCH",
+      body: JSON.stringify(changes),
+    });
+    return (await res.json()) as GovernanceSettings;
+  }
+
+  /** What the command rules would do with a command. Nothing is run (admin). */
+  async testCommand(command: string): Promise<CommandTestResult> {
+    const res = await this.fetchWithRetry("/v1/governance/test-command", {
+      method: "POST",
+      body: JSON.stringify({ command }),
+    });
+    return (await res.json()) as CommandTestResult;
+  }
+
+  /** What the folder rules say about a path on the server (admin). */
+  async testPath(path: string): Promise<FolderPathResult> {
+    const res = await this.fetchWithRetry("/v1/governance/test-path", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    });
+    return (await res.json()) as FolderPathResult;
+  }
 
   /** The server's code folders, who works in them, and every project (GET /v1/governance/code-folders). */
   async getCodeFolders(): Promise<CodeFolderSettings> {

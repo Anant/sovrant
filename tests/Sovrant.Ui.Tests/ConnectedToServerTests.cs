@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Sovrant.Client.Remote;
 using Sovrant.Commands;
@@ -52,6 +52,7 @@ public sealed class ConnectedToServerTests
     [InlineData("AdminProviders", "/admin/providers", true)]
     [InlineData("AdminWorkspaces", "/admin/workspaces", true)]
     [InlineData("Workspaces", "/workspaces", true)]
+    [InlineData("Governance", "/governance", true)]
     [InlineData("Diagnostics", "/diagnostics", false)]
     public void PagesThatWouldShowThisAppsData_AreNotShown(string desktopPage, string webPath, bool works)
     {
@@ -62,7 +63,6 @@ public sealed class ConnectedToServerTests
     // Web only, so far: these read the server. Desktop has no connected screen for them yet.
     [Theory]
     [InlineData("Artifacts", "/artifacts")]
-    [InlineData("Governance", "/governance")]
     public void ScreensOfTheServer_AreShownInWebOnly(string desktopPage, string webPath)
     {
         Assert.False(MainViewModel.WorksWhileConnected(desktopPage));
