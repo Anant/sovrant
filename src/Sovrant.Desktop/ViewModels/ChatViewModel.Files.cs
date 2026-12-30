@@ -125,7 +125,11 @@ public partial class ChatViewModel
         SendCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnSessionIdChanged(string value) => _ = LoadWaitingFilesAsync(value);
+    partial void OnSessionIdChanged(string value)
+    {
+        _ = LoadWaitingFilesAsync(value);
+        _ = Skills?.ReloadAsync();
+    }
 
     /// <summary>The files added to this chat and not sent yet.</summary>
     private async Task LoadWaitingFilesAsync(string chat)

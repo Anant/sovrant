@@ -45,6 +45,12 @@ public partial class ChatView : UserControl
             chips.ToggleMcpDropdownCommand.Execute(null);
     }
 
+    private void OnSkillMenuClick(object? sender, RoutedEventArgs e)
+    {
+        ComposerPlus.Flyout?.Hide();
+        Avalonia.Threading.Dispatcher.UIThread.Post(SkillsBar.OpenPicker);
+    }
+
     // Phase 146 step 2: "+ → Attach files", files dropped on the chat, and Download on a sent file.
     private async void OnAttachClick(object? sender, RoutedEventArgs e)
     {

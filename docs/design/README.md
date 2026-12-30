@@ -873,6 +873,8 @@ Ask who made it, and whether it is a project's source.
 
 ## The new Skills page – Phase 169 step 3 (approved 2026-12-30)
 
+Built 2026-12-30, except in apps connected to a Server (they say the page isn't available there; the Server has the API).
+
 Mocked in `web.html` and `desktop.html` under **Knowledge → Skills** (toggles *Skill*, *Add*, *Write*, *Paste*, *Upload*, *Git*, *Found*, *Update*, *Empty*, *Member view*, *In a chat*).
 
 **The page.** The team's own skills as cards, filtered by *All*, *Team*, *This project*, *Just me*. A card shows the name, command, who can use it, where it came from, and whether it has a script or an update. It starts empty. Built-in skills stay in Help.

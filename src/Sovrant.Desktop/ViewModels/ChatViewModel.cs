@@ -91,7 +91,10 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         IKnowledgeAttributionStore? attributionStore = null,
         IWorkspaceService? workspaceService = null,
         FormDrafts? formDrafts = null,
-        Sovrant.Runtime.ChatFiles.IChatFiles? chatFiles = null)
+        Sovrant.Runtime.ChatFiles.IChatFiles? chatFiles = null,
+        Sovrant.Runtime.Skills.ISkillService? skills = null,
+        Sovrant.Runtime.Library.ILibraryService? library = null,
+        Sovrant.Runtime.Skills.IBuiltInSkills? builtInSkills = null)
     {
         _chatFiles = chatFiles;
         Drafts = formDrafts ?? new();
@@ -116,7 +119,15 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         _activeContext.ShowToolGroups(NoToolChoices);
         Folders = FolderListViewModel.ForChat(() => SessionId);
         Messages.CollectionChanged += OnMessagesChanged;
+        if (skills is not null && library is not null && builtInSkills is not null && !App.IsConnectedToServer)
+        {
+            Skills = new ChatSkillsViewModel(skills, library, builtInSkills, () => SessionId, () => _activeContext.ActiveWorkspaceId);
+            _ = Skills.ReloadAsync();
+        }
     }
+
+    /// <summary>The skills this chat carries; null while connected to a server.</summary>
+    public ChatSkillsViewModel? Skills { get; }
 
     /// <summary>The folders on disk Sovrant may use in this chat.</summary>
     public FolderListViewModel? Folders { get; }
@@ -133,6 +144,9 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
 
     private void OnActiveContextPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(ActiveContextViewModel.ActiveWorkspaceId) or nameof(ActiveContextViewModel.ActiveProjectId))
+            _ = Skills?.ReloadAsync();
+
         if (e.PropertyName == nameof(ActiveContextViewModel.ActiveAgentName)
             && _activeContext.ActiveAgentName is null)
         {
@@ -232,7 +246,8 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         InputText = string.Empty;
 
         // Try slash command dispatch first.
-        if (text.StartsWith('/', StringComparison.Ordinal))
+        // A team skill's command goes to the agent as written.
+        if (text.StartsWith('/', StringComparison.Ordinal) && Skills?.HasCommand(text) != true)
         {
             await HandleSlashCommandAsync(text, ct);
             return;
