@@ -886,7 +886,18 @@ Mocked in `web.html` and `desktop.html` under **Knowledge → Skills** (toggles 
 - The commit is pinned. A skill never updates itself; an update shows what changed and waits for a yes.
 - An admin can allow only admins to import from Git.
 
-**Scripts** are kept with the skill. One runs only if an admin has allowed skill scripts, and each run is approved like any other command, under the Governance rules. *(Open question.)*
+**File checks** run on every upload and Git import, before anything is saved (toggle *Refused*). One failure refuses the whole skill and says why.
+- Size limits (proposed: 5 MB as a zip, 20 MB unpacked, 100 files), counted while unpacking.
+- No paths outside the skill's folder, no links, no archives inside.
+- Only text, script source, pictures and PDFs, judged by content and not by name. No programs, libraries, installers or files with macros.
+
+These checks lower the risk; they are **not a virus scanner**, and no page should say a skill is safe. *(Proposed, optional: an admin connects a scanner such as ClamAV; a flagged file, or a scanner that can't be reached, refuses the skill.)*
+
+**Scripts are off until an admin allows them** (Eric, 2026-12-30), skill by skill, after reading them. This holds for an admin's own skill too: adding it does not allow it.
+- Until then Sovrant does not write the script to disk or give it to an agent.
+- Once allowed, each run still asks first, in every permission mode. If nobody can answer, it does not run.
+- An update that changes or adds a script turns it off again.
+- A skill's written instructions can still ask an agent to run a command. That command goes through the Governance rules like any other.
 
 **Who can use one** follows the Library: Just me (the default for anything added), this project, or the team. Members add their own; project Leads and Contributors add project skills; workspace Owners and Admins add team skills. Team skills that exist today stay Team.
 
