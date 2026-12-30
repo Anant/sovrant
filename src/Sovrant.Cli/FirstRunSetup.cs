@@ -15,7 +15,8 @@ namespace Sovrant.Cli;
 /// The provider and model are saved only once all of them are known.
 /// </summary>
 internal sealed class FirstRunSetup(
-    IServiceProvider services, ISetupPrompts ask, HttpClient http, string signInKey, Func<string, string?> env)
+    IServiceProvider services, ISetupPrompts ask, HttpClient http, string signInKey, Func<string, string?> env,
+    bool initial = true)
 {
     private const int MaxTokens = 32000;
     private const string Retry = "Try again";
@@ -46,7 +47,7 @@ internal sealed class FirstRunSetup(
 
     private bool Stopped()
     {
-        ask.Say("Setup stopped. No provider was saved. Run 'sovrant init' to start again.");
+        ask.Say(initial ? "Setup stopped. No provider was saved. Run 'sovrant init' to start again." : "Nothing was added.");
         return false;
     }
 
@@ -118,13 +119,16 @@ internal sealed class FirstRunSetup(
 
     // ── An admin adds a provider ─────────────────────────────────────────────
 
-    private async Task<bool> AddProviderAsync(string userId, CancellationToken ct)
+    /// <summary>Steps 2 to 4: also what <c>sovrant provider add</c> asks in a terminal.</summary>
+    internal async Task<bool> AddProviderAsync(string userId, CancellationToken ct, ProviderChoice? named = null)
     {
         while (true)
         {
             ask.Say("");
-            var choice = await ask.ChooseAsync("Step 2 of 4 · Model provider", ProviderCatalog.Choices(), c => c.Label, ct)
+            var choice = named ?? await ask.ChooseAsync(Step(2, "Model provider"), ProviderCatalog.Choices(), c => c.Label, ct)
                 .ConfigureAwait(false);
+            // "Pick another provider" goes back to the whole list.
+            named = null;
             if (choice is null)
                 return Stopped();
 
@@ -145,8 +149,11 @@ internal sealed class FirstRunSetup(
             if (model is null)
                 return Stopped();
 
-            await SaveProviderAsync(userId, choice, address, key, model, ct).ConfigureAwait(false);
-            return await ReadyAsync(choice.Kind, model, ct).ConfigureAwait(false);
+            var current = await SaveProviderAsync(userId, choice, address, key, model, makeCurrent: initial, ct).ConfigureAwait(false);
+            if (initial)
+                return await ReadyAsync(choice.Kind, model, ct).ConfigureAwait(false);
+            ask.Say(current ? $"✓ Added {choice.Kind}." : $"✓ Added {choice.Kind}. To switch to it: sovrant provider use \"{choice.Kind}\"");
+            return true;
         }
     }
 
@@ -160,10 +167,9 @@ internal sealed class FirstRunSetup(
         {
             if (askForKey)
             {
-                ask.Say($"Step 3 of 4 · Key for {choice.Kind}");
+                ask.Say(Step(3, $"Key for {choice.Kind}"));
                 key = await ask.AskAsync("API key (hidden, stored encrypted)", secret: true, ct).ConfigureAwait(false);
-                // A custom address may not want one.
-                if (key.Length == 0 && choice.Kind != "Custom")
+                if (key.Length == 0)
                     return (Stop, key, null);
                 askForKey = false;
             }
@@ -174,7 +180,7 @@ internal sealed class FirstRunSetup(
                 if (key.Length > 0)
                     ask.Say($"✓ {choice.Kind} accepted the key.");
                 var picked = await ask.ChooseAsync(
-                    "Step 4 of 4 · Model. Type to filter. Nothing is chosen for you.", list.Models, m => m, ct).ConfigureAwait(false);
+                    Step(4, "Model. Type to filter. Nothing is chosen for you."), list.Models, m => m, ct).ConfigureAwait(false);
                 return (null, key, picked);
             }
 
@@ -205,9 +211,12 @@ internal sealed class FirstRunSetup(
         }
     }
 
-    /// <summary>The same rows the apps' setup screens write.</summary>
-    private async Task SaveProviderAsync(
-        string userId, ProviderChoice choice, string address, string key, string model, CancellationToken ct)
+    /// <summary>
+    /// The same rows the apps' setup screens write. The provider becomes the current one when asked, or when
+    /// there is none. True when it is the current one.
+    /// </summary>
+    internal async Task<bool> SaveProviderAsync(
+        string userId, ProviderChoice choice, string address, string key, string model, bool makeCurrent, CancellationToken ct)
     {
         var credentials = services.GetRequiredService<ICredentialStore>();
         var profiles = services.GetRequiredService<IProviderProfileStore>();
@@ -217,7 +226,6 @@ internal sealed class FirstRunSetup(
         if (key.Length > 0)
         {
             await credentials.StoreAsync(credentialId, key, ct).ConfigureAwait(false);
-            await credentials.StoreAsync(CredentialKeys.LlmApiKey, key, ct).ConfigureAwait(false);
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -229,7 +237,22 @@ internal sealed class FirstRunSetup(
         else
             await profiles.UpdateAsync(profile with { CreatedAt = existing.CreatedAt }, ct).ConfigureAwait(false);
 
-        await SavePickAsync(userId, profile, model, ct).ConfigureAwait(false);
+        var active = await services.GetRequiredService<IUserPreferenceStore>()
+            .GetAsync(env("SOVRANT_USER_ID") ?? userId, UserPreferenceKeys.ActiveProviderProfileId, ct).ConfigureAwait(false);
+        var current = makeCurrent || string.IsNullOrEmpty(active) || active == profileId
+            || await profiles.GetAsync(active, ct).ConfigureAwait(false) is null;
+        if (current)
+        {
+            if (key.Length > 0)
+                await credentials.StoreAsync(CredentialKeys.LlmApiKey, key, ct).ConfigureAwait(false);
+            await SavePickAsync(userId, profile, model, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            await services.GetRequiredService<IUserPreferenceStore>()
+                .SetAsync(env("SOVRANT_USER_ID") ?? userId, CliProviderSettings.ModelKey(profileId), model, ct).ConfigureAwait(false);
+        }
+        return current;
     }
 
     // ── A member picks what the workspace allows ─────────────────────────────
@@ -248,7 +271,7 @@ internal sealed class FirstRunSetup(
         }
 
         ask.Say("");
-        var profile = await ask.ChooseAsync("Step 2 of 4 · Model provider", allowed, p => p.Name, ct).ConfigureAwait(false);
+        var profile = await ask.ChooseAsync(Step(2, "Model provider"), allowed, p => p.Name, ct).ConfigureAwait(false);
         if (profile is null)
             return Stopped();
 
@@ -258,7 +281,7 @@ internal sealed class FirstRunSetup(
             ? await ProviderCatalog.ListModelsAsync(http, profile.BaseUrl, key ?? "", ct).ConfigureAwait(false)
             : new ModelList(ModelListOutcome.Unavailable, []);
         var model = list.Outcome == ModelListOutcome.Listed
-            ? await ask.ChooseAsync("Step 4 of 4 · Model. Type to filter. Nothing is chosen for you.", list.Models, m => m, ct)
+            ? await ask.ChooseAsync(Step(4, "Model. Type to filter. Nothing is chosen for you."), list.Models, m => m, ct)
                 .ConfigureAwait(false)
             : await ask.AskAsync("Couldn't list the models. Model name", secret: false, ct).ConfigureAwait(false);
         if (model is null || !PreferenceValidation.IsValidModelName(model))
@@ -278,6 +301,7 @@ internal sealed class FirstRunSetup(
         await prefs.SetAsync(owner, UserPreferenceKeys.ActiveProviderProfileId, profile.ProfileId, ct).ConfigureAwait(false);
         await prefs.SetAsync(owner, UserPreferenceKeys.Provider, profile.ProviderKind, ct).ConfigureAwait(false);
         await prefs.SetAsync(owner, UserPreferenceKeys.Model, model, ct).ConfigureAwait(false);
+        await prefs.SetAsync(owner, CliProviderSettings.ModelKey(profile.ProfileId), model, ct).ConfigureAwait(false);
         await prefs.SetAsync(owner, UserPreferenceKeys.MaxTokens, MaxTokens.ToString(CultureInfo.InvariantCulture), ct).ConfigureAwait(false);
         if (!string.IsNullOrWhiteSpace(profile.BaseUrl))
             await prefs.SetAsync(owner, UserPreferenceKeys.BaseUrl, profile.BaseUrl, ct).ConfigureAwait(false);
@@ -299,6 +323,8 @@ internal sealed class FirstRunSetup(
         ask.Say($"✓ Ready. {provider} · {model}");
         return true;
     }
+
+    private string Step(int number, string what) => initial ? $"Step {number} of 4 · {what}" : what;
 
     private static bool IsWebAddress(string address) =>
         Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
