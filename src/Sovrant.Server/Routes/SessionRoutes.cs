@@ -272,7 +272,7 @@ internal static class SessionRoutes
         {
             if (!InputValidation.IsValidModelName(req.Model))
                 return Results.BadRequest(new { error = "Invalid model name." });
-            sessionConfig.Model = req.Model;
+            sessionConfig.Model = sessionConfig.RequestedModel = req.Model;
         }
 
         if (mode is not null)

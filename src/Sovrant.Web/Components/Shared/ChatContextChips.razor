@@ -83,7 +83,7 @@
                     <div class="model-tree-models">
                         @foreach (var model in _selectedTreeGroup.Models)
                         {
-                            var isActive = model.Id.Equals(Sovrant.Web.Program.IsRemoteMode ? Config.Model : _savedModelId, StringComparison.OrdinalIgnoreCase);
+                            var isActive = model.Id.Equals(_savedModelId, StringComparison.OrdinalIgnoreCase);
                             <button class="model-tree-model-item @(isActive ? "active" : "")"
                                     @onclick="() => SelectModel(_selectedTreeGroup, model.Id)">
                                 <span class="model-tree-model-name">@ShortenModelName(model.Id)</span>
@@ -231,13 +231,13 @@
 
     [Inject] private SovrantConfig Config { get; set; } = default!;
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
-    [Inject] private MutableAuthProvider AuthProvider { get; set; } = default!;
     /// <summary>Phase 158 — Settings shows only the model picker, for the default model.</summary>
     [Parameter] public bool ModelOnly { get; set; }
 
     [Inject] private IHttpClientFactory HttpFactory { get; set; } = default!;
     [Inject] private IUserPreferenceStore Prefs { get; set; } = default!;
     [Inject] private IProviderProfileStore ProfileStore { get; set; } = default!;
+    [Inject] private IPersonModels PersonModels { get; set; } = default!;
     [Inject] private ICredentialStore Credentials { get; set; } = default!;
     [Inject] private IWorkspaceSettingsStore WsSettings { get; set; } = default!;
     [Inject] private IModelCapabilityRegistry CapabilityRegistry { get; set; } = default!;
@@ -312,7 +312,6 @@
     private string ProviderLabel => _treeGroups.FirstOrDefault(g => g.Provider == _currentProvider)?.Label ?? _currentProvider;
 
     // True once the active workspace's provider profiles loaded successfully (Phase 138 guard).
-    private bool _profilesLoaded;
     private List<(string Name, string Icon)> _unconfiguredProviders = [];
 
     // Phase 136: Lucide has no brand logos, so each provider shows its category icon
@@ -459,8 +458,16 @@
         {
             try
             {
+                if (Sovrant.Web.Program.IsRemoteMode)
+                {
+                    var pick = await PersonModels.GetAsync(userId, ActiveContext.WorkspaceId);
+                    (savedProfileId, savedModel) = (pick?.ProfileId ?? string.Empty, pick?.Model ?? string.Empty);
+                }
+                else
+                {
                 savedProfileId = await Prefs.GetAsync(userId, UserPreferenceKeys.ActiveProviderProfileId) ?? string.Empty;
                 savedModel = await Prefs.GetAsync(userId, UserPreferenceKeys.Model) ?? string.Empty;
+                }
             }
             catch { /* best effort */ }
         }
@@ -470,20 +477,6 @@
             : null;
 
         _savedModelId = savedModel;
-
-        // Phase 138: a saved profile that isn't enabled for this workspace is switched off for
-        // the running process (so it's never contacted here); it comes back on when it's
-        // available again. Only once the workspace's profiles actually loaded.
-        // Phase 145 Part B: embedded Web is shared, so nothing global is touched here — each chat
-        // turn resolves the member's pick against this workspace (ModelSelection) instead.
-        if (_profilesLoaded && Sovrant.Web.Program.IsRemoteMode)
-        {
-            await Sovrant.Runtime.Providers.ActiveProviderGuard.ReconcileAsync(
-                Config, savedProfileId,
-                matched is null ? null : Sovrant.Runtime.Providers.ActiveProviderGuard.AvailableProfile.From(matched.CredentialId, matched.BaseUrl, matched.MaxTokens),
-                savedModel, Credentials,
-                (key, url) => { AuthProvider.ApiKey = key; AuthProvider.BaseUrl = url; });
-        }
 
         if (matched is null)
         {
@@ -501,8 +494,8 @@
         {
             _currentModel = ShortenModelName(savedModel);
             _currentProvider = matched.Provider;
-            // Embedded: the profile is admin-configured and allowed here, so it's usable.
-            _isConnected = !Sovrant.Web.Program.IsRemoteMode || !string.IsNullOrWhiteSpace(Config.ApiKey);
+            // The profile is admin-configured and allowed here, so it's usable.
+            _isConnected = true;
         }
     }
 
@@ -513,9 +506,14 @@
     {
         _providerProfiles = [];
         _treeGroups = [];
-        _profilesLoaded = false;
         try
         {
+            if (Sovrant.Web.Program.IsRemoteMode)
+            {
+                await LoadServerModelsAsync();
+                return;
+            }
+
             var rows = await ProfileStore.ListUserAndWorkspaceAsync(
                 Session.UserId!, ActiveContext.WorkspaceId, WsSettings);
             var list = new List<ProviderProfileItem>(rows.Count);
@@ -532,10 +530,33 @@
                     IsWorkspaceProfile: row.IsAdminManaged));
             }
             _providerProfiles = list;
-            _profilesLoaded = true;
             BuildTreeGroups();
         }
         catch { /* best effort */ }
+    }
+
+    // Connected to a server, the server says which providers this workspace allows and what they have. No key comes here.
+    private async Task LoadServerModelsAsync()
+    {
+        var providers = await PersonModels.ListAsync(Session.UserId!, ActiveContext.WorkspaceId);
+        _providerProfiles = [.. providers.Select(p => new ProviderProfileItem(p.ProviderId, string.Empty, p.Name, p.Kind, string.Empty, string.Empty, 32000, true))];
+        _treeGroups = [.. providers.Select(p =>
+        {
+            var group = new TreeGroup
+            {
+                ProfileId = p.ProviderId,
+                CredentialId = string.Empty,
+                Provider = p.Kind,
+                Label = p.Name,
+                BaseUrl = string.Empty,
+                MaxTokens = 32000,
+                IsWorkspaceProfile = true,
+            };
+            group.Models.AddRange(p.Models.Select(m => new ModelItem(m, IsFreeModel(m))));
+            return group;
+        })];
+        var configured = new HashSet<string>(providers.Select(p => p.Kind), StringComparer.OrdinalIgnoreCase);
+        _unconfiguredProviders = Session.IsAdmin ? [.. _knownProviders.Where(p => !configured.Contains(p.Name))] : [];
     }
 
     private bool IsFreeModel(string modelId)
@@ -736,39 +757,39 @@
             return;
         }
 
-        var apiKey = await Credentials.RetrieveAsync(group.CredentialId) ?? string.Empty;
-
-        if (Sovrant.Web.Program.IsRemoteMode)
+        // The pick is this person's own. It's applied to their conversations per turn; the global config is
+        // never touched, so one person switching models doesn't switch anyone else's.
+        if (Sovrant.Web.Program.IsRemoteMode
+            && await PersonModels.SetAsync(Session.UserId!, ActiveContext.WorkspaceId, group.ProfileId, model) is not null)
         {
-            // Remote mode (until Phase 145 Part C): one process-wide selection, as before.
-            Config.ApiKey = apiKey;
-            Config.MaxTokens = group.MaxTokens;
-            Config.Model = model;
-            AuthProvider.ApiKey = apiKey;
-            var parsed = string.IsNullOrWhiteSpace(group.BaseUrl) ? null : new Uri(group.BaseUrl);
-            Config.BaseUrl = parsed;
-            AuthProvider.BaseUrl = parsed;
+            // No longer allowed: show what the server allows now.
+            await LoadProviderProfilesAsync();
+            await ApplyDisplayStateAsync();
+            _treeOpen = false;
+            _selectedTreeGroup = null;
+            _dropdownStyle = string.Empty;
+            await UnbindLightDismissAsync();
+            StateHasChanged();
+            return;
         }
-        // Embedded (Phase 145 Part B): the pick is this member's own. It's saved as their preference
-        // (below) and applied to their conversations per turn; the global config is never touched,
-        // so one member switching models doesn't switch anyone else's.
 
         _currentModel = ShortenModelName(model);
         _currentProvider = group.Provider;
         _savedModelId = model;
-        _isConnected = !Sovrant.Web.Program.IsRemoteMode || !string.IsNullOrWhiteSpace(apiKey);
+        _isConnected = true;
         _treeOpen = false;
         _dropdownStyle = string.Empty;
         await UnbindLightDismissAsync();
 
         // Persist prefs first so ApplyDisplayStateAsync — triggered by the
         // OnChanged event below — reads the new values instead of the stale ones.
-        await PersistActiveProfileAsync(group, model, apiKey);
+        if (!Sovrant.Web.Program.IsRemoteMode)
+            await PersistActiveProfileAsync(group, model);
 
         ActiveContext.SetModel(_currentModel, _currentProvider);
     }
 
-    private async Task PersistActiveProfileAsync(TreeGroup group, string model, string apiKey)
+    private async Task PersistActiveProfileAsync(TreeGroup group, string model)
     {
         try
         {
@@ -780,9 +801,6 @@
                 await Prefs.SetAsync(userId, UserPreferenceKeys.Model, model);
             if (!string.IsNullOrWhiteSpace(group.BaseUrl))
                 await Prefs.SetAsync(userId, UserPreferenceKeys.BaseUrl, group.BaseUrl);
-            // Remote mode only: embedded Web must not overwrite the install's default key with one member's pick.
-            if (Sovrant.Web.Program.IsRemoteMode && !string.IsNullOrWhiteSpace(apiKey))
-                await Credentials.StoreAsync(CredentialKeys.LlmApiKey, apiKey);
         }
         catch { /* best effort */ }
     }

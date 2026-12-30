@@ -32,6 +32,10 @@ import type {
   CodeFolderSettings,
   CodeFolderUse,
   Provider,
+  ProviderModels,
+  MyModel,
+  MyPreferences,
+  PreferenceChanges,
   NewProvider,
   ProviderChange,
   SignInOptions,
@@ -115,6 +119,10 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 const BASE_RETRY_DELAYS = [1000, 2000, 4000];
 const ALLOWED_PROTOCOLS = ["http:", "https:"];
 const ALLOWED_EXPORT_FORMATS = ["markdown", "json"];
+
+function workspaceQuery(workspaceId?: string): string {
+  return workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : "";
+}
 
 function allowedProvidersUrl(workspaceId?: string): string {
   return workspaceId ? `/v1/workspaces/${encodeURIComponent(workspaceId)}/providers` : "/v1/providers/default-set";
@@ -459,6 +467,42 @@ export class SovrantClient {
   async listAllWorkspaces(): Promise<Workspace[]> {
     const res = await this.fetchWithRetry("/v1/workspaces?all=true");
     return ((await res.json()) as { workspaces: Workspace[] }).workspaces;
+  }
+
+  // ── Your model and settings ───────────────────────────────────────────
+
+  /** The providers and models you may use. Without a workspace id, your personal one. */
+  async listMyModels(workspaceId?: string): Promise<ProviderModels[]> {
+    const res = await this.fetchWithRetry(`/v1/users/me/models${workspaceQuery(workspaceId)}`);
+    return ((await res.json()) as { providers: ProviderModels[] }).providers;
+  }
+
+  /** Your pick. Both fields are null when you have none, or the workspace doesn't allow it. */
+  async getMyModel(workspaceId?: string): Promise<MyModel> {
+    const res = await this.fetchWithRetry(`/v1/users/me/model${workspaceQuery(workspaceId)}`);
+    return (await res.json()) as MyModel;
+  }
+
+  /** Pick the model your chats run on. Nothing is picked for you. */
+  async setMyModel(providerId: string, model: string, workspaceId?: string): Promise<void> {
+    await this.fetchWithRetry(`/v1/users/me/model${workspaceQuery(workspaceId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ provider_id: providerId, model }),
+    });
+  }
+
+  async getMyPreferences(): Promise<MyPreferences> {
+    const res = await this.fetchWithRetry("/v1/users/me/preferences");
+    return (await res.json()) as MyPreferences;
+  }
+
+  /** Change the named preferences. A null value goes back to the default. */
+  async updateMyPreferences(changes: PreferenceChanges): Promise<MyPreferences> {
+    const res = await this.fetchWithRetry("/v1/users/me/preferences", {
+      method: "PATCH",
+      body: JSON.stringify(changes),
+    });
+    return (await res.json()) as MyPreferences;
   }
 
   // ── Webhook ───────────────────────────────────────────────────────────

@@ -7,7 +7,8 @@
 @inject Sovrant.Runtime.Workspaces.IWorkspaceService Workspaces
 @inject SovrantConfig Config
 @inject BootstrapConfig Bootstrap
-@inject IUserPreferenceStore Prefs
+@inject IUserPreferenceStore LocalPrefs
+@inject IServiceProvider Services
 @inject IWorkspaceSettingsStore WsSettings
 @inject WebSearchOptions InstallWebSearch
 @inject WebSessionService Session
@@ -24,17 +25,10 @@
         <div class="scol">
             <section class="scard">
                 <h2>Profile</h2>
-                @if (Connected)
-                {
-                    <SettingRow Name="Display name" Help="Not available while connected to a server.">@PersonName.FromLabel(Email)</SettingRow>
-                }
-                else
-                {
-                    <SettingRow Name="Display name" Help="Shown on your sessions and to teammates.">
-                        <input class="set-input" type="text" aria-label="Display name" maxlength="@PersonName.MaxLength" placeholder="@PersonName.FromLabel(Email)"
-                               @bind="_name" @bind:after="SaveNameAsync" />
-                    </SettingRow>
-                }
+                <SettingRow Name="Display name" Help="Shown on your sessions and to teammates.">
+                    <input class="set-input" type="text" aria-label="Display name" maxlength="@PersonName.MaxLength" placeholder="@PersonName.FromLabel(Email)"
+                           @bind="_name" @bind:after="SaveNameAsync" />
+                </SettingRow>
                 <SettingRow Name="Email" Help="Your sign-in. Ask an admin to change it.">@Email</SettingRow>
                 <SettingRow Name="Role" Help="Across this Sovrant. Set by your admins.">@(Session.IsAdmin ? "Admin" : "Member")</SettingRow>
                 @if (_workspaceRoles.Count > 0)
@@ -102,63 +96,49 @@
         <div class="scol">
             <section class="scard">
                 <h2>Chat defaults</h2>
-                @if (Connected)
-                {
-                    <p class="set-help">The server picks the model and tools.</p>
-                }
-                else
-                {
-                    <SettingRow Name="Model" Help="Used by new chats. You can still switch in a chat, and your last pick becomes the default.">
-                        <ChatContextChips ModelOnly="true" />
-                    </SettingRow>
-                    <SettingRow Name="Max tokens" Help="@(_defaults.MaxTokensSetByAdmin ? "Set by your admin." : "Ceiling for a single response.")">
-                        <input class="set-input set-number" type="number" aria-label="Max tokens" min="@ChatDefaults.MinTokens" max="@ChatDefaults.MaxTokensLimit" step="1"
-                               disabled="@_defaults.MaxTokensSetByAdmin" @bind="_maxTokens" @bind:after="SaveMaxTokensAsync" />
-                    </SettingRow>
-                    <SettingRow Name="Check what you ask for" Help="When a message is unclear, Sovrant asks what you mean and uses no tools yet. Safety checks stay on either way.">
-                        <label class="switch">
-                            <input type="checkbox" aria-label="Check what you ask for" @bind="_intentCheck" @bind:after="SaveIntentCheckAsync" />
-                            <span class="slider"></span>
-                        </label>
-                    </SettingRow>
-                    <SettingRow Name="Charts and forms in replies" Help="Sovrant may answer with a chart or a short form, or suggest what to ask next. Off: words and plain tables only.">
-                        <label class="switch">
-                            <input type="checkbox" aria-label="Charts and forms in replies" @bind="_replyCharts" @bind:after="SaveReplyChartsAsync" />
-                            <span class="slider"></span>
-                        </label>
-                    </SettingRow>
-                    <SettingRow Name="Web search" Help="@(_defaults.WebSearchSetByAdmin ? "Set by your admin." : "Which search a chat may use.")">
-                        <select class="set-input" aria-label="Web search" disabled="@_defaults.WebSearchSetByAdmin" @bind="_webSearch" @bind:after="SaveWebSearchAsync">
-                            @foreach (var choice in ChatDefaults.WebSearchChoices)
-                            {
-                                <option value="@choice">@ChatDefaults.Describe(choice)</option>
-                            }
-                        </select>
-                    </SettingRow>
-                }
+                <SettingRow Name="Model" Help="Used by new chats. You can still switch in a chat, and your last pick becomes the default.">
+                    <ChatContextChips ModelOnly="true" />
+                </SettingRow>
+                <SettingRow Name="Max tokens" Help="@(_defaults.MaxTokensSetByAdmin ? "Set by your admin." : "Ceiling for a single response.")">
+                    <input class="set-input set-number" type="number" aria-label="Max tokens" min="@ChatDefaults.MinTokens" max="@ChatDefaults.MaxTokensLimit" step="1"
+                           disabled="@_defaults.MaxTokensSetByAdmin" @bind="_maxTokens" @bind:after="SaveMaxTokensAsync" />
+                </SettingRow>
+                <SettingRow Name="Check what you ask for" Help="When a message is unclear, Sovrant asks what you mean and uses no tools yet. Safety checks stay on either way.">
+                    <label class="switch">
+                        <input type="checkbox" aria-label="Check what you ask for" @bind="_intentCheck" @bind:after="SaveIntentCheckAsync" />
+                        <span class="slider"></span>
+                    </label>
+                </SettingRow>
+                <SettingRow Name="Charts and forms in replies" Help="Sovrant may answer with a chart or a short form, or suggest what to ask next. Off: words and plain tables only.">
+                    <label class="switch">
+                        <input type="checkbox" aria-label="Charts and forms in replies" @bind="_replyCharts" @bind:after="SaveReplyChartsAsync" />
+                        <span class="slider"></span>
+                    </label>
+                </SettingRow>
+                <SettingRow Name="Web search" Help="@(_defaults.WebSearchSetByAdmin ? "Set by your admin." : "Which search a chat may use.")">
+                    <select class="set-input" aria-label="Web search" disabled="@_defaults.WebSearchSetByAdmin" @bind="_webSearch" @bind:after="SaveWebSearchAsync">
+                        @foreach (var choice in ChatDefaults.WebSearchChoices)
+                        {
+                            <option value="@choice">@ChatDefaults.Describe(choice)</option>
+                        }
+                    </select>
+                </SettingRow>
             </section>
 
             <section class="scard">
                 <h2>Code</h2>
-                @if (Connected)
-                {
-                    <p class="set-help">The server follows a folder's instructions and checks code changes.</p>
-                }
-                else
-                {
-                    <SettingRow Name="Follow a folder's instructions" Help="Reads AGENTS.md, or CLAUDE.md, at the top of the code folder a chat works in.">
-                        <label class="switch">
-                            <input type="checkbox" aria-label="Follow a folder's instructions" @bind="_followInstructions" @bind:after="SaveFollowInstructionsAsync" />
-                            <span class="slider"></span>
-                        </label>
-                    </SettingRow>
-                    <SettingRow Name="Check code changes" Help="After a reply changes code, Sovrant builds and tests it and shows what happened.">
-                        <label class="switch">
-                            <input type="checkbox" aria-label="Check code changes" @bind="_checkCode" @bind:after="SaveCheckCodeAsync" />
-                            <span class="slider"></span>
-                        </label>
-                    </SettingRow>
-                }
+                <SettingRow Name="Follow a folder's instructions" Help="Reads AGENTS.md, or CLAUDE.md, at the top of the code folder a chat works in.">
+                    <label class="switch">
+                        <input type="checkbox" aria-label="Follow a folder's instructions" @bind="_followInstructions" @bind:after="SaveFollowInstructionsAsync" />
+                        <span class="slider"></span>
+                    </label>
+                </SettingRow>
+                <SettingRow Name="Check code changes" Help="After a reply changes code, Sovrant builds and tests it and shows what happened.">
+                    <label class="switch">
+                        <input type="checkbox" aria-label="Check code changes" @bind="_checkCode" @bind:after="SaveCheckCodeAsync" />
+                        <span class="slider"></span>
+                    </label>
+                </SettingRow>
             </section>
 
             <section class="scard">
@@ -218,6 +198,9 @@
     private bool _allWorkspaces;
 
     private static bool Connected => Program.IsRemoteMode;
+
+    // Connected to a server, a person's name and chat defaults are kept there.
+    private IUserPreferenceStore Prefs => Connected ? Services.GetRequiredService<IServerPreferences>() : LocalPrefs;
     private string Me => Session.UserId ?? string.Empty;
     private string Email => Session.Email ?? Me;
 
@@ -225,8 +208,8 @@
     {
         if (Me.Length == 0) return;
         _name = await PersonName.GetChosenAsync(Prefs, Me) ?? string.Empty;
-        if (!Connected)
-            _workspaceRoles = await WorkspaceRoleLine.ListAsync(Workspaces, Me, WsSettings);
+        // A server's workspace settings aren't readable from here, so only the roles are listed then.
+        _workspaceRoles = await WorkspaceRoleLine.ListAsync(Workspaces, Me, Connected ? null : WsSettings);
         _defaults = await ChatDefaults.LoadAsync(Me, Prefs, WsSettings, InstallWebSearch);
         _maxTokens = _defaults.MaxTokens ?? Config.MaxTokens;
         _intentCheck = _defaults.IntentCheck;

@@ -26,6 +26,10 @@ public partial class SidebarViewModel : ViewModelBase
     private readonly IHttpClientFactory? _httpFactory;
     private readonly IUserPreferenceStore _prefs;
     private readonly IProviderProfileStore _profileStore;
+    private readonly Sovrant.Runtime.Providers.IPersonModels? _personModels;
+
+    /// <summary>The server's models and the person's pick while connected to one; null when this app keeps its own.</summary>
+    private Sovrant.Runtime.Providers.IPersonModels? Server => App.IsConnectedToServer ? _personModels : null;
     private readonly ICredentialStore _credentials;
     private readonly IWorkspaceSettingsStore? _wsSettings;
     private readonly IModelCapabilityRegistry? _capabilityRegistry;
@@ -123,8 +127,10 @@ public partial class SidebarViewModel : ViewModelBase
         MutableAuthProvider? authProvider = null,
         IHttpClientFactory? httpFactory = null,
         IModelCapabilityRegistry? capabilityRegistry = null,
-        IWorkspaceSettingsStore? wsSettings = null)
+        IWorkspaceSettingsStore? wsSettings = null,
+        Sovrant.Runtime.Providers.IPersonModels? personModels = null)
     {
+        _personModels = personModels;
         _sessionStore = sessionStore;
         _config = config;
         _authProvider = authProvider;
@@ -368,6 +374,17 @@ public partial class SidebarViewModel : ViewModelBase
         if (option.Group is null) return;
         var group = option.Group;
 
+        if (Server is { } server)
+        {
+            // Refused when an admin changed what is allowed since the list was loaded; reload shows what is.
+            var refused = await server.SetAsync(App.SovrantUserId, ActiveContext.ActiveWorkspaceId, group.ProfileId, option.Model);
+            IsDropdownOpen = false;
+            SelectedTreeGroup = null;
+            await LoadProviderProfilesAsync();
+            if (refused is not null) ConnectionStatus = refused;
+            return;
+        }
+
         // Retrieve credential on demand — never carried in view-model state.
         var rawKey = string.IsNullOrWhiteSpace(group.CredentialId)
             ? string.Empty
@@ -415,6 +432,9 @@ public partial class SidebarViewModel : ViewModelBase
 
     private async void SwitchToProfile(ProviderProfileEntry profile)
     {
+        // Connected, the pick is made from the model list and saved on the server.
+        if (Server is not null) return;
+
         try
         {
             // Guard: profile must still be in the workspace-allowed list held in memory.
@@ -468,8 +488,60 @@ public partial class SidebarViewModel : ViewModelBase
         }
     }
 
+    // The server says which providers this workspace allows and what they have. No key comes to this app.
+    private async Task LoadServerModelsAsync(Sovrant.Runtime.Providers.IPersonModels server)
+    {
+        var providers = await server.ListAsync(App.SovrantUserId, ActiveContext.ActiveWorkspaceId).ConfigureAwait(false);
+        var pick = await server.GetAsync(App.SovrantUserId, ActiveContext.ActiveWorkspaceId).ConfigureAwait(false);
+
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            _suppressProfileSwitch = true;
+            ProviderProfiles.Clear();
+            TreeGroups.Clear();
+            UnconfiguredProviders.Clear();
+            foreach (var provider in providers)
+            {
+                ProviderProfiles.Add(new ProviderProfileEntry
+                {
+                    ProfileId = provider.ProviderId,
+                    Name = provider.Name,
+                    Provider = provider.Name,
+                    ApiKey = string.Empty,
+                    IsWorkspaceProfile = true,
+                });
+                var group = new ProviderTreeGroup
+                {
+                    Provider = provider.Name,
+                    ProfileId = provider.ProviderId,
+                    IsWorkspaceProfile = true,
+                    IsCurrent = provider.ProviderId == pick?.ProfileId,
+                };
+                foreach (var model in provider.Models)
+                    group.Models.Add(new ModelOption(model, group, IsFreeModel(model)));
+                group.ModelCount = group.Models.Count;
+                TreeGroups.Add(group);
+            }
+
+            var matched = ProviderProfiles.FirstOrDefault(p => p.ProfileId == pick?.ProfileId);
+            SelectedProfile = matched;
+            CurrentModel = matched is null ? "No model" : ShortenModelName(pick!.Model);
+            CurrentProvider = matched?.Name ?? (ProviderProfiles.Count == 0 ? "Ask an admin" : "Select a provider");
+            IsConnected = matched is not null;
+            ConnectionStatus = matched is null ? "No model" : "Connected";
+            _suppressProfileSwitch = false;
+            OnPropertyChanged(nameof(HasUnconfiguredProviders));
+        });
+    }
+
     public async Task LoadProviderProfilesAsync()
     {
+        if (Server is { } server)
+        {
+            await LoadServerModelsAsync(server).ConfigureAwait(false);
+            return;
+        }
+
         // Credentials are NOT loaded here — retrieved on demand at activate-time
         // so plaintext keys don't sit in view-model state for the process lifetime.
         var rows = await _profileStore.ListUserAndWorkspaceAsync(

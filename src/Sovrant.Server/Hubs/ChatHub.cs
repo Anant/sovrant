@@ -27,14 +27,14 @@ internal sealed class ChatHub : Hub
     private readonly ISessionStore _sessions;
     private readonly HubApprovals _approvals;
     private readonly MutableServerConfig _serverConfig;
-    private readonly ProviderAccess _providers;
+    private readonly TurnModel _turnModel;
     private readonly IChatFiles _chatFiles;
 
-    public ChatHub(IRuntimeSessionPool sessionPool, ISessionStore sessions, HubApprovals approvals, MutableServerConfig serverConfig, ProviderAccess providers, IChatFiles chatFiles, ILogger<ChatHub> logger)
+    public ChatHub(IRuntimeSessionPool sessionPool, ISessionStore sessions, HubApprovals approvals, MutableServerConfig serverConfig, TurnModel turnModel, IChatFiles chatFiles, ILogger<ChatHub> logger)
     {
         _chatFiles = chatFiles;
         _serverConfig = serverConfig;
-        _providers = providers;
+        _turnModel = turnModel;
         _sessionPool = sessionPool;
         _sessions = sessions;
         _approvals = approvals;
@@ -100,13 +100,6 @@ internal sealed class ChatHub : Hub
             yield break;
         }
 
-        if (userId is not null && !http!.IsAdmin()
-            && !await _providers.IsAllowedAsync(userId, http!.GetWorkspaceId(), ct))
-        {
-            yield return Error(ProviderAccess.Refusal);
-            yield break;
-        }
-
         if (http is not null && await ChatFileRoutes.CheckMessageFilesAsync(http, sessionId, files, _chatFiles, _sessions, ct) is { } fileProblem)
         {
             yield return Error(fileProblem);
@@ -135,7 +128,10 @@ internal sealed class ChatHub : Hub
         // The turn runs on its own so that a question can be sent while the runtime waits for the answer.
         var events = Channel.CreateUnbounded<RuntimeEventDto>(new() { SingleReader = true });
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var turn = RunTurnAsync(pooled, userMessage, files, userId, http?.GetRole(), canAnswer ? Context.ConnectionId : null, events.Writer, stop.Token);
+        var turn = RunTurnAsync(pooled, userMessage, files, userId, http?.GetRole(), canAnswer ? Context.ConnectionId : null,
+            token => http is null ? Task.FromResult<string?>(null)
+                : _turnModel.ApplyAsync(http, pooled.Config, sessionId, requested: null, fromApp: true, token),
+            events.Writer, stop.Token);
         try
         {
             await foreach (var ev in events.Reader.ReadAllAsync(ct))
@@ -150,7 +146,8 @@ internal sealed class ChatHub : Hub
 
     /// <summary>Runs one turn and completes <paramref name="events"/>, also when the turn fails.</summary>
     private static async Task RunTurnAsync(
-        PooledSession pooled, string userMessage, string[]? files, string? userId, string? role, string? askOn, ChannelWriter<RuntimeEventDto> events, CancellationToken ct)
+        PooledSession pooled, string userMessage, string[]? files, string? userId, string? role, string? askOn,
+        Func<CancellationToken, Task<string?>> setModel, ChannelWriter<RuntimeEventDto> events, CancellationToken ct)
     {
         Exception? failure = null;
         try
@@ -158,13 +155,20 @@ internal sealed class ChatHub : Hub
             await pooled.Lock.WaitAsync(ct);
             try
             {
-                using var asUser = userId is null ? null : AmbientPrincipal.Push(userId, role ?? "user");
-                using var session = SessionContext.Push(pooled.Config);
-                using var attached = TurnFiles.Begin(files);
-                using var questions = askOn is null ? null : HubApprovals.BeginTurn(
-                    askOn, q => events.TryWrite(new() { Type = RuntimeEventDto.ApprovalRequested, ToolName = q.ToolName, Approval = q }), ct);
-                await foreach (var ev in pooled.Runtime.RunTurnAsync(userMessage, ct))
-                    events.TryWrite(RuntimeEventDto.FromEvent(ev));
+                if (await setModel(ct) is { } problem)
+                {
+                    events.TryWrite(Error(problem));
+                }
+                else
+                {
+                    using var asUser = userId is null ? null : AmbientPrincipal.Push(userId, role ?? "user");
+                    using var session = SessionContext.Push(pooled.Config);
+                    using var attached = TurnFiles.Begin(files);
+                    using var questions = askOn is null ? null : HubApprovals.BeginTurn(
+                        askOn, q => events.TryWrite(new() { Type = RuntimeEventDto.ApprovalRequested, ToolName = q.ToolName, Approval = q }), ct);
+                    await foreach (var ev in pooled.Runtime.RunTurnAsync(userMessage, ct))
+                        events.TryWrite(RuntimeEventDto.FromEvent(ev));
+                }
             }
             finally
             {
