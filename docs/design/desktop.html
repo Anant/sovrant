@@ -968,6 +968,7 @@
    Lucide releases, so a name can map to a differently named glyph per surface (delete:
    Trash2 on Web, Trash on Desktop: the same drawing). */
 const ICONS = {
+  'mic':'<path d="M12 19v3"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><rect x="9" y="2" width="6" height="13" rx="3"></rect>',
   'help':'<circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path>',
   'dashboard':'<rect width="7" height="9" x="3" y="3" rx="1"></rect> <rect width="7" height="5" x="14" y="3" rx="1"></rect> <rect width="7" height="9" x="14" y="12" rx="1"></rect> <rect width="7" height="5" x="3" y="16" rx="1"></rect>',
   'chat':'<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"></path>',
@@ -1063,6 +1064,7 @@ const VOCAB = [
   ['rename','Pencil','Pencil','Actions','Rename (FolderIcons pencil)'],
   ['compose','SquarePen','SquarePen','Actions','New chat · Studio (nav row under Home)'],
   ['delete','Trash2','Trash','Actions','Delete (FolderIcons trash)'],
+  ['mic','Mic','Mic','Actions','Speak a message'],
   ['send','Send','Send','Actions','Composer send'],
   ['attach','Paperclip','Paperclip','Actions','📎 attachments · artifact count'],
   ['allow','Check','Check','Actions','✓ Allow once'],
@@ -2575,7 +2577,7 @@ function overlaysHTML(){
 }
 
 /* Voice input (design-only): speak a message. The words land in the box and are never sent by themselves. */
-const MIC_SVG='<path d="M12 19v3"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><rect x="9" y="2" width="6" height="13" rx="3"></rect>';
+const MIC_SVG=ICONS.mic;
 const VOICE_STATES=[['voice-rec','Listening'],['voice-busy','Writing it out'],['voice-done','Words in the box'],['voice-setup','First use'],['voice-member','Not set up (member)'],['voice-blocked','No microphone']];
 let voiceModel='base', voiceOn=true;
 function micHTML(){ return voiceOn?`<button class="ib mic" title="Speak your message (Ctrl+Shift+M)" aria-label="Speak your message" onclick="setChatState('voice-rec')">${sv(MIC_SVG,2)}</button>`:''; }

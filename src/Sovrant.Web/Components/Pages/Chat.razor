@@ -208,7 +208,7 @@
                       @onkeydown="HandleKeyDown"
                       placeholder="@(_isSending ? "Generating a reply…" : "Type a message or / for commands...")"
                       readonly="@_isSending"></textarea>
-            <div class="composer-bar">
+            <div class="composer-bar @(_voiceActive ? "voice-active" : "")">
                 @* Phase 149 — the model and integrations belong to this chat, so they sit in its composer. *@
                 @if (Program.IsRemoteMode)
                 {
@@ -222,6 +222,7 @@
                 <ChatContextChips @ref="_chips" Placement="up" ChatTools="true" />
                 }
                 <span class="composer-bar-spacer"></span>
+                <VoiceButton SessionId="@_sessionId" Hidden="_isSending" OnText="AddSpokenAsync" OnActiveChanged="active => _voiceActive = active" />
                 @if (_isSending)
                 {
                     <button class="composer-send stop" title="Stop generating (Esc)" aria-label="Stop generating" @onclick="StopAsync">
@@ -340,7 +341,18 @@
 
     private DotNetObjectReference<Chat>? _selfRef;
 
-    private bool CanSend => !_isSending && !string.IsNullOrWhiteSpace(_inputText) && _attachments?.Uploading != true;
+    private bool _voiceActive;
+
+    /// <summary>Puts spoken words where the cursor is. The person sends them, or doesn't.</summary>
+    private async Task AddSpokenAsync(string words)
+    {
+        var at = await JS.InvokeAsync<int>("sovrantVoice.caret", _inputRef);
+        (_inputText, at) = Sovrant.Voice.VoiceText.Insert(_inputText, at, words);
+        StateHasChanged();
+        await JS.InvokeVoidAsync("sovrantVoice.place", _inputRef, at);
+    }
+
+    private bool CanSend => !_isSending && !_voiceActive && !string.IsNullOrWhiteSpace(_inputText) && _attachments?.Uploading != true;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -596,7 +608,8 @@
     {
         if (e.Key == "Enter" && !e.ShiftKey)
         {
-            await SendAsync();
+            // Words still being spoken would be left behind.
+            if (!_voiceActive) await SendAsync();
             return;
         }
 

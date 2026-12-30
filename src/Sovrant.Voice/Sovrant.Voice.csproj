@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Voice input for Desktop and Web (docs/design: "Voice: speak a message"). Kept out of the runtime
+       so the Server and command line do not carry the speech libraries. -->
+  <ItemGroup>
+    <PackageReference Include="Whisper.net" Version="1.9.6" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.6" />
+  </ItemGroup>
+
+</Project>
