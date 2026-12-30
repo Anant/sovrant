@@ -147,15 +147,10 @@
                         <Border Classes="gsection">
                             <StackPanel>
                                 <TextBlock Classes="gsectitle" Text="Profile" />
-                                <ctrl:SettingRow Label="Display name" Help="Shown on your sessions and to teammates."
-                                                 IsVisible="{x:Static vm:SettingsViewModel.IsOnThisComputer}">
+                                <ctrl:SettingRow Label="Display name" Help="Shown on your sessions and to teammates.">
                                     <TextBox Name="DisplayNameBox" Width="190" MaxLength="{x:Static vm:SettingsViewModel.NameMaxLength}"
                                              Text="{Binding DisplayName, UpdateSourceTrigger=LostFocus}" PlaceholderText="{Binding EmailName}"
                                              AutomationProperties.Name="Display name" />
-                                </ctrl:SettingRow>
-                                <ctrl:SettingRow Label="Display name" Help="Not available while connected to a server."
-                                                 IsVisible="{x:Static vm:SettingsViewModel.IsConnected}">
-                                    <TextBlock Classes="value" Text="{Binding EmailName}" />
                                 </ctrl:SettingRow>
                                 <ctrl:SettingRow Label="Email" Help="Your sign-in. Ask an admin to change it.">
                                     <TextBlock Classes="value" Text="{Binding Email}" />
@@ -215,9 +210,7 @@
                         <Border Classes="gsection">
                             <StackPanel>
                                 <TextBlock Classes="gsectitle" Text="Chat defaults" />
-                                <TextBlock Text="The server picks the model and tools." Margin="14,0,14,14" FontSize="12" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextSecondary}" IsVisible="{x:Static vm:SettingsViewModel.IsConnected}" />
-                                <StackPanel IsVisible="{x:Static vm:SettingsViewModel.IsOnThisComputer}">
+                                <StackPanel>
                                     <ctrl:SettingRow Label="Model" Help="Used by new chats. You can still switch in a chat, and your last pick becomes the default.">
                                         <views:ContextChipsView ModelOnly="True" />
                                     </ctrl:SettingRow>
@@ -243,9 +236,7 @@
                         <Border Classes="gsection">
                             <StackPanel>
                                 <TextBlock Classes="gsectitle" Text="Code" />
-                                <TextBlock Text="The server follows a folder's instructions and checks code changes." Margin="14,0,14,14" FontSize="12" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextSecondary}" IsVisible="{x:Static vm:SettingsViewModel.IsConnected}" />
-                                <StackPanel IsVisible="{x:Static vm:SettingsViewModel.IsOnThisComputer}">
+                                <StackPanel>
                                     <ctrl:SettingRow Label="Follow a folder's instructions" Help="Reads AGENTS.md, or CLAUDE.md, at the top of the code folder a chat works in.">
                                         <ToggleSwitch IsChecked="{Binding FollowInstructions}" OnContent="" OffContent="" AutomationProperties.Name="Follow a folder's instructions" />
                                     </ctrl:SettingRow>

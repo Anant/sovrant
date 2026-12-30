@@ -230,6 +230,19 @@ Server keeps each provider's API key encrypted and never returns it: a provider 
 
 `GET /v1/workspaces?all=true` lists every workspace, for an admin.
 
+### Your model and preferences
+
+A turn runs on the model its caller picked, from the providers their workspace allows. Nothing is picked for anyone: with no pick, or one that is no longer allowed, the turn is refused with `403` and says why. A request may name a `model` instead, if an allowed provider has it. A caller who is nobody in particular (authentication off) keeps the server's own model.
+
+| Call | What it does |
+|---|---|
+| `GET /v1/users/me/models?workspace_id=` | The providers you may use and their models. |
+| `GET /v1/users/me/model` | Your pick, as `provider_id` and `model`. |
+| `PUT /v1/users/me/model` | Pick one. |
+| `GET`, `PATCH /v1/users/me/preferences` | `display_name`, `max_tokens`, `web_search`, `intent_check`, `reply_charts`, `follow_folder_instructions`, `check_code_changes`, as strings. `null` goes back to the default. |
+
+Without `workspace_id`, the workspace is the one in `X-Workspace-Id`, else your personal one. A chat in a project uses the project's workspace.
+
 ### Status — `GET /v1/status`
 
 Returns provider health, session pool state, and current settings.

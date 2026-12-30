@@ -50,6 +50,7 @@ public sealed class WorkflowPlanRoutesTests : IClassFixture<SovrantWebAppFactory
         var tokens = app.Services.GetRequiredService<ITokenService>();
         var planner = await users.CreateAsync(userId: $"wfp-planner-{Guid.NewGuid():N}", role: "user");
         var token = (await tokens.IssueAsync(planner.UserId, name: "test")).Plaintext;
+        await SovrantWebAppFactory.PickModelAsync(app.Services, planner.UserId);
 
         var req = new HttpRequestMessage(HttpMethod.Post, "/v1/workflows/plan")
         {
@@ -79,6 +80,7 @@ public sealed class WorkflowPlanRoutesTests : IClassFixture<SovrantWebAppFactory
         var user = await app.Services.GetRequiredService<IUserService>()
             .CreateAsync(userId: $"wfp-offline-{Guid.NewGuid():N}", role: "user");
         var token = (await app.Services.GetRequiredService<ITokenService>().IssueAsync(user.UserId, name: "test")).Plaintext;
+        await SovrantWebAppFactory.PickModelAsync(app.Services, user.UserId);
 
         var req = new HttpRequestMessage(HttpMethod.Post, "/v1/workflows/plan")
         {
@@ -120,6 +122,7 @@ public sealed class WorkflowPlanRoutesTests : IClassFixture<SovrantWebAppFactory
         var tokens = app.Services.GetRequiredService<ITokenService>();
         var planner = await users.CreateAsync(userId: $"wfp-folder-{Guid.NewGuid():N}", role: "user");
         var token = (await tokens.IssueAsync(planner.UserId, name: "test")).Plaintext;
+        await SovrantWebAppFactory.PickModelAsync(app.Services, planner.UserId);
         var folder = await app.Services.GetRequiredService<Sovrant.Runtime.Session.ISessionFolderStore>()
             .CreateAsync(planner.UserId, "Proposals", null);
 
@@ -223,6 +226,7 @@ public sealed class WorkflowPlanRoutesTests : IClassFixture<SovrantWebAppFactory
         var users = _factory.Services.GetRequiredService<IUserService>();
         var tokens = _factory.Services.GetRequiredService<ITokenService>();
         var user = await users.GetAsync(userId) ?? await users.CreateAsync(userId: userId, role: "user");
+        await SovrantWebAppFactory.PickModelAsync(_factory.Services, user.UserId);
         return (await tokens.IssueAsync(user.UserId, name: "test")).Plaintext;
     }
 

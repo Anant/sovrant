@@ -46,6 +46,7 @@ internal static class ChatRoutes
         IWorkspaceSettingsStore? workspaceSettings,
         IMcpServerStore? mcpServerStore,
         IChatFiles chatFiles,
+        TurnModel turnModel,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(req);
@@ -148,15 +149,6 @@ internal static class ChatRoutes
         }
 
         var completionId = $"chatcmpl-{Guid.NewGuid():N}";
-        var model = req.Model ?? sessionConfig?.Model ?? serverConfig.Model;
-
-        // Apply per-request model override to the session config if present,
-        // so subsequent requests in the same session default to this model.
-        // Never mutate global serverConfig.Model from a per-request context — it races
-        // with concurrent requests.
-        if (req.Model is not null && sessionConfig is not null)
-            sessionConfig.Model = req.Model;
-
         // Filter requested MCP connections to only those enabled for the workspace.
         // Strict opt-in: an MCP that hasn't been enabled for this workspace is silently
         // dropped, so clients with a stale list can't activate removed servers.
@@ -200,13 +192,24 @@ internal static class ChatRoutes
         if (sessionLock is not null)
             await sessionLock.WaitAsync(ct).ConfigureAwait(false);
 
+        // A one-off request has no conversation to keep settings on, but still runs on the caller's model.
+        var turnConfig = sessionConfig ?? new SessionConfig { OwnerUserId = ownerUserId };
+
         // Set the session config on the AsyncLocal so EnterPlanMode/ExitPlanMode
         // write to this session's config instead of the global singleton.
-        SessionAwarePermissionModeAdapter.SetCurrent(sessionConfig);
+        SessionAwarePermissionModeAdapter.SetCurrent(turnConfig);
         using var attached = TurnFiles.Begin(req.Files);
 
         try
         {
+            if (await turnModel.ApplyAsync(ctx, turnConfig, req.SessionId, req.Model, fromApp: false, ct).ConfigureAwait(false) is { } problem)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new { error = problem }, ct).ConfigureAwait(false);
+                return;
+            }
+
+            var model = turnConfig.Model ?? serverConfig.Model;
             if (req.Stream)
             {
                 await StreamResponseAsync(ctx, runtime, completionId, model, userMessage, sessionConfig, ct).ConfigureAwait(false);

@@ -88,6 +88,10 @@ public static class SovrantClientServiceExtensions
         Add<IProjectFiles, RemoteProjectFiles>();
         Add<ICodeFolderAdmin, RemoteCodeFolderAdmin>();
         Add<Sovrant.Runtime.Providers.IProviderAdmin, RemoteProviderAdmin>();
+        // Replaced, not added to: the local one would otherwise be left needing the services replaced here.
+        services.RemoveAll<Sovrant.Runtime.Providers.IPersonModels>();
+        Add<Sovrant.Runtime.Providers.IPersonModels, RemotePersonModels>();
+        Add<Sovrant.Runtime.Preferences.IServerPreferences, RemoteServerPreferences>();
 
         // Projects, workspaces and people, as the server knows them.
         AddSelf<ServerApi>();

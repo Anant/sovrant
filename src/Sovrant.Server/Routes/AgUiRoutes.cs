@@ -10,6 +10,7 @@ using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Permissions;
 using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Workspaces;
+using Sovrant.Server.Middleware;
 using Sovrant.Server.AgUi;
 using Sovrant.Server.Auth;
 using Sovrant.Server.Hubs;
@@ -46,6 +47,7 @@ internal static class AgUiRoutes
         AgUiRuns runs,
         IChatFiles chatFiles,
         ILoggerFactory loggers,
+        TurnModel turnModel,
         CancellationToken ct)
     {
         if (await settings.GetGlobalAsync(WorkspaceSettingsKeys.AgUiEnabled, ct).ConfigureAwait(false) != "true")
@@ -115,7 +117,8 @@ internal static class AgUiRoutes
                 await router.PinProviderAsync(pinned, ct).ConfigureAwait(false);
 
             var pooled = await sessionPool.GetOrCreateAsync(threadId, scopedRouterOverride: null, ownerUserId: userId, ct: ct).ConfigureAwait(false);
-            turn = Start(pooled, message, files, userId, ctx.GetRole(), loggers.CreateLogger("Sovrant.Server.AgUi"));
+            turn = Start(pooled, message, files, userId, ctx.GetRole(), loggers.CreateLogger("Sovrant.Server.AgUi"),
+                stop => turnModel.ApplyAsync(ctx, pooled.Config, threadId, requested: null, fromApp: false, stop));
         }
 
         SseWriter.SetSseHeaders(ctx.Response);
@@ -146,7 +149,8 @@ internal static class AgUiRoutes
             : [];
 
     /// <summary>Runs one turn on its own, holding the conversation's lock until it ends.</summary>
-    private static AgUiTurn Start(PooledSession pooled, string message, IReadOnlyList<string> files, string userId, string? role, ILogger logger)
+    private static AgUiTurn Start(PooledSession pooled, string message, IReadOnlyList<string> files, string userId, string? role, ILogger logger,
+        Func<CancellationToken, Task<string?>> setModel)
     {
 #pragma warning disable CA2000 // See AgUiTurn.
         var turn = new AgUiTurn(new CancellationTokenSource());
@@ -160,6 +164,12 @@ internal static class AgUiRoutes
                 var mode = pooled.Config.PermissionMode;
                 try
                 {
+                    if (await setModel(ct).ConfigureAwait(false) is { } problem)
+                    {
+                        turn.Signals.Writer.TryWrite(new(new RuntimeEvent.RuntimeError(problem), null));
+                        return;
+                    }
+
                     // Another app is asked before anything changes, unless the conversation is set to plan only.
                     if (mode != PermissionMode.Plan) pooled.Config.PermissionMode = PermissionMode.Default;
                     using var asUser = AmbientPrincipal.Push(userId, role ?? "user");

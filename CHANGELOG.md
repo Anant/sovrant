@@ -14,6 +14,7 @@ Versions correspond to tags on the `main` branch.
 - **Your team's own skills.** **Knowledge → Skills**, in Web and Desktop: write one, paste a `SKILL.md`, upload a folder or `.zip`, or import from a public Git repository (the open Agent Skills format). Choose who can use it, then add it to a chat with **+ Skill** or its `/command`. Imports and uploads are checked and nothing is run; a skill's scripts stay off until a workspace admin allows them, and each run still asks. An admin can connect a ClamAV scanner with `SOVRANT_CLAMD`. Server has `/v1/team-skills` and `/v1/sessions/{id}/skills`. Skills written earlier become team skills.
 - Web connected to a Server now shows Artifacts, and admins can manage code folders there (Governance), with matching server endpoints and SDK calls.
 - **Command line providers and models.** `/model` and `/provider` in chat switch and remember the choice, and `sovrant provider list|add|use|remove` manages providers, in scripts too.
+- **Your model and Settings through a Server.** Connected to a Server, Web and Desktop have the model picker again, and your name and chat defaults are kept on the Server. Server has `/v1/users/me/models`, `/v1/users/me/model` and `/v1/users/me/preferences`, with matching SDK calls.
 - **Providers and workspaces through a Server.** Admins manage providers, and which providers each workspace may use, from Web or Desktop connected to a Server. Server keeps the keys and never returns them, and has `/v1/providers` and matching SDK calls. Changing a provider's address to another host asks for its key again. A workspace's general settings and integrations are not managed while connected.
 - **Command line setup.** `sovrant init` asks for your account, provider, key and model, and saves them where Desktop and Web read them. A bare `sovrant` on a new computer starts it.
 - **Attach files to a chat.** **+ → Attach files** or drop them on the chat, in Web and Desktop, connected or not. Up to 10 a message, 25 MB each. Server has `/v1/sessions/{id}/files`, a `files` field on its chat routes, and the JavaScript SDK has calls for them.
@@ -23,7 +24,7 @@ Versions correspond to tags on the `main` branch.
 
 - **Web connected to a Server signs in each person separately.** Each browser is its own user with its own token and connection, and the Users page works there. Web no longer reads `SOVRANT_API_TOKEN`.
 - **Server listens on this machine only.** Set `SOVRANT_BIND=*` (or one IP address) if apps connect to it from other machines or through a container's port.
-- **Server: members need a workspace that allows its provider.** A member's chat, webhook or run is refused when their workspace doesn't allow the provider Server is set to use. Admins are not limited.
+- **Server: a turn runs on the caller's own model pick.** No model is picked for anyone, admins included: without a pick (or a `model` in the request that an allowed provider has), a chat, webhook or run is refused. Pick one with `PUT /v1/users/me/model` before upgrading scripts that relied on the Server's configured model.
 
 ### Fixed
 

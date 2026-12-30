@@ -48,7 +48,7 @@ public partial class MessageViewModel
 
     public bool HasNoChoices => ChoicesLoaded && Choices.Count == 0;
 
-    public static string NoChoicesText => App.IsConnectedToServer ? "The server picks the model." : "No other model is set up.";
+    public static string NoChoicesText => "No other model is set up.";
 
     /// <summary>The words differ between the versions, so the switcher belongs under the message.</summary>
     public bool HasMessageVersions => Version is { SameText: false };

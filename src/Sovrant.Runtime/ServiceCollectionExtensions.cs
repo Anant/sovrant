@@ -268,6 +268,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Onboarding.OnboardingService>();
         services.AddSingleton<IProviderProfileStore>(sp =>
             new SqliteProviderProfileStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
+        services.AddSingleton<Providers.IPersonModels, Providers.PersonModels>();
         services.AddSingleton<IProviderAdmin>(sp => new ProviderAdmin(
             sp.GetRequiredService<IProviderProfileStore>(), sp.GetRequiredService<ICredentialStore>(),
             sp.GetRequiredService<IWorkspaceSettingsStore>(), sp.GetRequiredService<IWorkspaceService>(),
