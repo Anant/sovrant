@@ -20,7 +20,8 @@ public sealed class ChatFolderTests : IAsyncLifetime
     private const string Member = "member";
     private const string Chat = "chat-1";
 
-    private readonly string _root = Directory.CreateTempSubdirectory("sovrant-folders-").FullName;
+    // Folders are kept where links lead, and on macOS the temporary folder is behind one (/var).
+    private readonly string _root = Resolved(Directory.CreateTempSubdirectory("sovrant-folders-").FullName);
     private readonly SqliteStorageProvider _provider;
     private readonly SqliteProjectStore _projects;
     private readonly SqliteRememberedApprovalStore _approvals;
@@ -348,6 +349,8 @@ public sealed class ChatFolderTests : IAsyncLifetime
     }
 
     private static string SystemFolder => OperatingSystem.IsWindows() ? @"C:\Windows" : "/etc";
+
+    private static string Resolved(string path) => FolderPath.FollowLinks(path) ?? path;
 
     private string In(string relative) => Path.Combine(_root, relative);
 
