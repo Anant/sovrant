@@ -1,0 +1,114 @@
+@* Phase 169 - the skills this chat carries: chips above the message box, and a picker to add them. *@
+@using Sovrant.Api.Ui
+@using Sovrant.Runtime.Library
+@using Sovrant.Runtime.Skills
+@using Sovrant.Web.Services
+@implements IDisposable
+@inject ISkillService Skills
+@inject ILibraryService Library
+@inject IBuiltInSkills BuiltIns
+@inject WebSessionService Session
+@inject ActiveContextService ActiveContext
+@inject NavigationManager Nav
+
+@if (_usable.Count > 0 || _added.Count > 0)
+{
+    @if (_open)
+    {
+        <div class="skills-pick" role="group" aria-label="Skills for this chat">
+            <h6>Skills for this chat</h6>
+            <div class="gsearch"><input type="search" placeholder="Search skills…" aria-label="Search skills" @bind="_query" @bind:event="oninput" /></div>
+            <h6>Yours</h6>
+            @foreach (var skill in _usable.Where(s => Matches(s.Name)))
+            {
+                <label><input type="checkbox" checked="@_added.Contains(skill.SkillId)" @onchange="() => ToggleAsync(skill.SkillId)" />@skill.Title<span class="who">@Who(skill)</span></label>
+            }
+            <h6>Built into Sovrant</h6>
+            @foreach (var builtIn in BuiltIns.All.Where(s => Matches(s.Name)))
+            {
+                <label><input type="checkbox" checked="@_added.Contains("builtin:" + builtIn.Name)" @onchange="@(() => ToggleAsync("builtin:" + builtIn.Name))" />@builtIn.Name</label>
+            }
+            <a href="/skills">Manage skills →</a>
+        </div>
+    }
+    <div class="skills-chips">
+        @foreach (var id in _added)
+        {
+            var name = NameOf(id);
+            if (name is not null)
+            {
+                <span class="skills-chip"><SovrantIcon Name="@IconNames.Knowledge" Size="13" StrokeWidth="2" />@name<button type="button" aria-label="@($"Remove {name}")" @onclick="() => ToggleAsync(id)">×</button></span>
+            }
+        }
+        <button type="button" class="btn-sm" aria-expanded="@(_open ? "true" : "false")" @onclick="() => _open = !_open">+ Skill</button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string SessionId { get; set; } = string.Empty;
+
+    private IReadOnlyList<TeamSkill> _usable = [];
+    private List<string> _added = [];
+    private string? _loadedFor;
+    private string _query = string.Empty;
+    private bool _open;
+
+    protected override void OnInitialized() => ActiveContext.OnChanged += OnContextChanged;
+
+    public void Dispose() => ActiveContext.OnChanged -= OnContextChanged;
+
+    private void OnContextChanged() => _ = InvokeAsync(async () =>
+    {
+        _loadedFor = null;
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    /// <summary>Whether the message starts with one of the team's skill commands, which goes to the agent as written.</summary>
+    public bool HasCommand(string text) =>
+        _usable.Any(s => string.Equals(text.Split([' ', '\n'], 2)[0], s.Command, StringComparison.OrdinalIgnoreCase));
+
+    private async Task LoadAsync()
+    {
+        if (_loadedFor == SessionId)
+            return;
+        _loadedFor = SessionId;
+        _open = false;
+        try
+        {
+            var chat = await Library.ChatAsync(Session.UserId ?? string.Empty, SessionId, ActiveContext.WorkspaceId);
+            _usable = chat is null ? [] : await Skills.ForChatAsync(chat);
+            _added = [.. await Skills.SessionSkillsAsync(SessionId)];
+
+            // "Use in chat" on the Skills page brings the skill with it.
+            var wanted = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query)["skill"];
+            if (wanted is not null && !_added.Contains(wanted)
+                && (_usable.Any(s => s.SkillId == wanted) || BuiltIns.All.Any(b => "builtin:" + b.Name == wanted)))
+            {
+                _added.Add(wanted);
+                await Skills.SetSessionSkillsAsync(SessionId, _added);
+            }
+        }
+        catch (Exception ex) when (ex is SkillException or NotSupportedException or System.Data.Common.DbException)
+        {
+            _usable = [];
+            _added = [];
+        }
+    }
+
+    private async Task ToggleAsync(string id)
+    {
+        if (!_added.Remove(id))
+            _added.Add(id);
+        await Skills.SetSessionSkillsAsync(SessionId, _added);
+    }
+
+    private bool Matches(string name) => name.Contains(_query.Trim().Replace(' ', '-'), StringComparison.OrdinalIgnoreCase);
+
+    private string? NameOf(string id) =>
+        id.StartsWith("builtin:", StringComparison.Ordinal) ? id["builtin:".Length..] : _usable.FirstOrDefault(s => s.SkillId == id)?.Title;
+
+    private static string Who(TeamSkill s) => s.Scope switch { LibraryScope.Team => "Team", LibraryScope.Project => "Project", _ => "Just me" };
+}

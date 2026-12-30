@@ -225,6 +225,9 @@ public sealed partial class DefaultToolExecutor : IToolExecutor, IToolGuard, IVi
         var (preVerdict, governanceBlock) = await EvaluateGovernanceAsync(toolName, input, ct).ConfigureAwait(false);
         if (governanceBlock is not null)
             return governanceBlock;
+        // A skill's script asks every time, whatever the permission mode or a remembered answer says (Phase 169).
+        if (string.Equals(toolName, "SkillScript", StringComparison.OrdinalIgnoreCase))
+            preVerdict = new GovernanceVerdict(GovernanceAction.Ask, "A skill's script asks before every run.", "skill_script");
 
         // Then the conversation's own folders. The person may allow one, or choose where a new file goes.
         FolderGateResult? folders = null;

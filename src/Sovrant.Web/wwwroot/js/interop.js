@@ -1,4 +1,9 @@
 window.sovrantInterop = {
+    // Where each file of a chosen folder sits, in the order the browser lists them.
+    folderPaths: function (input) {
+        return Array.from(input.files).map(function (f) { return f.webkitRelativePath || f.name; });
+    },
+
     downloadStream: async function (name, stream) {
         const url = URL.createObjectURL(new Blob([await stream.arrayBuffer()], { type: 'application/octet-stream' }));
         const link = document.createElement('a');

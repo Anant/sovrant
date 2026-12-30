@@ -1,113 +1,199 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:Sovrant.Desktop.ViewModels"
              xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:shared="using:Sovrant.Desktop.Views.Shared"
              xmlns:ui="using:Sovrant.Api.Ui"
              x:Class="Sovrant.Desktop.Views.SkillsView"
              x:DataType="vm:SkillsViewModel"
              Background="{DynamicResource SurfaceBackground}">
 
-    <!-- Phase 153 - Skills as a card gallery; the selected skill opens in the side drawer. -->
+    <!-- Phase 169 - the team's own skills. Adding and a skill's details share the drawer. -->
     <ctrl:GalleryView Title="Skills" Subtitle="{Binding Subtitle}"
                       SearchText="{Binding SearchText, Mode=TwoWay}" SearchPlaceholder="Search skills…"
-                      Items="{Binding FilteredSkills}" Paging="{Binding Paging}" IsEmpty="{Binding IsEmpty}"
-                      EmptyText="No skills of your own yet. The ones Sovrant ships are in Help, under Built into Sovrant." RefreshCommand="{Binding RefreshCommand}"
+                      Chips="{Binding Chips}" ChipCommand="{Binding SelectChipCommand}"
+                      Items="{Binding Items}" Paging="{Binding Paging}" IsEmpty="{Binding IsEmpty}"
+                      EmptyText="{Binding EmptyText}" RefreshCommand="{Binding LoadCommand}"
                       IsDrawerOpen="{Binding IsDrawerOpen}" CloseDrawerCommand="{Binding CloseDrawerCommand}"
-                      DrawerWidth="{Binding DrawerWidth}"
-                      DrawerTitle="{Binding SelectedSkill.Name}" DrawerSubtitle="{Binding SelectedSkill.Trigger}"
+                      DrawerWidth="640"
+                      DrawerTitle="{Binding DrawerTitle}" DrawerSubtitle="{Binding DrawerSubtitle}"
                       DrawerIcon="{x:Static ui:IconNames.Knowledge}">
 
         <ctrl:GalleryView.HeaderActions>
-            <Button Classes="gpri" Content="+ New skill" Command="{Binding NewSkillCommand}" IsVisible="{Binding IsAdmin}" />
+            <Button Classes="gpri" Content="Add a skill" Command="{Binding BeginAddCommand}" IsVisible="{Binding CanAddSomething}" />
         </ctrl:GalleryView.HeaderActions>
 
         <ctrl:GalleryView.CardTemplate>
-            <DataTemplate DataType="vm:SkillItemViewModel">
+            <DataTemplate DataType="vm:SkillCardViewModel">
                 <Button Classes="gcard"
                         Command="{Binding $parent[ctrl:GalleryView].((vm:SkillsViewModel)DataContext).SelectSkillCommand}"
                         CommandParameter="{Binding}">
                     <StackPanel Spacing="8">
                         <DockPanel>
                             <Border DockPanel.Dock="Left" Classes="gtile" Margin="0,0,12,0">
-                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Knowledge}" Size="17"
-                                                  Foreground="{DynamicResource BrandPrimary}"
+                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Knowledge}" Size="17" Foreground="{DynamicResource BrandPrimary}"
                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
+                            <TextBlock DockPanel.Dock="Right" Text="Update" IsVisible="{Binding HasUpdate}" FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource StatusFailText}" />
                             <StackPanel VerticalAlignment="Center" Spacing="1">
-                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
-                                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimary}" />
-                                <TextBlock Text="{Binding Trigger}" FontSize="11" FontFamily="Consolas,Menlo,monospace"
-                                           Foreground="{DynamicResource TextMuted}"
-                                           IsVisible="{Binding Trigger, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextPrimary}" />
+                                <TextBlock Text="{Binding Command}" FontSize="11" FontFamily="Consolas,Menlo,monospace" Foreground="{DynamicResource TextMuted}" />
                             </StackPanel>
                         </DockPanel>
-                        <TextBlock Text="{Binding Description}" FontSize="12" LineHeight="18" MaxLines="2"
-                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                                   Foreground="{DynamicResource TextSecondary}" />
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Border Classes="gmeta"><TextBlock Text="{Binding AgentCount, StringFormat='{}{0} agents'}" /></Border>
-                            <Border Classes="gmeta"><TextBlock Text="{Binding ToolCount, StringFormat='{}{0} tools'}" /></Border>
-                        </StackPanel>
+                        <TextBlock Text="{Binding Description}" FontSize="12" LineHeight="18" MaxLines="2" TextWrapping="Wrap"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextSecondary}" />
+                        <WrapPanel ItemSpacing="6" LineSpacing="6">
+                            <Border Classes="gmeta"><TextBlock Text="{Binding Who}" /></Border>
+                            <Border Classes="gmeta"><TextBlock Text="{Binding Source}" /></Border>
+                            <Border Classes="gmeta" IsVisible="{Binding HasScripts}"><TextBlock Text="{Binding ScriptState}" /></Border>
+                        </WrapPanel>
                     </StackPanel>
                 </Button>
             </DataTemplate>
         </ctrl:GalleryView.CardTemplate>
 
         <ctrl:GalleryView.DrawerBody>
-            <Panel>
-                <!-- Read view -->
-                <ContentControl Content="{Binding SelectedSkill}" IsVisible="{Binding !IsEditing}">
-                    <ContentControl.ContentTemplate>
-                        <DataTemplate DataType="vm:SkillItemViewModel">
-                            <ctrl:SafeMarkdownPresenter Markdown="{Binding Markdown}" />
-                        </DataTemplate>
-                    </ContentControl.ContentTemplate>
-                </ContentControl>
+            <ScrollViewer>
+                <StackPanel Spacing="14">
+                    <TextBlock Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusFailText}" />
 
-                <!-- Edit view -->
-                <StackPanel Spacing="14" IsVisible="{Binding IsEditing}">
-                    <TextBlock FontSize="12" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"
-                               Text="Changes apply to everyone who uses this skill."
-                               IsVisible="{Binding EditingSlug, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <Border IsVisible="{Binding ActiveEditor.ValidationError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                            Background="#332d1b1b" BorderBrush="#c94a4a" BorderThickness="1" CornerRadius="6" Padding="12,8">
-                        <TextBlock Text="{Binding ActiveEditor.ValidationError}" FontSize="12" Foreground="#ff8080" TextWrapping="Wrap" />
-                    </Border>
-                    <StackPanel Spacing="4">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" FontSize="11" Foreground="{DynamicResource TextMuted}"
-                                       Text="{Binding ActiveEditor.WordCount, StringFormat='{}{0} words'}" />
-                            <TextBlock Text="Source (YAML frontmatter + Markdown body)" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextSecondary}" />
-                        </DockPanel>
-                        <TextBox Text="{Binding ActiveEditor.Source, Mode=TwoWay}" AcceptsReturn="True" MinHeight="380"
-                                 CornerRadius="6" Padding="10,8" FontFamily="Consolas,Menlo,monospace" FontSize="12" />
+                    <StackPanel Spacing="8" IsVisible="{Binding IsMenu}">
+                        <Button Classes="gsec" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="56" Command="{Binding BeginCommand}" CommandParameter="Write">
+                            <StackPanel>
+                                <TextBlock Text="Write one" FontWeight="SemiBold" />
+                                <TextBlock Text="Name it and say what to do." FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="gsec" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="56" Command="{Binding BeginCommand}" CommandParameter="Paste">
+                            <StackPanel>
+                                <TextBlock Text="Paste one" FontWeight="SemiBold" />
+                                <TextBlock Text="Paste a SKILL.md you have." FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="gsec" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="56" Command="{Binding BeginCommand}" CommandParameter="Upload">
+                            <StackPanel>
+                                <TextBlock Text="Upload from this computer" FontWeight="SemiBold" />
+                                <TextBlock Text="A skill folder or a .zip of one." FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="gsec" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Height="56" Command="{Binding BeginCommand}" CommandParameter="Git">
+                            <StackPanel>
+                                <TextBlock Text="Import from Git" FontWeight="SemiBold" />
+                                <TextBlock Text="Skills from a repository, such as one on GitHub." FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
-                    <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                            Background="#332d1b1b" BorderBrush="#c94a4a" BorderThickness="1" CornerRadius="6" Padding="12,8">
-                        <TextBlock Text="{Binding ErrorMessage}" FontSize="12" Foreground="#ff8080" TextWrapping="Wrap" />
-                    </Border>
+
+                    <StackPanel Spacing="8" IsVisible="{Binding IsForm}">
+                        <TextBlock Text="Name" FontWeight="SemiBold" FontSize="13" Margin="0" />
+                        <TextBox Text="{Binding Name, Mode=TwoWay}" PlaceholderText="release-notes" MaxLength="64" />
+                        <TextBlock Text="When should it be used?" FontWeight="SemiBold" FontSize="13" Margin="0" />
+                        <TextBox Text="{Binding Description, Mode=TwoWay}" PlaceholderText="Turn merged changes into release notes. Use when preparing a release." MaxLength="1024" TextWrapping="Wrap" />
+                        <TextBlock Text="Command in chat" FontWeight="SemiBold" FontSize="13" Margin="0" />
+                        <TextBox Text="{Binding Command, Mode=TwoWay}" PlaceholderText="/release-notes" MaxLength="65" />
+                        <TextBlock Text="Instructions" FontWeight="SemiBold" FontSize="13" Margin="0" />
+                        <TextBox Text="{Binding Instructions, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="180" MaxHeight="380" FontSize="13" />
+                    </StackPanel>
+
+                    <TextBox IsVisible="{Binding IsPaste}" Text="{Binding Pasted, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
+                             MinHeight="220" MaxHeight="420" FontFamily="Consolas,Menlo,monospace" FontSize="12" PlaceholderText="Paste a SKILL.md here" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsUpload}">
+                        <Button Classes="gsec" Content="Choose a .zip…" Click="OnChooseZip" />
+                        <Button Classes="gsec" Content="Choose a folder…" Click="OnChooseFolder" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="8" IsVisible="{Binding IsGit}">
+                        <TextBox Text="{Binding Address, Mode=TwoWay}" IsVisible="{Binding ShowsGitForm}" PlaceholderText="https://github.com/owner/repository" />
+                        <TextBlock Text="Nothing is run. You choose what to add on the next step." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding ShowsGitForm}" />
+                        <CheckBox IsVisible="{Binding ShowsGitSetting}" IsChecked="{Binding GitAdminsOnly, Mode=TwoWay}" Command="{Binding SetGitSettingCommand}"
+                                  Content="Only admins may import from Git in this workspace" />
+                    </StackPanel>
+
+                    <ItemsControl IsVisible="{Binding IsFound}" ItemsSource="{Binding Found}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:FoundSkillViewModel">
+                                <StackPanel Spacing="4" Margin="0,0,0,14">
+                                    <CheckBox IsChecked="{Binding IsChosen, Mode=TwoWay}" IsEnabled="{Binding CanAdd}" Content="{Binding Name}" />
+                                    <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                                    <TextBlock Text="{Binding Files}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                                    <TextBlock Text="{Binding Warnings}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusFailText}" />
+                                    <Button Classes="gsec" Content="Read" Command="{Binding ReadCommand}" IsVisible="{Binding CanAdd}" />
+                                    <SelectableTextBlock Text="{Binding Contents}" IsVisible="{Binding IsReading}" TextWrapping="Wrap" FontSize="12"
+                                                         FontFamily="Consolas,Menlo,monospace" Foreground="{DynamicResource TextPrimary}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <SelectableTextBlock Text="{Binding Diff}" IsVisible="{Binding IsUpdate}" TextWrapping="Wrap" FontSize="12"
+                                         FontFamily="Consolas,Menlo,monospace" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="{Binding CheckedNote}" IsVisible="{Binding CheckedNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="{Binding Warnings}" IsVisible="{Binding Warnings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusFailText}" />
+
+                    <StackPanel Spacing="8" IsVisible="{Binding IsItem}">
+                        <TextBlock Text="{Binding Selected.Description}" FontSize="13" TextWrapping="Wrap" />
+                        <Button Classes="gsec" Content="Review update" Command="{Binding ReviewUpdateCommand}" IsVisible="{Binding HasUpdate}" />
+                        <TextBlock Text="Files" FontWeight="SemiBold" FontSize="13" Margin="0" />
+                        <ItemsControl ItemsSource="{Binding FileNames}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Button Classes="gsec" Content="{Binding}" FontSize="11"
+                                            Command="{Binding $parent[ctrl:GalleryView].((vm:SkillsViewModel)DataContext).ReadFileCommand}" CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <SelectableTextBlock Text="{Binding Preview}" IsVisible="{Binding Preview, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                             TextWrapping="Wrap" FontSize="12" FontFamily="Consolas,Menlo,monospace" Foreground="{DynamicResource TextPrimary}" />
+                        <StackPanel Spacing="6" IsVisible="{Binding HasScripts}">
+                            <TextBlock Text="Scripts" FontWeight="SemiBold" FontSize="13" Margin="0,6,0,0" />
+                            <TextBlock Text="{Binding ScriptNote}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="gsec" Content="Read script" Command="{Binding ReadScriptCommand}" IsVisible="{Binding ShowsAllow}" />
+                                <Button Classes="gsec" Content="Allow scripts" Command="{Binding AllowCommand}" IsVisible="{Binding ShowsAllow}" />
+                                <Button Classes="gsec" Content="Turn off" Command="{Binding TurnOffCommand}" IsVisible="{Binding ShowsTurnOff}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding ShowsAudience}">
+                        <TextBlock Text="Who can use it" FontWeight="SemiBold" FontSize="13" Margin="0" />
+                        <shared:LibraryAudienceView DataContext="{Binding Audience}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding IsItem}">
+                        <TextBlock Text="When agents use it" FontWeight="SemiBold" FontSize="13" Margin="0" />
+                        <RadioButton GroupName="skilluse" Content="When added: only in chats you add it to, or by its command." IsChecked="{Binding UseAdded, Mode=OneWay}"
+                                     IsEnabled="{Binding ShowsManage}" Command="{Binding SetUseCommand}" CommandParameter="Added" />
+                        <RadioButton GroupName="skilluse" Content="Also when it fits: an agent may pick it up when the task matches." IsChecked="{Binding UseFits, Mode=OneWay}"
+                                     IsEnabled="{Binding ShowsManage}" Command="{Binding SetUseCommand}" CommandParameter="Fits" />
+                        <TextBlock Text="Details" FontWeight="SemiBold" FontSize="13" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding Details}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Selected.Name, StringFormat='Agents stop using “{0}” and its files are deleted.'}"
+                               IsVisible="{Binding IsRemove}" FontSize="13" TextWrapping="Wrap" />
                 </StackPanel>
-            </Panel>
+            </ScrollViewer>
         </ctrl:GalleryView.DrawerBody>
 
         <ctrl:GalleryView.DrawerFooter>
-            <Panel>
-                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !IsEditing}">
-                    <Button Classes="gpri" Content="Use in chat" Command="{Binding UseInChatCommand}" IsVisible="{Binding CanUseInChat}" />
-                    <Button Classes="gsec" Content="Edit" Command="{Binding EditSkillCommand}" IsVisible="{Binding CanEdit}" />
-                    <Button Classes="gdanger" Content="Delete" Command="{Binding DeleteSkillCommand}"
-                            IsVisible="{Binding CanEdit}" />
-                    <TextBlock Text="Managed by your admin" FontSize="12" VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextMuted}"
-                               IsVisible="{Binding !CanEdit}" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsEditing}">
-                    <Button Classes="gpri" Content="Save" Command="{Binding ActiveEditor.SaveCommand}"
-                            IsEnabled="{Binding ActiveEditor.ValidationError, Converter={x:Static ObjectConverters.IsNull}}" />
-                    <Button Classes="gsec" Content="Cancel" Command="{Binding ActiveEditor.CancelCommand}" />
-                </StackPanel>
-            </Panel>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button Classes="gpri" Content="Use in chat" Command="{Binding UseInChatCommand}" IsVisible="{Binding IsItem}" />
+                <Button Classes="gsec" Content="Read" Command="{Binding ReadFileCommand}" CommandParameter="SKILL.md" IsVisible="{Binding IsItem}" />
+                <Button Classes="gsec" Content="Edit" Command="{Binding EditCommand}" IsVisible="{Binding ShowsEdit}" />
+                <Button Classes="gsec" Content="Copy to edit" Command="{Binding CopyCommand}" IsVisible="{Binding ShowsCopy}" />
+                <Button Classes="gsec" Content="Export…" Click="OnExport" IsVisible="{Binding ShowsManage}" />
+                <Button Classes="gdanger" Content="Remove" Command="{Binding BeginRemoveCommand}" IsVisible="{Binding ShowsManage}" />
+                <TextBlock Text="{Binding Note}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" IsVisible="{Binding IsItem}" />
+                <Button Classes="gpri" Content="{Binding SubmitLabel}" Command="{Binding SubmitCommand}" IsVisible="{Binding HasSubmit}" />
+                <Button Classes="gpri" Content="Choose another" Command="{Binding BeginCommand}" CommandParameter="Upload" IsVisible="{Binding IsRefused}" />
+                <Button Classes="gsec" Content="Cancel" Command="{Binding CloseDrawerCommand}" IsVisible="{Binding !IsItem}" />
+            </WrapPanel>
         </ctrl:GalleryView.DrawerFooter>
     </ctrl:GalleryView>
 </UserControl>

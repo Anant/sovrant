@@ -310,6 +310,7 @@ AgentTemplateRoutes.Map(app);
 WorkspaceRoutes.Map(app);
 ProjectRoutes.Map(app);
 LibraryRoutes.Map(app);
+TeamSkillRoutes.Map(app);
 UserRoutes.Map(app);
 MeRoutes.Map(app);
 CostRoutes.Map(app);

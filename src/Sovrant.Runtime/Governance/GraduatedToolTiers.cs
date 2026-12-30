@@ -82,6 +82,7 @@ public static class GraduatedToolTiers
         ["REPL"]                = ToolTier.Dangerous,
         ["TaskCreate"]          = ToolTier.Dangerous, // runs a shell command in the background
         ["Verify"]              = ToolTier.Dangerous, // runs the project's build and test commands
+        ["SkillScript"]         = ToolTier.Dangerous, // runs a script an admin allowed
 
         // ── Escalation (delegation to other agents/systems) ─────────
         ["Agent"]               = ToolTier.Escalation,

@@ -872,6 +872,46 @@ Ask who made it, and whether it is a project's source.
 - An artifact belongs to the project of its conversation, and moves with the conversation.
 - Artifacts is output, so it is its own menu item, outside Knowledge (decided 2026-12-26).
 
+## The new Skills page – Phase 169 step 3 (approved 2026-12-30)
+
+Built 2026-12-30, except in apps connected to a Server (they say the page isn't available there; the Server has the API).
+
+Mocked in `web.html` and `desktop.html` under **Knowledge → Skills** (toggles *Skill*, *Add*, *Write*, *Paste*, *Upload*, *Git*, *Found*, *Update*, *Empty*, *Member view*, *In a chat*).
+
+**The page.** The team's own skills as cards, filtered by *All*, *Team*, *This project*, *Just me*. A card shows the name, command, who can use it, where it came from, and whether it has a script or an update. It starts empty. Built-in skills stay in Help.
+
+**Format.** The open [Agent Skills](https://agentskills.io/specification) format: a folder with a `SKILL.md` (name and description, then instructions) and optional `scripts/`, `references/` and `assets/`. Skills from other tools work as they are.
+
+**Four ways to add one.** Write it, paste a `SKILL.md`, upload a folder or `.zip`, or import from a public Git repository over HTTPS (the repository, a folder in it, or one file).
+
+**Importing is careful**, because published skills have carried malware:
+- Nothing is run on import. The skills found are listed to read first, with a warning on any that holds a script or says to download and run something.
+- The commit is pinned. A skill never updates itself; an update shows what changed and waits for a yes.
+- An admin can allow only admins to import from Git.
+
+**File checks** run on every upload and Git import, before anything is saved (toggle *Refused*). One failure refuses the whole skill and says why.
+- Size limits (proposed: 5 MB as a zip, 20 MB unpacked, 100 files), counted while unpacking.
+- No paths outside the skill's folder, no links, no archives inside.
+- Only text, script source, pictures and PDFs, judged by content and not by name. No programs, libraries, installers or files with macros.
+
+These checks lower the risk; they are **not a virus scanner**, and no page should say a skill is safe. *(Proposed, optional: an admin connects a scanner such as ClamAV; a flagged file, or a scanner that can't be reached, refuses the skill.)*
+
+**Scripts are off until an admin allows them** (Eric, 2026-12-30), skill by skill, after reading them. This holds for an admin's own skill too: adding it does not allow it.
+- Only workspace Owners and Admins see **Allow scripts**; it is the one step. Everyone else sees that the skill is waiting.
+- Admins find waiting skills under *Waiting for approval*, including a member's *Just me* skill, whose files they can then read.
+- Until then Sovrant does not write the script to disk or give it to an agent.
+- Once allowed, each run still asks first, in every permission mode. If nobody can answer, it does not run.
+- An update that changes or adds a script turns it off again.
+- A skill's written instructions can still ask an agent to run a command. That command goes through the Governance rules like any other.
+
+**Who can use one** follows the Library: Just me (the default for anything added), this project, or the team. Members add their own; project Leads and Contributors add project skills; workspace Owners and Admins add team skills. Team skills that exist today stay Team.
+
+**In a chat.** **+ Skill** above the message box, or the skill's `/command`. Added skills stay as chips for that chat. The picker lists yours and the built-in ones.
+
+**When agents use it** is set on each skill: *When added* (default) is only the chats it was added to and its command; *Also when it fits* lets an agent pick it up by its description, reading the full instructions only then.
+
+**Connected to a Server** everything goes through the public API (Phase 146). Giving a skill to an agent definition is a later design.
+
 ## Command line: providers, models and first-run setup (approved 2026-12-30; first-run setup built)
 
 Built so far: First run (`sovrant init`). In a terminal, Esc stops at a list and Ctrl+C anywhere. The other sections are not built.
