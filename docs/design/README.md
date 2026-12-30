@@ -835,6 +835,58 @@ Roadmap Phase 146 step 2. Built: attaching files, the Files tab and the connecte
 | Admin: all code folders and who uses them | `/v1/governance/code-folders` |
 | Artifacts | the existing `/v1/artifacts` routes |
 
+## Models and Governance through a Server (design-only, 2026-12-30)
+
+Roadmap Phase 146 step 3. No `src/` changes yet.
+
+Server has no API for providers, a person's model or the Governance settings, apart from code folders (step 2). This step adds them, with SDK calls, and Web in front of a Server uses them.
+
+**No new screens.** Admin → Providers, Admin → Workspaces, the model picker, Settings and Governance look and behave as they do in Web on its own (mocked in `web.html`, see "Shared models" above). What changes is where things are kept: on the Server.
+
+**Providers** (admin)
+
+- Add, edit, delete and choose where each provider is available, as now. The Server's own provider from its environment settings is in the list with the others.
+- A key is typed in Web, sent to the Server and stored there encrypted. No call returns it, to anyone. The screen shows that a key is saved and offers **Replace key**.
+- **Test** and the model list run on the Server, so they answer for what the Server can reach. A local address means local to the Server.
+- Web keeps no provider or key of its own while connected.
+
+**Workspaces** (admin)
+
+- The page lists every workspace on the Server, with *All personal workspaces* (the default set) first. Turning a provider or model on or off applies from each person's next message.
+
+**Your model** (everyone)
+
+- The picker lists what the workspace you are in allows. The pick is yours, and follows you to Web, Desktop, the CLI and your own code.
+- Sovrant never picks a model for anyone. With no pick, or one that is no longer allowed, the app shows *No model* and the Server refuses the message and says why. "The server picks the model" goes.
+- A request may name a model, as now. It must be one the person's workspace allows.
+- Desktop connected to a Server has the same picker.
+
+**Settings** (everyone)
+
+- Name and chat defaults work while connected, and are kept on the Server. Theme and motion stay with the browser or device.
+- The workspaces and roles list shows while connected.
+
+**Governance** (admin)
+
+- The whole page works while connected: agent engine, integrations in chat, other apps, level and tools, code folders with blocked locations, system folder exceptions and *Try a path*, command rules with *Test a command*, always-allowed and blocked commands, protected files and secret patterns.
+- Each change is saved as it is made and applies without a restart. A save sends only what changed, so two admins editing different things keep both changes.
+- What the Server's environment sets is shown as it is and can't be changed here.
+
+**Desktop connected to a Server** gets the model picker and Settings. Admins manage providers, workspaces and Governance in Web, or through the SDK.
+
+**API** (all with SDK calls, docs and tests; admin only unless it says *everyone*)
+
+| For | Routes |
+|---|---|
+| Providers | `GET`, `POST /v1/providers`; `GET`, `PUT`, `DELETE /v1/providers/{id}`; `POST /v1/providers/{id}/test`; `GET /v1/providers/{id}/models` |
+| What a workspace allows | `GET`, `PUT /v1/workspaces/{id}/providers`; `GET`, `PUT /v1/providers/default-set` |
+| Every workspace | `GET /v1/workspaces?all=true` |
+| Your model (everyone) | `GET /v1/users/me/models?workspace_id=`; `GET`, `PUT /v1/users/me/model` |
+| Your name and chat defaults (everyone) | `GET`, `PATCH /v1/users/me/preferences` |
+| Governance | `GET`, `PATCH /v1/governance`; `POST /v1/governance/test-command`; `POST /v1/governance/test-path` |
+
+**Built in three parts**, each with its own pull request: providers and workspaces; then your model and Settings; then Governance.
+
 ## Knowledge is the team's own material – Phase 169 (approved 2026-12-26)
 
 Mocked in `web.html` and `desktop.html`: **Library** (toggles *Item*, *Add*, *Upload*, *Empty*, *Member view*, *Answer with sources*, *Built-ins in Help*).

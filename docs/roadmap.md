@@ -3903,7 +3903,7 @@ Part B (the SDK's older gaps, safe retries, SDK checks in CI, request-field cons
 
 ## Phase 146 — Headless Server: Web in front of Server at scale
 
-**Status:** Planned. Rewritten 2026-12-26 after a Server audit; takes in Phase 143 Part B. Step 1 is built (per-person sign-in; the automated Web + Server test in CI is still to do). Step 2 ("Files and folders through a Server") is built: attaching files to chats, the project Files tab, and Artifacts and Governance → Code folders while connected to a Server. Steps 3 to 5 each get their own design before they are built.
+**Status:** Planned. Rewritten 2026-12-26 after a Server audit; takes in Phase 143 Part B. Step 1 is built (per-person sign-in; the automated Web + Server test in CI is still to do). Step 2 ("Files and folders through a Server") is built: attaching files to chats, the project Files tab, and Artifacts and Governance → Code folders while connected to a Server. Step 3 is designed ("Models and Governance through a Server") and not built. Steps 4 and 5 each get their own design before they are built.
 
 ### Direction
 
