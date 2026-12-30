@@ -67,3 +67,24 @@ public interface IProjectFiles
     /// <exception cref="ProjectFileException">The folder holds too much to pack.</exception>
     Task<Stream?> ZipAsync(string projectId, string folder, string? path, CancellationToken ct = default);
 }
+
+/// <summary>What the Files tab shows of a file without downloading it.</summary>
+public static class ProjectFilePreview
+{
+    private const int MaxBytes = 256 * 1024;
+
+    /// <summary>The file as text, or null when it is too large or not text. Reads and closes the stream.</summary>
+    public static async Task<string?> ReadTextAsync(Stream content, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        await using (content.ConfigureAwait(false))
+        {
+            var buffer = new byte[MaxBytes + 1];
+            var length = await content.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct).ConfigureAwait(false);
+            if (length > MaxBytes || Array.IndexOf(buffer, (byte)0, 0, length) >= 0)
+                return null;
+            using var reader = new StreamReader(new MemoryStream(buffer, 0, length), detectEncodingFromByteOrderMarks: true);
+            return await reader.ReadToEndAsync(ct).ConfigureAwait(false);
+        }
+    }
+}

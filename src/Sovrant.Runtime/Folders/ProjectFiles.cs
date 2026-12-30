@@ -108,25 +108,44 @@ internal sealed class ProjectFiles(IFolderService folders, ILiveSettings<Governa
                     continue;
                 }
 
-                FileStream source;
-                try
-                {
-                    source = new FileStream(real, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
+                var added = Add(zip, real, folder.Name + info.Name, MaxZipBytes - bytes);
+                if (added is null)
                     continue;
-                }
-
-                using (source)
-                {
-                    bytes += source.Length;
-                    if (++files > MaxZipFiles || bytes > MaxZipBytes)
-                        throw new ProjectFileException("This folder is too large to download as one file. Download a folder inside it.");
-                    using var entry = zip.CreateEntry(folder.Name + info.Name, CompressionLevel.Fastest).Open();
-                    source.CopyTo(entry);
-                }
+                bytes += added.Value;
+                if (++files > MaxZipFiles || bytes > MaxZipBytes)
+                    throw new ProjectFileException("This folder is too large to download as one file. Download a folder inside it.");
             }
+        }
+    }
+
+    /// <summary>
+    /// Puts one file in the zip and returns its size, or null when it cannot be read. A file larger than
+    /// <paramref name="room"/> is not copied, only counted.
+    /// </summary>
+    private static long? Add(ZipArchive zip, string path, string name, long room)
+    {
+        FileStream source;
+        try
+        {
+#pragma warning disable CA2000 // disposed by the using below
+            source = File.OpenRead(path);
+#pragma warning restore CA2000
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        using (source)
+        {
+            var size = source.Length;
+            if (size <= room)
+            {
+                using var entry = zip.CreateEntry(name, CompressionLevel.Fastest).Open();
+                source.CopyTo(entry);
+            }
+
+            return size;
         }
     }
 
@@ -136,11 +155,13 @@ internal sealed class ProjectFiles(IFolderService folders, ILiveSettings<Governa
         return listed.Contains(folder) ? Resolve(FolderLimit.From(governance.Current), folder, path) : null;
     }
 
+    private static bool IsHidden(string name) => name.StartsWith('.', StringComparison.Ordinal);
+
     private static Place? Resolve(FolderLimit limit, string folder, string? path)
     {
         var parts = (path ?? string.Empty).Split(OperatingSystem.IsWindows() ? ['/', '\\'] : ['/'], StringSplitOptions.RemoveEmptyEntries);
         // A leading dot covers "." and ".." as well as hidden names.
-        if (parts.Any(p => p.StartsWith('.') || p.Contains('\0', StringComparison.Ordinal) || (OperatingSystem.IsWindows() && p.Contains(':', StringComparison.Ordinal))))
+        if (parts.Any(p => IsHidden(p) || p.Contains('\0', StringComparison.Ordinal) || (OperatingSystem.IsWindows() && p.Contains(':', StringComparison.Ordinal))))
             return null;
         if (FolderPath.Normalize(folder) is not { } normalized || FolderPath.FollowLinks(normalized) is not { } root)
             return null;
@@ -161,7 +182,7 @@ internal sealed class ProjectFiles(IFolderService folders, ILiveSettings<Governa
         var comparison = FolderPath.IgnoresCase(root) ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (!real.Equals(root, comparison) && !real.StartsWith(root + "/", comparison))
             return null;
-        if (real[root.Length..].Split('/').Any(p => p.StartsWith('.')))
+        if (real[root.Length..].Split('/').Any(IsHidden))
             return null;
         return limit.Check(real, writes: true).Outcome == FolderOutcome.Allowed ? real : null;
     }
@@ -176,7 +197,7 @@ internal sealed class ProjectFiles(IFolderService folders, ILiveSettings<Governa
         };
         foreach (var info in new DirectoryInfo(folder.Length == 0 ? "/" : folder).EnumerateFileSystemInfos("*", options))
         {
-            if (info.Name.StartsWith('.') || Real(limit, root, $"{folder}/{info.Name}") is not { } real)
+            if (IsHidden(info.Name) || Real(limit, root, $"{folder}/{info.Name}") is not { } real)
                 continue;
             // A link to nothing has nothing to show.
             if (info is DirectoryInfo ? Directory.Exists(real) : File.Exists(real))

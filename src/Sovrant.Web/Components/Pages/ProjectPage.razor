@@ -10,7 +10,7 @@
 @implements IDisposable
 
 @*
-    Phase 149 — the project page: a header (Team/Private, Lead, counts), tabs for Conversations, Artifacts, Documents, Memory and
+    Phase 149 — the project page: a header (Team/Private, Lead, counts), tabs for Conversations, Artifacts, Documents, Memory, Files and
     Settings (general, who can open it, members, archive and delete). Opened from the sidebar by clicking a project's name.
     Built on the project service (members, memory, visibility), the artifact store and the session store; no new storage.
 *@
@@ -94,6 +94,9 @@
                 break;
             case ProjectTab.Memory:
                 @MemoryTab()
+                break;
+            case ProjectTab.Files:
+                <ProjectFilesTab ProjectId="@ProjectId" />
                 break;
             default:
                 @SettingsTab()
@@ -199,7 +202,7 @@
         SessionRunStatus.Running => "info", _ => "unknown",
     };
 
-    private enum ProjectTab { Conversations, Artifacts, Documents, Memory, Settings }
+    private enum ProjectTab { Conversations, Artifacts, Documents, Memory, Files, Settings }
 
     private sealed record MemberRow(string UserId, string Email, ProjectRole Role, DateTimeOffset JoinedAt);
     private sealed record WsMember(string UserId, string Email, bool IsAdmin);
@@ -256,6 +259,7 @@
         (ProjectTab.Artifacts, "Artifacts", _files.Count),
         (ProjectTab.Documents, "Documents", _files.Count(f => ProjectArtifacts.IsDocument(f.Entry.RelativePath))),
         (ProjectTab.Memory, "Memory", _memory.Count),
+        (ProjectTab.Files, "Files", null),
         (ProjectTab.Settings, "Settings", null),
     ];
 

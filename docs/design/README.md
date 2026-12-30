@@ -803,7 +803,7 @@ Web in front of a Server looks and behaves like Web on its own. The Sign in page
 
 ## Files and folders through a Server (design-only, 2026-12-26)
 
-Roadmap Phase 146 step 2. Attaching files is built; the Files tab and the connected screens are not yet. Everything here is the same in all-in-one Web, Web in front of a Server, and Desktop, and everything Web does is a public API call.
+Roadmap Phase 146 step 2. Attaching files and the Files tab are built; the connected screens are not yet. Everything here is the same in all-in-one Web, Web in front of a Server, and Desktop, and everything Web does is a public API call.
 
 **Attach files to a chat** (Chat, toggle: *Attached files*)
 

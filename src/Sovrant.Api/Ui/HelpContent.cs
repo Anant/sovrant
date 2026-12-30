@@ -148,6 +148,8 @@ public static class HelpContent
                 [
                     How("Create a project", ["Click New beside Projects in the left rail.", "Name it and choose Team or Private.", "Create. You are its Lead."],
                         "Private: only people you add, plus workspace admins."),
+                    How("Look at a project's files", ["Open the project and click Files.", "Click a folder to open it, or a file to read it.", "Click Download, or Download folder (.zip)."],
+                        "Read only. Hidden files and system folders are not shown. Changes to code go through chat and source control."),
                     How("File a conversation", ["Open the conversation menu and choose Move…, or drag it onto a project or folder.", "If more people would be able to read it, Sovrant asks first."]),
                     How("Use folders", ["Open a conversation menu, choose Move…, pick the project, then New folder.", "Drag other conversations onto the folder. For a folder inside it, open its menu and choose New subfolder."],
                         "Folders are yours alone. They are Sovrant's own way of filing, not folders on a computer."),

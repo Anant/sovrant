@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sovrant.Runtime.Artifacts;
 using Sovrant.Runtime.Auth;
+using Sovrant.Runtime.Folders;
 using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Users;
@@ -30,12 +31,18 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
     private Project? _project;
     private List<ProjectMember> _memberRecords = [];
     private List<WsMember> _wsMembers = [];
+    private readonly ProjectFilesViewModel? _codeFiles;
+
+    /// <summary>The project's code folders, for the Files tab.</summary>
+    public ProjectFilesViewModel? CodeFiles => _codeFiles;
 
     private sealed record WsMember(string UserId, string Email, bool IsAdmin);
 
     public ProjectPageViewModel(string projectId, IProjectService projects, IWorkspaceService workspaces, IUserService users,
-        ISessionStore sessions, IArtifactStore artifacts, IPrincipalAccessor principal)
+        ISessionStore sessions, IArtifactStore artifacts, IPrincipalAccessor principal,
+        IProjectFiles? files = null, IFolderService? diskFolders = null)
     {
+        _codeFiles = files is null ? null : new ProjectFilesViewModel(projectId, files, diskFolders);
         _projectId = projectId;
         _projects = projects;
         _workspaces = workspaces;
@@ -78,15 +85,16 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
     [ObservableProperty] private string _status = string.Empty;
     [ObservableProperty] private string _dialogError = string.Empty;
 
-    // tabs: conversations | artifacts | documents | memory | settings
+    // tabs: conversations | artifacts | documents | memory | files | settings
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsConversationsTab), nameof(IsArtifactsTab), nameof(IsDocumentsTab), nameof(IsMemoryTab), nameof(IsSettingsTab))]
+    [NotifyPropertyChangedFor(nameof(IsConversationsTab), nameof(IsArtifactsTab), nameof(IsDocumentsTab), nameof(IsMemoryTab), nameof(IsFilesTab), nameof(IsSettingsTab))]
     private string _tab = "conversations";
 
     public bool IsConversationsTab => Tab == "conversations";
     public bool IsArtifactsTab => Tab == "artifacts";
     public bool IsDocumentsTab => Tab == "documents";
     public bool IsMemoryTab => Tab == "memory";
+    public bool IsFilesTab => Tab == "files";
     public bool IsSettingsTab => Tab == "settings";
 
     public string ConversationsLabel => $"Sessions ({Conversations.Count})";
@@ -298,7 +306,15 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
 
     // ── commands ────────────────────────────────────────────────────────────
 
-    [RelayCommand] private void SelectTab(string tab) { Tab = tab; Status = string.Empty; }
+    [RelayCommand]
+    private void SelectTab(string tab)
+    {
+        Tab = tab;
+        Status = string.Empty;
+        // Listed each time the tab is opened, so it shows what is on disk now.
+        if (IsFilesTab && CodeFiles is { } files)
+            _ = files.LoadAsync();
+    }
 
     [RelayCommand] private void NewConversation() => NewConversationRequested?.Invoke();
 
