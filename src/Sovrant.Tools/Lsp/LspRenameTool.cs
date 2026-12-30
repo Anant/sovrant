@@ -42,8 +42,9 @@ public sealed class LspRenameTool : ITool
         if (client is null)
             return $"Error: no language server configured for {Path.GetExtension(filePath)} files.";
 
-        if (!client.IsRunning)
-            return $"Error: language server for {client.Language} is not running.";
+        var error = await _manager.PrepareAsync(client, filePath, ct).ConfigureAwait(false);
+        if (error is not null)
+            return error;
 
         var edit = await client.RenameAsync(filePath, line, character, newName, ct).ConfigureAwait(false);
         if (edit?.Changes is null || edit.Changes.Count == 0)

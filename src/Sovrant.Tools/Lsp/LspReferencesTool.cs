@@ -37,8 +37,9 @@ public sealed class LspReferencesTool : ITool
         if (client is null)
             return $"Error: no language server configured for {Path.GetExtension(filePath)} files.";
 
-        if (!client.IsRunning)
-            return $"Error: language server for {client.Language} is not running.";
+        var error = await _manager.PrepareAsync(client, filePath, ct).ConfigureAwait(false);
+        if (error is not null)
+            return error;
 
         var locations = await client.ReferencesAsync(filePath, line, character, ct).ConfigureAwait(false);
         if (locations.Count == 0)
