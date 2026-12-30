@@ -4,14 +4,14 @@ This folder is the design record for Sovrant's user-facing surfaces. It exists t
 
 **Scope note:** most entries below describe changes actually applied to production code (`src/Sovrant.Web`, `src/Sovrant.Desktop`), committed and pushed to `development` — not just edits to `web.html`/`desktop.html`. The two mock files stay the source of truth for what a screen *should* look like; the dated sections are the log of real code being brought in line with them. See "Production code touched by this work" below for the full commit-by-commit list.
 
-## Two files. That's the whole thing.
+## The mock files
 
 - **`web.html`** — every Web screen.
 - **`desktop.html`** — every Desktop screen.
 
 Open either in a browser; no build step. Pick a screen from the index on the left. Each entry is tagged with the pattern that renders it.
 
-A third file will join them when the CLI gets a real design pass. Today it's out of scope — the README calls it "functional but actively being refined".
+A third file, **`cli.html`**, holds command line screens. So far it covers providers, models and first-run setup (see "Command line: providers, models and first-run setup" at the end of this file).
 
 ## 23 screens, 5 patterns
 
@@ -870,3 +870,17 @@ Ask who made it, and whether it is a project's source.
 - A file attached to a chat belongs to that chat until a person adds it to the Library.
 - An artifact belongs to the project of its conversation, and moves with the conversation.
 - Artifacts is output, so it is its own menu item, outside Knowledge (decided 2026-12-26).
+
+## Command line: providers, models and first-run setup (proposed 2026-12-30, design-only)
+
+Mock: `cli.html`. Covers the provider and model gaps from the command line audit, and part of roadmap Phase 110 (`sovrant init`, `sovrant doctor`).
+
+- **One set of settings.** The command line reads and writes the same account, provider and model settings as Desktop and Web. It keeps none of its own.
+- **First run creates an account** when the computer has none, so what is set up here shows in the apps.
+- **No model is ever chosen for the person.** Setup and `/model` list the provider's models and wait.
+- **Same rules as the apps.** Only admins add providers; members pick among those their workspace allows.
+- **`/provider` changes meaning:** it picks a provider. The health table it shows today stays in `/status`.
+- **Scripts** use `sovrant provider add` with options; `init` needs a terminal.
+- **Connected to a server,** the server chooses, until Phase 146 covers it.
+
+Not covered: projects, chats and agents from the command line, and rich rendering (Phase 70).
