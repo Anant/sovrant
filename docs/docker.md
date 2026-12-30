@@ -64,7 +64,7 @@ The database upgrades itself on start. Back up first.
 
 ## Other machines
 
-Only this computer can connect by default. Create the admin account first, put Sovrant behind HTTPS (a reverse proxy), then set these in `.env`:
+Only the computer running Docker can connect by default. On a cloud server managed by Coolify, follow [Coolify](#coolify-or-another-hosted-proxy) instead of the steps here. Otherwise, create the admin account first, put Sovrant behind HTTPS (a reverse proxy), then set these in `.env`:
 
 ```bash
 SOVRANT_DOCKER_BIND=0.0.0.0
