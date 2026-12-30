@@ -35,7 +35,7 @@ public sealed class GlobTool(IFolderAccess? folders = null) : ITool
         var matcher = new Matcher();
         matcher.AddInclude(pattern);
 
-        var dirInfo = new DirectoryInfoWrapper(new DirectoryInfo(searchPath));
+        var dirInfo = new SearchDirectory(searchPath);
         var result = matcher.Execute(dirInfo);
 
         if (!result.HasMatches)
