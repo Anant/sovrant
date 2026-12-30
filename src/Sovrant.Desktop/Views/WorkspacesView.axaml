@@ -232,7 +232,7 @@
                                             IsVisible="{Binding !ProvidersLoading}" />
 
                                     <!-- Phase 148: MCP servers everyone gets in their personal workspace -->
-                                    <StackPanel Spacing="8" Margin="0,12,0,0" IsVisible="{Binding IsDefaultSetSelected}">
+                                    <StackPanel Spacing="8" Margin="0,12,0,0" IsVisible="{Binding ShowDefaultIntegrations}">
                                         <TextBlock Text="Integrations (MCP servers)" FontSize="14" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextPrimary}" />
                                         <TextBlock Text="Everyone gets these in their personal workspace, plus any you enable for one person under Admin → Workspaces → Manage."

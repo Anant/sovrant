@@ -35,6 +35,11 @@ public partial class ProviderProfile : ViewModelBase
     [ObservableProperty] private string _apiKey = string.Empty;
     [ObservableProperty] private string _baseUrl = string.Empty;
     [ObservableProperty] private int _maxTokens = 32000;
+
+    // Set while connected to a server, which keeps the key and says where the provider is available.
+    public bool HasKey { get; set; }
+    public IReadOnlyList<string> TeamWorkspaceIds { get; set; } = [];
+    public bool InDefaultSet { get; set; }
 }
 
 public partial class WorkspaceSelectItem : ViewModelBase
