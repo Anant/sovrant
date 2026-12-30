@@ -109,6 +109,7 @@ builder.Services.AddSingleton<IUserInputProvider, HttpUserInputProvider>();
 
 // Named HttpClient for per-request scoped providers (Phase 9).
 builder.Services.AddHttpClient("ScopedProvider");
+builder.Services.AddHttpClient("ProviderProbe", client => client.Timeout = TimeSpan.FromSeconds(10));
 
 // Named HttpClient for webhook callback delivery (Phase 12).
 builder.Services.AddHttpClient("WebhookCallback", client =>
@@ -292,6 +293,7 @@ DiskFolderRoutes.Map(app);
 ChatFileRoutes.Map(app);
 ProjectFileRoutes.Map(app);
 CodeFolderRoutes.Map(app);
+ProviderRoutes.Map(app);
 UsageRoutes.Map(app);
 WebhookRoutes.Map(app);
 McpAuthRoutes.Map(app);
