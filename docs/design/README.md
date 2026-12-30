@@ -873,6 +873,8 @@ Server has no API for providers, a person's model or the Governance settings, ap
 
 **Admins on Desktop** manage the Server from Desktop as they would in Web: providers, workspaces, the whole Governance page, and users with their sign-ins. Who is an admin is what the Server says about the person signed in; anyone else doesn't see these screens.
 
+**Artifacts on connected Desktop** (left over from step 2). The Artifacts page lists, opens and downloads what the Server saved, through the existing `/v1/artifacts` routes.
+
 **API** (all with SDK calls, docs and tests; admin only unless it says *everyone*)
 
 | For | Routes |
