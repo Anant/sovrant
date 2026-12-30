@@ -73,6 +73,22 @@ SOVRANT_TRUSTED_PROXIES=<your proxy's address or network>
 
 See [Running Web for a team](../README.md#running-web-for-a-team) and [TLS](ssl.md).
 
+## Coolify (or another hosted proxy)
+
+Not yet tried on a real Coolify server; this follows [Coolify's Compose documentation](https://coolify.io/docs/applications/builds/docker-compose). No `.env` file is needed: add variables on the resource's Environment Variables page.
+
+1. Create a resource from this Git repository using the **Docker Compose** build pack, with `compose.yaml` as the file. Leave the domain empty and deploy.
+2. Create the admin account before the app is public. From your computer, open a tunnel to the server and browse to <http://localhost:5100>:
+
+   ```bash
+   ssh -L 5100:127.0.0.1:5100 user@your-server
+   ```
+
+3. Set `SOVRANT_TRUSTED_PROXIES` to the address range of the network Coolify's proxy uses to reach the container (find it with `docker network inspect`).
+4. On the Domains page, give the `web` service your address with the container's port, for example `https://sovrant.example.com:5100`, and redeploy. Visitors use `https://sovrant.example.com`; the proxy handles HTTPS. Do not change `SOVRANT_DOCKER_BIND`.
+
+Coolify may name the volume differently. Check with `docker volume ls` before using the backup commands above.
+
 ## Without Compose
 
 ```bash
