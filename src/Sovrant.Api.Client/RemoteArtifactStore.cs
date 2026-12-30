@@ -30,20 +30,42 @@ public sealed class RemoteArtifactStore : IArtifactStore
 
     public async Task<Stream> ReadAsync(ArtifactHandle handle, string relativePath, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(handle);
+        ArgumentNullException.ThrowIfNull(relativePath);
         var runId = handle.Scope.RunId ?? "unknown";
-        var response = await _http.GetAsync(new Uri($"/v1/artifacts/{Uri.EscapeDataString(runId)}/{relativePath}", UriKind.Relative), ct);
+        var response = await _http.GetAsync(
+            new Uri($"/v1/artifacts/{Uri.EscapeDataString(runId)}/{Escape(relativePath)}{Query(handle.Scope)}", UriKind.Relative),
+            HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStreamAsync(ct);
+    }
+
+    /// <summary>A run's files as one .zip, or null when there are none to read.</summary>
+    public async Task<Stream?> ZipAsync(ArtifactScope scope, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        var response = await _http.GetAsync(
+            new Uri($"/v1/artifacts/{Uri.EscapeDataString(scope.RunId ?? "unknown")}.zip{Query(scope)}", UriKind.Relative),
+            HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            response.Dispose();
+            return null;
+        }
+
         return await response.Content.ReadAsStreamAsync(ct);
     }
 
     public async IAsyncEnumerable<ArtifactEntry> ListAsync(ArtifactScope scope, [EnumeratorCancellation] CancellationToken ct = default)
     {
-        var response = await _http.GetAsync(new Uri("/v1/artifacts", UriKind.Relative), ct);
+        ArgumentNullException.ThrowIfNull(scope);
+        var run = scope.RunId is null ? string.Empty : $"&run_id={Uri.EscapeDataString(scope.RunId)}";
+        using var response = await _http.GetAsync(new Uri($"/v1/artifacts{Query(scope)}{run}", UriKind.Relative), ct);
         if (!response.IsSuccessStatusCode)
             yield break;
 
         var json = await response.Content.ReadAsStringAsync(ct);
-        var doc = JsonDocument.Parse(json);
+        using var doc = JsonDocument.Parse(json);
 
         if (doc.RootElement.TryGetProperty("artifacts", out var arr))
         {
@@ -68,6 +90,13 @@ public sealed class RemoteArtifactStore : IArtifactStore
         }
     }
 
+    // The server finds the folder from the ids, however it was named.
+    private static string Query(ArtifactScope scope) =>
+        $"?workspace_id={Uri.EscapeDataString(scope.WorkspaceId)}&project_id={Uri.EscapeDataString(scope.ProjectId)}";
+
+    private static string Escape(string relativePath) =>
+        string.Join('/', relativePath.Split('/', '\\').Select(Uri.EscapeDataString));
+
     public Task SetCodeMetadataAsync(ArtifactHandle handle, CodeManifest metadata, CancellationToken ct = default)
     {
         // Manifest is managed server-side during agent execution; no client update needed.
@@ -78,7 +107,7 @@ public sealed class RemoteArtifactStore : IArtifactStore
     {
         if (scope.RunId is not null)
         {
-            await _http.DeleteAsync(new Uri($"/v1/artifacts/{Uri.EscapeDataString(scope.RunId)}", UriKind.Relative), ct);
+            await _http.DeleteAsync(new Uri($"/v1/artifacts/{Uri.EscapeDataString(scope.RunId)}{Query(scope)}", UriKind.Relative), ct);
         }
     }
 
@@ -86,7 +115,7 @@ public sealed class RemoteArtifactStore : IArtifactStore
     {
         var runId = handle.Scope.RunId ?? "unknown";
         var baseUrl = _http.BaseAddress?.ToString().TrimEnd('/') ?? string.Empty;
-        var url = $"{baseUrl}/v1/artifacts/{Uri.EscapeDataString(runId)}/{relativePath}";
+        var url = $"{baseUrl}/v1/artifacts/{Uri.EscapeDataString(runId)}/{Escape(relativePath)}{Query(handle.Scope)}";
         return Task.FromResult<Uri?>(new Uri(url));
     }
 }

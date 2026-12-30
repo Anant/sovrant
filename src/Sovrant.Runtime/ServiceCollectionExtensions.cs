@@ -133,6 +133,7 @@ public static class ServiceCollectionExtensions
             new SqliteRememberedApprovalStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
         services.AddSingleton<Folders.IFolderService, Folders.FolderService>();
         services.AddSingleton<Folders.IProjectFiles, Folders.ProjectFiles>();
+        services.AddSingleton<Folders.ICodeFolderAdmin, Folders.CodeFolderAdmin>();
         services.AddSingleton<Folders.FolderGate>();
         services.AddSingleton<CommandApprovalGate>();
         services.AddSingleton<IRememberedApprovalService>(sp => new RememberedApprovalService(

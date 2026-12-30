@@ -70,6 +70,10 @@ export type {
   SessionFileList,
   ProjectFileEntry,
   ProjectFileListing,
+  CodeFolderGrant,
+  CodeFolderGrantRequest,
+  CodeFolderSettings,
+  CodeFolderUse,
   ApprovalStatus,
   IssueResetTokenResponse,
   // Cost

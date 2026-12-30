@@ -299,7 +299,10 @@ public static class Program
         app.MapRazorComponents<Sovrant.Web.Components.App>()
             .AddInteractiveServerRenderMode();
 
-        if (!isRemote)
+        // Connected to a server, the same addresses fetch from it, as the person who asks.
+        if (isRemote)
+            ServerArtifacts.Map(app);
+        else
             MapArtifactsEndpoint(app);
 
         if (isRemote)
@@ -545,7 +548,7 @@ public static class Program
     /// These must be forced to <c>Content-Disposition: attachment</c> to prevent XSS
     /// from LLM-generated content served within the user's origin.
     /// </summary>
-    private static bool IsUnsafeInlineType(string ext) =>
+    internal static bool IsUnsafeInlineType(string ext) =>
         ext.Equals(".html", StringComparison.OrdinalIgnoreCase) ||
         ext.Equals(".htm", StringComparison.OrdinalIgnoreCase) ||
         ext.Equals(".svg", StringComparison.OrdinalIgnoreCase) ||

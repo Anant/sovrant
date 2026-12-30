@@ -304,7 +304,20 @@ A list looks like this, and every change returns the new one:
 }
 ```
 
-A system folder, or one outside the admin limit, is refused with `400` and the reason. Only a project's Lead can change its list; others get `403`.
+A system folder, or one outside the admin limit, is refused with `400` and the reason. On a shared server only an admin gives folders; others get `403`.
+
+### Code folders (admin)
+
+Phase 146. An admin adds the server's code folders and says who works in them. Others get `403`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /v1/governance/code-folders` | `{ "folders": [ { "path", "git" } ], "use": { "projects", "everyone", "people" }, "projects": [ { "project_id", "name" } ] }` |
+| `PUT /v1/governance/code-folders` | Replaces them with `{ "folders": [ "/srv/site" ], "use": { … } }`. Each entry of `use` is `{ "folders": [ … ], "new_files": null }` |
+| `GET`, `PUT /v1/users/{id}/disk-folders` | One person's folders, `{ "folders": [ … ], "save_here": null }` |
+| `PUT /v1/projects/{id}/disk-folders` | One project's folders, in the same shape |
+
+A folder given to someone must be a code folder or inside one. An empty list takes the folders away.
 
 ---
 
