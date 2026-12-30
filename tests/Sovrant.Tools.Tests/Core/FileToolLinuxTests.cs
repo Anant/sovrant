@@ -53,7 +53,8 @@ public sealed class FileToolLinuxTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "Needs Unix file modes and an ordinary user.");
         Directory.CreateDirectory(P("locked"));
         File.WriteAllText(P("a.txt"), "needle");
-        File.SetUnixFileMode(P("locked"), UnixFileMode.None);
+        if (!OperatingSystem.IsWindows()) // the skip above already covers this; the analyzer cannot see that
+            File.SetUnixFileMode(P("locked"), UnixFileMode.None);
 
         Assert.Contains("a.txt", await Run(new GlobTool(), new { pattern = "**/*.txt", path = _dir }), StringComparison.Ordinal);
         Assert.Contains("a.txt", await Run(new GrepTool(), new { pattern = "needle", path = _dir }), StringComparison.Ordinal);
