@@ -17,16 +17,18 @@ internal static class ScaffoldCommands
     public static (string? build, string? run, string? test) For(string language, string kind, string projectName) =>
         language.ToLowerInvariant() switch
         {
-            "dotnet" => DotNet(kind, projectName),
+            "dotnet" => DotNet(kind, ScaffoldHelpers.ToPascalCase(projectName)),
             "node"   => Node(kind),
-            "python" => Python(kind),
+            "python" => Python(kind, ScaffoldHelpers.ToSnakeCase(projectName)),
             "go"     => ("go build ./...", "go run .", "go test ./..."),
             "rust"   => ("cargo build", "cargo run", "cargo test"),
             "java"   => ("mvn package -q", $"java -jar target/{projectName}-1.0-SNAPSHOT.jar", "mvn test -q"),
-            "kotlin" => ("./gradlew build", "./gradlew run", "./gradlew test"),
-            "ruby"   => ("bundle install", "bundle exec ruby main.rb", "bundle exec rspec"),
+            // No Gradle wrapper is generated (it holds a binary), so these use an installed Gradle.
+            "kotlin" => ("gradle build", "gradle run", "gradle test"),
+            "ruby"   => ("bundle install", $"bundle exec ruby bin/{ScaffoldHelpers.ToKebabCase(projectName)}",
+                         $"bundle exec ruby -Itest test/test_{ScaffoldHelpers.ToSnakeCase(projectName)}.rb"),
             "swift"  => ("swift build", $".build/debug/{projectName}", "swift test"),
-            "lua"    => (null, "lua main.lua", null),
+            "lua"    => (null, "lua bin/main.lua", null),
             "zig"    => ("zig build", $"zig-out/bin/{projectName}", "zig build test"),
             "cpp"    => ("cmake -B build && cmake --build build", $"./build/{projectName}", "ctest --test-dir build"),
             _        => (null, null, null),
@@ -39,16 +41,16 @@ internal static class ScaffoldCommands
     public static string? EntryPoint(string language, string projectName) =>
         language.ToLowerInvariant() switch
         {
-            "dotnet" => $"{projectName}/{projectName}.csproj",
+            "dotnet" => $"{projectName}/{ScaffoldHelpers.ToPascalCase(projectName)}/{ScaffoldHelpers.ToPascalCase(projectName)}.csproj",
             "node"   => $"{projectName}/package.json",
-            "python" => $"{projectName}/main.py",
+            "python" => $"{projectName}/src/{ScaffoldHelpers.ToSnakeCase(projectName)}/main.py",
             "go"     => $"{projectName}/main.go",
             "rust"   => $"{projectName}/Cargo.toml",
             "java"   => $"{projectName}/pom.xml",
             "kotlin" => $"{projectName}/build.gradle.kts",
             "ruby"   => $"{projectName}/Gemfile",
             "swift"  => $"{projectName}/Package.swift",
-            "lua"    => $"{projectName}/main.lua",
+            "lua"    => $"{projectName}/bin/main.lua",
             "zig"    => $"{projectName}/build.zig",
             "cpp"    => $"{projectName}/CMakeLists.txt",
             _        => null,
@@ -56,30 +58,31 @@ internal static class ScaffoldCommands
 
     // ── Per-language helpers ────────────────────────────────────────────
 
-    private static (string? build, string? run, string? test) DotNet(string kind, string projectName) =>
+    private static (string? build, string? run, string? test) DotNet(string kind, string pascal) =>
         kind switch
         {
             "library" => ("dotnet build", null, "dotnet test"),
-            "blazor"  => ("dotnet build", $"dotnet run --project {projectName}/{projectName}.csproj", null),
-            "worker"  => ("dotnet build", $"dotnet run --project {projectName}/{projectName}.csproj", null),
+            "blazor"  => ("dotnet build", $"dotnet run --project {pascal}/{pascal}.csproj", "dotnet test"),
+            // The worker has its one project at the top.
+            "worker"  => ("dotnet build", "dotnet run", null),
             // webapi, console, and everything else
-            _         => ("dotnet build", $"dotnet run --project {projectName}/{projectName}.csproj", "dotnet test"),
+            _         => ("dotnet build", $"dotnet run --project {pascal}/{pascal}.csproj", "dotnet test"),
         };
 
     private static (string? build, string? run, string? test) Node(string kind) =>
         kind switch
         {
             "nextjs"    => ("npm install && npm run build", "npm run dev", "npm test"),
-            "monorepo"  => ("npm install", "npm run dev --workspaces", "npm test --workspaces"),
+            "monorepo"  => ("pnpm install && pnpm build", "pnpm dev", "pnpm test"),
             "library"   => ("npm install && npm run build", null, "npm test"),
             // cli, express-api, and everything else
             _           => ("npm install", "npm start", "npm test"),
         };
 
-    private static (string? build, string? run, string? test) Python(string kind) =>
+    private static (string? build, string? run, string? test) Python(string kind, string snake) =>
         kind switch
         {
-            "fastapi" => ("pip install -r requirements.txt", "uvicorn main:app --reload", "pytest"),
-            _         => ("pip install -r requirements.txt", "python main.py", "pytest"),
+            "fastapi" => ("pip install -e \".[dev]\"", $"uvicorn {snake}.main:app --reload", "pytest"),
+            _         => ("pip install -e \".[dev]\"", $"python -m {snake}.main", "pytest"),
         };
 }
