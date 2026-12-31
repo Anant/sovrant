@@ -740,6 +740,10 @@ Returns the current status and task states for a swarm.
 
 Replays the full event log for a swarm session from the `swarm_events` table (Phase 37.5 — previously read from JSONL files).
 
+### Swarm Defaults — `GET /v1/swarm/config` and `PUT /v1/swarm/config`
+
+The settings a swarm starts with, such as `enabled`, `max_concurrent`, `max_token_budget`, `quality_gate`, `task_timeout_seconds` and `permissions` (`ask`, `accept-edits` or `yolo`). Anyone signed in can read them and only an admin can save them. A save replaces them all, so send the ones you want to keep. They apply to `POST /v1/swarm` after the Server restarts.
+
 ### List Swarm Sessions — `GET /v1/swarm/sessions`
 
 Returns recorded swarm session IDs, most-recently-active first. As of Phase 37.5 the response is sourced from the `swarm_events` table and supports server-side filtering:
@@ -1093,7 +1097,7 @@ Teams are named groups of agents that can be run together. Each team member has 
 ### Create Team — `POST /v1/teams`
 
 ```json
-{ "name": "reviewers", "workspace_id": "ws_...", "project_id": "proj_..." }
+{ "name": "reviewers", "workspaceId": "ws_...", "projectId": "proj_..." }
 ```
 
 ### List Teams — `GET /v1/teams`
@@ -1135,8 +1139,12 @@ Returns `{ "team": { ...full updated team... } }`. Returns 404 if the team does 
 ### Add Member — `POST /v1/teams/{id}/members`
 
 ```json
-{ "name": "alice", "role": "reviewer", "template": "reviewer", "system_prompt": "..." }
+{ "name": "alice", "role": "reviewer", "template": "code-reviewer", "systemPrompt": "..." }
 ```
+
+A member added from an agent definition takes its prompt and tools when you give none.
+
+### Remove Member — `DELETE /v1/teams/{id}/members/{memberId}`
 
 ### List Members — `GET /v1/teams/{id}/members`
 
@@ -1146,13 +1154,14 @@ Returns `{ "team": { ...full updated team... } }`. Returns 404 if the team does 
 {
   "goal": "Review auth module for security issues",
   "decompose": true,
-  "lock_files": true,
-  "quality_gate": true,
-  "max_parallel": 4
+  "lockFiles": true,
+  "qualityGate": true,
+  "maxParallel": 4,
+  "projectId": "proj_..."
 }
 ```
 
-Returns the run result with `run_id`, `status`, `output`, and `tokens_used`.
+Returns the run result with `run_id`, `status`, `output`, and `tokens_used`. The request waits for the run to end. Anything that needs approval during it is refused.
 
 ---
 

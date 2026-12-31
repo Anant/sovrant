@@ -728,6 +728,8 @@ export interface TeamRunRequest {
   lock_files?: boolean;
   quality_gate?: boolean;
   max_parallel?: number;
+  project_id?: string;
+  folder_id?: string;
 }
 
 /** Response from POST /v1/teams/:id/runs. */
@@ -736,6 +738,22 @@ export interface TeamRunResponse {
   status: string;
   output: string;
   tokens_used: number;
+}
+
+/** Swarm defaults, from /v1/swarm/config. */
+export interface SwarmConfig {
+  enabled: boolean;
+  max_concurrent: number;
+  max_token_budget: number;
+  max_retries: number;
+  quality_gate: boolean;
+  quality_gate_threshold: number;
+  file_locks_enabled: boolean;
+  decomposer_level: string;
+  worker_level: string;
+  task_timeout_seconds: number;
+  permissions: "ask" | "accept-edits" | "yolo";
+  templates?: Record<string, string>;
 }
 
 /** An agent definition, from /v1/agents. */

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Sovrant.Runtime.Workspaces;
 using Sovrant.Runtime.Session;
 using System.Text;
@@ -107,6 +108,22 @@ internal static class SwarmRoutes
             await WriteSseEventAsync(ctx.Response, "result", result, ct);
             await WriteSseDoneAsync(ctx.Response, ct);
             return Results.Empty;
+        });
+
+        // The defaults the Orchestration page edits (Phase 146 step 4). Anyone signed in reads; admins change.
+        app.MapGet("/v1/swarm/config", async (HttpContext ctx, ISwarmConfigStore store, CancellationToken ct) =>
+            ctx.GetUserId() is null ? Results.Unauthorized() : Results.Ok(await store.GetAsync(ct: ct).ConfigureAwait(false)));
+
+        app.MapPut("/v1/swarm/config", async ([FromBody] SwarmConfig changed, HttpContext ctx, ISwarmConfigStore store, CancellationToken ct) =>
+        {
+            if (ctx.GetUserId() is null) return Results.Unauthorized();
+            if (!ctx.IsAdmin()) return Results.Json(new { error = "Only an admin can change the swarm defaults." }, statusCode: StatusCodes.Status403Forbidden);
+            if (changed.Permissions is not ("ask" or "accept-edits" or "yolo") || changed.MaxConcurrent is < 1 or > 64
+                || changed.MaxTokenBudget < 1 || changed.TaskTimeoutSeconds < 1)
+                return Results.BadRequest(new { error = "permissions is ask, accept-edits or yolo, max_concurrent 1 to 64, and the budget and timeout above 0." });
+
+            await store.SetAsync(string.Empty, changed, ct).ConfigureAwait(false);
+            return Results.Ok(await store.GetAsync(ct: ct).ConfigureAwait(false));
         });
 
         // GET /v1/swarm/{id} — get swarm status
