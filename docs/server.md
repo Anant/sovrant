@@ -128,6 +128,26 @@ X-LLM-Base-Url: https://api.openai.com/v1
 - `stream` — defaults to `false`, a single JSON response; set `true` for server-sent events. A turn that fails with no text answers `502 {"error": "..."}`
 - `X-LLM-Api-Key` header — per-request LLM API key; overrides the server's global `LLM_API_KEY` for this call only. The server never logs, persists, or includes this value in error responses.
 - `X-LLM-Base-Url` header — per-request LLM base URL; overrides the server's global `LLM_BASE_URL` for this call only. When combined with `X-LLM-Api-Key`, creates a request-scoped provider.
+- `ask` — set `true` when the caller can answer what the agent asks. Needs `stream` and `session_id`. See below
+
+#### Answering what the agent asks
+
+With `"ask": true`, the stream sends a chunk whose `sovrant.event` is `ask` and then waits:
+
+```
+data: {"choices":[{"delta":{"content":""},"index":0}],"sovrant":{"event":"ask","tool_name":"Bash","ask":{"question_id":"9f…","tool_name":"Bash","input":{"command":"ls"}}}}
+```
+
+Answer on a second request, `POST /v1/sessions/{session_id}/asks/{question_id}`, and the same stream carries on. It returns `204`, or `404` when you have nothing waiting under that id. Only the person whose turn it is can answer.
+
+| The `ask` carries | Body |
+|---|---|
+| nothing more, or `command` (a tool or command) | `{"decision": "AllowOnce"}` or `"Deny"`; a command also takes `AllowForChat`, `AllowForHour` and, for admins, `AlwaysAllow` |
+| `folder` | `{"decision": "AllowOnce", "folder": {"choice": "AllowForChat"}}`; add `folder.folder` when it asks where to save |
+| `plan` | `{"decision": "AllowOnce", "plan": {"approved": true, "steps": ["…"]}}` |
+| `prompt` (the agent's own question) | `{"decision": "AllowOnce", "answer": "…"}` |
+
+Anything left out is a no. An ask also ends as no when the stream closes. A caller that can answer is asked before anything changes, unless the conversation is set to plan only. Without `ask`, what needs approval is refused and the agent is told nobody can answer its questions.
 
 When `X-LLM-Api-Key` is supplied, the server creates a request-scoped `OpenAiCompatProvider` using the provided credentials. Sessions are isolated by a composite key (`{session_id}::{provider_name}`) so two clients with different keys sharing the same `session_id` will not collide.
 
@@ -1425,7 +1445,7 @@ All 13 `RuntimeEvent` subtypes are mapped to a flat JSON-friendly `RuntimeEventD
 
 ### Tool Confirmation Flow
 
-When a tool needs a person's approval, or a folder on disk that isn't allowed yet, a turn started with `StreamTurnWithApprovals` sends an event with `type` `approval_requested` and an `approval`: `question_id`, the tool and its input, and the choices for a command, the folder question, or a plan (`steps`). The turn waits until the same connection calls `AnswerApproval`. A command is answered with a decision (`AllowOnce`, `AllowForChat`, `AllowForHour`, `AlwaysAllow`, `Deny`), a folder with a choice (`AllowForChat`, `AllowAndKeep`, `Decline`) and, for *where to save*, the folder. A plan is answered with `plan`: `approved` and the `steps` to do, which the person may have changed. The server remembers what was allowed and for how long.
+When a tool needs a person's approval, or a folder on disk that isn't allowed yet, a turn started with `StreamTurnWithApprovals` sends an event with `type` `approval_requested` and an `approval`: `question_id`, the tool and its input, and the choices for a command, the folder question, or a plan (`steps`). The turn waits until the same connection calls `AnswerApproval`. A command is answered with a decision (`AllowOnce`, `AllowForChat`, `AllowForHour`, `AlwaysAllow`, `Deny`), a folder with a choice (`AllowForChat`, `AllowAndKeep`, `Decline`) and, for *where to save*, the folder. A plan is answered with `plan`: `approved` and the `steps` to do, which the person may have changed. The server remembers what was allowed and for how long. The agent's own questions are not sent on this connection: they show in the chat and the person replies with their next message. The [chat API](#chat-completions--post-v1chatcompletions) with `ask`, and `/v1/ag-ui` (interrupt `sovrant:question`, resumed with `{"answer": "…"}`), do send them.
 
 The question goes only to the turn that raised it. It counts as declined when the turn is stopped, when the client disconnects, and for turns nobody can answer: `StreamTurn`, the REST API, schedules and webhooks. A conversation that belongs to someone else is reported as not found.
 

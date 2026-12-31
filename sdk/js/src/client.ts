@@ -11,6 +11,8 @@ import type {
   AgentTemplateDetail,
   AgentTemplateSummary,
   ApprovalStatus,
+  Ask,
+  AskAnswer,
   AuthIdentity,
   AuthTokenResponse,
   ChangePasswordRequest,
@@ -278,6 +280,9 @@ export class SovrantClient {
               callbacks.onToolUse?.(chunk.sovrant);
             } else if (chunk.sovrant.event === "tool_result") {
               callbacks.onToolResult?.(chunk.sovrant);
+            } else if (chunk.sovrant.event === "ask" && chunk.sovrant.ask) {
+              // Not awaited: the stream carries on while the person decides.
+              Promise.resolve(callbacks.onAsk?.(chunk.sovrant.ask)).catch(() => { /* callback error — non-fatal */ });
             }
           } catch { /* callback error — non-fatal */ }
         }
@@ -310,6 +315,14 @@ export class SovrantClient {
       headers: this.buildLlmHeaders(options),
     });
     yield* parseSSEStream(res);
+  }
+
+  /** Answer what a streamed turn asked (POST /v1/sessions/{id}/asks/{askId}). */
+  async answerAsk(sessionId: string, askId: string, answer: AskAnswer): Promise<void> {
+    await this.fetchWithRetry(
+      `/v1/sessions/${encodeURIComponent(sessionId)}/asks/${encodeURIComponent(askId)}`,
+      { method: "POST", body: JSON.stringify(answer) }
+    );
   }
 
   // ── Files attached to a chat ──────────────────────────────────────────
@@ -1841,6 +1854,8 @@ export class SovrantClient {
       stream,
       session_id: options?.sessionId ?? this.sessionId,
       files: options?.files,
+      // Only a streamed turn can wait for an answer.
+      ask: stream ? options?.ask : undefined,
     };
   }
 

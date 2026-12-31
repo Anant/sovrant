@@ -17,6 +17,13 @@ public sealed class ChatCompletionRequest
     [JsonPropertyName("stream")]
     public bool Stream { get; init; }
 
+    /// <summary>
+    /// Extension field: the caller can answer what the agent asks (approvals, folders, plans and questions).
+    /// Needs <c>stream</c> and <c>session_id</c>. Without it, what needs approval is refused.
+    /// </summary>
+    [JsonPropertyName("ask")]
+    public bool Ask { get; init; }
+
     /// <summary>Maximum tokens to generate.</summary>
     [JsonPropertyName("max_tokens")]
     public int? MaxTokens { get; init; }

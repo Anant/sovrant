@@ -88,6 +88,8 @@ export type {
   NewProvider,
   ProviderChange,
   ApprovalStatus,
+  Ask,
+  AskAnswer,
   IssueResetTokenResponse,
   // Cost
   CostSummary,
