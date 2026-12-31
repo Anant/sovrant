@@ -15,6 +15,10 @@ Versions correspond to tags on the `main` branch.
 - **Agents through a Server.** The Agents page now works in Web and Desktop connected to a Server: list, create, edit, delete and run agents, with approval cards during a run. Server has `/v1/agents` and `POST /v1/agents/{name}/runs`, and the SDK `listAgents`, `createAgent`, `updateAgent`, `deleteAgent` and `runAgent`.
 - **Workflows through a Server.** The Workflows page now works in Web and Desktop connected to a Server: create, plan, review, run, cancel and export. Server has `GET /v1/workflows/{id}/progress` and `POST /v1/workflows/{id}/run?wait=false`, and the SDK `getWorkflowProgress` and `startWorkflow`. Creating a workflow now checks that the caller can use the project or workspace.
 
+### Changed
+
+- **A smaller Desktop download.** The release zips no longer carry the debug symbol files of native libraries, which made up 84 MB of Desktop's 189 MB.
+
 ---
 
 ## [3.0.0] — 2026-12-30
