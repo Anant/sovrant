@@ -1221,6 +1221,8 @@ Workflows (formerly "missions") are goal-driven, multi-step agent tasks tracked 
 { "goal": "Migrate to v2 API", "session_id": "optional", "workspace_id": "ws_...", "project_id": "proj_..." }
 ```
 
+A `project_id` puts the workflow in that project's workspace. Anyone but an admin has to be able to open the project, or be a member of the `workspace_id`; the same goes for `POST /v1/workflows/plan`.
+
 If `session_id` is omitted, the workflow gets its own linked chat session (id = workflow id), seeded with the goal.
 
 ### List Workflows — `GET /v1/workflows`
@@ -1231,7 +1233,11 @@ Query params: `ownerUserId`, `status`, `limit`.
 
 ### Run Workflow — `POST /v1/workflows/{id}/run`
 
-Drives the workflow forward one engine cycle. `409` if the workflow was created for review and has no plan yet.
+Drives the workflow forward one engine cycle. `409` if the workflow was created for review and has no plan yet. With `?wait=false` it answers `202` once the run is under way and the run carries on; watch the journal or the progress.
+
+### Step progress — `GET /v1/workflows/{id}/progress`
+
+`{ "steps": { "0": { "state": "done", "took": "00:00:12" } } }`, keyed by the step's index in the plan. Empty before the first run. Owner or admin. SDK: `getWorkflowProgress`, `startWorkflow`.
 
 ### Get Events — `GET /v1/workflows/{id}/events`
 

@@ -854,6 +854,13 @@ export interface CreateWorkflowRequest {
   owner_user_id?: string;
 }
 
+/** How far one step of a workflow's latest run has come. */
+export interface WorkflowStepProgress {
+  state: "running" | "done" | "failed" | "stopped";
+  /** How long it ran, as hh:mm:ss.fffffff, once it has ended. */
+  took?: string;
+}
+
 /** Workflow event from GET /v1/workflows/:id/events. */
 export interface WorkflowEvent {
   event_id: string;

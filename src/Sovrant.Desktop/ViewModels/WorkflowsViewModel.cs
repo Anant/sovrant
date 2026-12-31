@@ -14,12 +14,7 @@ public partial class WorkflowsViewModel : ViewModelBase
 {
     public IReadOnlyList<string> TierOptions { get; } = ["Standard", "High", "Fast"];
 
-    private readonly IWorkflowStore _store;
-    private readonly IWorkflowExecutor _executor;
-    private readonly IRuntimeTraceStore _traces;
-    private readonly WorkflowPlanningService _planner;
-    private readonly WorkflowExportService _exporter;
-    private readonly WorkflowSessionNotifier _sessionNotifier;
+    private readonly IWorkflowWorkbench _workbench;
     private readonly IArtifactStore _artifactStore;
     private readonly ActiveContextViewModel _activeContext;
 
@@ -149,32 +144,22 @@ public partial class WorkflowsViewModel : ViewModelBase
     }
 
     public WorkflowsViewModel(
-        IWorkflowStore store,
-        IWorkflowExecutor executor,
-        IRuntimeTraceStore traces,
-        WorkflowPlanningService planner,
-        WorkflowExportService exporter,
-        WorkflowSessionNotifier sessionNotifier,
+        IWorkflowWorkbench workbench,
         IArtifactStore artifactStore,
         ActiveContextViewModel activeContext)
     {
-        _store = store;
-        _executor = executor;
-        _traces = traces;
-        _planner = planner;
-        _exporter = exporter;
-        _sessionNotifier = sessionNotifier;
+        _workbench = workbench;
         _artifactStore = artifactStore;
         _activeContext = activeContext;
         _activeContext.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ActiveContextViewModel.FilingText)) OnPropertyChanged(nameof(FilingText)); };
         Paging.Changed += (_, _) => ApplyFilter(resetPage: false);
-        LoadAll();
+        _ = LoadAllAsync();
     }
 
     // ── Commands ─────────────────────────────────────────────────────────
 
     [RelayCommand]
-    private void Refresh() => LoadAll();
+    private Task Refresh() => LoadAllAsync();
 
     [RelayCommand]
     private void SelectWorkflow(WorkflowItemViewModel workflow)
@@ -210,16 +195,16 @@ public partial class WorkflowsViewModel : ViewModelBase
         var goal = CreateGoal.Trim();
         if (string.IsNullOrEmpty(goal)) return;
 
-        var workflow = await _store.CreateAsync(
+        var workflow = await _workbench.CreateAsync(
             goal,
-            workspaceId: _activeContext.ActiveWorkspaceId,
-            projectId: string.IsNullOrEmpty(_activeContext.ActiveProjectId) ? null : _activeContext.ActiveProjectId,
-            ownerUserId: App.SovrantUserId).ConfigureAwait(true);
-        await _sessionNotifier.NotifyCreatedAsync(workflow, _activeContext.ActiveFolderId).ConfigureAwait(true);
+            _activeContext.ActiveWorkspaceId,
+            string.IsNullOrEmpty(_activeContext.ActiveProjectId) ? null : _activeContext.ActiveProjectId,
+            App.SovrantUserId,
+            _activeContext.ActiveFolderId).ConfigureAwait(true);
 
         IsCreating = false;
         StatusMessage = "Workflow created — the scheduler will pick it up on its next poll tick.";
-        LoadAll();
+        await LoadAllAsync().ConfigureAwait(true);
         SelectedWorkflow = Workflows.FirstOrDefault(w => w.Id == workflow.Id);
         IsDrawerOpen = SelectedWorkflow is not null;
         if (SelectedWorkflow is not null)
@@ -236,16 +221,16 @@ public partial class WorkflowsViewModel : ViewModelBase
         ErrorMessage = null;
         try
         {
-            var workflow = await _planner.GenerateAsync(
+            var workflow = await _workbench.PlanAsync(
                 goal,
-                workspaceId: _activeContext.ActiveWorkspaceId,
-                projectId: string.IsNullOrEmpty(_activeContext.ActiveProjectId) ? null : _activeContext.ActiveProjectId,
-                ownerUserId: App.SovrantUserId,
-                folderId: _activeContext.ActiveFolderId).ConfigureAwait(true);
+                _activeContext.ActiveWorkspaceId,
+                string.IsNullOrEmpty(_activeContext.ActiveProjectId) ? null : _activeContext.ActiveProjectId,
+                App.SovrantUserId,
+                _activeContext.ActiveFolderId).ConfigureAwait(true);
 
             IsCreating = false;
             StatusMessage = "Plan generated — review the steps below, then Save or Resume to run.";
-            LoadAll();
+            await LoadAllAsync().ConfigureAwait(true);
             SelectedWorkflow = Workflows.FirstOrDefault(w => w.Id == workflow.Id);
             IsDrawerOpen = SelectedWorkflow is not null;
             if (SelectedWorkflow is not null)
@@ -254,10 +239,10 @@ public partial class WorkflowsViewModel : ViewModelBase
         catch (Exception ex)
         {
             // The goal stays in the form so it can be tried again; the failed workflow is in the list.
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await Dispatcher.UIThread.InvokeAsync(async () =>
             {
                 ErrorMessage = $"Plan generation failed: {ex.Message}";
-                LoadAll();
+                await LoadAllAsync().ConfigureAwait(true);
             });
         }
         finally
@@ -303,9 +288,9 @@ public partial class WorkflowsViewModel : ViewModelBase
         IsSavingPlan = true;
         try
         {
-            await _planner.SavePlanAsync(SelectedWorkflow.Id, steps).ConfigureAwait(true);
+            await _workbench.SavePlanAsync(SelectedWorkflow.Id, steps).ConfigureAwait(true);
             StatusMessage = "Plan saved.";
-            LoadAll();
+            await LoadAllAsync().ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -335,7 +320,7 @@ public partial class WorkflowsViewModel : ViewModelBase
         ErrorMessage = null;
         try
         {
-            await _executor.RunAsync(SelectedWorkflow.Id).ConfigureAwait(true);
+            await _workbench.RunAsync(SelectedWorkflow.Id).ConfigureAwait(true);
             StatusMessage = "Workflow advanced.";
         }
         catch (Exception ex)
@@ -345,7 +330,7 @@ public partial class WorkflowsViewModel : ViewModelBase
         finally
         {
             IsRunning = false;
-            LoadAll();
+            await LoadAllAsync().ConfigureAwait(true);
         }
     }
 
@@ -360,10 +345,9 @@ public partial class WorkflowsViewModel : ViewModelBase
     {
         if (SelectedWorkflow is null || IsTerminal(SelectedWorkflow.Status)) return;
 
-        if (await _store.GetAsync(SelectedWorkflow.Id).ConfigureAwait(true) is { } workflow)
-            await _store.CancelAsync(workflow).ConfigureAwait(true);
+        await _workbench.CancelAsync(SelectedWorkflow.Id).ConfigureAwait(true);
         StatusMessage = "Workflow cancelled.";
-        LoadAll();
+        await LoadAllAsync().ConfigureAwait(true);
     }
 
     private bool CanCancel() => SelectedWorkflow is not null && !IsTerminal(SelectedWorkflow.Status);
@@ -374,7 +358,7 @@ public partial class WorkflowsViewModel : ViewModelBase
         if (SelectedWorkflow is null) return;
         ShowExport = !ShowExport;
         if (ShowExport)
-            ExportText = await _exporter.ExportMarkdownAsync(SelectedWorkflow.Id).ConfigureAwait(true);
+            ExportText = await _workbench.ExportAsync(SelectedWorkflow.Id).ConfigureAwait(true);
     }
 
     partial void OnSelectedWorkflowChanged(WorkflowItemViewModel? value)
@@ -418,7 +402,7 @@ public partial class WorkflowsViewModel : ViewModelBase
         if (shouldPoll && _pollTimer is null)
         {
             _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
-            _pollTimer.Tick += (_, _) => LoadAll();
+            _pollTimer.Tick += async (_, _) => await LoadAllAsync();
             _pollTimer.Start();
         }
         else if (!shouldPoll && _pollTimer is not null)
@@ -428,12 +412,21 @@ public partial class WorkflowsViewModel : ViewModelBase
         }
     }
 
-    private void LoadAll()
+    private async Task LoadAllAsync()
     {
+        IReadOnlyList<Workflow> items;
+        try
+        {
+            items = await _workbench.ListAsync(App.SovrantUserId, limit: 200).ConfigureAwait(true);
+        }
+        catch (HttpRequestException ex)
+        {
+            ErrorMessage = ex.Message;
+            return;
+        }
+
         var previousId = SelectedWorkflow?.Id;
         Workflows.Clear();
-
-        var items = _store.ListAsync(App.SovrantUserId, status: null, limit: 200).GetAwaiter().GetResult();
         foreach (var w in items.OrderByDescending(w => w.CreatedAt))
         {
             Workflows.Add(new WorkflowItemViewModel
@@ -476,9 +469,9 @@ public partial class WorkflowsViewModel : ViewModelBase
             foreach (var s in plan.Steps)
                 item.Steps.Add(new PlanStepViewModel { Index = s.Index, Intent = s.Intent, Expected = s.ExpectedOutcome, Tier = s.ModelTier.ToString() });
 
-        var events = await _store.GetEventsAsync(item.Id).ConfigureAwait(true);
+        var events = await _workbench.EventsAsync(item.Id).ConfigureAwait(true);
         item.StepsDiagram = plan is null ? null
-            : WorkflowDiagram.Draw(plan.Steps, await WorkflowStepProgress.LoadAsync(_traces, item.Status, events).ConfigureAwait(true));
+            : WorkflowDiagram.Draw(plan.Steps, await _workbench.ProgressAsync(item.Id, item.Status, events).ConfigureAwait(true));
         item.NoPlanText = item.Status == WorkflowStatus.Failed
             && events.LastOrDefault(e => e.EventType == WorkflowEventTypes.Failed) is { } failed
             && WorkflowPlanReview.ReasonFor(failed) is { } failure

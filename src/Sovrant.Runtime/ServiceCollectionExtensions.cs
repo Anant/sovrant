@@ -441,6 +441,7 @@ public static class ServiceCollectionExtensions
             prefs: sp.GetService<Preferences.IUserPreferenceStore>(), profiles: sp.GetService<Providers.IProviderProfileStore>()));
         services.AddSingleton<WorkflowExportService>();
         services.AddSingleton<WorkflowPlanningService>();
+        services.AddSingleton<IWorkflowWorkbench, LocalWorkflowWorkbench>();
 
         // Autonomous-driver layer (Phase 67) — named strategies for advancing
         // a mission forward. The LLM driver wraps IWorkflowExecutor; additional
