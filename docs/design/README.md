@@ -888,6 +888,57 @@ Server has no API for providers, a person's model or the Governance settings, ap
 
 **Built in three parts**, each with its own pull request: providers and workspaces; then your model and Settings; then Governance.
 
+## Agents and approvals through a Server (design-only, 2026-12-31)
+
+Roadmap Phase 146 step 4. No `src/` changes yet. Planned for after 3.0.0, on `development` only.
+
+This step brings the pages that still say *Not available while connected* to Web and Desktop connected to a Server, and lets every way of chatting answer what an agent asks.
+
+**No new screens.** Each page and card looks and behaves as it does in Web and Desktop on their own. What changes is where things are kept and run: on the Server, under the Server's Governance, as the person signed in.
+
+**Approvals and questions** (everyone)
+
+- An agent can ask to run a command or tool, to use a folder, to follow a plan, or ask a question of its own. Today the live and AG-UI chat carry the first three, and on a Server nothing carries the question. All four now reach the person on the live chat, AG-UI and the plain chat API.
+- **Plain chat API:** a caller that can answer says so with `"ask": true` on a streaming request that has a `session_id`. The stream then sends each ask with its id and waits. The caller answers on a second request and the same stream carries on.
+- A caller that doesn't say so, or doesn't stream, is treated as now: what needs approval is refused and a question is told nobody can answer. Existing programs never hang.
+- Only the person whose turn it is can answer it. An ask ends as *No* when the stream or connection closes, or the turn is stopped.
+- Work with nobody there (webhooks, schedules, background agents after their turn) is refused as now.
+
+**Agents, Workflows, Orchestration and History**
+
+- **Agents:** list, create, edit and delete agent definitions, and run one directly. The Server keeps the definitions and runs them. A run asks for approvals like a chat.
+- **Workflows** and **Orchestration** use the workflow, swarm and team routes the Server has, and add what those pages need that is missing.
+- Runs started from either show in **History** and the sidebar, as now.
+
+**Knowledge**
+
+- **Library** and **Skills** use the Server's library and team skill routes. Skill scripts still run only after an admin allows them.
+- **Memory** shows and edits your own, a project's and a workspace's memory on the Server, with the same rules for who sees what.
+
+**Integrations, Trust Boundary, Diagnostics, Command Center and Home**
+
+- **Integrations** (admin): the Server's integrations and MCP servers. A secret is typed once, stored on the Server and never returned. Signing in to a service finishes on the Server's address.
+- **Trust Boundary** (admin): reads and changes the Server's settings, saving only what changed.
+- **Diagnostics** and **Command Center** report on the Server. **Home** shows your own activity from the Server.
+
+**Pages left over.** At the end, every page is opened connected. Any that still can't work is listed in the roadmap with the reason.
+
+**API** (all with SDK calls, docs and tests; *everyone* unless it says admin)
+
+| For | Routes |
+|---|---|
+| Answering an ask on the plain chat | `POST /v1/sessions/{id}/asks/{askId}` |
+| Agent definitions | `GET`, `POST /v1/agents`; `GET`, `PUT`, `DELETE /v1/agents/{name}` |
+| Run an agent | `POST /v1/agents/{name}/runs`, streamed like a chat; runs are read through `/v1/runs` |
+| Workflows, swarms, teams | the existing routes |
+| Library, skills | the existing `/v1/library`, `/v1/team-skills`, `/v1/knowledge` and session skill routes |
+| Memory | `GET`, `POST`, `DELETE` under `/v1/users/me/memory` and `/v1/projects/{id}/memory`, beside the workspace routes that exist |
+| Integrations (admin) | `GET`, `POST /v1/integrations`; `PUT`, `DELETE /v1/integrations/{id}`; `POST /v1/integrations/{id}/connect` |
+| Trust Boundary (admin) | `GET`, `PATCH /v1/trust-boundary` |
+| Diagnostics, Command Center, Home | the existing `/v1/status`, `/v1/command-center/state` and `/v1/user-dashboard/state`, filled out where a page shows more |
+
+**Built in four parts**, each with its own pull request: approvals and questions; then agents, workflows, orchestration and history; then Library, Skills and Memory; then integrations, Trust Boundary and the reporting pages, ending with the walk through every page.
+
 ## Knowledge is the team's own material – Phase 169 (approved 2026-12-26)
 
 Mocked in `web.html` and `desktop.html`: **Library** (toggles *Item*, *Add*, *Upload*, *Empty*, *Member view*, *Answer with sources*, *Built-ins in Help*).
