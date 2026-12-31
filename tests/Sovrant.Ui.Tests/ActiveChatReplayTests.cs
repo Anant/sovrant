@@ -36,7 +36,7 @@ public sealed class ActiveChatReplayTests
     {
         using var sessions = new ActiveSessionsService();
         using var cts = new CancellationTokenSource();
-        Assert.True(sessions.TryRegister("s1", "long reply", cts));
+        sessions.BeginTurn("s1", "long reply", cts);
         foreach (var w in Words) sessions.PushEvent("s1", new RuntimeEvent.TextChunk(w));
 
         var (buffered, _) = sessions.Attach("s1", _ => { });
@@ -56,13 +56,61 @@ public sealed class ActiveChatReplayTests
     }
 
     [Fact]
+    public void Web_Stop_Reaches_The_Reply_That_Is_Running_Now()
+    {
+        using var sessions = new ActiveSessionsService();
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        sessions.BeginTurn("s1", "my chat", first);
+        sessions.PushEvent("s1", new RuntimeEvent.TextChunk("old"), first);
+        sessions.Complete("s1", first);
+
+        sessions.BeginTurn("s1", null, second);
+        Assert.True(sessions.IsRunning("s1"));
+        sessions.PushEvent("s1", new RuntimeEvent.TextChunk("late"), first); // the first turn is over: not part of this reply
+        sessions.Fail("s1", "Cancelled", first);
+        sessions.PushEvent("s1", new RuntimeEvent.TextChunk("new"), second);
+
+        var (buffered, isRunning) = sessions.Attach("s1", _ => { });
+        Assert.True(isRunning);
+        Assert.Equal("new", Assert.IsType<RuntimeEvent.TextChunk>(Assert.Single(buffered)).Text);
+        Assert.Equal("my chat", Assert.Single(sessions.GetAll()).Title);
+
+        sessions.Cancel("s1");
+        Assert.True(second.IsCancellationRequested);
+        Assert.False(first.IsCancellationRequested);
+    }
+
+    [Fact]
+    public void Desktop_Stop_Reaches_The_Reply_That_Is_Running_Now()
+    {
+        using var sessions = new ActiveSessionsViewModel();
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        sessions.BeginTurn("s1", "my chat", first);
+        sessions.PushEvent("s1", new RuntimeEvent.TextChunk("old"), first);
+        sessions.Cancel("s1");
+
+        sessions.BeginTurn("s1", null, second);
+        sessions.PushEvent("s1", new RuntimeEvent.TextChunk("late"), first);
+        sessions.Fail("s1", "Cancelled", first);
+        sessions.PushEvent("s1", new RuntimeEvent.TextChunk("new"), second);
+
+        var (buffered, isRunning) = sessions.Attach("s1", _ => { });
+        Assert.True(isRunning);
+        Assert.Equal("new", Assert.IsType<RuntimeEvent.TextChunk>(Assert.Single(buffered)).Text);
+        sessions.Cancel("s1");
+        Assert.True(second.IsCancellationRequested);
+    }
+
+    [Fact]
     public void A_Finished_Reply_Is_Not_Running_So_Reopening_Loads_It_Instead_Of_Replaying()
     {
         // It stays in the Active list (ticked) after finishing; reopening it must load the saved
         // conversation, not replay the reply on top of it (that showed it twice).
         using var sessions = new ActiveSessionsService();
         using var cts = new CancellationTokenSource();
-        Assert.True(sessions.TryRegister("s1", "are you here", cts));
+        sessions.BeginTurn("s1", "are you here", cts);
         sessions.PushEvent("s1", new RuntimeEvent.TextChunk("Yes, I'm here."));
         Assert.True(sessions.IsRunning("s1"));
 

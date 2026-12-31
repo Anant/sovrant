@@ -32,7 +32,7 @@ public sealed class EvalCommand : ISlashCommand
         // /eval --history [suite-name]
         if (parts.Any(p => p.Equals("--history", StringComparison.OrdinalIgnoreCase)))
         {
-            var suiteName = parts.FirstOrDefault(p => !p.StartsWith('-'));
+            var suiteName = parts.FirstOrDefault(p => !p.StartsWith('-', StringComparison.Ordinal));
             return new SlashCommandResult(FormatHistory(suiteName));
         }
 
@@ -48,7 +48,7 @@ public sealed class EvalCommand : ISlashCommand
         var tagFilter = GetArgValue(parts, "--tag");
 
         // Filter by suite name if specified
-        var suiteName2 = parts.FirstOrDefault(p => !p.StartsWith('-'));
+        var suiteName2 = parts.FirstOrDefault(p => !p.StartsWith('-', StringComparison.Ordinal));
         if (!string.IsNullOrEmpty(suiteName2))
         {
             suites = suites.Where(s => s.Name.Equals(suiteName2, StringComparison.OrdinalIgnoreCase)).ToList();

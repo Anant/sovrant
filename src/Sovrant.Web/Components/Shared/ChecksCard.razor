@@ -1,0 +1,80 @@
+@using Sovrant.Runtime.Checks
+@using Sovrant.Runtime.Conversation
+
+@* Phase 165 — what the build and the tests actually returned. Nothing here comes from the model. *@
+@if (Checks.State == CodeChecksState.NotChecked)
+{
+    <div class="fold-state fold-warn" role="status">
+        <SovrantIcon Name="@IconNames.Warning" />
+        <div><b>@CodeCheckText.NotCheckedTitle</b> @Checks.Reason</div>
+        @if (CanAsk)
+        {
+            <button type="button" class="btn-secondary btn-sm" @onclick="Again">Check now</button>
+        }
+    </div>
+}
+else
+{
+    <section class="ck-card" aria-label="Checks">
+        <div class="ck-head">
+            <b>@CodeCheckText.Title</b>
+            <span class="ck-sum" role="status">@CodeCheckText.Summary(Checks.State, Checks.Checks)</span>
+            @if (Checks.Checks.Any(c => c.Output is not null))
+            {
+                <button type="button" class="msg-meta-act" aria-expanded="@(_open ? "true" : "false")" @onclick="() => _open = !_open">@(_open ? "Hide output" : "Show output")</button>
+            }
+        </div>
+        @foreach (var check in Checks.Checks)
+        {
+            <div class="ck-row">
+                <span class="ck-ic @check.State.ToString().ToLowerInvariant()">
+                    @switch (check.State)
+                    {
+                        case CodeCheckState.Passed:
+                            <SovrantIcon Name="@IconNames.Done" Size="14" />
+                            break;
+                        case CodeCheckState.Failed:
+                            <SovrantIcon Name="@IconNames.Failed" Size="14" />
+                            break;
+                        case CodeCheckState.Running:
+                            <span class="thinking-dot"></span>
+                            break;
+                        default:
+                            <span class="ck-dot"></span>
+                            break;
+                    }
+                </span>
+                <b>@check.Label</b>
+                <code>@check.Command</code>
+                <span class="ck-result">@CodeCheckText.Result(check)</span>
+            </div>
+            @if (_open && check.Output is { } output)
+            {
+                <pre class="ck-out">@output</pre>
+            }
+        }
+        @if (Checks.State == CodeChecksState.Failed)
+        {
+            <div class="ck-foot">
+                @if (CanAsk)
+                {
+                    <button type="button" class="btn-primary btn-sm" @onclick="Again">Try again</button>
+                }
+                <p class="ck-note">@CodeCheckText.KeptNote</p>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public RuntimeEvent.CodeChecks Checks { get; set; } = default!;
+
+    /// <summary>Whether this is the last reply and the chat can take a message.</summary>
+    [Parameter] public bool CanAsk { get; set; }
+
+    [Parameter] public EventCallback<string> OnAsk { get; set; }
+
+    private bool _open;
+
+    private Task Again() => OnAsk.InvokeAsync(CodeCheckRequests.CheckAgain);
+}

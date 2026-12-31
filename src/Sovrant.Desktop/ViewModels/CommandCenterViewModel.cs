@@ -97,8 +97,10 @@ public sealed partial class CommandCenterViewModel : ViewModelBase, IDisposable
     public CommandCenterViewModel(
         CommandCenterAggregator aggregator,
         IAgentRunStore agentRuns,
-        ISessionStore sessions)
+        ISessionStore sessions,
+        Sovrant.Runtime.Metrics.IUsageReports? usage = null)
     {
+        Usage = new UsageViewModel(usage, userId: null);
         _aggregator = aggregator;
         _agentRuns = agentRuns;
         _sessions = sessions;
@@ -108,6 +110,15 @@ public sealed partial class CommandCenterViewModel : ViewModelBase, IDisposable
         _timer.AutoReset = true;
         _timer.Start();
     }
+
+    /// <summary>Phase 150 — the second tab: everyone's usage, as totals.</summary>
+    [ObservableProperty] private bool _isUsage;
+
+    public UsageViewModel Usage { get; }
+
+    [RelayCommand] private void ShowActivity() => IsUsage = false;
+
+    [RelayCommand] private Task ShowUsageAsync() { IsUsage = true; return Usage.LoadAsync(); }
 
     [RelayCommand]
     private async Task RefreshAsync() => await LoadAsync();

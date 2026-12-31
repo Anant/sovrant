@@ -15,7 +15,7 @@ dotnet run --project src/Sovrant.Server
 
 On first run, register an admin user via `POST /v1/auth/register` (or use the desktop/web setup wizard). All subsequent API calls authenticate with that user's `svt_*` bearer token.
 
-The server binds to `http://127.0.0.1:5200` by default.
+The server binds to `http://127.0.0.1:5200` by default, so only this machine can reach it. Set `SOVRANT_BIND=*` for every network interface, or to one IP address, when apps connect from elsewhere (including through a container's published port).
 
 > **Port:** Server listens on `SOVRANT_PORT` (default `5200`); the `dotnet run` launch profile uses the same port. A second instance on the same port fails with `SocketException (10048): address already in use` — stop the first one (`pkill -f Sovrant.Server` on Linux/macOS; on Windows stop the `Sovrant.Server` process, e.g. `Stop-Process -Name Sovrant.Server`, not every `dotnet` process) or give the second instance its own `SOVRANT_PORT`.
 
@@ -28,6 +28,7 @@ The server binds to `http://127.0.0.1:5200` by default.
 | `LLM_API_KEY` | Yes | — | API key forwarded to the LLM provider. Aliases: `OPENAI_API_KEY`, `PROVIDER_API_KEY` (checked in order) |
 | `LLM_BASE_URL` | No | `https://api.openai.com/v1` | LLM provider base URL. Alias: `OPENAI_BASE_URL` |
 | `SOVRANT_PORT` | No | `5200` | TCP port Kestrel listens on |
+| `SOVRANT_BIND` | No | `localhost` | Where Server listens: `localhost`, `*` (every interface) or one IP address |
 | `PROVIDER_BASE_URL` | No | — | Enables the native messages API provider (`/v1/messages` format, e.g. Anthropic direct) |
 | `PROVIDER_API_KEY` | No | — | API key for the native messages API provider |
 | `OLLAMA_BASE_URL` | No | — | Enables the local Ollama provider when set (e.g. `http://localhost:11434/v1`) |
@@ -51,14 +52,14 @@ The server binds to `http://127.0.0.1:5200` by default.
 | `SOVRANT_UNSAFE_DONTASK` | No | `false` | Set to `true` to disable graduated tool tier enforcement in `DontAsk` mode (auto-approve all tools, including Dangerous/Escalation) |
 | `SOVRANT_RUNTIME_MODE` | No | `embedded` | Controls how `Sovrant.Web` connects to the runtime. `embedded` runs the agentic loop in-process; `remote` connects to a `Sovrant.Server` instance via SignalR + REST. |
 | `SOVRANT_SERVER_URL` | No | `http://localhost:5200` | Base URL of the remote `Sovrant.Server` instance. Required when `SOVRANT_RUNTIME_MODE=remote`. |
-| `SOVRANT_API_TOKEN` | No | — | Bearer token sent to the remote server for auth. Required when `SOVRANT_RUNTIME_MODE=remote`. |
+| `SOVRANT_API_TOKEN` | No | — | Bearer token Desktop and the CLI send to the remote server. Web does not read it: each person signs in with their own password. |
 | `SOVRANT_COST_PROVIDER` | No | `openrouter` | Cost tracking provider. Set to `none` to disable cost tracking. |
 
 ---
 
 ## Authentication
 
-Every request (except `GET /health`, CORS preflight `OPTIONS`, and the auth endpoints — `/v1/auth/login`, `/v1/auth/register`, `/v1/auth/use-reset-token`, `/v1/auth/registration/status`) must include:
+Every request (except `GET /health`, CORS preflight `OPTIONS`, and the auth endpoints — `/v1/auth/login`, `/v1/auth/register`, `/v1/auth/use-reset-token`, `/v1/auth/registration/status`, `/v1/auth/sign-in-options`) must include:
 
 ```
 Authorization: Bearer <token>
@@ -124,7 +125,7 @@ X-LLM-Base-Url: https://api.openai.com/v1
 
 - `model` — overrides server default for this request
 - `session_id` — if supplied the server resumes that session from the SQLite database
-- `stream` — defaults to `true`; set `false` for a single JSON response
+- `stream` — defaults to `false`, a single JSON response; set `true` for server-sent events. A turn that fails with no text answers `502 {"error": "..."}`
 - `X-LLM-Api-Key` header — per-request LLM API key; overrides the server's global `LLM_API_KEY` for this call only. The server never logs, persists, or includes this value in error responses.
 - `X-LLM-Base-Url` header — per-request LLM base URL; overrides the server's global `LLM_BASE_URL` for this call only. When combined with `X-LLM-Api-Key`, creates a request-scoped provider.
 
@@ -203,7 +204,57 @@ Mutates configuration without restarting the server. All fields are optional.
 
 Returns `200 {"updated": true}` on success, or `400 {"error": "..."}` if the provider name is unknown.
 
+Changes are saved and survive a restart. A saved value wins over the environment and the settings file.
+
+### Who may run a model
+
+Server sends every turn to its own configured provider. A member's chat, webhook, workflow, swarm or team run is refused (`403`) unless their workspace allows a provider at that address. Admins are not limited.
+
 ---
+
+### Providers (admin)
+
+Server keeps each provider's API key encrypted and never returns it: a provider only says whether it `has_key`.
+
+| Call | What it does |
+|---|---|
+| `GET /v1/providers` | Every admin's providers. |
+| `POST /v1/providers` | Add one: `name`, `kind`, `base_url`, `api_key`, `team_workspace_ids`, `in_default_set`. A key is required except for Ollama and LM Studio. |
+| `GET /v1/providers/{id}` | One provider. |
+| `PUT /v1/providers/{id}` | Change `name`, `base_url`, `api_key`, `team_workspace_ids`, `in_default_set`. Omitted `api_key` keeps the saved one, but an address on another host needs the key again. |
+| `DELETE /v1/providers/{id}` | Remove it, its key, and its place in every workspace. |
+| `POST /v1/providers/{id}/test` | Try it from the Server. The saved key is only sent to the saved host. |
+| `GET /v1/providers/{id}/models` | The models it offers. |
+| `GET`, `PUT /v1/workspaces/{id}/providers` | The providers a workspace may use, as `provider_ids`. |
+| `GET`, `PUT /v1/providers/default-set` | The same for every personal workspace. |
+
+`GET /v1/workspaces?all=true` lists every workspace, for an admin.
+
+### Governance
+
+Admins only. The settings apply as soon as they are saved.
+
+| Call | What it does |
+|---|---|
+| `GET /v1/governance` | The engine, integrations in chat, other apps, level, tool switches, command rules and lists, blocked locations, system folder exceptions, protected files and secret patterns. `locked` names what the environment sets; `active_approvals` counts approvals in force. |
+| `PATCH /v1/governance` | Saves only what you send, with the same names. A value the server can't honour is refused with why. |
+| `POST /v1/governance/test-command` | `{ "command" }`: what the command rules would do. Nothing is run. |
+| `POST /v1/governance/test-path` | `{ "path" }`: what the folder rules say about a path on the server. |
+
+Code folders and who works in them are on `/v1/governance/code-folders`.
+
+### Your model and preferences
+
+A turn runs on the model its caller picked, from the providers their workspace allows. Nothing is picked for anyone: with no pick, or one that is no longer allowed, the turn is refused with `403` and says why. A request may name a `model` instead, if an allowed provider has it. A caller who is nobody in particular (authentication off) keeps the server's own model.
+
+| Call | What it does |
+|---|---|
+| `GET /v1/users/me/models?workspace_id=` | The providers you may use and their models. |
+| `GET /v1/users/me/model` | Your pick, as `provider_id` and `model`. |
+| `PUT /v1/users/me/model` | Pick one. |
+| `GET`, `PATCH /v1/users/me/preferences` | `display_name`, `max_tokens`, `web_search`, `intent_check`, `reply_charts`, `follow_folder_instructions`, `check_code_changes`, as strings. `null` goes back to the default. |
+
+Without `workspace_id`, the workspace is the one in `X-Workspace-Id`, else your personal one. A chat in a project uses the project's workspace.
 
 ### Status — `GET /v1/status`
 
@@ -242,7 +293,7 @@ OpenAI-compatible model list built from known providers.
 
 ### Sessions — `GET /v1/sessions`
 
-Lists saved sessions, newest first. Non-admin callers see only sessions they own; admin callers see all sessions. Internal system sessions (workflow planner, context compactor) are never listed.
+Lists saved sessions, newest first. Non-admin callers see only sessions they own; admin callers see all sessions, or only their own with `?mine=true`. `?q=` searches what was said. Internal system sessions (workflow planner, context compactor) are never listed.
 
 ```json
 {
@@ -255,6 +306,7 @@ Lists saved sessions, newest first. Non-admin callers see only sessions they own
       "folder_id": "fld-…",
       "agent_name": "proposal-writer",
       "is_private": false,
+      "owner_user_id": "user@example.com",
       "labels": [{ "text": "Agent · proposal-writer", "is_active": false }]
     }
   ]
@@ -265,31 +317,81 @@ Lists saved sessions, newest first. Non-admin callers see only sessions they own
 
 ---
 
+## Folders on Disk and Remembered Approvals
+
+Phase 161. Which folders on the server's disk Sovrant may use. These are not the conversation folders below. Connected Web and Desktop apps use these endpoints for their folder lists, the **Folders** chip and **Remembered approvals**. Every call acts for the caller, admins included: another person's conversation, or a project the caller can't open, is `404`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /v1/disk-folders/check?folder=…&project_name=…` | Says whether a folder may be chosen: `{ "problem": null, "suggestion": "…" }`. `problem` is a sentence for the person; `suggestion` is a safe folder in Documents |
+| `GET /v1/users/me/disk-folders` | The caller's own list, for chats outside a project |
+| `GET /v1/projects/{id}/disk-folders` | A project's list, for anyone who can open it |
+| `POST`, `DELETE` on either list | Adds `{ "folder": "/srv/site" }`, or removes `?folder=…` |
+| `PUT` on either list | Replaces it with `{ "folders": [ … ] }` |
+| `PUT …/save-here` on either list | Marks `{ "folder": … }` as the place for new files |
+| `GET`, `POST`, `DELETE /v1/sessions/{id}/disk-folders` | What applies in one conversation, and folders allowed for that conversation only |
+| `GET /v1/users/me/approvals` | What the caller allowed for a chat or an hour |
+| `DELETE /v1/users/me/approvals/{approvalId}` | Revokes one |
+
+A list looks like this, and every change returns the new one:
+
+```json
+{
+  "owner": "Project",
+  "project_id": "proj-…",
+  "folders": ["/srv/site"],
+  "added_for_chat": [],
+  "save_here": "/srv/site",
+  "asks_first": true,
+  "can_edit": true,
+  "admin_limit": null
+}
+```
+
+A system folder, or one outside the admin limit, is refused with `400` and the reason. On a shared server only an admin gives folders; others get `403`.
+
+### Code folders (admin)
+
+Phase 146. An admin adds the server's code folders and says who works in them. Others get `403`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /v1/governance/code-folders` | `{ "folders": [ { "path", "git" } ], "use": { "projects", "everyone", "people" }, "projects": [ { "project_id", "name" } ] }` |
+| `PUT /v1/governance/code-folders` | Replaces them with `{ "folders": [ "/srv/site" ], "use": { … } }`. Each entry of `use` is `{ "folders": [ … ], "new_files": null }` |
+| `GET`, `PUT /v1/users/{id}/disk-folders` | One person's folders, `{ "folders": [ … ], "save_here": null }` |
+| `PUT /v1/projects/{id}/disk-folders` | One project's folders, in the same shape |
+
+A folder given to someone must be a code folder or inside one. An empty list takes the folders away.
+
+---
+
 ## Conversation Folders
 
-Phase 133. Folders are per user (across every workspace), nest up to 5 levels, and hold conversations only. Every call acts on the **caller's own** tree — admins included — and another user's folder or conversation is indistinguishable from one that doesn't exist (`404`). Refusals carry a machine-readable `code`:
+Phase 133. Folders are per user (across every workspace), nest up to 5 levels, and hold conversations only. Since Phase 149 a folder lives **inside a project** (`project_id`; `null` is the built-in "No project" bucket, which is where every earlier folder stays): names are unique per project, depth and cycles are checked within one project, and a subfolder always shares its parent's project. Every call acts on the **caller's own** tree — admins included — and another user's folder or conversation is indistinguishable from one that doesn't exist (`404`). Refusals carry a machine-readable `code`:
 
 | Status | `code` | When |
 |---|---|---|
 | 400 | `invalid_name` | Name empty, longer than 100 characters, or contains control characters |
 | 400 | `too_deep` | The change would put a folder below level 5 |
 | 400 | `cycle` | Moving a folder into itself or one of its own subfolders |
+| 400 | `wrong_project` | The parent folder, or the destination folder, belongs to a different project (Phase 149) |
+| 403 | `no_access` | You can't open the project the folder is meant for (Phase 149) |
 | 404 | `not_found` | Folder (or target parent) missing or not yours |
 | 409 | `duplicate_name` | A folder with that name (ignoring case) already exists at that level |
 
 ### List folders — `GET /v1/session-folders`
 
 ```json
-{ "folders": [{ "folder_id": "fld-…", "parent_folder_id": null, "name": "Client A", "sort_order": 0, "created_at": "…", "updated_at": "…" }] }
+{ "folders": [{ "folder_id": "fld-…", "parent_folder_id": null, "project_id": null, "name": "Client A", "sort_order": 0, "created_at": "…", "updated_at": "…" }] }
 ```
 
 ### Create a folder — `POST /v1/session-folders`
 
 ```json
-{ "name": "Proposals", "parent_folder_id": "fld-…" }
+{ "name": "Proposals", "parent_folder_id": "fld-…", "project_id": "proj-…" }
 ```
 
-Omit `parent_folder_id` (or send `null`) for a top-level folder. Returns `201` with the folder.
+Omit `parent_folder_id` (or send `null`) for a top-level folder. `project_id` (Phase 149) creates the folder inside that project — you must be able to open it (`403 no_access` otherwise); omit it for a "No project" folder, or a subfolder of its parent's project. Returns `201` with the folder.
 
 ### Rename and/or move — `PATCH /v1/session-folders/{id}`
 
@@ -312,7 +414,27 @@ Returns `204`. The folder's conversations and subfolders move up to its parent i
 { "folder_id": null }
 ```
 
-`null` unfiles it. Returns `204`; `404` without a `code` when the conversation isn't yours, `404` with `code: not_found` when the folder isn't.
+`null` unfiles it. Returns `204`; `404` without a `code` when the conversation isn't yours, `404` with `code: not_found` when the folder isn't. Filing a conversation into a folder also puts it in that folder's project.
+
+### Move a conversation to a project — `PUT /v1/sessions/{id}/project`
+
+Phase 149. Moves one of **your** conversations into a project (and optionally one of your folders in it), setting both together. It never changes the conversation's own Private flag, unless you ask.
+
+```json
+{ "project_id": "proj-…", "folder_id": "fld-…", "confirm_widening": false, "make_private": false }
+```
+
+`project_id: null` moves it to "No project"; `folder_id` must be one of your folders in that project (`400 wrong_project` otherwise). A move that would let **more people read** a Shared conversation (for example out of a Private project into a Team project) answers `409`:
+
+```json
+{ "error": "…", "code": "confirmation_required", "impact": { "widens_access": true, "new_readers": null } }
+```
+
+(`new_readers` lists the people who would gain access, or is `null` when the whole workspace would.) Resend with `confirm_widening: true` to go ahead, or `make_private: true` to set the conversation Private in the same call, which needs no confirmation. Returns `204`. Other refusals: `403 no_access` (a project you can't open), `404 not_found` (not your conversation, or no such project).
+
+### What a move would change — `GET /v1/sessions/{id}/move-impact?project_id=…`
+
+Returns `{ "widens_access": false, "new_readers": [] }` without changing anything. Omit `project_id` for "No project".
 
 ---
 
@@ -331,11 +453,20 @@ Returns the user/assistant message history for a session. Non-admin callers atte
       "input_tokens": 5,
       "output_tokens": 0
     }
-  ]
+  ],
+  "agent_name": null
 }
 ```
 
 Returns `404` if the session does not exist.
+
+---
+
+### Rename, or choose the agent — `PATCH /v1/sessions/{id}`
+
+Body `{ "title": "Proposal draft v3" }`. The title can have up to 200 characters. Returns `{ "updated": true }`, or `404` when the conversation is someone else's.
+
+`{ "agent_name": "…" }` makes a new conversation one with that agent: every message sent with this session id then follows the server's own agent of that name, its instructions and its tools. Send it before the first message. `400` means the server has no such agent, and `409` that the conversation has already started. `GET /v1/agents/templates` lists the agents.
 
 ---
 
@@ -348,6 +479,39 @@ Permanently deletes the session and all its entries from the database. The delet
 ```
 
 Returns `404` if the session does not exist or is not visible to the caller.
+
+---
+
+### Files attached to a chat — `/v1/sessions/{id}/files`
+
+Phase 146. Add a file to a chat, then send it with a message. The files belong to the chat: whoever can read the chat can read them, and deleting the chat deletes them.
+
+| Method and path | What it does |
+|---|---|
+| `POST /v1/sessions/{id}/files` | Adds a file, sent as `multipart/form-data` in a field named `file`. Answers `{ "id", "name", "size", "added_at", "message_ids" }`. `413` when it is larger than the limit |
+| `GET /v1/sessions/{id}/files` | `{ "files": [ … ], "max_file_bytes": … }` |
+| `GET /v1/sessions/{id}/files/{fileId}` | Downloads it |
+| `DELETE /v1/sessions/{id}/files/{fileId}` | Removes a file that has not been sent. `409` once it has |
+
+To send files with a message, name their ids: `"files": ["…"]` on `POST /v1/chat/completions` (with `session_id`), `StreamTurnWithFiles` on the live connection, or `forwardedProps.files` on `/v1/ag-ui`. A chat with no message yet shows each person only the files they added.
+
+The limit is 10 files a message and 25 MB a file. `SOVRANT_CHAT_FILE_MAX_MB` lowers the size. Files are kept under `~/.sovrant/chat-files` (`SOVRANT_CHAT_FILES_ROOT`); back it up with the database, and give every Server that shares a database the same folder.
+
+The agent reads them with a tool of its own, `ReadAttachment`, which can open nothing but this chat's files, so it works where the file and shell tools are off. It reads text, code, Markdown, CSV, PDF, Word (`.docx`), PowerPoint (`.pptx`) and Excel (`.xlsx`) files; pictures, archives and the older Office formats can be attached and downloaded but not read.
+
+---
+
+### A project's files — `/v1/projects/{id}/files`
+
+Phase 146. Look at and download the files in a project's code folders. Read only, for whoever can open the project. Everything else is `404`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /v1/projects/{id}/files?folder=&path=` | `{ "folders", "folder", "path", "entries": [ { "name", "is_folder", "size", "modified", "items" } ], "truncated" }`. Without `folder`, the first code folder |
+| `GET /v1/projects/{id}/files/content?folder=&path=` | Downloads one file |
+| `GET /v1/projects/{id}/files/zip?folder=&path=` | Downloads a folder as a .zip. `413` over 500 MB or 20,000 files |
+
+`folder` is one of the listed code folders, and `path` is from there, with forward slashes. Hidden files and folders (`.git`, `.env` and the like), system folders, blocked locations and links that leave the code folder are never listed or downloaded. A listing holds at most 2,000 entries, and `truncated` says when there are more.
 
 ---
 
@@ -578,7 +742,7 @@ sovrant db import-swarm [--dir <path>] [--delete-source]
 
 CRUD over the `users` table plus per-user data views. **Auth model:** these endpoints require an **admin** bearer token — an `svt_*` token belonging to a user with `users.role = 'admin'`. Non-admin callers receive `403 Forbidden`. Self-service profile and token routes that don't require admin live under `/v1/users/me/*` (see [Self-Service](#self-service) below).
 
-**Soft-delete only.** `DELETE /v1/users/{id}` flips `status='inactive'`; the row is preserved so all FK references (workspaces, projects, sessions, audit) remain valid. Hard-delete is intentionally not exposed.
+`DELETE /v1/users/{id}` flips `status='inactive'`; the row is preserved so all FK references (workspaces, projects, sessions, audit) remain valid. An admin can delete someone for good with `?permanent=true` (not their own account).
 
 **Mass-assignment protection.** Request bodies only accept client-writable fields (`username`, `email`, `role`, `team`, `status`). `user_id`, `created_at`, and `updated_at` are server-controlled and cannot be set via JSON.
 
@@ -795,15 +959,27 @@ Query param: `layer` (optional filter by memory layer).
 
 Projects belong to a workspace and provide scoping for sessions, artifacts, memory, and config.
 
+**Team and Private (Phase 149).** A project is **Team** (every member of the workspace can open it) or **Private** (its members, plus workspace admins). The person who creates a project is its **Lead** (there is no owner column); only a Lead can switch a project between Team and Private, and a workspace admin appoints a Lead for a project that has none. A project's visibility never changes a conversation's own Private flag. `visibility` is returned as `"Team"` or `"Private"` and accepted in either case. Refusals carry a `code`:
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `invalid_visibility` | Not `team` or `private` |
+| 403 | `not_lead` | Only the project's Lead (or, for members, delete and appointing a Lead, a workspace admin) can do that |
+| 403 | `no_access` | You can't open that project |
+| 409 | `no_lead` | The project has no Lead yet; a workspace admin appoints one first |
+| 409 | `confirmation_required` | See *Move a conversation to a project* |
+
 ### List Projects — `GET /v1/workspaces/{wid}/projects`
 
-Query param: `includeArchived` (optional, default false).
+Query param: `includeArchived` (optional, default false). Private projects are listed only to their members and workspace admins.
 
 ### Create Project — `POST /v1/workspaces/{wid}/projects`
 
 ```json
-{ "name": "API", "slug": "api", "description": "Backend API" }
+{ "name": "API", "slug": "api", "description": "Backend API", "visibility": "team" }
 ```
+
+`visibility` is optional (`team` by default). The caller is added as the project's Lead.
 
 ### Get Project — `GET /v1/projects/{id}`
 
@@ -815,7 +991,39 @@ Query param: `includeArchived` (optional, default false).
 
 ### Delete Project — `DELETE /v1/projects/{id}`
 
-Admin only.
+The project's Lead or a workspace admin. The project's conversations **move to "No project"** (they are never deleted); its folders, members, config, project memory, artifacts and generated documents are **deleted**. Returns `{ "deleted": "proj-…", "artifacts_deleted": 3, "documents_deleted": 2 }`. Call *Delete impact* first to show what that will be.
+
+### Delete impact — `GET /v1/projects/{id}/delete-impact`
+
+Phase 149. Counts what a delete would remove or move, without changing anything. Same permission as delete.
+
+```json
+{ "impact": { "conversations": 7, "conversations_of_others": 2, "folders": 3, "members": 3, "memory_entries": 4 }, "artifacts": 3, "documents": 2 }
+```
+
+`artifacts` counts every file in the project's artifact store; `documents` is the part of those that are generated documents (`.docx`, `.xlsx`, `.pptx`, `.pdf`), since a generated document is an artifact.
+
+### Set visibility — `PUT /v1/projects/{id}/visibility`
+
+Phase 149. Lead only.
+
+```json
+{ "visibility": "private", "keep_user_ids": ["sam@example.com"] }
+```
+
+Going Private leaves exactly `keep_user_ids` plus the Leads as members (only workspace members can be kept; nobody is added unasked), so members not listed lose access. Going Team leaves the member list as it is. Returns the project.
+
+### Preview a visibility change — `POST /v1/projects/{id}/visibility/preview`
+
+Same body, changes nothing. Returns `{ "loses_access": ["priya@example.com"], "workspace_members": 12 }`: the workspace members who would lose access (workspace admins always keep it and aren't listed). Lead only.
+
+### Appoint a Lead — `POST /v1/projects/{id}/lead`
+
+```json
+{ "user_id": "alex.morgan@example.com" }
+```
+
+A workspace admin, or an existing Lead. The person must be in the project's workspace (`400` otherwise); they're added as a member first if needed.
 
 ### Archive Project — `POST /v1/projects/{id}/archive`
 
@@ -826,16 +1034,27 @@ Admin only.
 ### Add Member — `POST /v1/projects/{id}/members`
 
 ```json
-{ "user_id": "usr_...", "role": "editor" }
+{ "user_id": "sam@example.com", "role": "contributor" }
 ```
 
+A workspace admin or the project's Lead. Roles: `lead`, `contributor`, `viewer`.
+
 ### Remove Member — `DELETE /v1/projects/{id}/members/{userId}`
+
+A workspace admin or the project's Lead.
 
 ### Get Config — `GET /v1/projects/{id}/config`
 
 Query param: `resolved` (optional, merge with workspace config).
 
 ### Update Config — `PUT /v1/projects/{id}/config`
+
+Two keys hold the project's folders on disk (Phase 161). Only the project's Lead can change them, and a system folder or one outside the admin limit is refused with 400.
+
+| Key | Value |
+|---|---|
+| `folders.on_disk` | JSON array of full paths on the server, as a string: `"[\"/srv/site\"]"`. An empty array means "ask first"; no value means no limit. |
+| `folders.save_here` | The listed folder that new files go to. |
 
 ### List Sessions — `GET /v1/projects/{id}/sessions`
 
@@ -968,7 +1187,7 @@ Query params: `ownerUserId`, `status`, `limit`.
 
 ### Run Workflow — `POST /v1/workflows/{id}/run`
 
-Drives the workflow forward one engine cycle.
+Drives the workflow forward one engine cycle. `409` if the workflow was created for review and has no plan yet.
 
 ### Get Events — `GET /v1/workflows/{id}/events`
 
@@ -980,7 +1199,7 @@ Query param: `format` (`markdown` default, or `json`).
 
 ### Plan a Workflow — `POST /v1/workflows/plan` (2.0)
 
-Creates a workflow and has the model plan it **without running it**. Body: `goal` (required), and optional `session_id`, `workspace_id`, `project_id`. Returns `201` with the workflow in `awaitingHuman` and its plan in `plan_json`. Review or edit it with `PUT …/plan`, then `POST …/run` runs that exact plan. If planning fails, the response is `422` (not 5xx, so clients don't retry and create duplicates).
+Creates a workflow and has the model plan it **without running it**. Body: `goal` (required), and optional `session_id`, `workspace_id`, `project_id`. Returns `201` with the workflow in `awaitingHuman` and its plan in `plan_json`. Review or edit it with `PUT …/plan`, then `POST …/run` runs that exact plan. The scheduler never runs a workflow created here; only `POST …/run` does. If planning fails, the response is `422` (not 5xx, so clients don't retry and create duplicates) and the workflow is kept as `failed`, with the reason in its `failed` event. If the caller disconnects, it is `cancelled`.
 
 ### Edit a Plan — `PUT /v1/workflows/{id}/plan` (2.0)
 
@@ -1194,8 +1413,10 @@ Standard WebSocket upgrades cannot send `Authorization` headers. The `BearerToke
 | Method | Direction | Description |
 |---|---|---|
 | `StreamTurn(sessionId, userMessage)` | Client → Server | Streams an agentic turn as `IAsyncEnumerable<RuntimeEventDto>` |
-| `ConfirmTool(toolUseId)` | Client → Server | Approves a pending tool confirmation |
-| `DenyTool(toolUseId)` | Client → Server | Denies a pending tool confirmation |
+| `StreamTurnWithApprovals(sessionId, userMessage, permissionMode?)` | Client → Server | The same, for a client that can ask a person. Questions arrive in the stream as `approval_requested`. `permissionMode` changes the conversation's mode; leave it null to keep it |
+| `StreamTurnWithFiles(sessionId, userMessage, permissionMode, files)` | Client → Server | `StreamTurnWithApprovals` for a message with attached files; `files` is their ids |
+| `AnswerApproval(questionId, answer)` | Client → Server | Answers a question from this connection |
+| `ConfirmTool(questionId)` / `DenyTool(questionId)` | Client → Server | Short forms: allow once, or decline |
 | `CancelTurn` | Client → Server | Cancels the current turn |
 
 ### RuntimeEventDto
@@ -1204,11 +1425,21 @@ All 13 `RuntimeEvent` subtypes are mapped to a flat JSON-friendly `RuntimeEventD
 
 ### Tool Confirmation Flow
 
-When a tool requires user confirmation, the hub emits a `ToolConfirmationRequested` event. The client calls `ConfirmTool(toolUseId)` or `DenyTool(toolUseId)` to resolve the pending `TaskCompletionSource<bool>`. Pending confirmations are keyed by `{connectionId}:{toolUseId}` and cleaned up on disconnect.
+When a tool needs a person's approval, or a folder on disk that isn't allowed yet, a turn started with `StreamTurnWithApprovals` sends an event with `type` `approval_requested` and an `approval`: `question_id`, the tool and its input, and the choices for a command, the folder question, or a plan (`steps`). The turn waits until the same connection calls `AnswerApproval`. A command is answered with a decision (`AllowOnce`, `AllowForChat`, `AllowForHour`, `AlwaysAllow`, `Deny`), a folder with a choice (`AllowForChat`, `AllowAndKeep`, `Decline`) and, for *where to save*, the folder. A plan is answered with `plan`: `approved` and the `steps` to do, which the person may have changed. The server remembers what was allowed and for how long.
+
+The question goes only to the turn that raised it. It counts as declined when the turn is stopped, when the client disconnects, and for turns nobody can answer: `StreamTurn`, the REST API, schedules and webhooks. A conversation that belongs to someone else is reported as not found.
 
 ### Dual-Mode Web Frontend
 
 `Sovrant.Web` supports two runtime modes controlled by `SOVRANT_RUNTIME_MODE`:
 
 - **`embedded`** (default) — The agentic loop runs in-process via `AddSovrantRuntime()`. The web app is self-contained with its own SQLite database.
-- **`remote`** — The web app connects to an external `Sovrant.Server` via SignalR + REST using `AddSovrantClient()`. All Blazor components depend on interfaces (`IRuntimeSessionPool`, `ISessionStore`, `IToolRegistry`, `IArtifactStore`, `IToolConfirmationHandler`), so swapping modes is purely a DI registration concern.
+- **`remote`** — The web app connects to an external `Sovrant.Server` via SignalR + REST using `AddSovrantClient()`. All Blazor components depend on interfaces (`IRuntimeSessionPool`, `ISessionStore`, `IToolRegistry`, `IArtifactStore`, `IToolConfirmationHandler`), so the same pages work in both. Pages that still read the app's own database (Home, Knowledge, Agents and the Admin pages other than Users) say **Not available while connected**; Chat, Projects, Settings, Users and Help work. `Sovrant.Desktop` connects the same way (Settings > Connection, or `SOVRANT_SERVER_URL`). Bringing the rest over is Phase 146.
+
+### Web in front of a Server
+
+Set `SOVRANT_RUNTIME_MODE=remote` and `SOVRANT_SERVER_URL` on Web. Each browser signs in with its own email and password, which the server checks. Web keeps that person's server token encrypted in its own store and ends it when the sign-in ends (signing out, an admin's revoke, or a timeout). A person disabled on the server is signed out of Web.
+
+- Set `SOVRANT_TRUSTED_PROXIES` on the server to Web's address. Without it, everyone's sign-in attempts count against Web's one address and share the server's rate limit (`SOVRANT_AUTH_RATE_LIMIT_RPM`, default 20 a minute).
+- Set `SOVRANT_BIND` on the server if Web runs on another machine, and use `https://` between them ([ssl.md](ssl.md)).
+- Run one Web. Several Web or Server instances are Phase 146 step 5.

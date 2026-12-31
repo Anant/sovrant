@@ -8,6 +8,7 @@ using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Mcp;
 using Sovrant.Runtime.Preferences;
 using Sovrant.Runtime.Projects;
+using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Desktop.ViewModels;
@@ -55,6 +56,9 @@ public partial class ActiveContextViewModel : ViewModelBase
     private ProjectOption? _selectedProjectChoice;
 
     public ObservableCollection<WorkspaceOption> Workspaces { get; } = [];
+
+    /// <summary>Phase 149 - the top bar's workspace picker only shows for people in more than one workspace.</summary>
+    public bool HasMultipleWorkspaces => Workspaces.Count > 1;
     public ObservableCollection<ProjectOption> Projects { get; } = [];
     public ObservableCollection<ProjectOption> ProjectChoices { get; } = [];
 
@@ -69,18 +73,62 @@ public partial class ActiveContextViewModel : ViewModelBase
     [ObservableProperty]
     private string? _activeAgentName;
 
-    /// <summary>Display name for the current user (local part of email). Never a raw ID.</summary>
+    /// <summary>Display name for the current user (their chosen name, else the local part of their email). Never a raw ID.</summary>
     public string UserDisplayName { get; private set; } = string.Empty;
 
-    /// <summary>Sets the user display name from an email or ID. Extracts the local part if it's an email.</summary>
-    public void SetCurrentUser(string emailOrId)
+    /// <summary>Sets the user display name: the chosen one, else the local part of an email.</summary>
+    public void SetCurrentUser(string emailOrId, string? chosenName = null)
     {
         var atIdx = emailOrId.IndexOf('@', StringComparison.Ordinal);
-        UserDisplayName = atIdx > 0 ? emailOrId[..atIdx] : string.Empty;
+        UserDisplayName = chosenName ?? (atIdx > 0 ? emailOrId[..atIdx] : string.Empty);
+    }
+
+    /// <summary>
+    /// Phase 149 — what the sidebar has selected: all conversations, "No project", or one project. Clicking a project, a
+    /// folder or a conversation sets it; there is no separate project switcher.
+    /// </summary>
+    public SidebarScope Scope { get; private set; } = SidebarScope.All;
+
+    /// <summary>Raised when <see cref="Scope"/> changes.</summary>
+    public event Action? ScopeChanged;
+
+    /// <summary>
+    /// Phase 154: the folder the person is working in (the last folder or conversation they clicked in the rail), or
+    /// <c>null</c> for the project's top level. Runs started from Agents, Orchestration or Workflows are filed here.
+    /// </summary>
+    public string? ActiveFolderId { get; private set; }
+
+    /// <summary>Sets the folder runs are filed in; call after <see cref="SetScope"/> so a project change doesn't clear it.</summary>
+    public void SetActiveFolder(string? folderId)
+    {
+        ActiveFolderId = string.IsNullOrEmpty(folderId) ? null : folderId;
+        OnPropertyChanged(nameof(FilingText));
+    }
+
+    /// <summary>"Runs are filed in Pricing review / Q4" or "Runs are filed in No project" (shown beside the run button).</summary>
+    public string FilingText => HasActiveProject
+        ? $"Runs are filed in {ActiveProjectName}" + (ActiveFolderId is null ? string.Empty : " (current folder)")
+        : "Runs are filed in No project";
+
+    /// <summary>Selects what the sidebar shows and makes that project current for new chats.</summary>
+    public void SetScope(SidebarScope scope)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        if (Scope == scope) return;
+        Scope = scope;
+        ActiveFolderId = null; // a different project: back to its top level
+        OnPropertyChanged(nameof(FilingText));
+        if (scope.Kind == SidebarScopeKind.Project && scope.ProjectId is { } id && Projects.FirstOrDefault(p => p.Id == id) is { } option)
+            SelectedProjectChoice = option;
+        else if (scope.Kind != SidebarScopeKind.Project)
+            ClearProject();
+        ScopeChanged?.Invoke();
     }
 
     /// <summary>Raised when the active context changes (workspace or project).</summary>
     public event Action? ContextChanged;
+
+    partial void OnHasActiveProjectChanged(bool value) => OnPropertyChanged(nameof(FilingText));
 
     public string ContextDisplay => HasActiveProject
         ? $"{ActiveWorkspaceName} > {ActiveProjectName}"
@@ -98,6 +146,7 @@ public partial class ActiveContextViewModel : ViewModelBase
         _mcpStatus = mcpStatus;
         if (mcpStatus is not null)
             mcpStatus.Changed += (_, e) => Dispatcher.UIThread.Post(() => ApplyMcpStatus(e.Name));
+        Workspaces.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasMultipleWorkspaces));
         _workspaceService = workspaceService;
         _projectService = projectService;
         _principal = principal;
@@ -134,9 +183,11 @@ public partial class ActiveContextViewModel : ViewModelBase
         if (value is null) return;
         ActiveWorkspaceId = value.Id;
         ActiveWorkspaceName = value.Name;
+        MarkCurrentWorkspace(value);
         ActiveProjectId = string.Empty;
         ActiveProjectName = "No Project";
         HasActiveProject = false;
+        if (Scope.Kind == SidebarScopeKind.Project) { Scope = SidebarScope.All; ScopeChanged?.Invoke(); }
         if (_principal is DesktopPrincipalAccessor dpa) dpa.WorkspaceId = value.Id;
         Environment.SetEnvironmentVariable("SOVRANT_WORKSPACE_ID", value.Id);
         Environment.SetEnvironmentVariable("SOVRANT_PROJECT_ID", null);
@@ -279,7 +330,13 @@ public partial class ActiveContextViewModel : ViewModelBase
         if (ReferenceEquals(_selectedWorkspace, option)) return;
         _selectedWorkspace = option;
 #pragma warning restore MVVMTK0034
+        MarkCurrentWorkspace(option);
         OnPropertyChanged(nameof(SelectedWorkspace));
+    }
+
+    private void MarkCurrentWorkspace(WorkspaceOption current)
+    {
+        foreach (var w in Workspaces) w.IsCurrent = ReferenceEquals(w, current);
     }
 
     private async Task LoadProjectsAsync()
@@ -407,11 +464,14 @@ public partial class ActiveContextViewModel : ViewModelBase
     }
 }
 
-public sealed class WorkspaceOption
+public sealed partial class WorkspaceOption : ObservableObject
 {
     public string Id { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
     public string Type { get; init; } = string.Empty;
+
+    /// <summary>True for the workspace you're in; the top-bar picker ticks it.</summary>
+    [ObservableProperty] private bool _isCurrent;
 }
 
 public sealed class ProjectOption
@@ -430,6 +490,10 @@ public sealed partial class McpServerToggleItem : ObservableObject
 
     [ObservableProperty]
     private bool _isActive;
+
+    /// <summary>How many tools it gives, shown in the chat's Tools menu.</summary>
+    [ObservableProperty]
+    private string _toolCountText = string.Empty;
 
     /// <summary>Phase 139 — set when the server couldn't connect.</summary>
     [ObservableProperty]

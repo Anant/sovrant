@@ -66,8 +66,9 @@ export async function* parseSSEStream(
       buffer = parts.pop() ?? "";
 
       for (const part of parts) {
-        const line = part.trim();
-        if (!line.startsWith("data: ")) continue;
+        // An event can carry "event:" and "id:" lines alongside its data.
+        const line = part.trim().split("\n").find((l) => l.startsWith("data: "));
+        if (line === undefined) continue;
 
         const data = line.slice("data: ".length);
         if (data === "[DONE]") return;

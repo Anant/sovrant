@@ -100,7 +100,6 @@ public sealed partial class LegacyConfigMigrator
             fields += await CopyStringPrefAsync(root, "PermissionMode", userId, UserPreferenceKeys.PermissionMode, ct).ConfigureAwait(false);
             fields += await CopyStringPrefAsync(root, "WebSearch", userId, UserPreferenceKeys.WebSearch, ct).ConfigureAwait(false);
             fields += await CopyIntPrefAsync(root, "MaxTokens", userId, UserPreferenceKeys.MaxTokens, ct).ConfigureAwait(false);
-            fields += await CopyBoolPrefAsync(root, "IntentRouting", userId, UserPreferenceKeys.IntentRouting, ct).ConfigureAwait(false);
 
             if (TryReadString(root, "ApiKey") is { Length: > 0 } apiKey)
             {

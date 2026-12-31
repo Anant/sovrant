@@ -1,8 +1,11 @@
-@page "/artifacts"
+﻿@page "/artifacts"
 @using Sovrant.Runtime.Artifacts
+@using Sovrant.Runtime.Projects
+@using Sovrant.Web.Components.Shared
 @using Sovrant.Runtime.Workspaces
 @using Sovrant.Web.Services
 @using Markdig
+@using Sovrant.Api.Ui
 @using BlazorMonaco.Editor
 @implements IAsyncDisposable
 
@@ -15,46 +18,53 @@
     </div>
 }
 
-<MasterDetailLayout TItem="ArtifactItem"
-                    Title="Artifacts"
-                    ItemCount="@_filtered.Count"
-                    Items="@_filtered"
-                    SelectedItem="@_selected"
-                    EmptyMessage="No artifacts found."
-                    OnRefresh="LoadAsync"
-                    OnItemSelected="SelectItem"
-                    OnSearch="Search">
-    <ItemTemplate>
-        @if (context.IsFolder)
-        {
-            <div class="item-title" style="display:flex;align-items:center;gap:6px">
-                <SovrantIcon Name="@IconNames.Folder" Size="14" />
-                @context.FolderName
+<Gallery TItem="ArtifactItem"
+         Title="Artifacts" Noun="artifact"
+         Items="@_all"
+         SearchText="@SearchText"
+         CategoryOf="@CategoryOf"
+         OnRefresh="LoadAsync"
+         OnSelected="SelectItem"
+         EmptyMessage="No artifacts found. Files that agents create show up here."
+         DrawerTitle="@(a => a.IsFolder ? a.FolderName : a.FileName)"
+         DrawerSubtitle="@(a => a.IsFolder ? $"{a.FolderFiles!.Count} files · {a.SizeDisplay}" : $"{a.SizeDisplay} · {a.LastModified.LocalDateTime:MMM d, yyyy}")"
+         DrawerIcon="@(a => a.IsFolder ? IconNames.Folder : IconNames.File)"
+         DrawerWide="true">
+    <CardTemplate>
+        <div class="gtop">
+            <span class="gic @(context.IsFolder ? "" : "c-mut")"><SovrantIcon Name="@(context.IsFolder ? IconNames.Folder : IconNames.File)" StrokeWidth="2" /></span>
+            <div class="gtt">
+                <div class="gnm">@(context.IsFolder ? context.FolderName : context.FileName)</div>
+                <div class="gsub plain">@context.LastModified.LocalDateTime.ToString("MMM d, yyyy")</div>
             </div>
-            <div class="item-subtitle">@context.LastModified.LocalDateTime.ToString("MMM d, yyyy") &middot; @(context.FolderFiles!.Count) files &middot; @context.SizeDisplay</div>
-        }
-        else
-        {
-            <div class="item-title">@context.FileName</div>
-            <div class="item-subtitle">@context.LastModified.LocalDateTime.ToString("MMM d, yyyy") &middot; @context.SizeDisplay</div>
-        }
-    </ItemTemplate>
-    <DetailTemplate>
-        <div class="detail-content">
+        </div>
+        <div class="gmeta">
             @if (context.IsFolder)
             {
-                <h2 style="display:flex;align-items:center;gap:8px">
-                    <SovrantIcon Name="@IconNames.Folder" Size="19" />
-                    @context.FolderName
-                </h2>
-                <div class="detail-meta">
-                    <span>@context.LastModified.LocalDateTime.ToString("MMM d, yyyy h:mm tt")</span>
-                    <span>@(context.FolderFiles!.Count) files</span>
-                    <span>@context.SizeDisplay total</span>
+                <span class="gm">@(context.FolderFiles!.Count) files</span>
+            }
+            else if (!string.IsNullOrEmpty(context.Extension))
+            {
+                <span class="gm">@context.Extension.TrimStart('.').ToUpperInvariant()</span>
+            }
+            <span class="gm">@context.SizeDisplay</span>
+            @if (context.ProjectName is not null)
+            {
+                <span class="gm">@context.ProjectName</span>
+            }
+        </div>
+    </CardTemplate>
+    <DrawerBody>
+            @if (context.IsFolder)
+            {
+                <div class="gmeta">
+                    <span class="gm">@context.LastModified.LocalDateTime.ToString("MMM d, yyyy h:mm tt")</span>
+                    <span class="gm">@(context.FolderFiles!.Count) files</span>
+                    <span class="gm">@context.SizeDisplay total</span>
                 </div>
                 @if (!string.IsNullOrEmpty(context.ZipUrl))
                 {
-                    <div class="detail-meta" style="margin-top:6px;">
+                    <div class="gmeta">
                         <a href="@context.ZipUrl" download="@($"{context.FolderName}.zip")" class="btn-outline btn-sm">Download all (.zip)</a>
                     </div>
                 }
@@ -64,6 +74,7 @@
                         <div class="artifact-file-row">
                             <span class="artifact-file-path">@f.ArtifactRelPath</span>
                             <span class="text-muted text-sm">@f.SizeDisplay</span>
+                            <AddToLibraryButton FileName="@f.FileName" Url="@f.AccessUrl" />
                             @if (!string.IsNullOrEmpty(f.AccessUrl))
                             {
                                 <a href="@f.AccessUrl" target="_blank" rel="noopener" class="btn-outline btn-sm">Open</a>
@@ -74,16 +85,16 @@
             }
             else
             {
-                <h2>@context.FileName</h2>
-                <div class="detail-meta">
-                    <span>@context.LastModified.LocalDateTime.ToString("MMM d, yyyy h:mm tt")</span>
-                    <span>@context.SizeDisplay</span>
-                    <span>@context.ContentType</span>
+                <div class="gmeta">
+                    <span class="gm">@context.LastModified.LocalDateTime.ToString("MMM d, yyyy h:mm tt")</span>
+                    <span class="gm">@context.SizeDisplay</span>
+                    <span class="gm">@context.ContentType</span>
                 </div>
                 @if (!string.IsNullOrEmpty(context.AccessUrl))
                 {
-                    <div class="detail-meta" style="margin-top: 6px; gap: 10px;">
+                    <div class="gmeta">
                         <a href="@context.AccessUrl" target="_blank" rel="noopener" class="btn-outline btn-sm">Open</a>
+                        <AddToLibraryButton FileName="@context.FileName" Url="@context.AccessUrl" />
                         <a href="@context.AccessUrl" target="_blank" rel="noopener" download="@context.FileName" class="btn-outline btn-sm">Download</a>
                         @if (!string.IsNullOrEmpty(context.ZipUrl))
                         {
@@ -94,7 +105,7 @@
                 @if (context.IsPdf && !string.IsNullOrEmpty(context.AccessUrl))
                 {
                     <iframe src="@context.AccessUrl" title="@context.FileName"
-                            style="width: 100%; height: 520px; border: 1px solid var(--surface-border); border-radius: 6px; margin-top: 10px; background: #fff;"></iframe>
+                            style="box-sizing: border-box; width: 100%; height: 520px; border: 1px solid var(--surface-border); border-radius: 6px; margin-top: 10px; background: #fff;"></iframe>
                 }
                 else if (context.IsMarkdown && !string.IsNullOrEmpty(context.Preview))
                 {
@@ -121,25 +132,23 @@
                     <p class="text-muted">No preview available for this file type.</p>
                 }
             }
-        </div>
-    </DetailTemplate>
-</MasterDetailLayout>
+    </DrawerBody>
+</Gallery>
 
 @code {
     [Inject] private IArtifactStore ArtifactStore { get; set; } = default!;
     [Inject] private IWorkspaceService WorkspaceService { get; set; } = default!;
+    [Inject] private Sovrant.Runtime.Projects.IProjectService Projects { get; set; } = default!;
     [Inject] private Sovrant.Web.Services.WebSessionService Session { get; set; } = default!;
 
     private List<ArtifactItem> _all = [];
-    private List<ArtifactItem> _filtered = [];
     private ArtifactItem? _selected;
-    private string _search = string.Empty;
     private string _loadError = string.Empty;
     private string _selectedEditorKey = string.Empty;
     private StandaloneCodeEditor? _codeEditor;
 
     private static readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions().Build();
+        .UseAdvancedExtensions().MakeSafe().Build();
 
     private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -170,68 +179,59 @@
             // workspace membership (any role) grants visibility into that workspace's
             // artifacts; global admins see everything. Matches server-side enforcement
             // in WorkspaceAuthGuards.RequireWorkspaceAccessAsync for the /v1/artifacts API.
-            var workspaces = Session.IsAdmin
+            // Connected to a server, it decides what this person can see, so only their own list is asked for.
+            var workspaces = Session.IsAdmin && !Program.IsRemoteMode
                 ? await WorkspaceService.ListAllAsync()
                 : await WorkspaceService.ListForUserAsync(Session.UserId ?? string.Empty);
             var items = new List<ArtifactItem>();
 
-            foreach (var ws in workspaces)
+            foreach (var (scope, projectName, entry) in await ProjectArtifacts.ListAsync(
+                         ArtifactStore, WorkspaceService, Projects, workspaces, Session.UserId ?? string.Empty))
             {
-                // Projects-only: lists the default project's artifacts. Enumerating every
-                // real project's artifacts is deferred until multi-user web and
-                // project-level artifact display are built.
-                var scope = new ArtifactScope
+                var runId = entry.RunId ?? string.Empty;
+
+                // RelativePath when listing without RunId = "{run}/{artifactPath}"
+                var artifactPath = entry.RelativePath.Length > runId.Length + 1
+                    ? entry.RelativePath[(runId.Length + 1)..]
+                    : entry.RelativePath;
+
+                var fileName = System.IO.Path.GetFileName(artifactPath);
+                var ext = System.IO.Path.GetExtension(artifactPath);
+                var isCode = CodeExtensions.Contains(ext);
+
+                // URL layout: /artifacts/{ws}/{proj}/{run}/{file} — FindRunDir in
+                // Program.cs resolves this against the real on-disk layout
+                // {root}/{ws}/projects/{proj}/artifacts/{run}.
+                var escapedTail = string.Join('/', artifactPath.Split('/').Select(Uri.EscapeDataString));
+                var accessUrl = $"/artifacts/{Uri.EscapeDataString(scope.WorkspaceId)}/{Uri.EscapeDataString(scope.ProjectId)}/{Uri.EscapeDataString(runId)}/{escapedTail}";
+                var zipUrl = $"/artifacts/{Uri.EscapeDataString(scope.WorkspaceId)}/{Uri.EscapeDataString(scope.ProjectId)}/{Uri.EscapeDataString(runId)}.zip";
+
+                items.Add(new ArtifactItem
                 {
-                    WorkspaceId = ws.WorkspaceId,
-                    WorkspaceName = ws.Name,
-                };
-
-                await foreach (var entry in ArtifactStore.ListAsync(scope))
-                {
-                    var runId = entry.RunId ?? string.Empty;
-                    if (string.IsNullOrEmpty(runId)) continue;
-
-                    // RelativePath when listing without RunId = "{run}/{artifactPath}"
-                    var artifactPath = entry.RelativePath.Length > runId.Length + 1
-                        ? entry.RelativePath[(runId.Length + 1)..]
-                        : entry.RelativePath;
-
-                    var fileName = System.IO.Path.GetFileName(artifactPath);
-                    var ext = System.IO.Path.GetExtension(artifactPath);
-                    var isCode = CodeExtensions.Contains(ext);
-
-                    // URL layout: /artifacts/{ws}/{proj}/{run}/{file} — FindRunDir in
-                    // Program.cs resolves this against the real on-disk layout
-                    // {root}/{ws}/projects/{proj}/artifacts/{run}.
-                    var escapedTail = string.Join('/', artifactPath.Split('/').Select(Uri.EscapeDataString));
-                    var accessUrl = $"/artifacts/{Uri.EscapeDataString(ws.WorkspaceId)}/{Uri.EscapeDataString(scope.ProjectId)}/{Uri.EscapeDataString(runId)}/{escapedTail}";
-                    var zipUrl = $"/artifacts/{Uri.EscapeDataString(ws.WorkspaceId)}/{Uri.EscapeDataString(scope.ProjectId)}/{Uri.EscapeDataString(runId)}.zip";
-
-                    items.Add(new ArtifactItem
-                    {
-                        WorkspaceId = ws.WorkspaceId,
-                        WorkspaceName = ws.Name,
-                        RunId = runId,
-                        FileName = fileName,
-                        Extension = ext,
-                        ArtifactRelPath = artifactPath,
-                        SizeBytes = entry.SizeBytes,
-                        SizeDisplay = FormatSize(entry.SizeBytes),
-                        ContentType = GuessMime(ext),
-                        LastModified = entry.LastModified,
-                        IsMarkdown = ext.Equals(".md", StringComparison.OrdinalIgnoreCase),
-                        IsPdf = ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase),
-                        IsCode = isCode,
-                        MonacoLanguage = isCode ? GetMonacoLanguage(ext) : "plaintext",
-                        AccessUrl = accessUrl,
-                        ZipUrl = zipUrl,
-                    });
-                }
+                    WorkspaceId = scope.WorkspaceId,
+                    WorkspaceName = scope.WorkspaceName,
+                    ProjectId = scope.ProjectId,
+                    ProjectName = projectName,
+                    RunId = runId,
+                    FileName = fileName,
+                    Extension = ext,
+                    ArtifactRelPath = artifactPath,
+                    SizeBytes = entry.SizeBytes,
+                    SizeDisplay = FormatSize(entry.SizeBytes),
+                    ContentType = GuessMime(ext),
+                    LastModified = entry.LastModified,
+                    IsMarkdown = ext.Equals(".md", StringComparison.OrdinalIgnoreCase),
+                    IsPdf = ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase),
+                    IsCode = isCode,
+                    MonacoLanguage = isCode ? GetMonacoLanguage(ext) : "plaintext",
+                    AccessUrl = accessUrl,
+                    ZipUrl = zipUrl,
+                });
             }
 
             // Group multi-file runs into folder items; single-file runs stay flat.
             var grouped = new List<ArtifactItem>();
-            foreach (var runGroup in items.GroupBy(a => $"{a.WorkspaceId}/{a.RunId}"))
+            foreach (var runGroup in items.GroupBy(a => $"{a.WorkspaceId}/{a.ProjectId}/{a.RunId}"))
             {
                 var files = runGroup.ToList();
                 if (files.Count > 1)
@@ -245,6 +245,8 @@
                     {
                         WorkspaceId = files[0].WorkspaceId,
                         WorkspaceName = files[0].WorkspaceName,
+                        ProjectId = files[0].ProjectId,
+                        ProjectName = files[0].ProjectName,
                         RunId = files[0].RunId,
                         IsFolder = true,
                         FolderName = folderName,
@@ -262,13 +264,11 @@
             }
 
             _all = grouped.OrderByDescending(a => a.LastModified).ToList();
-            ApplyFilter();
         }
         catch (Exception ex)
         {
             _loadError = $"Failed to load artifacts: {ex.Message}";
             _all = [];
-            ApplyFilter();
         }
     }
 
@@ -286,6 +286,7 @@
                 {
                     WorkspaceId = item.WorkspaceId,
                     WorkspaceName = item.WorkspaceName,
+                    ProjectId = item.ProjectId,
                     RunId = item.RunId,
                 };
                 var handle = await ArtifactStore.CreateRunScopeAsync(scope);
@@ -319,17 +320,11 @@
         LineNumbers = "on",
     };
 
-    private void Search(string text) { _search = text; ApplyFilter(); }
+    private static string SearchText(ArtifactItem a) =>
+        a.IsFolder ? $"{a.FolderName} {string.Join(' ', a.FolderFiles!.Select(f => f.FileName))}" : a.FileName;
 
-    private void ApplyFilter()
-    {
-        if (string.IsNullOrWhiteSpace(_search)) { _filtered = _all; return; }
-        _filtered = _all.Where(a =>
-            a.IsFolder
-                ? a.FolderName.Contains(_search, StringComparison.OrdinalIgnoreCase)
-                  || (a.FolderFiles?.Any(f => f.FileName.Contains(_search, StringComparison.OrdinalIgnoreCase)) ?? false)
-                : a.FileName.Contains(_search, StringComparison.OrdinalIgnoreCase)).ToList();
-    }
+    private static string? CategoryOf(ArtifactItem a) =>
+        a.IsFolder ? "Folders" : a.IsPdf ? "PDF" : a.IsMarkdown ? "Markdown" : a.IsCode ? "Code" : "Other";
 
     private static string FormatSize(long bytes)
     {
@@ -374,7 +369,9 @@
     private sealed class ArtifactItem
     {
         public string WorkspaceId { get; init; } = string.Empty;
-        public string WorkspaceName { get; init; } = string.Empty;
+        public string? WorkspaceName { get; init; }
+        public string ProjectId { get; init; } = ArtifactScope.DefaultProjectId;
+        public string? ProjectName { get; init; }
         public string RunId { get; init; } = string.Empty;
         public string FileName { get; init; } = string.Empty;
         public string Extension { get; init; } = string.Empty;

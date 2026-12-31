@@ -1,11 +1,15 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sovrant.Client.Remote;
 using Sovrant.Runtime.Artifacts;
+using Sovrant.Runtime.Auth;
+using Sovrant.Runtime.Projects;
+using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Desktop.ViewModels;
 
@@ -36,28 +40,97 @@ public partial class ArtifactsViewModel : ViewModelBase
     public bool IsSelectedFolder => SelectedArtifact?.IsFolder ?? false;
     public bool IsSelectedFile => !(SelectedArtifact?.IsFolder ?? false);
 
+    /// <summary>The artifacts on the current page (after search and chip).</summary>
     public ObservableCollection<ArtifactItemViewModel> FilteredArtifacts { get; } = [];
 
-    public ArtifactsViewModel(IArtifactStore store)
+    /// <summary>Phase 153 - All / Runs (folders) / Files chips with counts.</summary>
+    public ObservableCollection<GalleryChip> Chips { get; } = [];
+
+    public GalleryPaging Paging { get; } = new() { Noun = "artifacts" };
+
+    [ObservableProperty]
+    private bool _isDrawerOpen;
+
+    [ObservableProperty]
+    private bool _isEmpty;
+
+    [ObservableProperty]
+    private string _subtitle = string.Empty;
+
+    private string _category = "all";
+
+    public string DrawerTitle => SelectedArtifact is null
+        ? string.Empty
+        : SelectedArtifact.IsFolder ? SelectedArtifact.FolderDisplayName : SelectedArtifact.FileName;
+
+    public string DrawerSubtitle => SelectedArtifact is null ? string.Empty
+        : SelectedArtifact.IsFolder ? $"{SelectedArtifact.FolderFiles.Count} files - {SelectedArtifact.SizeDisplay}"
+        : SelectedArtifact.Path;
+
+    private readonly IWorkspaceService? _workspaces;
+    private readonly IProjectService? _projects;
+    private readonly IPrincipalAccessor? _principal;
+
+    /// <summary>The files are kept by a server, so they are fetched to be opened.</summary>
+    public bool IsOnServer => _store is RemoteArtifactStore;
+    public bool IsOnThisComputer => !IsOnServer;
+
+    [ObservableProperty]
+    private string _problem = string.Empty;
+
+    public ArtifactsViewModel(IArtifactStore store, IWorkspaceService? workspaces = null,
+        IProjectService? projects = null, IPrincipalAccessor? principal = null)
     {
         _store = store;
+        _workspaces = workspaces;
+        _projects = projects;
+        _principal = principal;
+        Paging.Changed += (_, _) => ApplyFilter(resetPage: false);
         _ = LoadAsync();
     }
 
     [RelayCommand]
-    private void SelectArtifact(ArtifactItemViewModel artifact) => SelectedArtifact = artifact;
+    private void SelectArtifact(ArtifactItemViewModel artifact)
+    {
+        SelectedArtifact = artifact;
+        IsDrawerOpen = artifact is not null;
+    }
+
+    [RelayCommand]
+    private void CloseDrawer()
+    {
+        IsDrawerOpen = false;
+        SelectedArtifact = null;
+    }
+
+    [RelayCommand]
+    private void SelectChip(GalleryChip chip)
+    {
+        if (chip is null) return;
+        _category = chip.Key;
+        foreach (var c in Chips) c.IsSelected = c.Key == chip.Key;
+        ApplyFilter(resetPage: true);
+    }
 
     [RelayCommand(CanExecute = nameof(CanDownloadRunZip))]
     private async Task DownloadRunZipAsync()
     {
         if (SelectedArtifact is null) return;
+        if (_store is RemoteArtifactStore server)
+        {
+            await DownloadFromServerAsync(server, SelectedArtifact);
+            return;
+        }
+
         var root = (_store as LocalArtifactStore)?.Root;
         if (root is null) return;
 
         // WorkspaceId and ProjectId already hold the raw segment names (may include __name suffix)
         var runDir = Path.GetFullPath(Path.Combine(root,
             SelectedArtifact.WorkspaceId,
+            "projects",
             SelectedArtifact.ProjectId,
+            "artifacts",
             SelectedArtifact.RunId));
         if (!Directory.Exists(runDir)) return;
 
@@ -76,12 +149,7 @@ public partial class ArtifactsViewModel : ViewModelBase
                 includeBaseDirectory: false))
             .ConfigureAwait(false);
 
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = "explorer.exe",
-            Arguments = $"/select,\"{zipPath}\"",
-            UseShellExecute = true,
-        });
+        Sovrant.Desktop.Adapters.FileReveal.Reveal(zipPath);
     }
 
     private bool CanDownloadRunZip =>
@@ -96,7 +164,9 @@ public partial class ArtifactsViewModel : ViewModelBase
 
         var runDir = Path.GetFullPath(Path.Combine(root,
             SelectedArtifact.WorkspaceId,
+            "projects",
             SelectedArtifact.ProjectId,
+            "artifacts",
             SelectedArtifact.RunId));
 
         if (!Directory.Exists(runDir)) return;
@@ -105,17 +175,24 @@ public partial class ArtifactsViewModel : ViewModelBase
     }
 
     private bool CanOpenRunFolder =>
-        SelectedArtifact is not null && !string.IsNullOrEmpty(SelectedArtifact.RunId);
+        IsOnThisComputer && SelectedArtifact is not null && !string.IsNullOrEmpty(SelectedArtifact.RunId);
 
     [RelayCommand]
     private async Task LoadAsync()
     {
+        Problem = string.Empty;
         IsLoading = true;
         _allArtifacts.Clear();
         FilteredArtifacts.Clear();
 
         try
         {
+            if (IsOnServer)
+            {
+                _allArtifacts.AddRange(Group(await ListFromServerAsync()));
+                return;
+            }
+
             // Scan the entire artifact root so we find artifacts across ALL workspaces.
             var root = (_store as LocalArtifactStore)?.Root;
             if (root is null || !Directory.Exists(root))
@@ -133,13 +210,17 @@ public partial class ArtifactsViewModel : ViewModelBase
                     var relativePath = Path.GetRelativePath(root, file).Replace('\\', '/');
                     var info = new FileInfo(file);
 
+                    // Layout (LocalArtifactStore): {ws}/projects/{project}/artifacts/{run}/{file...}
                     var segments = relativePath.Split('/');
-                    if (segments.Length < 4) continue;
+                    if (segments.Length < 6
+                        || !string.Equals(segments[1], "projects", StringComparison.Ordinal)
+                        || !string.Equals(segments[3], "artifacts", StringComparison.Ordinal))
+                        continue;
 
                     var workspaceId = segments[0];
-                    var projectId = segments[1];
-                    var runId = segments[2];
-                    var artifactPath = string.Join('/', segments[3..]);
+                    var projectId = segments[2];
+                    var runId = segments[4];
+                    var artifactPath = string.Join('/', segments[5..]);
 
                     rawItems.Add(new ArtifactItemViewModel
                     {
@@ -158,42 +239,7 @@ public partial class ArtifactsViewModel : ViewModelBase
                     });
                 }
 
-                // Group multi-file runs into folder items.
-                var result = new List<ArtifactItemViewModel>();
-                foreach (var runGroup in rawItems.GroupBy(a => a.RunId))
-                {
-                    var files = runGroup.ToList();
-                    if (files.Count > 1)
-                    {
-                        var firstPath = files.OrderBy(f => f.LastModified).First().Path;
-                        var folderName = firstPath.Contains('/', StringComparison.Ordinal)
-                            ? firstPath.Split('/')[0]
-                            : runGroup.Key;
-                        var totalBytes = files.Sum(f => f.SizeBytes);
-                        var folder = new ArtifactItemViewModel
-                        {
-                            RunId = runGroup.Key,
-                            IsFolder = true,
-                            FolderName = folderName,
-                            FileName = folderName,
-                            SizeBytes = totalBytes,
-                            SizeDisplay = FormatSize(totalBytes),
-                            LastModified = files.Max(f => f.LastModified),
-                            WorkspaceId = files[0].WorkspaceId,
-                            ProjectId = files[0].ProjectId,
-                        };
-                        foreach (var f in files.OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase))
-                            folder.FolderFiles.Add(f);
-                        result.Add(folder);
-                    }
-                    else
-                    {
-                        result.Add(files[0]);
-                    }
-                }
-
-                result.Sort((a, b) => b.LastModified.CompareTo(a.LastModified));
-                return result;
+                return Group(rawItems);
             }).ConfigureAwait(false);
 
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -202,23 +248,188 @@ public partial class ArtifactsViewModel : ViewModelBase
                     _allArtifacts.Add(item);
             });
         }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
+        {
+            Problem = $"Couldn't read the artifacts: {ex.Message}";
+        }
         finally
         {
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 TotalCount = _allArtifacts.Count;
-                ApplyFilter();
+                Subtitle = Problem.Length > 0 ? Problem : $"{TotalCount} artifacts - files your agents and chats produced";
+                Chips.Clear();
+                Chips.Add(new GalleryChip("all", "All", _allArtifacts.Count));
+                Chips.Add(new GalleryChip("runs", "Runs", _allArtifacts.Count(a => a.IsFolder)));
+                Chips.Add(new GalleryChip("files", "Files", _allArtifacts.Count(a => !a.IsFolder)));
+                foreach (var c in Chips) c.IsSelected = c.Key == _category;
+                ApplyFilter(resetPage: false);
                 IsLoading = false;
             });
         }
     }
 
-    partial void OnSearchTextChanged(string value) => ApplyFilter();
+    private static List<ArtifactItemViewModel> Group(IEnumerable<ArtifactItemViewModel> items)
+    {
+        // Group multi-file runs into folder items.
+        var result = new List<ArtifactItemViewModel>();
+        foreach (var runGroup in items.GroupBy(a => (a.WorkspaceId, a.ProjectId, a.RunId)))
+        {
+            var files = runGroup.ToList();
+            if (files.Count == 1)
+            {
+                result.Add(files[0]);
+                continue;
+            }
+
+            var firstPath = files.OrderBy(f => f.LastModified).First().Path;
+            var folderName = firstPath.Contains('/', StringComparison.Ordinal) ? firstPath.Split('/')[0] : runGroup.Key.RunId;
+            var totalBytes = files.Sum(f => f.SizeBytes);
+            var folder = new ArtifactItemViewModel
+            {
+                RunId = runGroup.Key.RunId,
+                IsFolder = true,
+                FolderName = folderName,
+                FileName = folderName,
+                SizeBytes = totalBytes,
+                SizeDisplay = FormatSize(totalBytes),
+                LastModified = files.Max(f => f.LastModified),
+                WorkspaceId = files[0].WorkspaceId,
+                ProjectId = files[0].ProjectId,
+                Scope = files[0].Scope,
+            };
+            foreach (var f in files.OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase))
+                folder.FolderFiles.Add(f);
+            result.Add(folder);
+        }
+
+        result.Sort((a, b) => b.LastModified.CompareTo(a.LastModified));
+        return result;
+    }
+
+    // ── A server's artifacts (Phase 146 step 3) ──────────────────────────────
+
+    private async Task<List<ArtifactItemViewModel>> ListFromServerAsync()
+    {
+        if (_workspaces is null || _projects is null || _principal?.UserId is not { } userId)
+            return [];
+
+        // The server decides what this person can see, so only their own workspaces are asked for.
+        var visible = await _workspaces.ListForUserAsync(userId);
+        var items = new List<ArtifactItemViewModel>();
+        foreach (var (scope, _, entry) in await ProjectArtifacts.ListAsync(_store, _workspaces, _projects, visible, userId))
+        {
+            var runId = entry.RunId!;
+            var path = entry.RelativePath.Length > runId.Length + 1 ? entry.RelativePath[(runId.Length + 1)..] : entry.RelativePath;
+            var item = new ArtifactItemViewModel
+            {
+                Path = path,
+                FileName = System.IO.Path.GetFileName(path),
+                Extension = System.IO.Path.GetExtension(path).TrimStart('.'),
+                SizeBytes = entry.SizeBytes,
+                SizeDisplay = FormatSize(entry.SizeBytes),
+                ContentType = entry.ContentType ?? GuessContentType(path),
+                LastModified = entry.LastModified,
+                WorkspaceId = scope.WorkspaceId,
+                ProjectId = scope.ProjectId,
+                RunId = runId,
+                Scope = scope with { RunId = runId },
+            };
+            item.OpenFromServer = () => OpenFromServerAsync(item);
+            items.Add(item);
+        }
+
+        return items;
+    }
+
+    private async Task<Stream> ReadFromServerAsync(ArtifactItemViewModel artifact) =>
+        await _store.ReadAsync(new ArtifactHandle { Scope = artifact.Scope! }, artifact.Path);
+
+    private async Task<string> ReadTextAsync(ArtifactItemViewModel artifact)
+    {
+        if (!IsOnServer)
+            return File.Exists(artifact.FullDiskPath) ? await File.ReadAllTextAsync(artifact.FullDiskPath) : string.Empty;
+
+        using var reader = new StreamReader(await ReadFromServerAsync(artifact), Encoding.UTF8);
+        return await reader.ReadToEndAsync();
+    }
+
+    private static string DownloadsFolder()
+    {
+        var downloads = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        return Directory.Exists(downloads) ? downloads : System.IO.Path.GetTempPath();
+    }
+
+    private static async Task SaveAsync(Stream content, string path)
+    {
+        await using (content)
+        await using (var file = File.Create(path))
+            await content.CopyToAsync(file);
+    }
+
+    private async Task OpenFromServerAsync(ArtifactItemViewModel artifact)
+    {
+        Problem = string.Empty;
+        try
+        {
+            // Only the file's own name is used: the server's path says nothing about where to write here.
+            var folder = Directory.CreateTempSubdirectory("sovrant-artifact-").FullName;
+            var path = System.IO.Path.Combine(folder, SanitizeForFilename(artifact.FileName));
+            await SaveAsync(await ReadFromServerAsync(artifact), path);
+
+            // What came over the network is opened only when opening it can't run it.
+            if (IsTextFile(artifact.Extension) && !IsScript(artifact.Extension) || IsDocument(artifact.Extension))
+                Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+            else
+                Sovrant.Desktop.Adapters.FileReveal.Reveal(path);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            Problem = $"Couldn't open {artifact.FileName}: {ex.Message}";
+        }
+    }
+
+    private async Task DownloadFromServerAsync(RemoteArtifactStore server, ArtifactItemViewModel artifact)
+    {
+        Problem = string.Empty;
+        try
+        {
+            if (await server.ZipAsync(artifact.Scope!) is not { } zip)
+            {
+                Problem = "The server has nothing to download for this run.";
+                return;
+            }
+
+            var path = System.IO.Path.Combine(DownloadsFolder(), $"{SanitizeForFilename(artifact.RunId)}.zip");
+            await SaveAsync(zip, path);
+            Sovrant.Desktop.Adapters.FileReveal.Reveal(path);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException)
+        {
+            Problem = $"Couldn't download: {ex.Message}";
+        }
+    }
+
+    private static bool IsScript(string extension) =>
+        extension.ToUpperInvariant() is "SH" or "BAT" or "PS1" or "PY" or "JS";
+
+    private static bool IsDocument(string extension) =>
+        extension.ToUpperInvariant() is "PDF" or "DOCX" or "XLSX" or "PPTX" or "PNG" or "JPG" or "JPEG" or "GIF";
+
+    partial void OnProblemChanged(string value)
+    {
+        if (value.Length > 0)
+            Subtitle = value;
+    }
+
+    partial void OnSearchTextChanged(string value) => ApplyFilter(resetPage: true);
 
     partial void OnSelectedArtifactChanged(ArtifactItemViewModel? value)
     {
         OnPropertyChanged(nameof(IsSelectedFolder));
         OnPropertyChanged(nameof(IsSelectedFile));
+        OnPropertyChanged(nameof(DrawerTitle));
+        OnPropertyChanged(nameof(DrawerSubtitle));
         OpenRunFolderCommand.NotifyCanExecuteChanged();
         DownloadRunZipCommand.NotifyCanExecuteChanged();
 
@@ -237,11 +448,11 @@ public partial class ArtifactsViewModel : ViewModelBase
         var isMarkdown = string.Equals(artifact.Extension, "MD", StringComparison.OrdinalIgnoreCase);
 
         // For markdown files: render the file content as formatted markdown
-        if (isMarkdown && artifact.SizeBytes < 512 * 1024 && File.Exists(artifact.FullDiskPath))
+        if (isMarkdown && artifact.SizeBytes < 512 * 1024)
         {
             try
             {
-                var content = await File.ReadAllTextAsync(artifact.FullDiskPath).ConfigureAwait(false);
+                var content = await ReadTextAsync(artifact);
 
                 if (content.Length > 20000)
                     content = content[..20000] + "\n\n*... (truncated at 20,000 chars)*";
@@ -282,15 +493,12 @@ public partial class ArtifactsViewModel : ViewModelBase
         {
             try
             {
-                if (File.Exists(artifact.FullDiskPath))
-                {
-                    var content = await File.ReadAllTextAsync(artifact.FullDiskPath).ConfigureAwait(false);
+                var content = await ReadTextAsync(artifact);
 
-                    if (content.Length > 20000)
-                        content = content[..20000] + "\n\n... (truncated at 20,000 chars)";
+                if (content.Length > 20000)
+                    content = content[..20000] + "\n\n... (truncated at 20,000 chars)";
 
-                    sb.Append(content);
-                }
+                sb.Append(content);
             }
             catch
             {
@@ -313,13 +521,14 @@ public partial class ArtifactsViewModel : ViewModelBase
         });
     }
 
-    private void ApplyFilter()
+    private void ApplyFilter(bool resetPage)
     {
-        FilteredArtifacts.Clear();
         var query = SearchText.Trim();
-
+        var matched = new List<ArtifactItemViewModel>();
         foreach (var artifact in _allArtifacts)
         {
+            if (_category == "runs" && !artifact.IsFolder) continue;
+            if (_category == "files" && artifact.IsFolder) continue;
             if (query.Length > 0)
             {
                 bool match = artifact.IsFolder
@@ -333,8 +542,13 @@ public partial class ArtifactsViewModel : ViewModelBase
                 if (!match) continue;
             }
 
-            FilteredArtifacts.Add(artifact);
+            matched.Add(artifact);
         }
+
+        Paging.SetTotal(matched.Count, resetPage);
+        FilteredArtifacts.Clear();
+        foreach (var a in Paging.Slice(matched)) FilteredArtifacts.Add(a);
+        IsEmpty = matched.Count == 0;
     }
 
     private static string SanitizeForFilename(string name)
@@ -436,9 +650,22 @@ public partial class ArtifactItemViewModel : ViewModelBase
     /// <summary>Path relative to the artifact store root.</summary>
     public string RelativeFromRoot { get; init; } = string.Empty;
 
+    /// <summary>Where a server keeps it. Null for this computer's own.</summary>
+    public ArtifactScope? Scope { get; init; }
+
+    internal Func<Task>? OpenFromServer { get; set; }
+
+    public bool CanAddToLibrary => !App.IsConnectedToServer && !IsFolder && Views.Dialogs.AddToLibraryWindow.Supports(FileName);
+
     [RelayCommand]
-    private void OpenFile()
+    private async Task OpenFile()
     {
+        if (OpenFromServer is not null)
+        {
+            await OpenFromServer();
+            return;
+        }
+
         if (!string.IsNullOrEmpty(FullDiskPath) && File.Exists(FullDiskPath))
             Process.Start(new ProcessStartInfo { FileName = FullDiskPath, UseShellExecute = true });
     }

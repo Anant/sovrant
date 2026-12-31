@@ -52,8 +52,14 @@ public sealed class GovernanceConfigTests
         config.BlockedCommands.Add("rm -rf /");
         config.ProtectedFiles.Add(".env");
         config.SecretPatterns.Add("sk-[a-z0-9]+");
+        config.CommandRules.Add(new CommandRule("npm", "publish", "", CommandRuleAction.Ask, "Ask first"));
+        config.DisabledCommandRules.Add("reset-hard");
 
         await config.SaveToStoreAsync(store);
+
+        var reloaded = GovernanceConfig.Load(store);
+        Assert.Equal(new CommandRule("npm", "publish", "", CommandRuleAction.Ask, "Ask first"), Assert.Single(reloaded.CommandRules));
+        Assert.Equal("reset-hard", Assert.Single(reloaded.DisabledCommandRules));
 
         Assert.Equal("strict", await store.GetGlobalAsync(WorkspaceSettingsKeys.GovernanceLevel));
         Assert.Equal("false", await store.GetGlobalAsync(WorkspaceSettingsKeys.GovernanceAuditLog));

@@ -40,7 +40,7 @@ public sealed class SovrantIcon : LucideIcon
 /// <summary>
 /// Phase 136 — Desktop's map from <see cref="IconNames"/> to Lucide.Avalonia glyphs. This
 /// package bundles a newer Lucide release than Web's Blazicons.Lucide, so a few glyphs are
-/// named differently here (delete: <c>Trash</c> vs Web's <c>Trash2</c>, the same drawing).
+/// named differently here (delete: <c>Trash</c> on both).
 /// </summary>
 public static class SovrantIconMap
 {
@@ -55,6 +55,7 @@ public static class SovrantIconMap
         [IconNames.Agents] = LucideIconKind.Bot,
         [IconNames.Projects] = LucideIconKind.FolderKanban,
         [IconNames.Admin] = LucideIconKind.Shield,
+        [IconNames.Help] = LucideIconKind.CircleQuestionMark,
         [IconNames.Workflow] = LucideIconKind.Workflow,
         [IconNames.Orchestration] = LucideIconKind.Waypoints,
         [IconNames.Swarm] = LucideIconKind.Network,
@@ -74,9 +75,11 @@ public static class SovrantIconMap
         [IconNames.Close] = LucideIconKind.X,
         [IconNames.More] = LucideIconKind.Ellipsis,
         [IconNames.Rename] = LucideIconKind.Pencil,
+        [IconNames.Compose] = LucideIconKind.SquarePen,
         [IconNames.Delete] = LucideIconKind.Trash,
         [IconNames.Send] = LucideIconKind.Send,
         [IconNames.Attach] = LucideIconKind.Paperclip,
+        [IconNames.Mic] = LucideIconKind.Mic,
         [IconNames.Allow] = LucideIconKind.Check,
         [IconNames.AllowAll] = LucideIconKind.CheckCheck,
         [IconNames.Deny] = LucideIconKind.Ban,
@@ -102,11 +105,12 @@ public static class SovrantIconMap
         [IconNames.FileSlides] = LucideIconKind.Presentation,
         [IconNames.FileMarkdown] = LucideIconKind.FileCode,
         // Status
+        [IconNames.Disk] = LucideIconKind.HardDrive,
         [IconNames.Private] = LucideIconKind.Lock,
         [IconNames.Public] = LucideIconKind.LockOpen,
         [IconNames.Done] = LucideIconKind.CircleCheck,
         [IconNames.Failed] = LucideIconKind.CircleX,
-        [IconNames.Warning] = LucideIconKind.TriangleAlert,
+        [IconNames.Warning] = LucideIconKind.TriangleExclamationPoint,
         // Brand fallbacks
         [IconNames.ProviderCloud] = LucideIconKind.Cloud,
         [IconNames.ProviderLocal] = LucideIconKind.Server,

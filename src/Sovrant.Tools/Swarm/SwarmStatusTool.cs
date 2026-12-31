@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Sovrant.Agents.Swarm;
 using Sovrant.Api.Types;
+using Sovrant.Runtime.Conversation;
 
 namespace Sovrant.Tools.Swarm;
 
@@ -29,7 +30,8 @@ public sealed class SwarmStatusTool : ITool
         SwarmResult? result;
         if (!string.IsNullOrWhiteSpace(swarmId))
         {
-            result = _tracker.Get(swarmId);
+            var mine = ChatOwner.Named is not { } user || _tracker.OwnerOf(swarmId) is not { } owner || owner == user;
+            result = mine ? _tracker.Get(swarmId) : null;
             if (result is null)
                 return Task.FromResult(string.Create(CultureInfo.InvariantCulture, $"No swarm found with ID '{swarmId}'."));
         }
@@ -84,12 +86,12 @@ public sealed class SwarmStatusTool : ITool
         return sb.ToString();
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
                 "swarm_id": {"type": "string", "description": "Optional swarm ID. Omit to see the most recent swarm."}
             }
         }
-        """).RootElement;
+        """);
 }

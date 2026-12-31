@@ -66,6 +66,9 @@ public sealed partial class LlmStepRunner : IStepRunner
             .GetOrCreateAsync(context.SessionId, scopedRouterOverride: null, ownerUserId: null, ct: ct)
             .ConfigureAwait(false);
 
+        // Phase 164: the choice of engine is for chats.
+        (pooled.Runtime as ConversationRuntime)?.UseOwnEngine();
+
         // Compact prior history if it exceeds the runner budget.
         var compacted = await _compactor
             .CompactAsync(context.PriorOutcomes, _options.PriorOutcomeBudget, ct)

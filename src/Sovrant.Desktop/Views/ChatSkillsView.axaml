@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:ui="using:Sovrant.Api.Ui"
+             x:Class="Sovrant.Desktop.Views.ChatSkillsView"
+             x:DataType="vm:ChatSkillsViewModel">
+
+    <!-- Phase 169 - chips for the added skills, and a picker to add them. -->
+    <WrapPanel x:Name="Bar" ItemSpacing="6" LineSpacing="6">
+        <ItemsControl ItemsSource="{Binding Chips}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ChatSkillViewModel">
+                    <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+                            Background="{DynamicResource SurfaceCard}" Padding="10,3">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Knowledge}" Size="13" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" />
+                            <Button Classes="metaact" Content="×" AutomationProperties.Name="{Binding RemoveLabel}"
+                                    Command="{Binding $parent[UserControl].((vm:ChatSkillsViewModel)DataContext).ToggleCommand}"
+                                    CommandParameter="{Binding Id}" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button x:Name="AddSkill" Classes="gsec" Content="+ Skill" FontSize="12" Height="28" MinHeight="0" Padding="10,0" VerticalAlignment="Center">
+            <Button.Flyout>
+                <Flyout Placement="TopEdgeAlignedLeft">
+                    <StackPanel Width="300" Spacing="6">
+                        <TextBlock Text="Skills for this chat" FontSize="13" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding Search, Mode=TwoWay}" PlaceholderText="Search skills…" />
+                        <ScrollViewer MaxHeight="300">
+                            <StackPanel>
+                                <TextBlock Text="YOURS" FontSize="10.5" FontWeight="Bold" Margin="0,4" Foreground="{DynamicResource TextMuted}" />
+                                <ItemsControl ItemsSource="{Binding Yours}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ChatSkillViewModel">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Who}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" />
+                                                <CheckBox Content="{Binding Name}" IsChecked="{Binding IsAdded, Mode=OneWay}" CommandParameter="{Binding Id}"
+                                                          Command="{Binding $parent[UserControl].((vm:ChatSkillsViewModel)DataContext).ToggleCommand}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="BUILT INTO SOVRANT" FontSize="10.5" FontWeight="Bold" Margin="0,8,0,4" Foreground="{DynamicResource TextMuted}" />
+                                <ItemsControl ItemsSource="{Binding BuiltIn}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ChatSkillViewModel">
+                                            <CheckBox Content="{Binding Name}" IsChecked="{Binding IsAdded, Mode=OneWay}" CommandParameter="{Binding Id}"
+                                                      Command="{Binding $parent[UserControl].((vm:ChatSkillsViewModel)DataContext).ToggleCommand}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <Button Classes="gsec" Content="Manage skills →" Click="OnManageClick" />
+                    </StackPanel>
+                </Flyout>
+            </Button.Flyout>
+        </Button>
+    </WrapPanel>
+</UserControl>

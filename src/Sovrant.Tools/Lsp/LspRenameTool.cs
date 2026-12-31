@@ -42,16 +42,23 @@ public sealed class LspRenameTool : ITool
         if (client is null)
             return $"Error: no language server configured for {Path.GetExtension(filePath)} files.";
 
-        if (!client.IsRunning)
-            return $"Error: language server for {client.Language} is not running.";
+        var error = await _manager.PrepareAsync(client, filePath, ct).ConfigureAwait(false);
+        if (error is not null)
+            return error;
 
         var edit = await client.RenameAsync(filePath, line, character, newName, ct).ConfigureAwait(false);
-        if (edit?.Changes is null || edit.Changes.Count == 0)
+        var changes = (edit?.Changes ?? [])
+            .Select(c => (Uri: c.Key, Edits: c.Value))
+            .Concat((edit?.DocumentChanges ?? [])
+                .Where(d => d.TextDocument is not null)
+                .Select(d => (d.TextDocument!.Uri, d.Edits)))
+            .ToList();
+        if (changes.Count == 0)
             return "Rename produced no changes. The symbol may not be renameable at this position.";
 
         var sb = new StringBuilder();
         var totalEdits = 0;
-        foreach (var (uri, edits) in edit.Changes)
+        foreach (var (uri, edits) in changes)
         {
             var path = LspClient.UriToPath(uri);
             sb.Append(System.Globalization.CultureInfo.InvariantCulture,
@@ -66,13 +73,13 @@ public sealed class LspRenameTool : ITool
         }
 
         sb.Insert(0, string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"Rename preview: {totalEdits} edit(s) across {edit.Changes.Count} file(s):\n"));
+            $"Rename preview: {totalEdits} edit(s) across {changes.Count} file(s):\n"));
         return sb.ToString().TrimEnd();
     }
 
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -95,5 +102,5 @@ public sealed class LspRenameTool : ITool
             },
             "required": ["file_path", "line", "character", "new_name"]
         }
-        """).RootElement;
+        """);
 }

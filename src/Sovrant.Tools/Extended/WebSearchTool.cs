@@ -4,10 +4,12 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Sovrant.Api.Auth;
+using Sovrant.Api.Capabilities;
 using Sovrant.Api.Config;
 using Sovrant.Api.Routing;
 using Sovrant.Api.Types;
 using Sovrant.Runtime.Config;
+using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Mcp;
 
 namespace Sovrant.Tools.Extended;
@@ -40,6 +42,7 @@ public sealed class WebSearchTool : ITool
     private readonly ISmartRouter? _router;
     private readonly SovrantConfig? _config;
     private readonly WebSearchOptions? _webSearchOptions;
+    private readonly IModelCapabilityRegistry? _capabilities;
 
     public WebSearchTool(
         IHttpClientFactory httpClientFactory,
@@ -47,7 +50,8 @@ public sealed class WebSearchTool : ITool
         ICredentialStore? credentialStore = null,
         ISmartRouter? router = null,
         SovrantConfig? config = null,
-        WebSearchOptions? webSearchOptions = null)
+        WebSearchOptions? webSearchOptions = null,
+        IModelCapabilityRegistry? capabilities = null)
     {
         _httpClientFactory = httpClientFactory;
         _credentials = credentials;
@@ -55,6 +59,7 @@ public sealed class WebSearchTool : ITool
         _router = router;
         _config = config;
         _webSearchOptions = webSearchOptions;
+        _capabilities = capabilities;
     }
 
     public ToolDefinition Definition => s_definition;
@@ -101,15 +106,18 @@ public sealed class WebSearchTool : ITool
                 ? await SearchBraveAsync(query, count, braveKey!, ct).ConfigureAwait(false)
                 : hasFirecrawl
                     ? await SearchFirecrawlAsync(query, count, firecrawlKey!, ct).ConfigureAwait(false)
+                    // Without the model's own search, asking it would return what it remembers as if found.
                     : (_router is not null && _config is not null
+                       && _capabilities?.GetCapabilities(_config.Model).SupportsNativeWebSearch == true
                         ? await SearchViaLlmAsync(query, count, ct).ConfigureAwait(false)
-                        : "Error: no search backend available. Set BRAVE_API_KEY or FIRECRAWL_API_KEY, "
-                          + "or run /websearch native to delegate to the model's built-in web search."),
+                        : "Error: web search is not available: there is no Brave or Firecrawl key and the model "
+                          + "has no search of its own. Tell the user that nothing was searched."),
         };
     }
 
     private WebSearchBackend ResolveBackend() =>
-        _config?.WebSearchOverride
+        SessionContext.Current?.WebSearch
+        ?? _config?.WebSearchOverride
         ?? _webSearchOptions?.Backend
         ?? WebSearchBackend.Auto;
 
@@ -204,11 +212,11 @@ public sealed class WebSearchTool : ITool
                 [InputMessage.UserText(
                     $"Search the web for: {query}\n\n" +
                     $"Return up to {count} results as a numbered list. " +
-                    "For each result include the title, URL (if available), and a brief description. " +
-                    "If you have web search capabilities, use them. Otherwise, provide your best " +
-                    "knowledge-based answer clearly noting it may not reflect the latest information.")])
+                    "For each result include the title, URL, and a brief description. " +
+                    "List only what your web search returns; if it returns nothing, say so.")])
             {
                 System = "You are a web search assistant. Return concise, factual search results.",
+                WebSearch = WebSearchBackend.Native,
             };
 
             var provider = await _router!.RouteAsync(req, ct).ConfigureAwait(false);
@@ -230,7 +238,7 @@ public sealed class WebSearchTool : ITool
         }
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -239,5 +247,5 @@ public sealed class WebSearchTool : ITool
             },
             "required": ["query"]
         }
-        """).RootElement;
+        """);
 }

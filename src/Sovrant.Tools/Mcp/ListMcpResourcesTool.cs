@@ -42,6 +42,12 @@ public sealed class ListMcpResourcesTool : ITool
         if (clients.Count == 0)
             return $"No MCP server named '{serverFilter}' is connected.";
 
+        clients = clients.Where(kv => McpChatSelection.Allows(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+        if (clients.Count == 0)
+            return string.IsNullOrWhiteSpace(serverFilter)
+                ? "No integrations are switched on for this chat."
+                : McpChatSelection.Refusal(serverFilter);
+
         var sb = new StringBuilder();
         foreach (var (name, client) in clients)
         {
@@ -73,7 +79,7 @@ public sealed class ListMcpResourcesTool : ITool
     }
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -81,5 +87,5 @@ public sealed class ListMcpResourcesTool : ITool
             },
             "required": []
         }
-        """).RootElement;
+        """);
 }

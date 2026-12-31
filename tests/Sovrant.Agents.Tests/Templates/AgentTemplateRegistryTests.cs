@@ -1,9 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using Sovrant.Agents.Models;
-using Sovrant.Agents.Shared;
 using Sovrant.Agents.Templates;
-using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Storage;
 
 namespace Sovrant.Agents.Tests.Templates;
@@ -14,13 +12,13 @@ public sealed class AgentTemplateRegistryTests : IAsyncLifetime
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"sovrant_agents_test_{Guid.NewGuid():N}.db");
     private SqliteStorageProvider? _provider;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _provider = new SqliteStorageProvider(NullLogger<SqliteStorageProvider>.Instance, _dbPath);
         await _provider.InitializeAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (_provider is not null) await _provider.DisposeAsync();
         SqliteConnection.ClearAllPools();
@@ -258,48 +256,5 @@ public sealed class AgentTemplateRegistryTests : IAsyncLifetime
         {
             Directory.Delete(dir, recursive: true);
         }
-    }
-
-    // ── Model resolution ─────────────────────────────────────────────────────
-
-    [Fact]
-    public void ResolveModel_UserOverride_Wins()
-    {
-        var config = new SovrantConfig { Model = "default-model" };
-        var result = SovrantAgentFactory.ResolveModel("explicit-model", RecommendedLevel.High, config);
-        Assert.Equal("explicit-model", result);
-    }
-
-    [Fact]
-    public void ResolveModel_ModelLevels_UsedWhenNoOverride()
-    {
-        var config = new SovrantConfig
-        {
-            Model = "default-model",
-            ModelLevels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["High"] = "high-model",
-                ["Standard"] = "standard-model",
-            },
-        };
-
-        Assert.Equal("high-model", SovrantAgentFactory.ResolveModel(null, RecommendedLevel.High, config));
-        Assert.Equal("standard-model", SovrantAgentFactory.ResolveModel(null, RecommendedLevel.Standard, config));
-    }
-
-    [Fact]
-    public void ResolveModel_FallsBackToSessionModel()
-    {
-        var config = new SovrantConfig { Model = "session-model" };
-        var result = SovrantAgentFactory.ResolveModel(null, RecommendedLevel.High, config);
-        Assert.Equal("session-model", result);
-    }
-
-    [Fact]
-    public void ResolveModel_EmptyOverride_FallsThrough()
-    {
-        var config = new SovrantConfig { Model = "default-model" };
-        var result = SovrantAgentFactory.ResolveModel("   ", RecommendedLevel.Standard, config);
-        Assert.Equal("default-model", result);
     }
 }

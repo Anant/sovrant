@@ -21,12 +21,16 @@ internal sealed partial class SqliteIdentityService : IIdentityService
     private const string StatusPending = "pending";
     private const string StatusActive = "active";
 
+    private readonly LoginThrottle _failures = new();
     private readonly IUserService _users;
     private readonly ITokenService _tokens;
     private readonly IPasswordHasher _hasher;
     private readonly IWorkspaceService _workspaces;
     private readonly ISqliteConnectionFactory _db;
     private readonly ILogger<SqliteIdentityService> _logger;
+    private readonly IWebSignInService? _webSignIns;
+    private static readonly SemaphoreSlim s_registration = new(1, 1);
+    private static string? s_decoyHash;
 
     public SqliteIdentityService(
         IUserService users,
@@ -34,8 +38,10 @@ internal sealed partial class SqliteIdentityService : IIdentityService
         IPasswordHasher hasher,
         IWorkspaceService workspaces,
         ISqliteConnectionFactory db,
-        ILogger<SqliteIdentityService> logger)
+        ILogger<SqliteIdentityService> logger,
+        IWebSignInService? webSignIns = null)
     {
+        _webSignIns = webSignIns;
         _users = users;
         _tokens = tokens;
         _hasher = hasher;
@@ -107,6 +113,20 @@ internal sealed partial class SqliteIdentityService : IIdentityService
 
     public async Task<RegisterResult> RegisterAsync(string email, string password, bool issueToken = true, CancellationToken ct = default)
     {
+        // One at a time, so two sign-ups on an empty install can't both become the first admin.
+        await s_registration.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await RegisterOneAsync(email, password, issueToken, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            s_registration.Release();
+        }
+    }
+
+    private async Task<RegisterResult> RegisterOneAsync(string email, string password, bool issueToken, CancellationToken ct)
+    {
         if (string.IsNullOrWhiteSpace(email))
             return new RegisterResult(false, null, null, null, "Email is required.");
         if (string.IsNullOrWhiteSpace(password) || password.Length < MinPasswordLength)
@@ -137,7 +157,8 @@ internal sealed partial class SqliteIdentityService : IIdentityService
         {
             await SetSettingAsync(RegistrationOpenKey, "0", ct).ConfigureAwait(false);
 
-            var issued = issueToken ? await IssueLoginTokenAsync(user.UserId, ct).ConfigureAwait(false) : null;
+            _failures.Clear(user.UserId);
+        var issued = issueToken ? await IssueLoginTokenAsync(user.UserId, ct).ConfigureAwait(false) : null;
 
             LogRegistered(_logger, user.UserId, role);
             return new RegisterResult(true, issued, user.UserId, role, null);
@@ -170,9 +191,26 @@ internal sealed partial class SqliteIdentityService : IIdentityService
         var user = await _users.GetByEmailAsync(email, ct).ConfigureAwait(false);
         if (user is null)
         {
+            // Spend the same time as a wrong password, so timing doesn't say which accounts exist.
+            _ = _hasher.Verify(password, s_decoyHash ??= _hasher.Hash(Guid.NewGuid().ToString("N")));
             LogLoginFailed(_logger, email, "user not found");
             return new LoginResult(false, null, null, null, "Invalid email or password.");
         }
+        if (_failures.IsLocked(user.UserId))
+        {
+            LogLoginFailed(_logger, email, "too many attempts");
+            return new LoginResult(false, null, null, null, "Too many failed sign-in attempts. Try again in a few minutes.");
+        }
+
+        var storedHash = await GetPasswordHashAsync(user.UserId, ct).ConfigureAwait(false);
+        if (storedHash is null || !_hasher.Verify(password, storedHash))
+        {
+            _failures.RecordFailure(user.UserId);
+            LogLoginFailed(_logger, email, "wrong password");
+            return new LoginResult(false, null, null, null, "Invalid email or password.");
+        }
+
+        // Only someone who knows the password learns that the account is waiting or switched off.
         if (user.Status == StatusPending)
         {
             LogLoginFailed(_logger, email, "pending approval");
@@ -184,21 +222,17 @@ internal sealed partial class SqliteIdentityService : IIdentityService
             return new LoginResult(false, null, null, null, "Your account has been disabled. Contact an administrator.");
         }
 
-        var storedHash = await GetPasswordHashAsync(user.UserId, ct).ConfigureAwait(false);
-        if (storedHash is null || !_hasher.Verify(password, storedHash))
-        {
-            LogLoginFailed(_logger, email, "wrong password");
-            return new LoginResult(false, null, null, null, "Invalid email or password.");
-        }
-
         var issued = issueToken ? await IssueLoginTokenAsync(user.UserId, ct).ConfigureAwait(false) : null;
 
         LogLoggedIn(_logger, user.UserId);
         return new LoginResult(true, issued, user.UserId, user.Role, null);
     }
 
+    private Task RevokeWebSignInsAsync(string userId, CancellationToken ct) =>
+        _webSignIns?.RevokeAllAsync(userId, WebSignInRevokeReasons.PasswordChanged, ct: ct) ?? Task.CompletedTask;
+
     private async Task<string> IssueLoginTokenAsync(string userId, CancellationToken ct) =>
-        (await _tokens.IssueAsync(userId, name: "login", expiresAt: DateTimeOffset.UtcNow.AddDays(30), ct: ct).ConfigureAwait(false)).Plaintext;
+        (await _tokens.IssueAsync(userId, name: ITokenService.LoginTokenName, expiresAt: DateTimeOffset.UtcNow.AddDays(30), ct: ct).ConfigureAwait(false)).Plaintext;
 
     public Task LogoutAsync(string tokenId, CancellationToken ct = default)
         => _tokens.RevokeAsync(tokenId, ct);
@@ -209,11 +243,24 @@ internal sealed partial class SqliteIdentityService : IIdentityService
         if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < MinPasswordLength)
             throw new ArgumentException($"New password must be at least {MinPasswordLength} characters.");
 
+        // The same limit as signing in, so an unlocked screen can't be used to guess the password.
+        if (_failures.IsLocked(userId))
+            throw new UnauthorizedAccessException("Too many wrong passwords. Try again in a few minutes.");
+
         var stored = await GetPasswordHashAsync(userId, ct).ConfigureAwait(false);
         if (stored is null || !_hasher.Verify(currentPassword, stored))
+        {
+            _failures.RecordFailure(userId);
             throw new UnauthorizedAccessException("Current password is incorrect.");
+        }
+        _failures.Clear(userId);
 
         await SetPasswordHashAsync(userId, _hasher.Hash(newPassword), ct).ConfigureAwait(false);
+
+        // Revoke tokens minted before the change: a password change must not leave a
+        // previously issued (possibly compromised) API token working.
+        await _tokens.RevokeAllForUserAsync(userId, ct).ConfigureAwait(false);
+        await RevokeWebSignInsAsync(userId, ct).ConfigureAwait(false);
     }
 
     public async Task<string> GenerateResetTokenAsync(string targetUserId, CancellationToken ct = default)
@@ -296,6 +343,10 @@ internal sealed partial class SqliteIdentityService : IIdentityService
         await markCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
         await SetPasswordHashAsync(userId, _hasher.Hash(newPassword), ct).ConfigureAwait(false);
+
+        // A reset is a recovery action — revoke any tokens issued before it.
+        await _tokens.RevokeAllForUserAsync(userId, ct).ConfigureAwait(false);
+        await RevokeWebSignInsAsync(userId, ct).ConfigureAwait(false);
         return new ResetPasswordResult(true, null);
     }
 

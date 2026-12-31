@@ -1,10 +1,16 @@
 @using Sovrant.Commands
+@using Sovrant.Runtime.Session
+@using Sovrant.Web.Services
+@inject IServiceProvider Services
+@inject ActiveContextService ActiveContext
+@inject WebSessionService Session
+@inject NavigationManager Nav
 
 @if (_isOpen)
 {
     <div class="palette-backdrop" @onclick="Close"></div>
     <div class="palette-modal">
-        <input type="text" class="palette-input" placeholder="Type a command..."
+        <input type="text" class="palette-input" placeholder="Type a command or a project…"
                @bind="_search" @bind:event="oninput" @bind:after="Filter"
                @ref="_inputRef" @onkeydown="OnKeyDown" />
         <div class="palette-list">
@@ -22,7 +28,7 @@
                 }
                 <button class="palette-item @(cmd == _selected ? "active" : "")"
                         @onclick="() => Execute(cmd)">
-                    <span class="palette-cmd">/@cmd.Name</span>
+                    <span class="palette-cmd">@(cmd.Action is null ? "/" + cmd.Name : cmd.Name)</span>
                     <span class="palette-desc">@cmd.Description</span>
                 </button>
             }
@@ -37,6 +43,7 @@
 
     private bool _isOpen;
     private string _search = string.Empty;
+    private List<CommandItem> _slash = [];
     private List<CommandItem> _all = [];
     private List<CommandItem> _filtered = [];
     private CommandItem? _selected;
@@ -44,11 +51,12 @@
 
     protected override void OnInitialized()
     {
-        _all = Commands
+        _slash = Commands
             .OrderBy(c => c.Category, StringComparer.OrdinalIgnoreCase)
             .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
             .Select(c => new CommandItem(c.Name, c.Description, c.Category, c))
             .ToList();
+        _all = _slash;
         _filtered = _all;
     }
 
@@ -56,6 +64,8 @@
     {
         _isOpen = !_isOpen;
         _search = string.Empty;
+        if (_isOpen)
+            await LoadContainerItemsAsync();
         _filtered = _all;
         _selected = _filtered.FirstOrDefault();
         StateHasChanged();
@@ -96,13 +106,61 @@
         _selected = _filtered[idx];
     }
 
+    /// <summary>
+    /// Phase 149 — an entry for every container: switch to a project, show all or "No project" conversations, start a conversation
+    /// or a project, open the current project's page, and flip the sidebar between Chat and Agents. They sit above the slash commands.
+    /// </summary>
+    private async Task LoadContainerItemsAsync()
+    {
+        var items = new List<CommandItem>();
+        try
+        {
+            var me = Session.UserId ?? string.Empty;
+            var projects = string.IsNullOrEmpty(ActiveContext.WorkspaceId)
+                ? []
+                : (await SessionSidebarService.From(Services).LoadAsync(me, ActiveContext.WorkspaceId)).VisibleProjects;
+            var scope = ProjectSidebarTree.ScopeLabel(ActiveContext.Scope, projects);
+
+            foreach (var p in projects.OrderByDescending(p => p.IsPinned).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var project = p;
+                items.Add(new CommandItem($"Switch to {p.Name}", p.IsPrivate ? "Private project" : "Team project", "Projects", null,
+                    () => { ActiveContext.SetScope(SidebarScope.Of(project.ProjectId), project.Name); Nav.NavigateTo("/"); return Task.CompletedTask; }));
+            }
+            items.Add(new CommandItem("Show all conversations", "Recent lists every conversation", "Projects", null,
+                () => { ActiveContext.SetScope(SidebarScope.All); return Task.CompletedTask; }));
+            items.Add(new CommandItem("Show conversations with no project", "Recent lists only conversations outside any project", "Projects", null,
+                () => { ActiveContext.SetScope(SidebarScope.None); return Task.CompletedTask; }));
+            items.Add(new CommandItem($"New conversation in {scope}", "Ctrl N", "Projects", null,
+                () => { ActiveContext.StartNewSession(); Nav.NavigateTo("/"); return Task.CompletedTask; }));
+            items.Add(new CommandItem("New project…", "Team or Private; you become its Lead", "Projects", null,
+                () => { ActiveContext.RequestNewProject(); return Task.CompletedTask; }));
+            if (ActiveContext.Scope.Kind == SidebarScopeKind.Project && ActiveContext.Scope.ProjectId is { } current)
+                items.Add(new CommandItem("Open project page", ActiveContext.ProjectName, "Projects", null,
+                    () => { Nav.NavigateTo($"/projects/{current}"); return Task.CompletedTask; }));
+            var agents = ActiveContext.Mode == SidebarMode.Agents;
+            items.Add(new CommandItem(agents ? "Switch sidebar to Chat" : "Switch sidebar to Agents", "Chat | Agents", "Projects", null,
+                () => { ActiveContext.SetMode(agents ? SidebarMode.Chat : SidebarMode.Agents); Nav.NavigateTo(agents ? "/" : "/agents"); return Task.CompletedTask; }));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // the palette still works with just the slash commands
+        }
+        _all = [.. items, .. _slash];
+    }
+
     private async void Execute(CommandItem cmd)
     {
         _isOpen = false;
         StateHasChanged();
+        if (cmd.Action is { } action)
+        {
+            try { await action(); } catch { /* best effort */ }
+            return;
+        }
         try
         {
-            var result = await cmd.Command.ExecuteAsync(string.Empty);
+            var result = await cmd.Command!.ExecuteAsync(string.Empty);
             if (result.InjectAsUserMessage is not null && OnInjectMessage.HasDelegate)
                 await OnInjectMessage.InvokeAsync(result.InjectAsUserMessage);
             else if (result.Output is not null && OnCommandOutput.HasDelegate)
@@ -111,5 +169,5 @@
         catch { /* best effort */ }
     }
 
-    private sealed record CommandItem(string Name, string Description, string Category, ISlashCommand Command);
+    private sealed record CommandItem(string Name, string Description, string Category, ISlashCommand? Command, Func<Task>? Action = null);
 }

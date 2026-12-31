@@ -1,3 +1,5 @@
+using Sovrant.Runtime.Paging;
+
 namespace Sovrant.Runtime.Session;
 
 /// <summary>
@@ -34,6 +36,21 @@ public interface ISessionStore
     /// that user are returned.
     /// </summary>
     Task<IReadOnlyList<string>> ListAsync(string? ownerUserId = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Persisted token totals per session, for the sessions <see cref="ListAsync"/> would return.
+    /// The default loads every session; database providers answer with one query.
+    /// </summary>
+    async Task<IReadOnlyDictionary<string, SessionTokenTotals>> SumTokensAsync(string? ownerUserId = null, CancellationToken ct = default)
+    {
+        var totals = new Dictionary<string, SessionTokenTotals>(StringComparer.Ordinal);
+        foreach (var id in await ListAsync(ownerUserId, ct).ConfigureAwait(false))
+        {
+            var entries = await LoadAsync(id, ownerUserId: null, ct).ConfigureAwait(false);
+            totals[id] = new SessionTokenTotals(entries.Sum(e => (long)e.InputTokens), entries.Sum(e => (long)e.OutputTokens));
+        }
+        return totals;
+    }
 
     /// <summary>
     /// Deletes a single session and all its entries. If
@@ -99,8 +116,15 @@ public interface ISessionStore
     Task<bool?> GetIsPrivateAsync(string sessionId, CancellationToken ct = default);
 
     /// <summary>
-    /// Phase 106 — records the agent name bound to this session (set on first
-    /// message; owner-scoped so a mismatch is a silent no-op).
+    /// Phase 149 — the project the session lives in, or <c>null</c> for the built-in "No project" bucket (and when the
+    /// session has no row yet).
+    /// </summary>
+    Task<string?> GetProjectIdAsync(string sessionId, CancellationToken ct = default) =>
+        throw new NotSupportedException("Project-scoped conversations aren't available on this storage provider yet.");
+
+    /// <summary>
+    /// Phase 106 — records the agent name bound to this session (set just before the first
+    /// message, creating the session if needed; owner-scoped so a mismatch is a silent no-op).
     /// </summary>
     Task SetAgentNameAsync(string sessionId, string agentName, string? ownerUserId = null, CancellationToken ct = default);
 
@@ -109,4 +133,82 @@ public interface ISessionStore
     /// if the session was started without an agent scope.
     /// </summary>
     Task<string?> GetAgentNameAsync(string sessionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Phase 164 — saves which engine this conversation runs on. A store that doesn't keep it ignores this (the default):
+    /// the conversation then goes on with Sovrant's own engine when it is reopened.
+    /// </summary>
+    Task SetEngineAsync(string sessionId, string engine, string? ownerUserId = null, CancellationToken ct = default) => Task.CompletedTask;
+
+    /// <summary>Phase 164 — the engine this conversation runs on, or null when none was saved.</summary>
+    Task<string?> GetEngineAsync(string sessionId, CancellationToken ct = default) => Task.FromResult<string?>(null);
+
+    /// <summary>
+    /// Saves a chat's tool group choices and loaded groups. A chat that isn't saved yet is left alone, as is a store
+    /// that doesn't keep them (the default): every group is then Auto again when the chat is reopened.
+    /// </summary>
+    Task SetToolGroupsAsync(string sessionId, string toolGroups, string? ownerUserId = null, CancellationToken ct = default) => Task.CompletedTask;
+
+    /// <summary>What <see cref="SetToolGroupsAsync"/> saved, or null.</summary>
+    Task<string?> GetToolGroupsAsync(string sessionId, CancellationToken ct = default) => Task.FromResult<string?>(null);
+
+    /// <summary>
+    /// Phase 154 — stamps what this conversation is (<see cref="SessionKind"/>) and, for a run conversation, the
+    /// run's starting <see cref="SessionRunStatus"/>. Creates the row if needed. Providers that don't store a kind
+    /// ignore it (the default), and everything keeps working as a plain chat.
+    /// </summary>
+    Task SetKindAsync(string sessionId, string kind, string? runStatus, string? ownerUserId = null, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
+    /// <summary>
+    /// Phase 154 — mirrors a run's status onto its conversation. Only touches run conversations (never a chat that
+    /// merely launched a run). A no-op where the kind isn't stored.
+    /// </summary>
+    Task SetRunStatusAsync(string sessionId, string runStatus, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
+    /// <summary>
+    /// Phase 152 — the versions of the messages on screen. <see cref="LoadAsync"/> returns only the version on screen.
+    /// A store without versions returns none (the default).
+    /// </summary>
+    Task<SessionVersionState> GetVersionsAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default) =>
+        Task.FromResult(SessionVersionState.None);
+
+    /// <summary>
+    /// Phase 152 — starts a new version of the message <paramref name="entryId"/>: the conversation on screen now ends just
+    /// before it, and the next entry appended is its new version. Nothing is deleted. False when the store can't, or the
+    /// message isn't the caller's.
+    /// </summary>
+    Task<bool> StartVersionAsync(string sessionId, string entryId, string? ownerUserId = null, CancellationToken ct = default) =>
+        Task.FromResult(false);
+
+    /// <summary>Phase 152 — puts the version <paramref name="entryId"/> on screen, with what followed it.</summary>
+    Task<bool> ShowVersionAsync(string sessionId, string entryId, string? ownerUserId = null, CancellationToken ct = default) =>
+        Task.FromResult(false);
+
+    /// <summary>
+    /// Phase 154 - one page of the History list: the caller's conversations (never anyone else's, so a private session
+    /// stays private; or, with <see cref="SessionHistoryFilter.Shared"/>, other people's public sessions in the caller's workspaces and nothing else), filtered by <paramref name="filter"/>, searched by title and agent in <paramref name="page"/>,
+    /// newest first, with the per-kind counts for the chips. The default pages the full list in memory; providers that
+    /// can override it to count, filter and slice in the query.
+    /// </summary>
+    async Task<SessionHistoryPage> PageHistoryAsync(SessionHistoryFilter filter, PageRequest page, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        ArgumentNullException.ThrowIfNull(page);
+        var all = await ListWithTitlesAsync(filter.Shared is null ? ownerUserId : null, ct).ConfigureAwait(false);
+        static string Text(SessionListItem i) => $"{i.Title} {i.AgentName}";
+        var searched = PagedResult<SessionListItem>.FromList(all.Where(filter.WithoutKind().Matches), new PageRequest(0, PageRequest.MaxLimit, page.Search), Text).Items;
+        // FromList caps at MaxLimit; History over that many matches needs the SQL override, but stay correct here.
+        if (searched.Count == PageRequest.MaxLimit)
+            searched = all.Where(filter.WithoutKind().Matches)
+                .Where(i => page.SafeSearch is not { } n || Text(i).Contains(n, StringComparison.OrdinalIgnoreCase)).ToList();
+        var counts = searched.GroupBy(i => SessionKind.Normalize(i.Kind)).ToDictionary(g => g.Key, g => g.Count());
+        var matched = searched.Where(i => filter.Kind is null || string.Equals(i.Kind, filter.Kind, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(i => i.UpdatedAt).ToList();
+        var owners = filter.Shared is { } shared
+            ? all.Where(shared.Admits).Select(i => i.OwnerUserId).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase).ToList()
+            : null;
+        return new SessionHistoryPage(new PagedResult<SessionListItem>(matched.Skip(page.SafeOffset).Take(page.SafeLimit).ToList(), matched.Count), counts, owners);
+    }
 }

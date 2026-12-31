@@ -1,0 +1,122 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sovrant command line — Design</title>
+<style>
+  :root{--brand:#6D52C6;--bg:#F5F5F5;--card:#FFFFFF;--border:#D0D0D0;--t1:#1A1A1A;--t2:#4D4D4D;--term:#16161a;--tt:#e6e6e6;--td:#9a9aa2;--ok:#4CAF50;--fail:#F4695E;--tp:#b3a0f0}
+  @media (prefers-color-scheme:dark){:root{--bg:#1A1A1A;--card:#2A2A2A;--border:#3A3A3A;--t1:#FFFFFF;--t2:#B8B8B8;--term:#0f0f10}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.55 Inter,-apple-system,'Segoe UI',sans-serif}
+  .wrap{max-width:1100px;margin:0 auto;padding:28px 22px 70px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:28px}
+  header{grid-column:1/-1} h1{font-size:21px;margin:0 0 5px} header p{margin:0;color:var(--t2);max-width:76ch}
+  nav{position:sticky;top:20px;align-self:start;display:flex;flex-direction:column;gap:2px}
+  nav a{color:var(--t1);text-decoration:none;padding:6px 10px;border-radius:8px} nav a:hover{background:var(--card);color:var(--brand)}
+  section{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-bottom:18px}
+  h2{font-size:16px;margin:0 0 6px} h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--t2);margin:16px 0 6px}
+  p{margin:0;color:var(--t2)} code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px}
+  pre{margin:0;background:var(--term);color:var(--tt);border-radius:10px;padding:14px 16px;overflow-x:auto;font:12.5px/1.5 'JetBrains Mono',ui-monospace,monospace}
+  .b{font-weight:700} .d{color:var(--td)} .p{color:var(--tp)} .g{color:var(--ok)} .r{color:var(--fail)} .i{color:#7fd4d4} .s{background:#6D52C6;color:#fff}
+  @media (max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)} nav{position:static;flex-direction:row;flex-wrap:wrap}}
+</style>
+<div class="wrap">
+<header><h1>Command line: providers, models and first-run setup</h1>
+<p>Approved design, built. Color is never the only signal: with <code>NO_COLOR</code> or <code>--no-color</code>, ticks, crosses and the <code>›</code> marker carry the meaning.</p></header>
+<nav><a href="#setup">First run</a><a href="#returning">Already set up</a><a href="#model">Choose a model in chat</a><a href="#provider">Providers</a><a href="#member">Member of a team</a><a href="#doctor">Check the setup</a><a href="#errors">When it goes wrong</a></nav><main><section id="setup"><h2>First run</h2><p>Running <code>sovrant</code> with no account and no provider starts setup. <code>sovrant init</code> runs it again at any time. Arrow keys move, Enter picks, Esc stops without saving.</p><h3>1 · Your account</h3><pre><span class="b">Welcome to Sovrant.</span> Let&#x27;s connect a model. It takes about a minute.
+
+<span class="b">Step 1 of 4 · Your account</span>
+<span class="d">The same account signs you in to Sovrant Desktop and Web on this computer.</span>
+
+  Email:     <span class="i">eric@example.com</span>
+  Password:  <span class="i">••••••••••••</span>
+  Again:     <span class="i">••••••••••••</span>
+
+<span class="g">✓</span> Account created. You are the admin.</pre><h3>2 · Provider and key</h3><pre><span class="b">Step 2 of 4 · Model provider</span>
+
+<span class="s">› OpenRouter            </span>
+  OpenAI
+  Google
+  DeepSeek
+  Groq
+  Mistral
+  Together AI
+  Azure OpenAI
+  Ollama <span class="d">(on this computer, no key)</span>
+  LM Studio <span class="d">(on this computer, no key)</span>
+  Another OpenAI-compatible address
+
+<span class="b">Step 3 of 4 · Key for OpenRouter</span>
+  API key:  <span class="i">••••••••••••••••••••</span>  <span class="d">hidden, stored encrypted</span>
+
+<span class="g">✓</span> OpenRouter accepted the key.</pre><h3>3 · Model</h3><pre><span class="b">Step 4 of 4 · Model</span>
+<span class="d">Type to filter. Nothing is chosen for you.</span>
+
+  Filter: <span class="i">glm</span>
+<span class="s">› z-ai/glm-5.3                       </span>
+  z-ai/glm-5.3:free
+  <span class="d">2 of 314 models</span>
+
+<span class="g">✓</span> Ready. OpenRouter · z-ai/glm-5.3
+
+  Type a message, or <span class="p">/help</span> for commands.</pre></section><section id="returning"><h2>Already set up</h2><p>A provider added in Desktop or Web needs no setup. The chat opens and says what it is using. This is built today except the first line.</p><h3>One account</h3><pre><span class="d">eric@example.com · OpenRouter · z-ai/glm-5.3</span>
+
+&gt;</pre><h3>Several accounts</h3><pre>More than one account on this computer has a provider.
+Sign in to use yours:
+
+  Email:     <span class="i">eric@example.com</span>
+  Password:  <span class="i">••••••••••••</span>
+
+<span class="g">✓</span> Signed in. OpenRouter · z-ai/glm-5.3</pre></section><section id="model"><h2>Choose a model in chat</h2><p><code>/model</code> opens a list from the current provider. The choice is saved to your account, so Desktop and Web show it too. <code>--model</code> still overrides it for one run without saving.</p><h3>/model</h3><pre>&gt; <span class="i">/model</span>
+
+<span class="b">Model for OpenRouter</span>  <span class="d">type to filter, Enter to pick, Esc to keep</span>
+  Filter: <span class="i">_</span>
+<span class="s">› z-ai/glm-5.3                                 current</span>
+  anthropic/claude-sonnet-5.6
+  google/gemma-4-31b
+  <span class="d">… 311 more</span></pre><h3>/model &lt;name&gt;</h3><pre>&gt; <span class="i">/model google/gemma-4-31b</span>
+<span class="g">✓</span> Now using google/gemma-4-31b. The chat so far is kept.
+
+&gt; <span class="i">/model gemma</span>
+&#x27;gemma&#x27; isn&#x27;t one of OpenRouter&#x27;s models. Did you mean google/gemma-4-31b?</pre></section><section id="provider"><h2>Providers</h2><p>In chat, <code>/provider</code> switches between the providers your account may use. Outside chat, <code>sovrant provider</code> manages them. It replaces today's <code>/provider</code> health table, which stays in <code>/status</code>.</p><h3>/provider</h3><pre>&gt; <span class="i">/provider</span>
+
+<span class="b">Provider</span>
+<span class="s">› OpenRouter        z-ai/glm-5.3     current</span>
+  Ollama            llama4
+  OpenAI            <span class="d">no model chosen yet</span></pre><h3>sovrant provider</h3><pre>$ <span class="i">sovrant provider list</span>
+  NAME          ADDRESS                           MODEL           
+<span class="g">*</span> OpenRouter    https://openrouter.ai/api/v1      z-ai/glm-5.3
+  Ollama        http://localhost:11434/v1         llama4
+
+$ <span class="i">sovrant provider add</span>          <span class="d"># asks for provider, key and model</span>
+$ <span class="i">sovrant provider use Ollama</span>
+$ <span class="i">sovrant provider remove Ollama</span>
+Remove Ollama and its key? [y/N] <span class="i">y</span>
+<span class="g">✓</span> Removed.</pre><h3>In a script</h3><pre>$ <span class="i">echo &quot;$KEY&quot; | sovrant provider add openrouter --key-stdin --model z-ai/glm-5.3</span>
+<span class="g">✓</span> Added OpenRouter.
+
+$ <span class="i">sovrant init &lt; /dev/null</span>
+Setup needs a terminal. Use &#x27;sovrant provider add&#x27; with options.
+<span class="d">exit code 1</span></pre></section><section id="member"><h2>Member of a team</h2><p>Only admins add providers. A member picks among the providers their workspace allows, as in the apps.</p><h3>Nothing allowed yet</h3><pre>Your workspace doesn&#x27;t allow a model provider yet.
+Ask an admin to add one under Admin → Providers.</pre><h3>Trying to add one</h3><pre>$ <span class="i">sovrant provider add</span>
+Only admins can add providers. &#x27;sovrant provider list&#x27; shows yours.</pre></section><section id="doctor"><h2>Check the setup</h2><p><code>sovrant doctor</code> says what works and what to do about what doesn't. It exits 1 if anything fails.</p><h3>All well</h3><pre>$ <span class="i">sovrant doctor</span>
+<span class="g">✓</span> Signed in as eric@example.com
+<span class="g">✓</span> Database up to date
+<span class="g">✓</span> OpenRouter answers and accepts the key
+<span class="g">✓</span> Model z-ai/glm-5.3 is available
+<span class="g">✓</span> 60 tools loaded</pre><h3>Something wrong</h3><pre>$ <span class="i">sovrant doctor</span>
+<span class="g">✓</span> Signed in as eric@example.com
+<span class="g">✓</span> Database up to date
+<span class="r">✗</span> OpenRouter refused the key.
+    Run &#x27;sovrant provider add openrouter&#x27; to enter a new one.
+<span class="d">-</span> Model not checked
+<span class="g">✓</span> 60 tools loaded
+<span class="d">exit code 1</span></pre></section><section id="errors"><h2>When it goes wrong</h2><p>Setup never saves half a provider. A failed step can be retried or skipped.</p><h3>Key refused</h3><pre>  API key:  <span class="i">••••••••</span>
+<span class="r">✗</span> OpenRouter refused this key.
+<span class="s">› Enter it again</span>
+  Pick another provider
+  Stop</pre><h3>Can&#x27;t list models</h3><pre><span class="r">✗</span> Couldn&#x27;t list models at http://localhost:11434/v1
+  Is Ollama running?
+<span class="s">› Try again</span>
+  Type the model name myself
+  Stop</pre><h3>Connected to a server</h3><pre>&gt; <span class="i">/model</span>
+The server chooses the model while you&#x27;re connected.
+Run &#x27;sovrant disconnect&#x27; to use this computer&#x27;s providers.</pre></section></main></div>

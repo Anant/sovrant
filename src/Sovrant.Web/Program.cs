@@ -1,5 +1,6 @@
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Logging;
+using Sovrant.Engine.Microsoft;
 using Sovrant.Agents;
 using Sovrant.Api.Auth;
 using Sovrant.Commands;
@@ -65,7 +66,13 @@ public static class Program
         const int WebHttpsPortDefault = 5101;
         var webHttpsPort = bootstrapConfig.GetHttpsPort(WebHttpsPortDefault);
 
-        var builder = WebApplication.CreateBuilder(args);
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            Args = args,
+            // A published app has wwwroot beside the program and may be started from any folder.
+            // A development build has none there, so it keeps the usual content root.
+            ContentRootPath = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot")) ? AppContext.BaseDirectory : null,
+        });
         builder.WebHost.ConfigureKestrel(o =>
         {
             o.ListenAnyIP(webHttpPort);
@@ -93,42 +100,56 @@ public static class Program
         Sovrant.Hosting.ForwardedHeadersSetup.Configure(builder.Services,
             Environment.GetEnvironmentVariable(Sovrant.Hosting.ForwardedHeadersSetup.TrustedProxiesVariable));
 
-        // Who is signed in (Phase 145): embedded mode reads each browser's sign-in cookie, one
-        // WebSessionService per circuit/request. Remote mode keeps one process-wide user until
-        // Phase 145 Part C signs each Web user in to Server separately.
-        if (isRemote)
-        {
-            var webSession = new WebSessionService();
-            builder.Services.AddSingleton(webSession);
-            builder.Services.AddSingleton<IPrincipalAccessor>(webSession);
-        }
-        else
-        {
-            builder.Services.AddSovrantWebAuth();
-            builder.Services.AddHttpContextAccessor();
-            builder.Services.AddScoped(sp => new WebSessionService(
-                sp.GetService<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider>(),
-                sp.GetService<IHttpContextAccessor>()));
-            builder.Services.AddScoped<IPrincipalAccessor>(sp => sp.GetRequiredService<WebSessionService>());
-        }
+        // Who is signed in: each browser's sign-in cookie, one WebSessionService per circuit/request,
+        // whether the accounts are here or on a server.
+        builder.Services.AddSovrantWebAuth();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped(sp => new WebSessionService(
+            sp.GetService<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider>(),
+            sp.GetService<IHttpContextAccessor>()));
+        builder.Services.AddScoped<IPrincipalAccessor>(sp => sp.GetRequiredService<WebSessionService>());
 
         if (isRemote)
         {
             // ── Remote mode: connect to an existing Sovrant.Server ──────────
             IsRemoteMode = true;
-            var remoteOptions = new SovrantRemoteOptions
-            {
-                Url = Environment.GetEnvironmentVariable("SOVRANT_SERVER_URL") ?? "http://localhost:5200",
-                ApiToken = Environment.GetEnvironmentVariable("SOVRANT_API_TOKEN") ?? string.Empty,
-            };
+            // SOVRANT_API_TOKEN is not read here: each person signs in to the server with their own password.
+            var serverUrl = Environment.GetEnvironmentVariable("SOVRANT_SERVER_URL") ?? "http://localhost:5200";
+            var server = new Uri(serverUrl.TrimEnd('/'));
 
-            // Register local credential store so Login.razor can persist the token
-            // and we can restore the session on restart.
-            builder.Services.AddSovrantStorage(bootstrapConfig);
-            builder.Services.AddSovrantClient(remoteOptions);
-            builder.Services.AddSingleton<ActiveContextService>();
+            // The pages also need this app's own services (preferences, commands, onboarding). Everything
+            // the server knows better is replaced by AddSovrantClient, which therefore comes last. Pages that
+            // would still read this app's data are not shown (ConnectedPages).
+            var config = ConfigLoader.Load();
+            builder.Services.AddSovrantRuntime(config, bootstrapConfig);
+            builder.Services.AddSovrantTools();
+            builder.Services.AddMicrosoftAgentEngine();
+            builder.Services.AddOrchestrationSystem();
+            builder.Services.AddSovrantCommands();
+            builder.Services.AddHttpClient("ProviderProbe", client => client.Timeout = TimeSpan.FromSeconds(10));
+            var mutableAuth = new MutableAuthProvider(config.ApiKey ?? string.Empty, config.BaseUrl);
+            builder.Services.AddSingleton<IAuthProvider>(mutableAuth);
+            builder.Services.AddSingleton(mutableAuth);
+            builder.Services.AddSingleton(config);
+            builder.Services.AddSingleton<Sovrant.Commands.ISlashCommandPolicy, Sovrant.Commands.ConnectedAppCommandPolicy>();
+            builder.Services.AddHttpClient();
+            builder.Services.AddSingleton(sp => new ServerSignIns(server,
+                sp.GetRequiredService<ICredentialStore>(), sp.GetRequiredService<IWebSignInService>(),
+                sp.GetRequiredService<WebSignInPolicySource>(), sp.GetRequiredService<IHttpClientFactory>(),
+                sp.GetRequiredService<ILogger<ServerSignIns>>()));
+            builder.Services.AddHostedService<ServerSignInSweeper>();
+            builder.Services.AddSovrantClientPerUser(sp => sp.GetRequiredService<ServerSignIns>().OptionsFor(
+                sp.GetRequiredService<WebSessionService>().SignInId,
+                sp.GetService<IHttpContextAccessor>()?.HttpContext?.Connection.RemoteIpAddress?.ToString()));
+            var confirmationHandler = new BlazorConfirmationHandler();
+            builder.Services.AddSingleton<IToolConfirmationHandler>(confirmationHandler);
+            builder.Services.AddSingleton(confirmationHandler);
+            builder.Services.AddScoped<ActiveContextService>();
             builder.Services.AddScoped<ActiveSessionsService>();
             builder.Services.AddScoped<ChatSeedService>();
+            builder.Services.AddScoped<Sovrant.Rendering.Forms.FormDrafts>();
+            builder.Services.AddSingleton<Sovrant.Voice.VoiceInput>();
+            builder.Services.AddSingleton<Sovrant.Web.Services.ViewPages>();
         }
         else
         {
@@ -144,6 +165,7 @@ public static class Program
             // Core runtime — same as Desktop's App.axaml.cs BuildApp()
             builder.Services.AddSovrantRuntime(config, bootstrapConfig);
             builder.Services.AddSovrantTools();
+            builder.Services.AddMicrosoftAgentEngine();
             builder.Services.AddOrchestrationSystem();
             builder.Services.AddSovrantCommands();
             builder.Services.AddHttpClient("ProviderProbe", client =>
@@ -156,7 +178,7 @@ public static class Program
                 && !string.IsNullOrEmpty(supabaseUrl) && !string.IsNullOrEmpty(supabaseKey))
             {
                 var connStr = Sovrant.Storage.Postgres.ServiceCollectionExtensions.BuildSupabaseConnectionString(supabaseUrl, supabaseKey);
-                builder.Services.AddSovrantPostgresStorage(connStr, bootstrapConfig.LegacyKeystorePath);
+                builder.Services.AddSovrantPostgresStorage(connStr, bootstrapConfig.KeystorePath);
             }
 
             // Phase 145 Part B: each conversation can use its own shared provider profile (the member's
@@ -191,6 +213,16 @@ public static class Program
             builder.Services.AddScoped<ActiveContextService>();
             builder.Services.AddScoped<ActiveSessionsService>();
             builder.Services.AddScoped<ChatSeedService>();
+            builder.Services.AddScoped<Sovrant.Rendering.Forms.FormDrafts>();
+            builder.Services.AddSingleton<Sovrant.Voice.VoiceInput>();
+            builder.Services.AddSingleton<Sovrant.Web.Services.ViewPages>();
+        }
+
+        if (isRemote)
+        {
+            PerPersonServices.ScopeRuntime(builder.Services);
+            // A process-wide service reaching for a person's client would send no token; fail loudly.
+            builder.Host.UseDefaultServiceProvider(o => o.ValidateScopes = true);
         }
 
         builder.Services.AddRazorComponents()
@@ -198,31 +230,30 @@ public static class Program
 
         var app = builder.Build();
 
-        if (isRemote)
-        {
-            // Initialize local credential store (for token persistence) before serving requests.
-            await app.Services.GetRequiredService<Sovrant.Runtime.Storage.IStorageProvider>()
-                .InitializeAsync().ConfigureAwait(false);
+        // Run DB migrations synchronously before app.RunAsync() so any page
+        // that synchronously touches the DB on render (e.g. TrustBoundaryPage
+        // resolving IWorkspaceSettingsStore in OnInitialized) can't race the
+        // background InitializeRuntimeAsync. Idempotent — the deferred
+        // Task.Run below re-calls it for model metadata, MCP bootstrap, etc.
+        // Connected to a server, this store holds the sign-ins.
+        await app.Services.GetRequiredService<Sovrant.Runtime.Storage.IStorageProvider>()
+            .InitializeAsync().ConfigureAwait(false);
 
-            // No sign-in survives a restart: everyone signs in again (see ForgetStoredWebSignInAsync).
-            await ForgetStoredWebSignInAsync(app.Services).ConfigureAwait(false);
-        }
-        else
-        {
-            // Run DB migrations synchronously before app.RunAsync() so any page
-            // that synchronously touches the DB on render (e.g. TrustBoundaryPage
-            // resolving IWorkspaceSettingsStore in OnInitialized) can't race the
-            // background InitializeRuntimeAsync. Idempotent — the deferred
-            // Task.Run below re-calls it for model metadata, MCP bootstrap, etc.
-            await app.Services.GetRequiredService<Sovrant.Runtime.Storage.IStorageProvider>()
-                .InitializeAsync().ConfigureAwait(false);
-
-            // No sign-in survives a restart: everyone signs in again (see ForgetStoredWebSignInAsync).
-            await ForgetStoredWebSignInAsync(app.Services).ConfigureAwait(false);
-        }
+        // No sign-in survives a restart: everyone signs in again (see ForgetStoredWebSignInAsync).
+        await ForgetStoredWebSignInAsync(app.Services).ConfigureAwait(false);
 
         // Forwarded headers first, so HTTPS redirection and links see the client's scheme/host.
         app.UseForwardedHeaders();
+
+        // Scripts only from this app. Styles allow inline (Blazor and the editor set them).
+        app.Use(static (ctx, next) =>
+        {
+            ctx.Response.Headers.ContentSecurityPolicy =
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+                "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss:; " +
+                "worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+            return next(ctx);
+        });
 
         if (bootstrapConfig.HasTls)
             app.UseHttpsRedirection();
@@ -238,63 +269,54 @@ public static class Program
             return Results.Ok(new
             {
                 status = health.Ok ? "ok" : "degraded",
-                db = new { status = health.Ok ? "ok" : "error", schema_version = health.SchemaVersion, error = health.Error },
+                db = new { status = health.Ok ? "ok" : "error", schema_version = health.SchemaVersion },
             });
         });
+        // Phase 102: an integration's view, loaded into a sandboxed frame. Its own rules replace the app's.
+        app.MapGet("/view/{token}", (string token, HttpContext ctx, Sovrant.Web.Services.ViewPages pages) =>
+        {
+            if (pages.Find(token) is not { } page) return Results.NotFound();
+            ctx.Response.Headers.ContentSecurityPolicy = Sovrant.Runtime.Mcp.Views.IntegrationViews.Policy(page);
+            ctx.Response.Headers.CacheControl = "no-store";
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+            return Results.Content(page.Html, "text/html; charset=utf-8");
+        }).AllowAnonymous();
         app.MapGet("/ready", () => RuntimeReady.Task.IsCompleted
             ? Results.Ok(new { status = "ready" })
             : Results.Json(new { status = "starting" }, statusCode: StatusCodes.Status503ServiceUnavailable));
 
-        if (!isRemote)
+        // Phase 145: each browser's sign-in cookie → its own user. The request's user also becomes
+        // the ambient principal, so tool policies and background work started here know who it is.
+        app.UseAuthentication();
+        app.Use(async (ctx, next) =>
         {
-            // Phase 145: each browser's sign-in cookie → its own user. The request's user also becomes
-            // the ambient principal, so tool policies and background work started here know who it is.
-            app.UseAuthentication();
-            app.Use(async (ctx, next) =>
-            {
-                var uid = ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-                if (uid is null) { await next(ctx).ConfigureAwait(false); return; }
-                using (AmbientPrincipal.Push(uid, ctx.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value))
-                    await next(ctx).ConfigureAwait(false);
-            });
-            app.UseAuthorization();
-        }
+            var uid = ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (uid is null) { await next(ctx).ConfigureAwait(false); return; }
+            using (AmbientPrincipal.Push(uid, ctx.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value))
+                await next(ctx).ConfigureAwait(false);
+        });
+        app.UseAuthorization();
 
+        if (isRemote)
+            app.Use(ServerUnreachable.HandleAsync);
         app.MapStaticAssets();
         app.UseAntiforgery();
-        if (!isRemote)
-            app.MapSovrantWebAuth();
+        app.MapSovrantWebAuth();
 
         app.MapRazorComponents<Sovrant.Web.Components.App>()
             .AddInteractiveServerRenderMode();
 
-        if (!isRemote)
+        // Connected to a server, the same addresses fetch from it, as the person who asks.
+        if (isRemote)
+            ServerArtifacts.Map(app);
+        else
             MapArtifactsEndpoint(app);
 
         if (isRemote)
         {
-            // Remote mode — connect SignalR and signal readiness.
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    var signalR = app.Services.GetRequiredService<SignalRStreamingClient>();
-                    await signalR.EnsureConnectedAsync();
-
-                    // Refresh tool registry from server.
-                    if (app.Services.GetService<Sovrant.Runtime.Tools.IToolRegistry>() is RemoteToolRegistry remoteTools)
-                        await remoteTools.RefreshAsync();
-                }
-                catch (Exception ex)
-                {
-                    var logger = app.Services.GetRequiredService<ILogger<RemoteConnectionState>>();
-                    logger.LogError(ex, "Failed to connect to remote Sovrant server");
-                }
-                finally
-                {
-                    RuntimeReady.TrySetResult();
-                }
-            });
+            // Each tab connects for its own person, once they are signed in.
+            RuntimeReady.TrySetResult();
         }
         else
         {
@@ -356,14 +378,19 @@ public static class Program
             await workspaceService.CreatePersonalWorkspaceAsync(userId).ConfigureAwait(false);
     }
 
+    /// <summary>The address the Artifacts page links to.</summary>
+    public const string ArtifactRoute = "/artifacts/{workspaceId}/{projectId}/{runId}/{*relPath}";
+
+    /// <summary>The address the artifact store hands out for a saved file (chat cards and tool results).</summary>
+    public const string ArtifactStoreRoute = "/artifacts/{workspaceId}/projects/{projectId}/artifacts/{runId}/{*relPath}";
+
     // Serves artifact files by workspace/project/run from the LocalArtifactStore
     // root. Needed so the chat DocumentArtifactCard iframe can embed PDFs
     // (browsers block file:/// in iframes on non-file origins).
     private static void MapArtifactsEndpoint(WebApplication app)
     {
         // Single-file endpoint.
-        app.MapGet("/artifacts/{workspaceId}/{projectId}/{runId}/{*relPath}",
-            async (string workspaceId, string projectId, string runId, string relPath,
+        var serveFile = async (string workspaceId, string projectId, string runId, string relPath,
              HttpContext ctx,
              Sovrant.Runtime.Artifacts.IArtifactStore store,
              Sovrant.Runtime.Workspaces.IWorkspaceService wsSvc,
@@ -393,6 +420,15 @@ public static class Program
             var ws = Uri.UnescapeDataString(workspaceId);
             var proj = Uri.UnescapeDataString(projectId);
             var run = Uri.UnescapeDataString(runId);
+            // Re-check the fully decoded segments: the raw '..' guard above runs before this
+            // UnescapeDataString, so a double-encoded value (e.g. %252e%252e) would otherwise
+            // slip through and traverse out of the artifact root (R-SEC: artifact traversal).
+            if (!Sovrant.Runtime.Artifacts.LocalArtifactStore.IsValidScopeSegment(ws) ||
+                !Sovrant.Runtime.Artifacts.LocalArtifactStore.IsValidScopeSegment(proj) ||
+                !Sovrant.Runtime.Artifacts.LocalArtifactStore.IsValidScopeSegment(run))
+            {
+                return Results.BadRequest();
+            }
             var rel = string.Join(Path.DirectorySeparatorChar,
                 relPath.Split('/').Select(Uri.UnescapeDataString));
 
@@ -400,7 +436,7 @@ public static class Program
             var runDir = FindRunDir(rootFull, ws, proj, run);
             if (runDir is null) return Results.NotFound();
             var fullPath = Path.GetFullPath(Path.Combine(runDir, rel));
-            if (!fullPath.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))
+            if (!Sovrant.Runtime.Config.PathGuard.IsUnder(rootFull, fullPath))
                 return Results.BadRequest();
             if (!File.Exists(fullPath))
                 return Results.NotFound();
@@ -417,7 +453,9 @@ public static class Program
                 return Results.File(fullPath, contentType, fileDownloadName: Path.GetFileName(fullPath));
 
             return Results.File(fullPath, contentType, enableRangeProcessing: true);
-        });
+        };
+        app.MapGet(ArtifactRoute, serveFile);
+        app.MapGet(ArtifactStoreRoute, serveFile);
 
         // Streams a zip of every file under {ws}/{proj}/{run}. Lets the user grab
         // an entire run as one download from the Artifacts page.
@@ -447,10 +485,21 @@ public static class Program
             var ws = Uri.UnescapeDataString(workspaceId);
             var proj = Uri.UnescapeDataString(projectId);
             var run = Uri.UnescapeDataString(runId);
+            // Re-check the fully decoded segments: the raw '..' guard above runs before this
+            // UnescapeDataString, so a double-encoded value (e.g. %252e%252e) would otherwise
+            // slip through and traverse out of the artifact root (R-SEC: artifact traversal).
+            if (!Sovrant.Runtime.Artifacts.LocalArtifactStore.IsValidScopeSegment(ws) ||
+                !Sovrant.Runtime.Artifacts.LocalArtifactStore.IsValidScopeSegment(proj) ||
+                !Sovrant.Runtime.Artifacts.LocalArtifactStore.IsValidScopeSegment(run))
+            {
+                return Results.BadRequest();
+            }
 
             var rootFull = Path.GetFullPath(local.Root);
             var runDir = FindRunDir(rootFull, ws, proj, run);
             if (runDir is null) return Results.NotFound();
+            if (!Sovrant.Runtime.Config.PathGuard.IsUnder(rootFull, runDir))
+                return Results.BadRequest();
 
             var safeRun = SanitizeForFilename(run);
             var ms = new MemoryStream();
@@ -483,7 +532,7 @@ public static class Program
     /// a workspace AND a project, there is no workspace-level shortcut.
     /// Returns <see langword="null"/> if the directory cannot be found.
     /// </summary>
-    private static string? FindRunDir(string root, string ws, string proj, string run)
+    internal static string? FindRunDir(string root, string ws, string proj, string run)
     {
         var wsDir = FindSegmentDir(root, ws);
         if (wsDir is null) return null;
@@ -507,7 +556,7 @@ public static class Program
     /// These must be forced to <c>Content-Disposition: attachment</c> to prevent XSS
     /// from LLM-generated content served within the user's origin.
     /// </summary>
-    private static bool IsUnsafeInlineType(string ext) =>
+    internal static bool IsUnsafeInlineType(string ext) =>
         ext.Equals(".html", StringComparison.OrdinalIgnoreCase) ||
         ext.Equals(".htm", StringComparison.OrdinalIgnoreCase) ||
         ext.Equals(".svg", StringComparison.OrdinalIgnoreCase) ||

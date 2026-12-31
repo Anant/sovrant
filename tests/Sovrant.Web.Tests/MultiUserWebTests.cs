@@ -12,7 +12,8 @@ namespace Sovrant.Web.Tests;
 /// has its own cookie jar, so each one is a separate browser. Runs the real Web app in-process on a
 /// throwaway database.
 /// </summary>
-public sealed class MultiUserWebTests(WebFixture web) : IClassFixture<WebFixture>
+[Collection(WebCollection.Name)]
+public sealed class MultiUserWebTests(WebFixture web)
 {
     [Fact]
     public async Task Two_Browsers_Are_Two_Different_Users_At_The_Same_Time()
@@ -112,6 +113,28 @@ public sealed class MultiUserWebTests(WebFixture web) : IClassFixture<WebFixture
     }
 
     [Fact]
+    public async Task The_Environments_Provider_Is_There_As_Soon_As_Sign_In_Returns()
+    {
+        await web.EnsureUserAsync("lee@example.com");
+        var profiles = web.Services.GetRequiredService<Sovrant.Runtime.Providers.IProviderProfileStore>();
+        const string shared = Sovrant.Runtime.Config.EnvCredentialSeeder.SharedProfileId;
+        Environment.SetEnvironmentVariable("LLM_API_KEY", "sk-test-not-a-key");
+        try
+        {
+            await web.SignedInAsync("lee@example.com");
+            Assert.NotNull(await profiles.GetAsync(shared));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LLM_API_KEY", null);
+            await profiles.DeleteAsync(shared);
+            await web.Services.GetRequiredService<Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore>().DeleteAsync(
+                Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.GlobalWorkspaceId,
+                Sovrant.Runtime.Workspaces.WorkspaceSettingsKeys.PersonalDefaultProfileIds);
+        }
+    }
+
+    [Fact]
     public async Task Status_Checks_Do_Not_Renew_The_Sign_In_But_Activity_Pings_Do()
     {
         var max = await web.SignedInAsync("max@example.com");
@@ -138,6 +161,13 @@ public sealed class MultiUserWebTests(WebFixture web) : IClassFixture<WebFixture
 }
 
 /// <summary>Starts Sovrant.Web in-process on a throwaway database, with open registration and no approval.</summary>
+/// <summary>One in-process Web app for every test class: the fixture sets process-wide environment variables, so two can't run side by side.</summary>
+[CollectionDefinition(Name)]
+public sealed class WebCollection : ICollectionFixture<WebFixture>
+{
+    public const string Name = "web";
+}
+
 public sealed class WebFixture : WebApplicationFactory<WebSessionService>
 {
     public const string Password = "password123";

@@ -8,6 +8,7 @@ using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Providers;
 using Sovrant.Runtime.Users;
 using Sovrant.Runtime.Workspaces;
+using Sovrant.Desktop.Adapters;
 
 namespace Sovrant.Desktop.ViewModels;
 
@@ -17,7 +18,7 @@ public partial class WorkspacesViewModel : ViewModelBase
     private readonly IUserService _userService;
     private readonly ActiveContextViewModel _activeContext;
     private readonly IPrincipalAccessor _principal;
-    private readonly IProviderProfileStore _profileStore;
+    private readonly IProviderAdmin _providerAdmin;
     private readonly IWorkspaceSettingsStore _wsSettings;
 
     [ObservableProperty] private string _statusMessage = string.Empty;
@@ -44,11 +45,15 @@ public partial class WorkspacesViewModel : ViewModelBase
 
     public bool IsAdmin => _principal.Role == "admin";
 
+    /// <summary>False when connected to a server: integrations aren't managed from here yet.</summary>
+    public static bool IsThisAppInCharge => !App.IsConnectedToServer;
+    public bool ShowDefaultIntegrations => IsDefaultSetSelected && IsThisAppInCharge;
+
     private static string DesktopUserId => App.SovrantUserId;
 
     public WorkspacesViewModel(IWorkspaceService workspaceService, IUserService userService,
         ActiveContextViewModel activeContext, IPrincipalAccessor principal,
-        IProviderProfileStore profileStore, IWorkspaceSettingsStore wsSettings,
+        IProviderAdmin providerAdmin, IWorkspaceSettingsStore wsSettings,
         Sovrant.Runtime.Mcp.IMcpServerStore? mcpStore = null)
     {
         _mcpStore = mcpStore;
@@ -56,7 +61,7 @@ public partial class WorkspacesViewModel : ViewModelBase
         _userService = userService;
         _activeContext = activeContext;
         _principal = principal;
-        _profileStore = profileStore;
+        _providerAdmin = providerAdmin;
         _wsSettings = wsSettings;
         _ = LoadAsync();
     }
@@ -78,12 +83,6 @@ public partial class WorkspacesViewModel : ViewModelBase
 
     /// <summary>True when "All personal workspaces" is selected.</summary>
     public bool IsDefaultSetSelected => SelectedWorkspace?.IsDefaultSet == true;
-
-    /// <summary>Choices for the default set's default model ("" = first allowed provider).</summary>
-    public ObservableCollection<DefaultModelOption> DefaultModelOptions { get; } = [];
-
-    [ObservableProperty]
-    private DefaultModelOption? _selectedDefaultModel;
 
     [RelayCommand]
     private async Task CreateWorkspaceAsync()
@@ -142,8 +141,10 @@ public partial class WorkspacesViewModel : ViewModelBase
 
         try
         {
-            var user = await _userService.GetByEmailAsync(input)
-                       ?? await _userService.GetAsync(input);
+            // A server has no lookup by email, so an admin's list of people is searched instead.
+            var user = App.IsConnectedToServer
+                ? (await _userService.ListAsync()).FirstOrDefault(u => u.UserId == input || string.Equals(u.Email, input, StringComparison.OrdinalIgnoreCase))
+                : await _userService.GetByEmailAsync(input) ?? await _userService.GetAsync(input);
             if (user is null) { StatusMessage = $"User '{input}' not found."; return; }
 
             await _workspaceService.AddMemberAsync(SelectedWorkspace.Id, user.UserId, AddMemberRole);
@@ -171,22 +172,17 @@ public partial class WorkspacesViewModel : ViewModelBase
     private async Task SaveProviderSettingsAsync()
     {
         if (SelectedWorkspace is null) return;
-        var enabled = ProviderToggles.Where(t => t.IsEnabled).Select(t => t.ProfileId).ToList();
-        if (SelectedWorkspace.IsDefaultSet)
+        List<string> enabled = [.. ProviderToggles.Where(t => t.IsEnabled).Select(t => t.ProfileId)];
+        var isDefaultSet = SelectedWorkspace.IsDefaultSet;
+        if (await _providerAdmin.SetAllowedAsync(isDefaultSet ? null : SelectedWorkspace.Id, enabled) is { } problem)
         {
-            var global = WorkspaceSettingsKeys.GlobalWorkspaceId;
-            await _wsSettings.SetAsync(global, WorkspaceSettingsKeys.PersonalDefaultProfileIds, string.Join(',', enabled));
-            var chosen = SelectedDefaultModel?.ProfileId;
-            if (string.IsNullOrEmpty(chosen) || !enabled.Contains(chosen))
-                await _wsSettings.DeleteAsync(global, WorkspaceSettingsKeys.PersonalDefaultProfileId);
-            else
-                await _wsSettings.SetAsync(global, WorkspaceSettingsKeys.PersonalDefaultProfileId, chosen);
-            StatusMessage = $"Default set saved: {enabled.Count} {(enabled.Count == 1 ? "provider" : "providers")} for every personal workspace.";
+            StatusMessage = problem;
             return;
         }
-        await _wsSettings.SetAsync(SelectedWorkspace.Id, WorkspaceSettingsKeys.EnabledProviderProfileIds,
-            string.Join(',', enabled));
-        StatusMessage = "Provider availability saved.";
+
+        StatusMessage = isDefaultSet
+            ? $"Default set saved: {enabled.Count} {(enabled.Count == 1 ? "provider" : "providers")} for every personal workspace."
+            : "Provider availability saved.";
     }
 
     private async Task LoadProvidersAsync(WorkspaceItemViewModel workspace)
@@ -194,16 +190,8 @@ public partial class WorkspacesViewModel : ViewModelBase
         ProvidersLoading = true;
         try
         {
-            var allProfiles = await _profileStore.ListAsync(DesktopUserId);
-            var enabledRaw = workspace.IsDefaultSet
-                ? await _wsSettings.GetGlobalAsync(WorkspaceSettingsKeys.PersonalDefaultProfileIds)
-                : await _wsSettings.GetAsync(workspace.Id, WorkspaceSettingsKeys.EnabledProviderProfileIds);
-            var defaultId = workspace.IsDefaultSet
-                ? await _wsSettings.GetGlobalAsync(WorkspaceSettingsKeys.PersonalDefaultProfileId)
-                : null;
-            var enabledIds = string.IsNullOrEmpty(enabledRaw)
-                ? []
-                : new HashSet<string>(enabledRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            var allProfiles = await _providerAdmin.ListAsync();
+            var enabledIds = await _providerAdmin.GetAllowedAsync(workspace.IsDefaultSet ? null : workspace.Id);
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -211,17 +199,11 @@ public partial class WorkspacesViewModel : ViewModelBase
                 foreach (var p in allProfiles)
                     ProviderToggles.Add(new WorkspaceProviderToggleViewModel
                     {
-                        ProfileId = p.ProfileId,
+                        ProfileId = p.Id,
                         Name = p.Name,
-                        ProviderKind = string.IsNullOrEmpty(p.DefaultModel) ? p.ProviderKind : $"{p.ProviderKind} · {p.DefaultModel}",
-                        IsEnabled = enabledIds.Contains(p.ProfileId),
+                        ProviderKind = p.Kind,
+                        IsEnabled = enabledIds.Contains(p.Id),
                     });
-                DefaultModelOptions.Clear();
-                DefaultModelOptions.Add(new DefaultModelOption(string.Empty, "First allowed provider"));
-                foreach (var p in allProfiles)
-                    DefaultModelOptions.Add(new DefaultModelOption(p.ProfileId,
-                        string.IsNullOrEmpty(p.DefaultModel) ? p.Name : $"{p.Name} · {p.DefaultModel}"));
-                SelectedDefaultModel = DefaultModelOptions.FirstOrDefault(o => o.ProfileId == (defaultId ?? string.Empty)) ?? DefaultModelOptions[0];
             });
         }
         catch (Exception ex) { StatusMessage = $"Could not load providers: {ex.Message}"; }
@@ -231,9 +213,10 @@ public partial class WorkspacesViewModel : ViewModelBase
     partial void OnSelectedWorkspaceChanged(WorkspaceItemViewModel? value)
     {
         OnPropertyChanged(nameof(IsDefaultSetSelected));
+        OnPropertyChanged(nameof(ShowDefaultIntegrations));
         if (value is null) { Members.Clear(); ProviderToggles.Clear(); return; }
         DetailMarkdown = BuildWorkspaceMarkdown(value);
-        if (value.IsDefaultSet) _ = LoadDefaultMcpsAsync();
+        if (value.IsDefaultSet && !App.IsConnectedToServer) _ = LoadDefaultMcpsAsync();
     }
 
     // ── Phase 148: MCP servers every personal workspace gets (additive to per-person ones) ──────
@@ -341,7 +324,7 @@ public partial class WorkspacesViewModel : ViewModelBase
                 {
                     UserId = m.UserId,
                     Email = user?.Email ?? string.Empty,
-                    DisplayName = user?.Email ?? m.UserId,
+                    DisplayName = await PersonNames.LabelAsync(m.UserId, user?.Email),
                     Role = m.Role,
                     JoinedAt = m.JoinedAt,
                 });
@@ -408,6 +391,11 @@ public partial class WorkspaceProviderToggleViewModel : ViewModelBase
     [ObservableProperty] private string _name = string.Empty;
     [ObservableProperty] private string _providerKind = string.Empty;
     [ObservableProperty] private bool _isEnabled;
+
+    /// <summary>Phase 153 - set by Admin so a toggle saves immediately.</summary>
+    public Action? Toggled { get; set; }
+
+    partial void OnIsEnabledChanged(bool value) => Toggled?.Invoke();
 }
 
 public partial class WorkspaceMcpToggleViewModel : ViewModelBase
@@ -415,6 +403,11 @@ public partial class WorkspaceMcpToggleViewModel : ViewModelBase
     [ObservableProperty] private string _serverId = string.Empty;
     [ObservableProperty] private string _name = string.Empty;
     [ObservableProperty] private bool _isEnabled;
+
+    /// <summary>Phase 153 - set by Admin so a toggle saves immediately.</summary>
+    public Action? Toggled { get; set; }
+
+    partial void OnIsEnabledChanged(bool value) => Toggled?.Invoke();
 }
 
 public partial class WorkspaceToggleItem : ViewModelBase
@@ -422,10 +415,4 @@ public partial class WorkspaceToggleItem : ViewModelBase
     [ObservableProperty] private string _workspaceId = string.Empty;
     [ObservableProperty] private string _name = string.Empty;
     [ObservableProperty] private bool _isSelected;
-}
-
-/// <summary>Phase 145 Part B — a choice for the default set's default model.</summary>
-public sealed record DefaultModelOption(string ProfileId, string Label)
-{
-    public override string ToString() => Label;
 }

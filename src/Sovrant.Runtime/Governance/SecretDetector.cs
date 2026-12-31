@@ -60,6 +60,24 @@ internal sealed partial class SecretDetector
         return null;
     }
 
+    /// <summary><paramref name="text"/> with everything this would report replaced by <c>[removed]</c>.</summary>
+    internal string Redact(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return text;
+
+        // The whole private key, not only its first line.
+        text = PrivateKeyBlockPattern().Replace(text, Removed);
+        foreach (var pattern in new[] { AwsKeyPattern(), GenericApiKeyPattern(), PrivateKeyPattern(), JwtPattern(), GenericPasswordPattern(), GenericTokenPattern() }.Concat(_extraPatterns))
+            text = pattern.Replace(text, Removed);
+        return text;
+    }
+
+    private const string Removed = "[removed]";
+
+    [GeneratedRegex(@"-----BEGIN[A-Z\s]+PRIVATE\s+KEY-----[\s\S]*?(?:-----END[A-Z\s]+PRIVATE\s+KEY-----|\z)", RegexOptions.Compiled)]
+    private static partial Regex PrivateKeyBlockPattern();
+
     // AWS access key ID
     [GeneratedRegex(@"AKIA[0-9A-Z]{16}", RegexOptions.Compiled)]
     private static partial Regex AwsKeyPattern();

@@ -3,7 +3,7 @@ namespace Sovrant.Agents.Models;
 /// <summary>The result returned by an agent after handling an <see cref="AgentTask"/>.</summary>
 /// <param name="TaskId">Identifies the task this result corresponds to.</param>
 /// <param name="Success">Whether the agent completed the task without error.</param>
-/// <param name="Output">The agent's output text (empty on failure).</param>
+/// <param name="Output">The agent's output text (on failure: what it wrote before failing).</param>
 /// <param name="Error">Error message when <paramref name="Success"/> is <see langword="false"/>.</param>
 public sealed record AgentResult(
     string TaskId,
@@ -11,6 +11,15 @@ public sealed record AgentResult(
     string Output,
     string? Error = null)
 {
+    /// <summary>Input tokens over all the agent's requests; 0 when the backend doesn't report them.</summary>
+    public int InputTokens { get; init; }
+
+    /// <summary>Output tokens over all the agent's requests; 0 when the backend doesn't report them.</summary>
+    public int OutputTokens { get; init; }
+
+    /// <summary>Estimated cost, or null when the model's price isn't known.</summary>
+    public decimal? CostUsd { get; init; }
+
     /// <summary>Creates a successful result with the given output.</summary>
     public static AgentResult Ok(string taskId, string output) =>
         new(taskId, true, output);

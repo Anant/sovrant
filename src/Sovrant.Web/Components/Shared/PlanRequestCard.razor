@@ -1,0 +1,65 @@
+@using Sovrant.Runtime.Conversation
+@using Sovrant.Runtime.Permissions
+
+@* Phase 152 - shows a plan before anything in it runs, and lets the person approve, change or refuse it. *@
+
+<div class="plan-card" role="group" aria-label="@PlanCardText.Title">
+    <div class="plan-card-h">
+        <SovrantIcon Name="@IconNames.Workflow" /> @PlanCardText.Title
+        <span class="plan-card-sub">@PlanCardText.NeedsApproval(_editing ? Left.Count : Request.Steps.Count)</span>
+    </div>
+    @if (_editing)
+    {
+        <div class="plan-edit">
+            @for (var i = 0; i < _steps.Count; i++)
+            {
+                var step = _steps[i];
+                <div class="plan-edit-row" @key="step">
+                    <span class="plan-edit-n">@(i + 1)</span>
+                    <input class="gov-field-input" maxlength="@PlanSteps.MaxStepLength" aria-label="@($"Step {i + 1}")" @bind="step.Text" @bind:event="oninput" />
+                    <button class="btn-ghost" title="Remove this step" aria-label="@($"Remove step {i + 1}")" @onclick="() => _steps.Remove(step)"><SovrantIcon Name="@IconNames.Close" Size="13" /></button>
+                </div>
+            }
+            <button class="btn-ghost plan-edit-add" disabled="@(_steps.Count >= PlanSteps.MaxSteps)" @onclick="() => _steps.Add(new())"><SovrantIcon Name="@IconNames.Add" Size="13" /> @PlanCardText.AddStep</button>
+        </div>
+    }
+    else
+    {
+        <ol class="plan-steps">
+            @foreach (var step in Request.Steps)
+            {
+                <li class="plan-step"><span class="plan-step-ic"><span class="plan-dot"></span></span><span class="plan-step-text">@step</span></li>
+            }
+        </ol>
+    }
+    <div class="plan-card-f">
+        <button class="btn-primary ph-btn" disabled="@(_editing && Left.Count == 0)" @onclick="Approve">@PlanCardText.Approve</button>
+        <button class="btn-secondary ph-btn" @onclick="ToggleEdit">@(_editing ? PlanCardText.CancelEdit : PlanCardText.Edit)</button>
+        <button class="btn-ghost" @onclick="() => OnAnswer.InvokeAsync(PlanAnswer.Declined)">@PlanCardText.Decline</button>
+        <span class="plan-card-fine">@PlanCardText.Note</span>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlanRequest Request { get; set; } = default!;
+    [Parameter] public EventCallback<PlanAnswer> OnAnswer { get; set; }
+
+    private readonly List<EditedStep> _steps = [];
+    private bool _editing;
+
+    private IReadOnlyList<string> Left => PlanSteps.Clean(_steps.Select(s => s.Text));
+
+    private void ToggleEdit()
+    {
+        _editing = !_editing;
+        _steps.Clear();
+        if (_editing) _steps.AddRange(Request.Steps.Select(s => new EditedStep { Text = s }));
+    }
+
+    private Task Approve() => OnAnswer.InvokeAsync(new PlanAnswer(true, _editing ? Left : Request.Steps));
+
+    private sealed class EditedStep
+    {
+        public string Text { get; set; } = string.Empty;
+    }
+}

@@ -74,4 +74,8 @@ public class SwarmQualityGateTests
         Assert.NotNull(verdict);
         Assert.Equal(7, verdict.Score);
     }
+
+    [Fact]
+    public void ParseVerdict_AnObjectWithoutAVerdict_IsNotOne() =>
+        Assert.Null(SwarmQualityGate.ParseVerdict("""[{"id":"t1","description":"say hi"}]"""));
 }

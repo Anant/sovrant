@@ -139,20 +139,7 @@ public sealed class MigraDocGenerator : DocumentGeneratorBase
                 break;
 
             case ListBlock list:
-                foreach (var item in list)
-                {
-                    if (item is ListItemBlock li)
-                    {
-                        var itemPara = section.AddParagraph();
-                        itemPara.Style = "ListItem";
-                        itemPara.AddText(list.IsOrdered ? "• " : "• ");
-                        foreach (var subBlock in li)
-                        {
-                            if (subBlock is ParagraphBlock p && p.Inline is not null)
-                                AppendInlines(itemPara, p.Inline);
-                        }
-                    }
-                }
+                RenderList(section, list, 0);
                 break;
 
             case QuoteBlock quote:
@@ -173,6 +160,44 @@ public sealed class MigraDocGenerator : DocumentGeneratorBase
                 var fallback = section.AddParagraph(block.ToString() ?? string.Empty);
                 fallback.Style = "Normal";
                 break;
+        }
+    }
+
+    private static void RenderList(Section section, ListBlock list, int depth)
+    {
+        var number = int.TryParse(list.OrderedStart, out var start) ? start : 1;
+        foreach (var item in list.OfType<ListItemBlock>())
+        {
+            var marker = list.IsOrdered ? $"{number++}. " : "• ";
+            Paragraph? itemPara = null;
+
+            Paragraph ItemParagraph()
+            {
+                if (itemPara is not null) return itemPara;
+                itemPara = section.AddParagraph();
+                itemPara.Style = "ListItem";
+                itemPara.Format.LeftIndent = Unit.FromCentimeter(0.8 * (depth + 1));
+                itemPara.AddText(marker);
+                return itemPara;
+            }
+
+            foreach (var child in item)
+            {
+                switch (child)
+                {
+                    case ListBlock nested:
+                        ItemParagraph();
+                        RenderList(section, nested, depth + 1);
+                        break;
+                    case ParagraphBlock p:
+                        AppendInlines(ItemParagraph(), p.Inline);
+                        break;
+                    default:
+                        ItemParagraph();
+                        RenderBlock(section, child);
+                        break;
+                }
+            }
         }
     }
 

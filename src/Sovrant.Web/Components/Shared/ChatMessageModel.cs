@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
+using Sovrant.Api.Ui;
+using Sovrant.Rendering;
 using Sovrant.Runtime.Knowledge;
 using Sovrant.Web.Adapters;
 
@@ -15,13 +17,38 @@ public sealed class ChatMessageModel
     ];
 
     public string Role { get; set; } = "user";
+
+    /// <summary>Phase 152: the saved entry of a message the person sent. Null until saved.</summary>
+    public string? EntryId { get; set; }
+
+    /// <summary>The files sent with the message (Phase 146 step 2).</summary>
+    public IReadOnlyList<Sovrant.Runtime.ChatFiles.ChatFile> Files { get; set; } = [];
+
+    /// <summary>Phase 152: the versions of a message the person sent, when there is more than one.</summary>
+    public Sovrant.Runtime.Session.MessageVersion? Version { get; set; }
+
+    /// <summary>Phase 152: what the reply to this message changed, which a new version does not undo.</summary>
+    public string? ReplyChanged { get; set; }
+
+    /// <summary>Phase 152: what happened after this message that editing it does not undo.</summary>
+    public string? LaterChanged { get; set; }
     public string Text { get; set; } = string.Empty;
+
+    /// <summary>Phase 102: the views integrations offered in this reply.</summary>
+    public List<ViewOfferModel> Views { get; } = [];
     public bool IsUser => Role == "user";
     public bool IsThinking { get; set; }
     public string ThinkingText { get; set; } = string.Empty;
     public bool IsStreaming { get; set; }
     public bool IsComplete { get; set; }
     public bool HasError { get; set; }
+    /// <summary>The reply ended before the model was done with it.</summary>
+    public bool IsCutOff { get; private set; }
+
+    /// <summary>The text to draw: a reply that was cut off can end in the middle of a mark.</summary>
+    public string ShownText => IsCutOff ? UnfinishedMarkdown.Tidy(Text) : Text;
+
+    public string ErrorTitle { get; private set; } = "";
     public string ErrorMessage { get; set; } = string.Empty;
     public bool IsExecutingTools { get; set; }
     public string ExecutionStatusText { get; set; } = string.Empty;
@@ -48,6 +75,12 @@ public sealed class ChatMessageModel
     /// <summary>The provider that served this response.</summary>
     public string? ProviderName { get; set; }
 
+    /// <summary>Phase 164: the engine that made this reply, or null for Sovrant's own, which is not named.</summary>
+    public string? EngineName { get; set; }
+
+    /// <summary>Phase 164: the chat's engine could not start, so the message was not sent.</summary>
+    public bool EngineFailed { get; set; }
+
     /// <summary>Display name of the user who sent this message (local part of email). Never a raw ID.</summary>
     public string? UserDisplayName { get; set; }
 
@@ -70,7 +103,7 @@ public sealed class ChatMessageModel
 
     private static string FormatModelName(string model)
     {
-        var slash = model.LastIndexOf('/');
+        var slash = model.LastIndexOf('/', StringComparison.Ordinal);
         return slash >= 0 ? model[(slash + 1)..] : model;
     }
 
@@ -82,6 +115,18 @@ public sealed class ChatMessageModel
     /// <summary>Phase 148 — older messages were summarised during this reply to fit the model's context window.</summary>
     public bool HistoryCompacted { get; set; }
 
+    /// <summary>Phase 165 — how the checks of this reply's code changes stand, or null when there were none.</summary>
+    public Sovrant.Runtime.Conversation.RuntimeEvent.CodeChecks? Checks { get; set; }
+
+    /// <summary>Phase 165 — the folder instructions this reply followed.</summary>
+    public Sovrant.Runtime.Conversation.RuntimeEvent.InstructionsFollowed? Instructions { get; set; }
+
+    /// <summary>Phase 165 — the limit this reply reached.</summary>
+    public string? LimitReached { get; set; }
+
+    /// <summary>A group of tools the reply needed that is off for this chat.</summary>
+    public (string Id, string Name)? ToolGroupNeeded { get; set; }
+
     /// <summary>Summary of what was actually done, derived from ToolUses after completion.</summary>
     public string? ActionSummary { get; set; }
 
@@ -90,23 +135,8 @@ public sealed class ChatMessageModel
     /// <summary>Phase 59a — clarification question from the intent gate.</summary>
     public string? ClarificationQuestion { get; set; }
 
-    /// <summary>Phase 59b — formatted plan text awaiting approval.</summary>
-    public string? PlanContent { get; set; }
-
-    /// <summary>Phase 59b — ID of the presented plan.</summary>
-    public string? PlanId { get; set; }
-
-    /// <summary>Phase 59b — whether the presented plan requires user approval.</summary>
-    public bool PlanRequiresApproval { get; set; }
-
-    /// <summary>Phase 59e — current step index (1-based).</summary>
-    public int CurrentStep { get; set; }
-
-    /// <summary>Phase 59e — total number of steps in the plan.</summary>
-    public int TotalSteps { get; set; }
-
-    /// <summary>Phase 59e — human-readable step progress summary.</summary>
-    public string? StepProgressText { get; set; }
+    /// <summary>Phase 152 — the plan this reply works through, or empty when it has none.</summary>
+    public IReadOnlyList<Sovrant.Runtime.Conversation.PlanStep> Plan { get; set; } = [];
 
     public void StartThinking(string? prompt = null)
     {
@@ -192,6 +222,10 @@ public sealed class ChatMessageModel
         "TeamRun" => "Run Team",
         "TeamDelegate" => "Delegate to Team",
         "Workflow" => "Workflow",
+        "EnterPlanMode" => "Start Planning",
+        "ExitPlanMode" => "Show Plan",
+        "TodoWrite" => "Update Plan",
+        "LoadTools" => "Load tools",
         _ => toolName,
     };
 
@@ -213,24 +247,39 @@ public sealed class ChatMessageModel
         "TeamRun" => "Running team...",
         "TeamDelegate" => "Delegating task...",
         "Workflow" => "Running workflow...",
+        "EnterPlanMode" => "Planning...",
+        "ExitPlanMode" => "Showing you the plan...",
+        "TodoWrite" => "Updating the plan...",
+        "LoadTools" => "Loading tools...",
         _ => $"Running {toolName}...",
     };
 
     public void UpdateToolResult(string toolUseId, string content, bool isError)
     {
         var tu = ToolUses.FirstOrDefault(u => u.ToolUseId == toolUseId);
-        if (tu is not null)
+        // The reply ended while this action waited for an answer: nobody declined it, so it stays "Stopped".
+        if (tu is not null && tu.Status != "Stopped")
         {
             tu.Result = content;
+            tu.IsPendingConfirmation = false;
             tu.IsError = isError;
             tu.Status = isError ? "Error" : "Done";
+            if (tu.ToolName == Sovrant.Runtime.Tools.ToolGroups.LoaderName)
+                tu.Label = Sovrant.Runtime.Tools.ToolGroups.LoadedLabel(content);
             _completedToolCount++;
             ExecutionStatusText = $"Completed {_completedToolCount}/{ToolUses.Count} tool calls";
         }
     }
 
-    public void CompleteStreaming()
+    /// <summary>
+    /// Marks the reply as finished. <paramref name="cutOff"/> is true when it did not get to its end, for example
+    /// after Stop; it has no effect on a reply that already finished.
+    /// </summary>
+    public void CompleteStreaming(bool cutOff = false)
     {
+        if (!IsComplete) IsCutOff = cutOff;
+        Checks = Sovrant.Runtime.Checks.CodeCheckText.Ended(Checks);
+        CloseOpenQuestions();
         IsThinking = false;
         IsStreaming = false;
         IsComplete = true;
@@ -240,13 +289,28 @@ public sealed class ChatMessageModel
         ActionSummary = BuildActionSummary();
     }
 
+    /// <summary>
+    /// What nobody answered before the reply ended can't be answered any more: a plan goes, and an action stays
+    /// listed as stopped, without its buttons.
+    /// </summary>
+    private void CloseOpenQuestions()
+    {
+        ToolUses.RemoveAll(t => t is { IsPendingConfirmation: true, PendingRequest.Plan: not null });
+        foreach (var tool in ToolUses.Where(t => t.IsPendingConfirmation))
+        {
+            tool.IsPendingConfirmation = false;
+            tool.Status = "Stopped";
+            tool.IsError = true;
+        }
+    }
+
     private string? BuildActionSummary()
     {
         if (ToolUses.Count == 0) return null;
         var parts = new List<string>();
         var groups = ToolUses
             .Where(t => !t.IsError)
-            .GroupBy(t => t.ToolName)
+            .GroupBy(t => t.Label ?? FriendlyToolLabel(t.ToolName))
             .Select(g => (Label: g.Key, Count: g.Count()));
         foreach (var (label, count) in groups)
             parts.Add(count > 1 ? $"{label} ×{count}" : label);
@@ -260,8 +324,13 @@ public sealed class ChatMessageModel
         UpdateElapsed();
         IsStreaming = false;
         HasError = true;
-        ErrorMessage = FriendlyError(rawError);
-        if (!string.IsNullOrEmpty(Text)) IsComplete = true;
+        Checks = Sovrant.Runtime.Checks.CodeCheckText.Ended(Checks);
+        CloseOpenQuestions();
+        ErrorTitle = ReplyErrorText.Title(textArrived: !string.IsNullOrEmpty(Text));
+        ErrorMessage = ReplyErrorText.Detail(FriendlyError(rawError), textArrived: !string.IsNullOrEmpty(Text));
+        if (string.IsNullOrEmpty(Text)) return;
+        IsCutOff = true;
+        IsComplete = true;
     }
 
     private static string FriendlyError(string raw)
@@ -335,6 +404,12 @@ public sealed class ChatMessageModel
             return $"{prefix}The provider hit an internal error (500). Try again.";
 
         // Connection errors
+        if (raw.Contains("connection to the provider was lost", StringComparison.OrdinalIgnoreCase))
+            return $"{prefix}The connection to the provider was lost before the reply was finished. Try again.";
+        if (raw.Contains("took too long to answer", StringComparison.OrdinalIgnoreCase))
+            return $"{prefix}The provider took too long to answer. Try again or switch to a different model.";
+        if (raw.Contains("returned an empty response", StringComparison.OrdinalIgnoreCase))
+            return $"{prefix}The model returned an empty response. This often happens when a free model is busy. Try again.";
         if (raw.Contains("connection", StringComparison.OrdinalIgnoreCase) && raw.Contains("refused", StringComparison.OrdinalIgnoreCase))
             return $"{prefix}Could not connect to the provider. Check your internet connection and the base URL in Settings.";
         if (raw.Contains("No such host", StringComparison.OrdinalIgnoreCase) ||
@@ -360,7 +435,7 @@ public sealed class ChatMessageModel
     {
         if (raw.Length > 2 && raw[0] == '[')
         {
-            var end = raw.IndexOf(']', 1);
+            var end = raw.IndexOf(']', 1, StringComparison.Ordinal);
             if (end > 1) return raw[1..end];
         }
         return null;
@@ -371,6 +446,8 @@ public sealed class ToolUseModel
 {
     public string ToolName { get; set; } = string.Empty;
     public string ToolUseId { get; set; } = string.Empty;
+    /// <summary>What to list the action as, when its tool's name doesn't say enough.</summary>
+    public string? Label { get; set; }
     public string Status { get; set; } = string.Empty;
     public string Result { get; set; } = string.Empty;
     public bool IsError { get; set; }

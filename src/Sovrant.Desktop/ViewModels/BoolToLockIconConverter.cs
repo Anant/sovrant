@@ -24,7 +24,7 @@ public sealed class BoolToPrivacyLabelConverter : IValueConverter
     public static readonly BoolToPrivacyLabelConverter Instance = new();
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => value is bool b && b ? "Private" : "Public";
+        => value is bool b && b ? "Private" : "Shared";
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => throw new NotSupportedException();

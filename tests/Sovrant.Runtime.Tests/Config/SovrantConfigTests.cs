@@ -11,7 +11,7 @@ public sealed class SovrantConfigTests
     {
         var config = new SovrantConfig();
 
-        Assert.Equal("gpt-4o-mini", config.Model);
+        Assert.Equal(string.Empty, config.Model);
         Assert.Equal(8192, config.MaxTokens);
         Assert.Equal(PermissionMode.Default, config.PermissionMode);
         Assert.Null(config.BaseUrl);

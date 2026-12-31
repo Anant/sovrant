@@ -78,7 +78,7 @@ public sealed class CredentialConfig
         var providerBaseUrl = Environment.GetEnvironmentVariable("PROVIDER_BASE_URL")
             ?? configuration["Llm:ProviderBaseUrl"]
             ?? string.Empty;
-        if (!string.IsNullOrWhiteSpace(providerBaseUrl) && !providerBaseUrl.EndsWith('/'))
+        if (!string.IsNullOrWhiteSpace(providerBaseUrl) && !providerBaseUrl.EndsWith('/', StringComparison.Ordinal))
             providerBaseUrl += "/";
 
         // Phase 138: no default. An unset address means "no Ollama pre-fill", never "contact localhost:11434".
@@ -86,7 +86,7 @@ public sealed class CredentialConfig
             ?? configuration["Llm:OllamaBaseUrl"];
         if (string.IsNullOrWhiteSpace(ollamaUrl))
             ollamaUrl = null;
-        else if (!ollamaUrl.EndsWith('/'))
+        else if (!ollamaUrl.EndsWith('/', StringComparison.Ordinal))
             ollamaUrl += "/";
 
         return new CredentialConfig

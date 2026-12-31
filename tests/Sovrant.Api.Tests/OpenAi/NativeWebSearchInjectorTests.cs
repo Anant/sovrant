@@ -20,6 +20,19 @@ public sealed class NativeWebSearchInjectorTests
     private static WebSearchOptions Opts(WebSearchBackend backend) => new() { Backend = backend };
 
     [Fact]
+    public void Plan_TheChatsOwnChoice_WinsOverTheInstalls()
+    {
+        var off = NativeWebSearchInjector.Plan("model-with-native", Opts(WebSearchBackend.Native), _registry,
+            hasBraveKey: false, hasFirecrawlKey: false, requested: WebSearchBackend.Off);
+        Assert.False(off.InjectNative);
+        Assert.True(off.SuppressFunctionTool);
+
+        var native = NativeWebSearchInjector.Plan("model-with-native", Opts(WebSearchBackend.Off), _registry,
+            hasBraveKey: false, hasFirecrawlKey: false, requested: WebSearchBackend.Native);
+        Assert.True(native.InjectNative);
+    }
+
+    [Fact]
     public void Plan_Off_SuppressesFunctionToolAndDoesNotInject()
     {
         var plan = NativeWebSearchInjector.Plan(

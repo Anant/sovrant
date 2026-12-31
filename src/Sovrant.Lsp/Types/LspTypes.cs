@@ -88,6 +88,22 @@ public sealed class WorkspaceEdit
     [JsonPropertyName("changes")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, TextEdit[]>? Changes { get; init; }
+
+    /// <summary>The other form servers answer a rename with: a list of per-file edits.</summary>
+    [JsonPropertyName("documentChanges")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DocumentEdit[]? DocumentChanges { get; init; }
+}
+
+/// <summary>The edits to one file, as listed in <c>documentChanges</c>.</summary>
+public sealed class DocumentEdit
+{
+    /// <summary>The file. Absent for entries that create, rename or delete a file.</summary>
+    [JsonPropertyName("textDocument")]
+    public TextDocumentIdentifier? TextDocument { get; init; }
+
+    [JsonPropertyName("edits")]
+    public TextEdit[] Edits { get; init; } = [];
 }
 
 /// <summary>A text edit (range + new text).</summary>

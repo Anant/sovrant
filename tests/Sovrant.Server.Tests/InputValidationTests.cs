@@ -55,4 +55,28 @@ public sealed class InputValidationTests
     [Fact]
     public void IsValidModelName_TooLong_ReturnsFalse() =>
         Assert.False(InputValidation.IsValidModelName(new string('m', 129)));
+
+    // ── User ID (an email address since V043) ───────────────────────────────
+
+    [Theory]
+    [InlineData("alex.morgan@example.com")]
+    [InlineData("sam+test@example.com")]
+    [InlineData("default")]
+    public void IsValidUserId_EmailStyleIds_ReturnsTrue(string id) =>
+        Assert.True(InputValidation.IsValidUserId(id));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("has space@example.com")]
+    [InlineData("../etc/passwd")]
+    [InlineData("a/b@example.com")]
+    [InlineData("a;b@example.com")]
+    [InlineData("a\nb@example.com")]
+    public void IsValidUserId_UnsafeIds_ReturnsFalse(string? id) =>
+        Assert.False(InputValidation.IsValidUserId(id));
+
+    [Fact]
+    public void IsValidUserId_TooLong_ReturnsFalse() =>
+        Assert.False(InputValidation.IsValidUserId(new string('a', 257)));
 }

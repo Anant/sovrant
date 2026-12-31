@@ -125,7 +125,7 @@ public static class ScaffoldManifestValidator
         {
             var start = content.IndexOf("<PackageReference", idx, StringComparison.OrdinalIgnoreCase);
             if (start < 0) break;
-            var end = content.IndexOf('>', start);
+            var end = content.IndexOf('>', start, StringComparison.Ordinal);
             if (end < 0) break;
 
             var element = content[start..(end + 1)];
@@ -161,7 +161,7 @@ public static class ScaffoldManifestValidator
         var start = element.IndexOf(search, StringComparison.OrdinalIgnoreCase);
         if (start < 0) return null;
         start += search.Length;
-        var end = element.IndexOf('"', start);
+        var end = element.IndexOf('"', start, StringComparison.Ordinal);
         return end < 0 ? null : element[start..end];
     }
 
@@ -177,13 +177,13 @@ public static class ScaffoldManifestValidator
         {
             var line = rawLine.Trim();
 
-            if (line.StartsWith('['))
+            if (line.StartsWith('[', StringComparison.Ordinal))
             {
                 inDeps = line is "[dependencies]" or "[dev-dependencies]" or "[build-dependencies]";
                 continue;
             }
 
-            if (!inDeps || line.StartsWith('#') || string.IsNullOrWhiteSpace(line)) continue;
+            if (!inDeps || line.StartsWith('#', StringComparison.Ordinal) || string.IsNullOrWhiteSpace(line)) continue;
 
             // Simple "name = \"version\"" form
             var eq = line.IndexOf('=', StringComparison.Ordinal);
@@ -193,7 +193,7 @@ public static class ScaffoldManifestValidator
             var rhs = line[(eq + 1)..].Trim().Trim('"');
 
             // Skip table inline values like { version = "...", features = [...] }
-            if (rhs.StartsWith('{') || rhs.StartsWith('"')) continue;
+            if (rhs.StartsWith('{', StringComparison.Ordinal) || rhs.StartsWith('"', StringComparison.Ordinal)) continue;
 
             if (!CargoVersion.IsMatch(rhs) && rhs != "*" && !rhs.StartsWith("git", StringComparison.Ordinal))
             {

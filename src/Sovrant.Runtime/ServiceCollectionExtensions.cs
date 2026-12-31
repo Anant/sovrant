@@ -76,7 +76,8 @@ public static class ServiceCollectionExtensions
             new Mcp.CredentialStoreAuthProvider(
                 sp.GetRequiredService<Mcp.ICredentialStore>(),
                 Sovrant.Api.Auth.CredentialKeys.LlmApiKey,
-                fallback: credentials.LlmApiKey));
+                fallback: credentials.LlmApiKey,
+                config: config));
 
         // Override the bootstrap IApiKeyResolver registered by AddLlmProviders with the
         // store-aware version now that ICredentialStore is available. Used by
@@ -127,6 +128,17 @@ public static class ServiceCollectionExtensions
             sp => sp.GetRequiredService<Workspaces.LiveSettings<GovernanceConfig>>());
         services.AddSingleton(sp => sp.GetRequiredService<Workspaces.ILiveSettings<GovernanceConfig>>().Current);
         services.AddSingleton<IGovernanceMonitor, GovernanceMonitor>();
+        services.AddSingleton<IFolderAccess, GovernanceFolderAccess>();
+        services.AddSingleton<IRememberedApprovalStore>(sp =>
+            new SqliteRememberedApprovalStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
+        services.AddSingleton<Folders.IFolderService, Folders.FolderService>();
+        services.AddSingleton<Folders.IProjectFiles, Folders.ProjectFiles>();
+        services.AddSingleton<Folders.ICodeFolderAdmin, Folders.CodeFolderAdmin>();
+        services.AddSingleton<Governance.IGovernanceAdmin, Governance.GovernanceAdmin>();
+        services.AddSingleton<Folders.FolderGate>();
+        services.AddSingleton<CommandApprovalGate>();
+        services.AddSingleton<IRememberedApprovalService>(sp => new RememberedApprovalService(
+            sp.GetRequiredService<IRememberedApprovalStore>(), sp.GetRequiredService<ISessionStore>(), sp.GetRequiredService<Folders.IFolderService>()));
 
         // Phase 59 — Agentic loop hardening: intent gate, plan approval,
         // execution governance, orchestration router, progress tracking.
@@ -191,11 +203,20 @@ public static class ServiceCollectionExtensions
             sp.GetService<Mcp.IMcpTrustGate>(),
             sp.GetService<Mcp.McpClientRegistry>(),
             sp.GetService<Governance.IAuditStore>(),
-            sp.GetService<Tools.IHostToolPolicy>()));
+            sp.GetService<Tools.IHostToolPolicy>(),
+            sp.GetRequiredService<Folders.FolderGate>(),
+            sp.GetRequiredService<CommandApprovalGate>()));
+        services.AddSingleton<IViewToolExecutor>(sp => (Tools.DefaultToolExecutor)sp.GetRequiredService<IToolExecutor>());
+        services.AddSingleton<Mcp.Views.IntegrationViewActions>();
+
+        // Phase 146 step 2 — files attached to chats. An app connected to a Server replaces IChatFiles.
+        services.AddSingleton(sp => new ChatFiles.LocalChatFileStore(
+            extractors: sp.GetServices<Library.ILibraryTextExtractor>()));
+        services.AddSingleton<ChatFiles.IChatFiles>(sp => sp.GetRequiredService<ChatFiles.LocalChatFileStore>());
 
         // Session store — SQLite primary, optional JSONL dual-write.
         services.AddSingleton<ISessionStore>(sp =>
-            new SqliteSessionStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
+            new SqliteSessionStore(sp.GetRequiredService<ISqliteConnectionFactory>(), sp.GetRequiredService<ChatFiles.LocalChatFileStore>()));
 
         // Phase 133 — conversation folders live beside sessions (the Postgres
         // backend replaces both together); labels always read SQLite, where
@@ -208,6 +229,10 @@ public static class ServiceCollectionExtensions
         // Token usage tracking
         services.AddSingleton<ITokenUsageStore>(sp =>
             new SqliteTokenUsageStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
+
+        // Phase 150 — usage charts.
+        services.AddSingleton<Metrics.IUsageReports>(sp =>
+            new Metrics.SqliteUsageReports(sp.GetRequiredService<ISqliteConnectionFactory>()));
 
         // Memory system (Phase 25 + Phase 81) — SQLite-backed multi-layered memory plus
         // user-saved workspace_memory rows merged at injection time.
@@ -244,6 +269,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Onboarding.OnboardingService>();
         services.AddSingleton<IProviderProfileStore>(sp =>
             new SqliteProviderProfileStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
+        services.AddSingleton<Providers.IPersonModels, Providers.PersonModels>();
+        services.AddSingleton<IProviderAdmin>(sp => new ProviderAdmin(
+            sp.GetRequiredService<IProviderProfileStore>(), sp.GetRequiredService<ICredentialStore>(),
+            sp.GetRequiredService<IWorkspaceSettingsStore>(), sp.GetRequiredService<IWorkspaceService>(),
+            sp.GetRequiredService<Users.IUserService>(),
+            () => sp.GetService<IHttpClientFactory>()?.CreateClient("ProviderProbe") ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
 
         // Phase 88-F — legacy config migrator. Runs once on startup; ingests
         // ~/.sovrant/{settings,providers,governance}.json into the DB +
@@ -263,16 +294,46 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Sovrant.Runtime.UserDashboard.UserDashboardAggregator>();
 
         // Project service (Phase 36)
+        // Phase 169 - the Library: documents and pages the team gives its agents to read.
+        services.AddSingleton<Library.ILibraryStore>(sp =>
+            new Library.SqliteLibraryStore(sp.GetRequiredService<ISqliteConnectionFactory>()));
+        services.AddSingleton<Library.ILibraryTextExtractor, Library.PlainTextExtractor>();
+        services.AddSingleton<Library.ILibraryService>(sp =>
+            new Library.LibraryService(
+                sp.GetRequiredService<Library.ILibraryStore>(),
+                sp.GetRequiredService<IWorkspaceService>(),
+                sp.GetService<IProjectService>(),
+                sp.GetService<ISessionStore>(),
+                sp.GetServices<Library.ILibraryTextExtractor>(),
+                SharedHostAdminCheck(sp)));
+
+        // Phase 169 - the team's own skills.
+        services.AddSingleton<Skills.IGitSkillSource, Skills.GitSkillSource>();
+        services.AddSingleton<Skills.ISkillScanner>(_ => new Skills.ClamAvScanner(Environment.GetEnvironmentVariable("SOVRANT_CLAMD")));
+        services.AddSingleton<Skills.ISkillService>(sp => new Skills.SkillService(
+            new Skills.SqliteSkillStore(sp.GetRequiredService<ISqliteConnectionFactory>()),
+            sp.GetRequiredService<Skills.IGitSkillSource>(),
+            sp.GetRequiredService<Skills.ISkillScanner>(),
+            sp.GetService<Skills.IBuiltInSkills>()));
+
         services.AddSingleton<IProjectService>(sp =>
             new SqliteProjectStore(
                 sp.GetRequiredService<ISqliteConnectionFactory>(),
                 sp.GetRequiredService<IWorkspaceService>()));
 
+        // Phase 149 — moving a conversation between projects, with the "this widens who can read it" check.
+        services.AddSingleton<IProjectConversationMover>(sp =>
+            new ProjectConversationMover(
+                sp.GetRequiredService<IProjectService>(),
+                sp.GetRequiredService<ISessionFolderStore>(),
+                sp.GetRequiredService<ISessionStore>()));
+
         // User service (Phase 37)
         services.AddSingleton<IUserService>(sp =>
             new SqliteUserStore(
                 sp.GetRequiredService<ISqliteConnectionFactory>(),
-                sp.GetRequiredService<ILogger<SqliteUserStore>>()));
+                sp.GetRequiredService<ILogger<SqliteUserStore>>(),
+                sp.GetRequiredService<ChatFiles.LocalChatFileStore>()));
 
         // Token service (Phase 38) — per-user API tokens.
         services.AddSingleton<Sovrant.Runtime.Auth.ITokenService>(sp =>
@@ -294,7 +355,8 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<Sovrant.Runtime.Auth.IPasswordHasher>(),
                 sp.GetRequiredService<Sovrant.Runtime.Workspaces.IWorkspaceService>(),
                 sp.GetRequiredService<ISqliteConnectionFactory>(),
-                sp.GetRequiredService<ILogger<Sovrant.Runtime.Auth.SqliteIdentityService>>()));
+                sp.GetRequiredService<ILogger<Sovrant.Runtime.Auth.SqliteIdentityService>>(),
+                sp.GetService<Sovrant.Runtime.Auth.IWebSignInService>()));
 
         // Swarm event store (Phase 37.5) — SQLite-backed, replaces the JSONL session store.
         services.AddSingleton<ISwarmEventStore>(sp =>
@@ -429,9 +491,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMcpClientFactory, SovrantMcpClientFactory>();
         services.AddSingleton<McpClientRegistry>();
         services.AddSingleton<McpServerStatusRegistry>(); // Phase 139
+        services.AddSingleton<Mcp.Views.IntegrationViews>();
         services.AddSingleton<McpToolRegistrar>();
         services.AddSingleton<ICredentialStore>(sp =>
-            new SqliteCredentialStore(sp.GetRequiredService<ISqliteConnectionFactory>(), bootstrap.LegacyKeystorePath));
+            new SqliteCredentialStore(sp.GetRequiredService<ISqliteConnectionFactory>(), bootstrap.KeystorePath));
         // MCP server store — full config (headers, env, args) encrypted in ICredentialStore.
         // SqliteMcpServerStore is kept for the one-shot migration only; McpServerStoreMigrator
         // copies its rows into the credential store on first boot then the SQLite table is ignored.
@@ -477,6 +540,7 @@ public static class ServiceCollectionExtensions
 
         // Conversation runtime — transient so the pool creates independent instances per session.
         services.AddTransient<IConversationRuntime, ConversationRuntime>();
+        services.AddSingleton<Conversation.Engines.IAgentEngineSelector, Conversation.Engines.AgentEngineSelector>();
 
         // Session pool — singleton that keeps one runtime alive per session ID.
         services.AddSingleton<IRuntimeSessionPool, RuntimeSessionPool>();
@@ -488,8 +552,18 @@ public static class ServiceCollectionExtensions
     /// Initializes the runtime after the service provider is built:
     /// connects to MCP servers and seeds their tools into the registry.
     /// </summary>
+    public static Task InitializeRuntimeAsync(
+        this IServiceProvider services,
+        CancellationToken ct = default)
+        => services.InitializeRuntimeAsync(preferenceUserId: null, ct);
+
+    /// <summary>
+    /// <see cref="InitializeRuntimeAsync(IServiceProvider, CancellationToken)"/>, applying the saved
+    /// preferences and provider of <paramref name="preferenceUserId"/> rather than the computer user's.
+    /// </summary>
     public static async Task InitializeRuntimeAsync(
         this IServiceProvider services,
+        string? preferenceUserId,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -532,7 +606,7 @@ public static class ServiceCollectionExtensions
 #pragma warning disable CA1848 // ILoggerFactory may not be registered yet; inline call is intentional fallback
         try
         {
-            await ApplyUserPreferencesAsync(services, sovrantUserId, ct).ConfigureAwait(false);
+            await ApplyUserPreferencesAsync(services, preferenceUserId ?? sovrantUserId, ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -565,10 +639,6 @@ public static class ServiceCollectionExtensions
             if (!string.IsNullOrEmpty(orKey))
                 await pricingClient.GetSnapshotAsync(ct).ConfigureAwait(false);
         }
-
-        // Rebuild tier assignments now that live metadata is available (Phase 48).
-        var tierResolver = services.GetService<Sovrant.Api.Routing.IModelTierResolver>();
-        tierResolver?.Rebuild();
 
         // Run one-shot legacy artifact migration (Phase 53).
         var importer = services.GetRequiredService<LegacyArtifactImporter>();
@@ -737,6 +807,17 @@ public static class ServiceCollectionExtensions
             await Sovrant.Api.Routing.ActiveProfileRouting.PinActiveProfileAsync(router, ct).ConfigureAwait(false);
     }
 
+    // Web and Server register a tool policy because several people share the machine. There, allowing a skill's
+    // scripts to run on it takes an admin of the install, not the owner of a workspace.
+    private static Func<string, CancellationToken, Task<bool>>? SharedHostAdminCheck(IServiceProvider services)
+    {
+        if (services.GetService<IHostToolPolicy>() is null)
+            return null;
+        var users = services.GetRequiredService<IUserService>();
+        return async (userId, ct) => string.Equals(
+            (await users.GetProfileAsync(userId, ct).ConfigureAwait(false))?.Role, "admin", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
     /// Registers only the storage and credential-store layer — a lightweight subset of
     /// <see cref="AddSovrantRuntime"/> used for startup pre-checks (e.g. reading runtime mode
@@ -755,7 +836,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IStorageProvider>(sp => sp.GetRequiredService<Storage.SqliteStorageProvider>());
         services.AddSingleton<Storage.ISqliteConnectionFactory>(sp => sp.GetRequiredService<Storage.SqliteStorageProvider>());
         services.AddSingleton<Mcp.ICredentialStore>(sp =>
-            new Storage.SqliteCredentialStore(sp.GetRequiredService<Storage.ISqliteConnectionFactory>(), bootstrap.LegacyKeystorePath));
+            new Storage.SqliteCredentialStore(sp.GetRequiredService<Storage.ISqliteConnectionFactory>(), bootstrap.KeystorePath));
 
         return services;
     }
@@ -776,6 +857,6 @@ public static class ServiceCollectionExtensions
             Microsoft.Extensions.Logging.Abstractions.NullLogger<Storage.SqliteStorageProvider>.Instance,
             bootstrap.DbPath);
 #pragma warning restore CA2000
-        return new Storage.SqliteCredentialStore(provider, bootstrap.LegacyKeystorePath);
+        return new Storage.SqliteCredentialStore(provider, bootstrap.KeystorePath);
     }
 }

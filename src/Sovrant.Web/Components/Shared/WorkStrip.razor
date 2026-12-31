@@ -41,7 +41,7 @@
                          @onclick="() => ToggleDetail(tool.ToolUseId)">
                         <span class="work-strip-status-dot @StatusDotClass(tool)"></span>
                         <span class="tool-icon"><SovrantIcon Name="@IconNames.Tool" Size="13" /></span>
-                        <span class="work-strip-row-name">@ChatMessageModel.FriendlyToolLabel(tool.ToolName)</span>
+                        <span class="work-strip-row-name">@(tool.Label ?? ChatMessageModel.FriendlyToolLabel(tool.ToolName))</span>
                         <span class="work-strip-row-preview">@Preview(tool.Result)</span>
                     </div>
                     @if (_activeToolId == tool.ToolUseId)

@@ -65,6 +65,7 @@ public static class ServiceCollectionExtensions
 
         // Core tools
         services.AddSingleton<ITool, ReadFileTool>();
+        services.AddSingleton<ITool, Chat.ReadAttachmentTool>();
         services.AddSingleton<ITool, WriteFileTool>();
         services.AddSingleton<ITool, EditFileTool>();
         services.AddSingleton<ITool, BashTool>();
@@ -81,12 +82,21 @@ public static class ServiceCollectionExtensions
                 sp.GetService<Sovrant.Runtime.Mcp.ICredentialStore>(),
                 sp.GetService<Sovrant.Api.Routing.ISmartRouter>(),
                 sp.GetService<Sovrant.Runtime.Config.SovrantConfig>(),
-                sp.GetService<Sovrant.Api.Config.WebSearchOptions>()));
+                sp.GetService<Sovrant.Api.Config.WebSearchOptions>(),
+                sp.GetService<Sovrant.Api.Capabilities.IModelCapabilityRegistry>()));
         services.AddSingleton<ITool, NotebookEditTool>();
         services.AddSingleton<ITool, ReplTool>();
-        services.AddSingleton<ITool, PowerShellTool>();
+        // PowerShell ships with Windows. Elsewhere it is offered only where someone installed it.
+        if (OperatingSystem.IsWindows() || PowerShellTool.Find() is not null)
+            services.AddSingleton<ITool, PowerShellTool>();
         services.AddSingleton<ITool, SleepTool>();
         services.AddSingleton<ITool, AskUserQuestionTool>();
+
+        // Phase 169: the Library.
+        services.AddSingleton<ITool>(sp => new Library.LibrarySearchTool(
+            sp.GetRequiredService<Sovrant.Runtime.Library.ILibraryService>(), sp.GetService<Sovrant.Runtime.Session.ISessionStore>()));
+        services.AddSingleton<ITool>(sp => new Library.LibraryReadTool(
+            sp.GetRequiredService<Sovrant.Runtime.Library.ILibraryService>(), sp.GetService<Sovrant.Runtime.Session.ISessionStore>()));
 
         // Todo tool
         services.AddSingleton<ITool, TodoWriteTool>();
@@ -112,14 +122,27 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<Sovrant.Runtime.Knowledge.IKnowledgeStore>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SkillRegistry>>()));
         services.AddSingleton<SkillRunner>();
+        services.AddSingleton<Sovrant.Runtime.Skills.IBuiltInSkills, RegistryBuiltInSkills>();
+        services.AddSingleton<ITool>(sp => new SkillScriptTool(
+            sp.GetRequiredService<Sovrant.Runtime.Skills.ISkillService>(),
+            sp.GetRequiredService<Sovrant.Runtime.Library.ILibraryService>(),
+            sp.GetService<Sovrant.Runtime.Session.ISessionStore>()));
+        // Phase 169 - what Sovrant ships, for the read-only Help page. Transient: an app connected to a Server has a tool
+        // registry per signed-in person.
+        services.AddTransient<Help.BuiltInCatalog>();
         services.AddSingleton<ICapabilityCatalog>(sp => new CapabilityCatalog(
             sp.GetRequiredService<SkillRegistry>(),
             sp.GetRequiredService<Sovrant.Agents.Templates.AgentTemplateRegistry>(),
             sp.GetRequiredService<Sovrant.Tools.Templates.UserToolTemplateRegistry>()));
-        services.AddSingleton<ITool, SkillTool>();
+        services.AddSingleton<ITool>(sp => new SkillTool(
+            sp.GetRequiredService<SkillRunner>(),
+            sp.GetService<Sovrant.Runtime.Skills.ISkillService>(),
+            sp.GetService<Sovrant.Runtime.Library.ILibraryService>(),
+            sp.GetService<Sovrant.Runtime.Session.ISessionStore>()));
         services.AddSingleton<ITool>(sp => new SkillCreateTool(
-            sp.GetRequiredService<SkillRegistry>(),
-            sp.GetRequiredService<Sovrant.Runtime.Knowledge.IKnowledgeStore>()));
+            sp.GetRequiredService<Sovrant.Runtime.Skills.ISkillService>(),
+            sp.GetRequiredService<Sovrant.Runtime.Library.ILibraryService>(),
+            sp.GetService<Sovrant.Runtime.Session.ISessionStore>()));
         services.AddSingleton<ITool, ToolSearchTool>();
 
         // User-authored tool templates — DB-backed (Phase 112C).
@@ -131,7 +154,9 @@ public static class ServiceCollectionExtensions
         // MCP resource tools, dynamic proxy, and OAuth
         services.AddSingleton<ITool, ListMcpResourcesTool>();
         services.AddSingleton<ITool, ReadMcpResourceTool>();
-        services.AddSingleton<ITool, McpProxyTool>();
+        services.AddSingleton<ITool>(sp => new McpProxyTool(
+            sp.GetRequiredService<Sovrant.Runtime.Mcp.McpClientRegistry>(),
+            sp.GetService<Sovrant.Runtime.Mcp.IMcpTrustGate>()));
         services.AddSingleton<ITool, McpAuthTool>();
 
         // Agent tool
@@ -154,7 +179,8 @@ public static class ServiceCollectionExtensions
             var logger = sp.GetRequiredService<ILogger<Sovrant.Agents.Shared.InProcessOrchestrationSystem>>();
             var agentSystem = new Sovrant.Agents.Shared.InProcessOrchestrationSystem(coordinator, workspace, logger);
 
-            return new TeamDelegateTool(registry, agentSystem, member => factory.Create(member));
+            return new TeamDelegateTool(registry, agentSystem, member => factory.Create(member),
+                sp.GetService<Sovrant.Runtime.Workspaces.IWorkspaceService>(), sp.GetService<Sovrant.Runtime.Session.ISessionStore>());
         });
 
         // Team run + publish tools (Phase 52)
@@ -209,7 +235,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ITool, CodeValidateTool>();
 
         // Quality / verification tools
-        services.AddSingleton<ITool, VerifyTool>();
+        services.AddSingleton<Sovrant.Runtime.Checks.ICheckPlanner, Sovrant.Tools.Quality.CheckPlanner>();
+        services.AddSingleton<ITool>(sp => new VerifyTool(
+            sp.GetService<Sovrant.Runtime.Workspaces.ILiveSettings<Sovrant.Runtime.Governance.GovernanceConfig>>()));
 
         // Swarm tools
         services.AddSingleton<ISwarmProgressReporter, NullSwarmProgressReporter>();

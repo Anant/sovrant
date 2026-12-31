@@ -1,19 +1,46 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:providers="using:Sovrant.Runtime.Providers"
              xmlns:ui="using:Sovrant.Api.Ui"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
              xmlns:conv="using:Sovrant.Desktop.Converters"
              xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:views="using:Sovrant.Desktop.Views"
+             xmlns:shared="using:Sovrant.Desktop.Views.Shared"
              xmlns:knowledge="using:Sovrant.Runtime.Knowledge"
              xmlns:session="using:Sovrant.Runtime.Session"
+             xmlns:files="using:Sovrant.Runtime.ChatFiles"
              x:Class="Sovrant.Desktop.Views.ChatView"
              x:DataType="vm:ChatViewModel"
              Background="{DynamicResource SurfaceBackground}">
 
     <!-- Phase 137 — composer box, icon Send/Stop, user bubble (docs/design/desktop.html, Chat). -->
     <UserControl.Styles>
+        <Style Selector="TextBlock.attachstate">
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.attachstate.failed">
+            <Setter Property="Foreground" Value="{DynamicResource StatusFailText}" />
+        </Style>
+        <Style Selector="Button.folders-chip">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="9,3" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.folders-chip.ask">
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusWarnText}" />
+            <Setter Property="Foreground" Value="{DynamicResource StatusWarnText}" />
+        </Style>
         <Style Selector="Border.composer">
             <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}" />
+        </Style>
+        <Style Selector="Window.motion Border.composer">
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
@@ -35,16 +62,48 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
         </Style>
-        <Style Selector="Button.composer-send">
-            <Setter Property="Width" Value="32" />
-            <Setter Property="Height" Value="32" />
+        <Style Selector="Button.composer-mic">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="CornerRadius" Value="17" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.composer-mic.live">
+            <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BrandPrimary}" />
+            <Setter Property="Foreground" Value="{DynamicResource BrandPrimary}" />
+        </Style>
+        <Style Selector="Button.composer-send">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="17" />
             <Setter Property="Background" Value="{DynamicResource BrandPrimary}" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.composer-plus">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.composer-plus:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         </Style>
         <Style Selector="Button.composer-send:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource BrandPrimary}" />
@@ -59,6 +118,36 @@
             <Setter Property="Background" Value="{DynamicResource BrandPrimary}" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="Opacity" Value="0.45" />
+        </Style>
+        <Style Selector="Button.verstep">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinWidth" Value="22" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.vermenu">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.followup">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="13,4" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.followup:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BrandPrimary}" />
         </Style>
         <Style Selector="Button.metaact">
             <Setter Property="Background" Value="Transparent" />
@@ -79,17 +168,54 @@
         <Border DockPanel.Dock="Top" IsVisible="{Binding HasMessages}"
                 MinHeight="44" Padding="16,6"
                 BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
-            <DockPanel DataContext="{Binding $parent[Window].((vm:MainViewModel)DataContext).Sidebar}"
-                       x:DataType="vm:SidebarViewModel">
-                <Button DockPanel.Dock="Right" Background="Transparent" CornerRadius="8" Padding="10,5"
-                        Command="{Binding MoveCurrentSessionCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Folder}" Size="14"
-                              Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
-                        <TextBlock Text="Move" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
-                    </StackPanel>
-                </Button>
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <!-- Phase 161: the folders on disk this chat may use. Counts folders, not files. -->
+                    <Button x:Name="FoldersChip" Classes="folders-chip" Classes.ask="{Binding Folders.AsksForAll, FallbackValue=False}" IsVisible="{Binding HasFolders}"
+                            ToolTip.Tip="Folders on disk Sovrant may use in this chat. These are not Sovrant folders.">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Disk}" Size="13" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Folders.ChipText, FallbackValue=''}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight" ShowMode="Standard">
+                                <StackPanel Width="420" Spacing="10">
+                                    <TextBlock Text="{Binding Folders.ChatTitle}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                                    <ScrollViewer MaxHeight="460">
+                                        <shared:FolderListView DataContext="{Binding Folders}" />
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button Background="Transparent" CornerRadius="8" Padding="10,5" Command="{Binding TogglePrivacyCommand}"
+                            ToolTip.Tip="Private: only you can open this conversation. Shared: everyone who can open the project or workspace can.">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ctrl:SovrantIcon IconName="{Binding IsSessionPrivate, Converter={x:Static vm:BoolToLockIconConverter.Instance}}" Size="14"
+                                  Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding IsSessionPrivate, Converter={x:Static vm:BoolToPrivacyLabelConverter.Instance}}" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </Button>
+                    <Button DataContext="{Binding $parent[Window].((vm:MainViewModel)DataContext).Sidebar}" x:DataType="vm:SidebarViewModel"
+                            Background="Transparent" CornerRadius="8" Padding="8,5" ToolTip.Tip="More" AutomationProperties.Name="More">
+                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.More}" Size="15" Foreground="{DynamicResource TextSecondary}" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Move" Command="{Binding MoveCurrentSessionCommand}">
+                                    <MenuItem.Icon><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Folder}" Size="14" /></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="Open project" Command="{Binding OpenCurrentProjectCommand}" IsVisible="{Binding HasCurrentProject}">
+                                    <MenuItem.Icon><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Projects}" Size="14" /></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="{Binding ActiveContext.ActiveAgentName, StringFormat='Agent: {0}'}" IsEnabled="False"
+                                          IsVisible="{Binding ActiveContext.ActiveAgentName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                            DataContext="{Binding $parent[Window].((vm:MainViewModel)DataContext).Sidebar}" x:DataType="vm:SidebarViewModel"
+                            ToolTip.Tip="Where this conversation is filed in Sovrant. These are not folders on disk.">
                     <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Folder}" Size="13"
                           Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding CurrentPath}" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
@@ -118,17 +244,47 @@
 
         <!-- Bottom: Input bar -->
         <Border DockPanel.Dock="Bottom"
-                Padding="22,12,22,14"
-                BorderThickness="0,1,0,0"
-                BorderBrush="{DynamicResource SurfaceBorder}">
+                Padding="22,8,22,16">
             <!-- Phase 137 — one composer box, centred at 760px; the brand Send button becomes
                  Stop in place while a reply streams (Esc also stops: ChatView.axaml.cs). -->
             <!-- BorderBrush comes from the Border.composer style (not set here) so :focus-within can override it. -->
-            <Border Classes="composer" MaxWidth="760" HorizontalAlignment="Stretch"
-                    CornerRadius="12" BorderThickness="1" Padding="12,8,8,8"
+            <Border Classes="composer" MaxWidth="840" HorizontalAlignment="Stretch"
+                    CornerRadius="22" BorderThickness="1" Padding="18,14,14,10"
                     Background="{DynamicResource InputBackground}">
                 <DockPanel>
-                    <Panel DockPanel.Dock="Bottom" HorizontalAlignment="Right">
+                    <!-- Phase 149: model and integrations live here, at chat level (not in the top bar) -->
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <!-- Voice input: left of Send (docs/design: Chat → Voice). -->
+                    <Button x:Name="MicButton" Classes="composer-mic" Classes.live="{Binding IsListening}"
+                            Command="{Binding ToggleVoiceCommand}"
+                            IsVisible="{Binding ShowMicrophone}"
+                            IsEnabled="{Binding IsVoiceButtonEnabled}"
+                            ToolTip.Tip="{Binding VoiceTip}"
+                            AutomationProperties.Name="{Binding VoiceTip}">
+                        <Panel>
+                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Mic}" Size="17" IsVisible="{Binding IsVoiceIdleButton}" />
+                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Stop}" Size="14" StrokeWidth="2.6" IsVisible="{Binding IsListening}" />
+                        </Panel>
+                    </Button>
+                    <Popup IsOpen="{Binding ShowVoiceCard}" PlacementTarget="{Binding #MicButton}" Placement="TopEdgeAlignedRight" VerticalOffset="-10">
+                        <Border Width="330" Padding="16,14" CornerRadius="12" BorderThickness="1"
+                                Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource SurfaceBorder}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Set up voice" FontWeight="SemiBold" FontSize="13" IsVisible="{Binding IsVoiceSetUp}" />
+                                <TextBlock Text="{Binding VoiceSetUpText}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding IsVoiceSetUp}" />
+                                <TextBlock Text="Downloading the speech model" FontWeight="SemiBold" FontSize="13" IsVisible="{Binding IsVoiceDownloading}" />
+                                <TextBlock Text="{Binding VoiceTitle}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding IsVoiceMessage}" />
+                                <TextBlock Text="{Binding VoiceText}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding !IsVoiceSetUp}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsVoiceSetUp}">
+                                    <Button Classes="gpri" Content="Download and start" Command="{Binding SetUpVoiceCommand}" />
+                                    <Button Content="Not now" Command="{Binding CancelVoiceCommand}" />
+                                </StackPanel>
+                                <Button Content="OK" Command="{Binding CancelVoiceCommand}" IsVisible="{Binding IsVoiceMessage}" />
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                    <Panel>
                         <Button Classes="composer-send"
                                 Command="{Binding SendCommand}"
                                 IsVisible="{Binding !IsSending}"
@@ -144,14 +300,113 @@
                             <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Stop}" Size="14" StrokeWidth="2.6" />
                         </Button>
                     </Panel>
+                    </StackPanel>
+                    <!-- "+" adds things to this chat (docs/design: Chat → Add menu). Only Tools & integrations is wired today;
+                         the rest need runtime support. Managed knowledge is admin-only, so the manage link is too. -->
+                    <Panel>
+                    <!-- While speaking, the recording takes the place of the chat's tools. -->
+                    <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center" IsVisible="{Binding IsVoiceActive}">
+                        <Ellipse Width="8" Height="8" Fill="{DynamicResource StatusFailText}" IsVisible="{Binding IsListening}" />
+                        <TextBlock Text="Listening" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding IsListening}" />
+                        <ItemsControl ItemsSource="{Binding VoiceLevels}" Height="22" VerticalAlignment="Center" IsVisible="{Binding IsListening}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Width="3" Height="{Binding}" CornerRadius="2" VerticalAlignment="Center" Background="{DynamicResource BrandPrimary}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding VoiceTime}" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding IsListening}" />
+                        <TextBlock Text="Writing out what you said…" FontSize="12.5" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding IsWritingVoice}" />
+                        <Button Content="Cancel" FontSize="12" Command="{Binding CancelVoiceCommand}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding ShowComposerTools}">
+                        <Button x:Name="ComposerPlus" Classes="composer-plus" ToolTip.Tip="Add to this chat" AutomationProperties.Name="Add to this chat">
+                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Add}" Size="17" StrokeWidth="2.2" />
+                            <Button.Flyout>
+                                <Flyout Placement="TopEdgeAlignedLeft" ShowMode="Standard">
+                                    <StackPanel Width="270" Margin="-4">
+                                        <TextBlock Text="ADD TO THIS CHAT" FontSize="10.5" FontWeight="Bold"
+                                                   Foreground="{DynamicResource TextMuted}" Margin="8,4,0,6" />
+                                        <Button Classes="navitem flyitem" Height="32" Click="OnAttachClick">
+                                            <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Attach}" Size="15" /><TextBlock Text="Attach files" FontSize="12.5" VerticalAlignment="Center" /></StackPanel>
+                                        </Button>
+                                        <StackPanel IsVisible="{x:Static vm:ChatViewModel.IsThisAppInCharge}">
+                                        <Button Classes="navitem flyitem" Height="32" IsEnabled="False">
+                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="Soon" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Agents}" Size="15" /><TextBlock Text="Agent" FontSize="12.5" VerticalAlignment="Center" /></StackPanel></DockPanel>
+                                        </Button>
+                                        <Button Classes="navitem flyitem" Height="32" Click="OnSkillMenuClick">
+                                            <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Knowledge}" Size="15" /><TextBlock Text="Skill" FontSize="12.5" VerticalAlignment="Center" /></StackPanel>
+                                        </Button>
+                                        <Button Classes="navitem flyitem" Height="32" IsEnabled="False">
+                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="Soon" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Knowledge}" Size="15" /><TextBlock Text="Knowledge" FontSize="12.5" VerticalAlignment="Center" /></StackPanel></DockPanel>
+                                        </Button>
+                                        <Button Classes="navitem flyitem" Height="32" Click="OnToolsMenuClick">
+                                            <StackPanel Orientation="Horizontal" Spacing="9"><ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Integrations}" Size="15" /><TextBlock Text="Tools &amp; integrations" FontSize="12.5" VerticalAlignment="Center" /></StackPanel>
+                                        </Button>
+                                        <StackPanel IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).IsAdmin}">
+                                            <Border Height="1" Margin="2,4" Background="{DynamicResource SurfaceBorder}" />
+                                            <Button Classes="navitem flyitem" Height="32" CommandParameter="Artifacts" Click="OnAddMenuItemClick"
+                                                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).Sidebar.NavigateCommand}">
+                                                <TextBlock Text="Manage in Knowledge →" FontSize="12" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
+                                            </Button>
+                                        </StackPanel>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                        <views:ContextChipsView x:Name="ComposerChips" Borderless="True" ChatTools="True" IsVisible="{x:Static vm:ChatViewModel.IsThisAppInCharge}" HorizontalAlignment="Left" />
+                        <views:ContextChipsView Borderless="True" ModelOnly="True" IsVisible="{x:Static vm:ChatViewModel.IsServerInCharge}" HorizontalAlignment="Left" />
+                        <TextBlock Text="The server picks the tools" FontSize="12" Margin="6,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextMuted}" IsVisible="{x:Static vm:ChatViewModel.IsServerInCharge}" />
+                    </StackPanel>
+                    </Panel>
+                    </DockPanel>
+                    <!-- Phase 169: the skills this chat carries -->
+                    <views:ChatSkillsView x:Name="SkillsBar" DockPanel.Dock="Top" DataContext="{Binding Skills}" Margin="0,0,0,8" />
+                    <!-- Phase 146 step 2: files waiting to go with the message -->
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="{Binding HasAttachments}">
+                        <ItemsControl ItemsSource="{Binding Attachments}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AttachmentViewModel">
+                                    <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+                                            Background="{DynamicResource SurfaceCard}" Padding="10,3" Margin="0,0,8,6">
+                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.File}" Size="13" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Name}" FontSize="12" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding State}" FontSize="12" VerticalAlignment="Center"
+                                                       Classes="attachstate" Classes.failed="{Binding HasProblem}" />
+                                            <Button Classes="metaact" Content="×" IsVisible="{Binding CanRemove}"
+                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).RemoveAttachmentCommand}"
+                                                    CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding AttachProblem}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusFailText}"
+                                   IsVisible="{Binding AttachProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </StackPanel>
                     <Grid>
                             <TextBox x:Name="InputBox"
                                      Text="{Binding InputText}"
+                                     CaretIndex="{Binding Caret, Mode=TwoWay}"
                                      PlaceholderText="{Binding InputWatermark}"
                                      AcceptsReturn="True"
                                      TextWrapping="Wrap"
                                      Classes="composer-input"
-                                     MinHeight="44"
+                                     MinHeight="36"
                                      MaxHeight="300"
                                      Padding="2,2"
                                      Background="Transparent"
@@ -257,6 +512,7 @@
                 <!-- Phase 99 — privacy toggle (lock icon), always visible so a fresh
                      session can be made public before any message is sent. -->
                 <Button DockPanel.Dock="Left"
+                        IsVisible="{Binding !HasMessages}"
                         Command="{Binding TogglePrivacyCommand}"
                         Padding="8,3"
                         CornerRadius="10"
@@ -277,6 +533,7 @@
                 <!-- Remember button -->
                 <Button DockPanel.Dock="Left"
                         Margin="8,0,0,0"
+                        IsVisible="{x:Static vm:ChatViewModel.IsThisAppInCharge}"
                         Command="{Binding ToggleRememberCommand}"
                         Padding="8,3"
                         CornerRadius="10"
@@ -311,9 +568,11 @@
         <!-- Content area: Grid allows hero to truly center while ScrollViewer fills -->
         <Grid>
             <!-- Empty hero state — centered in the full remaining space -->
-            <StackPanel IsVisible="{Binding !HasMessages}"
-                        IsHitTestVisible="{Binding !HasMessages}"
-                        HorizontalAlignment="Center"
+            <ScrollViewer IsVisible="{Binding !HasMessages}"
+                          IsHitTestVisible="{Binding !HasMessages}"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+            <StackPanel HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Spacing="16"
                         Margin="24"
@@ -325,6 +584,24 @@
                     <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Chat}" Size="38"
                           Foreground="{DynamicResource BrandPrimary}"
                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+
+                <!-- Phase 149: first-project explainer -->
+                <Border IsVisible="{Binding ShowProjectIntro}" CornerRadius="12" Padding="16" MaxWidth="560" HorizontalAlignment="Center"
+                        Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Keep related work together" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextSecondary}"
+                                   Text="A project holds one piece of work: its conversations, files, documents, memory and instructions. Your conversations stay private to you unless you share them." />
+                        <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextSecondary}"
+                                   Text="Team: everyone in the workspace can open it. Private: only people you add, plus workspace admins." />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Content="Create your first project" Command="{Binding CreateFirstProjectCommand}" Padding="13,7" CornerRadius="8"
+                                    Background="{DynamicResource BrandPrimary}" Foreground="White" FontWeight="SemiBold" />
+                            <Button Content="Skip: keep chatting without a project" Command="{Binding DismissProjectIntroCommand}" Background="Transparent"
+                                    Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </StackPanel>
                 </Border>
 
                 <!-- Agent scope badge — visible when session is bound to an agent -->
@@ -352,87 +629,35 @@
                            FontSize="28" FontWeight="Bold"
                            Foreground="{DynamicResource TextPrimary}"
                            HorizontalAlignment="Center" />
-                <TextBlock Text="Chat with any model, or put agents, teams and workflows to work. Pick a starting point, or just type below."
+                <TextBlock Text="{x:Static ui:StarterPrompts.WelcomeLine}"
                            FontSize="15" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="560"
                            Foreground="{DynamicResource TextSecondary}"
                            HorizontalAlignment="Center"
                            Margin="0,0,0,8" />
 
                 <!-- Suggestion cards — 3 columns (Phase 140) -->
-                <UniformGrid Columns="3" HorizontalAlignment="Stretch">
-                    <Button Margin="4" Padding="14,10" CornerRadius="10"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                            Command="{Binding SuggestionCommand}" CommandParameter="Create a custom agent with tools for web research and summarization">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Agents}" Size="15"
-                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                            <TextBlock Text="Create a custom agent" FontSize="13"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Margin="4" Padding="14,10" CornerRadius="10"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                            Command="{Binding SuggestionCommand}" CommandParameter="Create a team that researches a topic and produces a structured report">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Team}" Size="15"
-                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                            <TextBlock Text="Build a team of agents" FontSize="13"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Margin="4" Padding="14,10" CornerRadius="10"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                            Command="{Binding SuggestionCommand}" CommandParameter="Build a best-practice swarm that parallelizes tasks across agents">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Swarm}" Size="15"
-                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                            <TextBlock Text="Design an agent swarm" FontSize="13"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Margin="4" Padding="14,10" CornerRadius="10"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                            Command="{Binding SuggestionCommand}" CommandParameter="Set up a workflow that monitors a project and sends daily updates">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Workflow}" Size="15"
-                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                            <TextBlock Text="Set up a workflow" FontSize="13"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Margin="4" Padding="14,10" CornerRadius="10"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                            Command="{Binding SuggestionCommand}" CommandParameter="Orchestrate a multi-agent pipeline for code review and testing">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Orchestration}" Size="15"
-                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                            <TextBlock Text="Orchestrate a pipeline" FontSize="13"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Margin="4" Padding="14,10" CornerRadius="10"
-                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Background="{DynamicResource SurfaceCard}"
-                            BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
-                            Command="{Binding SuggestionCommand}" CommandParameter="Connect an MCP server and create an agent that uses its tools">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Integrations}" Size="15"
-                                  Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
-                            <TextBlock Text="Connect an MCP server" FontSize="13"
-                                       Foreground="{DynamicResource TextPrimary}" />
-                        </StackPanel>
-                    </Button>
-                </UniformGrid>
+                <ItemsControl ItemsSource="{Binding Starters}" IsVisible="{x:Static ui:StarterPrompts.Enabled}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="ui:StarterPrompt">
+                            <Button Margin="4" Padding="14,10" CornerRadius="10"
+                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                    Background="{DynamicResource SurfaceCard}"
+                                    BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
+                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).StartFromCommand}"
+                                    CommandParameter="{Binding}">
+                                <DockPanel>
+                                    <ctrl:SovrantIcon IconName="{Binding Icon}" Size="15" Margin="0,0,8,0"
+                                                      Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextPrimary}" />
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <!-- Phase 140 — "What Sovrant can do": same areas as Home's guide (Phase 141), role-aware -->
                 <StackPanel Spacing="10" Margin="0,8,0,0">
@@ -471,9 +696,11 @@
                     </ItemsControl>
                 </StackPanel>
             </StackPanel>
+            </ScrollViewer>
 
             <!-- Messages area -->
             <ScrollViewer x:Name="MessageScroller"
+                          ScrollChanged="OnMessagesScrolled"
                           IsVisible="{Binding HasMessages}"
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
@@ -483,7 +710,7 @@
                               HorizontalAlignment="Stretch">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="vm:MessageViewModel">
-                            <Border Margin="0,8" Padding="0">
+                            <Border Margin="0,8" Padding="0" IsVisible="{Binding !IsShownInForm}">
                                 <Border.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Copy message"
@@ -494,7 +721,8 @@
                                     <!-- === User message layout === -->
                                     <!-- Phase 137 — right-aligned brand bubble + initials avatar -->
                                     <Grid IsVisible="{Binding IsUser}" ColumnDefinitions="*,Auto">
-                                        <Border Grid.Column="0" HorizontalAlignment="Right" MaxWidth="620"
+                                        <StackPanel Grid.Column="0" Spacing="5">
+                                        <Border HorizontalAlignment="Right" MaxWidth="620" IsVisible="{Binding !IsEditing}"
                                                 CornerRadius="12,12,4,12" Padding="14,10"
                                                 Background="{DynamicResource BrandPrimary}">
                                             <SelectableTextBlock Text="{Binding Text}"
@@ -503,6 +731,52 @@
                                                                  LineHeight="21"
                                                                  Foreground="White" />
                                         </Border>
+                                        <ItemsControl ItemsSource="{Binding Files}" IsVisible="{Binding HasFiles}" HorizontalAlignment="Right">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="files:ChatFile">
+                                                    <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+                                                            Background="{DynamicResource SurfaceCard}" Padding="10,3" Margin="0,0,0,4" HorizontalAlignment="Right">
+                                                        <StackPanel Orientation="Horizontal" Spacing="7">
+                                                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.File}" Size="13" VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding Name}" FontSize="12" MaxWidth="260" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                            <Button Classes="metaact" Content="Download" Click="OnDownloadFileClick" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <!-- Phase 152: versions of your message, and edit in place -->
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" IsVisible="{Binding !IsEditing}">
+                                            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasMessageVersions}"
+                                                        AutomationProperties.Name="Versions of your message">
+                                                <Button Classes="metaact verstep" Content="‹" IsEnabled="{Binding HasPrevious}" Click="OnPreviousVersionClick"
+                                                        AutomationProperties.Name="Previous version" />
+                                                <TextBlock Text="{Binding VersionText}" FontSize="11.5" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextMuted}" />
+                                                <Button Classes="metaact verstep" Content="›" IsEnabled="{Binding HasNext}" Click="OnNextVersionClick"
+                                                        AutomationProperties.Name="Next version" />
+                                            </StackPanel>
+                                            <Button Classes="metaact" Content="Edit" IsEnabled="{Binding !$parent[ItemsControl].((vm:ChatViewModel)DataContext).IsSending}" Click="OnEditClick" VerticalAlignment="Center"
+                                                    IsVisible="{Binding EntryId, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        </StackPanel>
+                                        <Border IsVisible="{Binding IsEditing}" CornerRadius="12" Padding="12,10" MaxWidth="620"
+                                                BorderThickness="1" BorderBrush="{DynamicResource BrandPrimary}"
+                                                Background="{DynamicResource SurfaceCard}">
+                                            <StackPanel Spacing="8">
+                                                <TextBox Text="{Binding Draft}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="220"
+                                                         FontSize="14" KeyDown="OnEditKeyDown" AutomationProperties.Name="Your message" />
+                                                <TextBlock Text="{Binding EditWarning}" FontSize="12" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource StatusWarnText}"
+                                                           IsVisible="{Binding EditWarning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                <TextBlock Text="Starts a new version from here. The first one is kept." FontSize="11.5"
+                                                           TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                                                    <Button Classes="gsec" Content="Cancel" Click="OnCancelEditClick" />
+                                                    <Button Classes="gpri" Content="Send" Click="OnSendEditClick" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                        </StackPanel>
                                         <Border Grid.Column="1" Width="28" Height="28" CornerRadius="8" Margin="11,0,0,0"
                                                 VerticalAlignment="Top" ToolTip.Tip="{Binding SenderLabel}">
                                             <Border.Background>
@@ -548,7 +822,7 @@
                                                 <Border Width="8" Height="8" CornerRadius="4"
                                                         Background="{DynamicResource BrandPrimary}">
                                                     <Border.Styles>
-                                                        <Style Selector="Border">
+                                                        <Style Selector="Window.motion Border">
                                                             <Style.Animations>
                                                                 <Animation Duration="0:0:1" IterationCount="INFINITE">
                                                                     <KeyFrame Cue="0%">
@@ -574,31 +848,14 @@
                                                            VerticalAlignment="Center" />
                                             </StackPanel>
 
-                                            <!-- Step progress bar — visible during plan execution -->
-                                            <Border Margin="0,4,0,0"
-                                                    Padding="10,6"
-                                                    CornerRadius="6"
-                                                    Background="{DynamicResource SurfaceCard}"
-                                                    BorderBrush="{DynamicResource SurfaceBorder}"
-                                                    BorderThickness="1"
-                                                    IsVisible="{Binding StepProgressText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                                                <TextBlock Text="{Binding StepProgressText}"
-                                                           FontSize="12"
-                                                           Foreground="{DynamicResource TextSecondary}" />
-                                            </Border>
+                                            <shared:PlanCardView DataContext="{Binding PlanCard}"
+                                                                 IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-                                            <!-- Raw text while streaming (fast, no re-parsing) -->
-                                            <SelectableTextBlock Text="{Binding Text}"
-                                                                 TextWrapping="Wrap"
-                                                                 FontSize="14"
-                                                                 Foreground="{DynamicResource TextPrimary}"
-                                                                 Margin="0,0,0,0"
-                                                                 IsVisible="{Binding IsStreaming}" />
-
-                                            <!-- Markdown rendered after response completes -->
-                                            <ctrl:SafeMarkdownPresenter Markdown="{Binding SafeMarkdown}"
-                                                                        Margin="0,0,0,0"
-                                                                        IsVisible="{Binding IsComplete}" />
+                                            <ctrl:SafeMarkdownPresenter Markdown="{Binding ShownText}"
+                                                                        FormChat="{Binding}"
+                                                                        IsArriving="{Binding IsStreaming}"
+                                                                        AskForFixCommand="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).AskForDiagramFixCommand}"
+                                                                        IsVisible="{Binding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
                                             <!-- Phase 126 #4 — answer-first: thin divider between the completed
                                                  answer and the (now-subordinate) work strip / pending tools below. -->
@@ -626,6 +883,16 @@
                                                                             Orientation="Horizontal"
                                                                             Spacing="6"
                                                                             VerticalAlignment="Center">
+                                                                    <Button Content="Add to Library"
+                                                                            Click="OnAddToLibrary"
+                                                                            Padding="8,3"
+                                                                            CornerRadius="4"
+                                                                            FontSize="11"
+                                                                            Background="Transparent"
+                                                                            BorderBrush="{DynamicResource SurfaceBorder}"
+                                                                            BorderThickness="1"
+                                                                            Foreground="{DynamicResource TextSecondary}"
+                                                                            IsVisible="{Binding CanAddToLibrary}" />
                                                                     <Button Content="Open"
                                                                             Command="{Binding OpenCommand}"
                                                                             Padding="8,3"
@@ -712,35 +979,60 @@
                                                 </ItemsControl>
                                             </StackPanel>
 
+                                            <!-- Phase 164: the chat's engine could not start -->
+                                            <Border Margin="0,6,0,0" Padding="12,10" CornerRadius="10" MaxWidth="520" HorizontalAlignment="Left"
+                                                    BorderThickness="1" BorderBrush="{DynamicResource StatusFail}" IsVisible="{Binding EngineFailed}">
+                                                <DockPanel>
+                                                    <ctrl:SovrantIcon DockPanel.Dock="Left" IconName="warning" Size="16" Margin="0,2,10,0" VerticalAlignment="Top"
+                                                                      Foreground="{DynamicResource StatusFailText}" />
+                                                    <StackPanel Spacing="4">
+                                                        <TextBlock Text="The Microsoft engine could not start." FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextPrimary}" />
+                                                        <TextBlock Text="Your message was not sent to the model. Sovrant's own engine can answer it, and this chat then stays on it."
+                                                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                                                        <WrapPanel Margin="0,5,0,0">
+                                                            <Button Classes="gpri" Content="Use Sovrant's engine" Margin="0,0,8,0"
+                                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).UseOwnEngineCommand}" />
+                                                            <Button Classes="gsec" Content="Try again"
+                                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).RetryLastCommand}" />
+                                                        </WrapPanel>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
                                             <!-- Error banner with retry -->
-                                            <Border Margin="0,6,0,0"
-                                                    Padding="12,10"
-                                                    CornerRadius="8"
-                                                    Background="#2D1A1A"
-                                                    BorderBrush="{DynamicResource StatusFail}"
+                                            <Border Margin="0,6,0,0" Padding="12,10" CornerRadius="10" MaxWidth="520"
+                                                    HorizontalAlignment="Left"
                                                     BorderThickness="1"
                                                     IsVisible="{Binding HasError}">
+                                                <Border.Background>
+                                                    <SolidColorBrush Color="#F44336" Opacity="0.09" />
+                                                </Border.Background>
+                                                <Border.BorderBrush>
+                                                    <SolidColorBrush Color="#F44336" Opacity="0.45" />
+                                                </Border.BorderBrush>
                                                 <DockPanel>
-                                                    <Button DockPanel.Dock="Right"
-                                                            Content="Retry"
-                                                            Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).RetryLastCommand}"
-                                                            Padding="14,6"
-                                                            CornerRadius="6"
-                                                            Background="{DynamicResource BrandPrimary}"
-                                                            Foreground="White"
-                                                            FontWeight="SemiBold"
-                                                            FontSize="12"
-                                                            VerticalAlignment="Center"
-                                                            Margin="12,0,0,0" />
-                                                    <StackPanel Spacing="2">
-                                                        <TextBlock Text="Request failed"
+                                                    <ctrl:SovrantIcon DockPanel.Dock="Left" IconName="{x:Static ui:IconNames.Warning}" Size="16"
+                                                                      Foreground="{DynamicResource StatusFailText}"
+                                                                      VerticalAlignment="Top" Margin="0,1,10,0" />
+                                                    <StackPanel Spacing="4">
+                                                        <TextBlock Text="{Binding ErrorTitle}"
                                                                    FontWeight="SemiBold"
                                                                    FontSize="13"
-                                                                   Foreground="{DynamicResource StatusFail}" />
+                                                                   Foreground="{DynamicResource TextPrimary}" />
                                                         <TextBlock Text="{Binding ErrorMessage}"
-                                                                   FontSize="12"
+                                                                   FontSize="12.5"
                                                                    Foreground="{DynamicResource TextSecondary}"
                                                                    TextWrapping="Wrap" />
+                                                        <Button Content="{x:Static ui:ReplyErrorText.TryAgain}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).RetryLastCommand}"
+                                                                Padding="12,5" Margin="0,5,0,0"
+                                                                CornerRadius="7"
+                                                                Background="Transparent"
+                                                                BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1"
+                                                                Foreground="{DynamicResource TextPrimary}"
+                                                                FontWeight="SemiBold"
+                                                                FontSize="12" />
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Border>
@@ -751,13 +1043,20 @@
                                                           IsVisible="{Binding ToolUses.Count}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate DataType="vm:ToolUseViewModel">
+                                                        <Panel>
+                                                        <shared:FolderQuestionView DataContext="{Binding FolderQuestion}"
+                                                                                   IsVisible="{Binding $parent[Panel].((vm:ToolUseViewModel)DataContext).IsPendingFolder, FallbackValue=False}" />
+                                                        <shared:PlanQuestionView DataContext="{Binding PlanQuestion}"
+                                                                                 IsVisible="{Binding $parent[Panel].((vm:ToolUseViewModel)DataContext).IsPendingPlan, FallbackValue=False}" />
+                                                        <shared:CommandQuestionView DataContext="{Binding CommandQuestion}"
+                                                                                    IsVisible="{Binding $parent[Panel].((vm:ToolUseViewModel)DataContext).IsPendingCommand, FallbackValue=False}" />
                                                         <Border Margin="0,4"
                                                                 Padding="10,8"
                                                                 CornerRadius="8"
                                                                 Background="{DynamicResource ToolUseBackground}"
                                                                 BorderBrush="{DynamicResource SurfaceBorder}"
                                                                 BorderThickness="1"
-                                                                IsVisible="{Binding IsPendingConfirmation}">
+                                                                IsVisible="{Binding IsPendingTool}">
                                                             <StackPanel Spacing="4">
                                                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                                                     <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Tool}" Size="13" VerticalAlignment="Center" />
@@ -770,7 +1069,7 @@
                                                                             BorderThickness="0">
                                                                         <TextBlock Text="{Binding Status}"
                                                                                    FontSize="10" FontWeight="SemiBold"
-                                                                                   Foreground="{DynamicResource StatusWarn}" />
+                                                                                   Foreground="{DynamicResource StatusWarnText}" />
                                                                     </Border>
                                                                 </StackPanel>
                                                                 <SelectableTextBlock Text="{Binding Result}"
@@ -803,7 +1102,7 @@
                                                                             Background="Transparent"
                                                                             BorderBrush="{DynamicResource StatusPass}"
                                                                             BorderThickness="1"
-                                                                            Foreground="{DynamicResource StatusPass}"
+                                                                            Foreground="{DynamicResource StatusPassText}"
                                                                             FontSize="11"
                                                                             FontWeight="SemiBold">
                                                                         <StackPanel Orientation="Horizontal" Spacing="5">
@@ -827,6 +1126,7 @@
                                                                 </StackPanel>
                                                             </StackPanel>
                                                         </Border>
+                                                        </Panel>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
@@ -839,12 +1139,12 @@
                                                         Background="{DynamicResource ToolUseBackground}"
                                                         BorderBrush="{DynamicResource BrandPrimary}"
                                                         BorderThickness="1"
-                                                        IsVisible="{Binding IsExecutingTools}">
+                                                        IsVisible="{Binding ShowRunningTools}">
                                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                                         <Border Width="8" Height="8" CornerRadius="4"
                                                                 Background="{DynamicResource BrandPrimary}">
                                                             <Border.Styles>
-                                                                <Style Selector="Border">
+                                                                <Style Selector="Window.motion Border">
                                                                     <Style.Animations>
                                                                         <Animation Duration="0:0:0.8" IterationCount="INFINITE">
                                                                             <KeyFrame Cue="0%">
@@ -900,7 +1200,7 @@
                                                                    IsVisible="{Binding ElapsedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                         <TextBlock Text="{Binding ElapsedText}" FontSize="12"
                                                                    Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
-                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="13" Foreground="{DynamicResource StatusFail}" VerticalAlignment="Center" IsVisible="{Binding HasWorkStripErrors}" />
+                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="13" Foreground="{DynamicResource StatusFailText}" VerticalAlignment="Center" IsVisible="{Binding HasWorkStripErrors}" />
                                                     </StackPanel>
                                                 </Button>
 
@@ -975,6 +1275,16 @@
                                                                                                         Orientation="Horizontal"
                                                                                                         Spacing="6"
                                                                                                         VerticalAlignment="Center">
+                                                                                                <Button Content="Add to Library"
+                                                                                                        Click="OnAddToLibrary"
+                                                                                                        Padding="8,3"
+                                                                                                        CornerRadius="4"
+                                                                                                        FontSize="11"
+                                                                                                        Background="Transparent"
+                                                                                                        BorderBrush="{DynamicResource SurfaceBorder}"
+                                                                                                        BorderThickness="1"
+                                                                                                        Foreground="{DynamicResource TextSecondary}"
+                                                                                                        IsVisible="{Binding CanAddToLibrary}" />
                                                                                                 <Button Content="Open"
                                                                                                         Command="{Binding OpenCommand}"
                                                                                                         Padding="8,3"
@@ -1031,11 +1341,151 @@
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
                                             </StackPanel>
-                                            <!-- Phase 137 — one muted meta line: model · elapsed · Copy -->
+                                            <!-- Phase 102 — integrations' own views, asked about first -->
+                                            <ItemsControl ItemsSource="{Binding Views}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:ViewCardViewModel">
+                                                        <shared:ViewCardView />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <!-- Phase 165 — what the build and the tests returned -->
+                                            <Border IsVisible="{Binding HasChecks}" Margin="0,6,0,0" MinWidth="520" MaxWidth="720" HorizontalAlignment="Left"
+                                                    CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+                                                    Background="{DynamicResource SurfaceCard}" AutomationProperties.Name="Checks">
+                                                <StackPanel>
+                                                    <Border Padding="14,8" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
+                                                        <DockPanel>
+                                                            <Button DockPanel.Dock="Right" Classes="metaact" Content="{Binding OutputToggleText}" Margin="24,0,0,0"
+                                                                    Command="{Binding ToggleCheckOutputCommand}" IsVisible="{Binding HasCheckOutput}" />
+                                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                <TextBlock Text="Checks" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                                <TextBlock Text="{Binding ChecksSummary}" FontSize="12" VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource TextMuted}" />
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </Border>
+                                                    <ItemsControl ItemsSource="{Binding CheckRows}" Margin="0,4">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:CheckRow">
+                                                                <StackPanel>
+                                                                    <Grid ColumnDefinitions="22,Auto,*,Auto" Margin="14,4">
+                                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Done}" Size="14" IsVisible="{Binding Passed}"
+                                                                                          Foreground="{DynamicResource StatusPassText}" HorizontalAlignment="Left" />
+                                                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Failed}" Size="14" IsVisible="{Binding Failed}"
+                                                                                          Foreground="{DynamicResource StatusFailText}" HorizontalAlignment="Left" />
+                                                                        <Border Width="9" Height="9" CornerRadius="5" HorizontalAlignment="Left" IsVisible="{Binding Running}"
+                                                                                Background="{DynamicResource BrandPrimary}" />
+                                                                        <Border Width="9" Height="9" CornerRadius="5" HorizontalAlignment="Left" IsVisible="{Binding Waiting}"
+                                                                                BorderThickness="1.5" BorderBrush="{DynamicResource TextMuted}" />
+                                                                        <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="13" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                                        <TextBlock Grid.Column="2" Text="{Binding Command}" FontSize="11.5" FontFamily="monospace" TextTrimming="CharacterEllipsis"
+                                                                                   Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                                        <TextBlock Grid.Column="3" Text="{Binding Result}" FontSize="11.5" Margin="16,0,0,0"
+                                                                                   Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                                    </Grid>
+                                                                    <ScrollViewer MaxHeight="220" IsVisible="{Binding HasOutput}">
+                                                                        <SelectableTextBlock Text="{Binding Output}" FontSize="12" FontFamily="monospace" TextWrapping="Wrap" Margin="14,6" />
+                                                                    </ScrollViewer>
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                    <Border Padding="14,8" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}"
+                                                            IsVisible="{Binding ChecksFailed}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                                            <Button Classes="gpri" Content="Try again" IsVisible="{Binding CanTryAgain}"
+                                                                    Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).CheckAgainCommand}" />
+                                                            <TextBlock Text="Your files keep the changes. Nothing is committed." FontSize="12" VerticalAlignment="Center"
+                                                                       Foreground="{DynamicResource TextMuted}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border IsVisible="{Binding IsNotChecked}" Margin="0,6,0,0" MaxWidth="620" HorizontalAlignment="Left"
+                                                    Padding="14,11" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource StatusWarnText}">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Classes="gsec" Content="Check now" Margin="14,0,0,0" IsVisible="{Binding CanCheckAgain}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).CheckAgainCommand}" />
+                                                    <StackPanel Spacing="3">
+                                                        <TextBlock Text="These changes were not checked." FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding NotCheckedReason}" FontSize="12.5" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextSecondary}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                            <Border IsVisible="{Binding OffersTools}" Margin="0,8,0,0" MaxWidth="520" HorizontalAlignment="Left"
+                                                    Padding="14,11" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+                                                    Background="{DynamicResource SurfaceCard}">
+                                                <StackPanel Spacing="5">
+                                                    <TextBlock Text="{Binding ToolOfferTitle}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <TextBlock Text="I'll carry on with your request." FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,3,0,0">
+                                                        <Button Classes="gpri" Content="Turn on and continue" CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).TurnOnToolsCommand}" />
+                                                        <Button Content="Answer without them" CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).AnswerWithoutToolsCommand}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border IsVisible="{Binding HasLimit}" Margin="0,6,0,0" MaxWidth="620" HorizontalAlignment="Left"
+                                                    Padding="14,11" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource StatusWarnText}">
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Classes="gpri" Content="Continue" Margin="14,0,0,0" IsVisible="{Binding CanAskAgain}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:ChatViewModel)DataContext).ContinueReplyCommand}" />
+                                                    <StackPanel Spacing="3">
+                                                        <TextBlock Text="Paused at the limit for one reply." FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding LimitDetail}" FontSize="12.5" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextSecondary}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                            <StackPanel IsVisible="{Binding HasInstructions}" Margin="0,4,0,0" Spacing="6">
+                                                <WrapPanel>
+                                                    <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Folder}" Size="12" Margin="0,0,6,0"
+                                                                      Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding InstructionsFolder}" FontSize="11.5" FontFamily="monospace" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextMuted}" />
+                                                    <TextBlock Text="  ·  " FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                    <Button Classes="metaact" Content="{Binding InstructionsLink}" Command="{Binding ToggleInstructionsCommand}"
+                                                            VerticalAlignment="Center" />
+                                                </WrapPanel>
+                                                <Border IsVisible="{Binding AreInstructionsShown}" MaxWidth="620" HorizontalAlignment="Left" Padding="14,10"
+                                                        CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}"
+                                                        Background="{DynamicResource SurfaceCard}">
+                                                    <StackPanel Spacing="8">
+                                                        <TextBlock Text="{Binding InstructionsFile}" FontSize="13" FontWeight="SemiBold" />
+                                                        <ScrollViewer MaxHeight="260">
+                                                            <SelectableTextBlock Text="{Binding InstructionsText}" FontSize="12" FontFamily="monospace" TextWrapping="Wrap" />
+                                                        </ScrollViewer>
+                                                        <TextBlock Text="Guidance from the folder. It can't allow a command, a folder or anything your settings block."
+                                                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </StackPanel>
+                                            <!-- Phase 150 — what to ask next, under the latest reply -->
+                                            <ItemsControl ItemsSource="{Binding FollowUps}" IsVisible="{Binding HasFollowUps}"
+                                                          Margin="0,6,0,4" AutomationProperties.Name="Suggested next messages">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:String">
+                                                        <Button Classes="followup" Content="{Binding}" CommandParameter="{Binding}"
+                                                                Command="{Binding $parent[UserControl].((vm:ChatViewModel)DataContext).UseFollowUpCommand}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <!-- Phase 137 — one muted meta line: model · engine, if not Sovrant's · elapsed · Copy -->
                                             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0"
-                                                        IsVisible="{Binding IsComplete}">
+                                                        IsVisible="{Binding HasMetaLine}">
                                                 <TextBlock Text="{Binding SenderLabel}" FontSize="11.5"
                                                            Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding EngineName, StringFormat='·  {0}'}" FontSize="11.5"
+                                                           Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"
+                                                           IsVisible="{Binding EngineName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                 <TextBlock Text="·" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"
                                                            IsVisible="{Binding ElapsedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                 <TextBlock Text="{Binding ElapsedText}" FontSize="11.5"
@@ -1044,6 +1494,50 @@
                                                 <TextBlock Text="·" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                                                 <Button Classes="metaact" Content="Copy" ToolTip.Tip="Copy reply"
                                                         VerticalAlignment="Center" Click="OnCopyMessageButtonClick" />
+                                                <TextBlock Text="·" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"
+                                                           IsVisible="{Binding Question.EntryId, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                                                <Button Classes="metaact" Content="Regenerate" IsEnabled="{Binding !$parent[ItemsControl].((vm:ChatViewModel)DataContext).IsSending}" VerticalAlignment="Center" Click="OnRegenerateOpenClick"
+                                                        IsVisible="{Binding Question.EntryId, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+                                                    <Button.Flyout>
+                                                        <Flyout Placement="TopEdgeAlignedLeft">
+                                                            <StackPanel Width="270" Spacing="2">
+                                                                <Button Classes="vermenu" Click="OnTryAgainClick">
+                                                                    <DockPanel>
+                                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ModelName}" FontSize="11" MaxWidth="140" VerticalAlignment="Center"
+                                                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMuted}" />
+                                                                        <TextBlock Text="Try again" />
+                                                                    </DockPanel>
+                                                                </Button>
+                                                                <Button Classes="vermenu" Content="Try with another model ›" Click="OnOtherModelClick" />
+                                                                <ScrollViewer MaxHeight="190" IsVisible="{Binding IsChoosingModel}">
+                                                                    <ItemsControl ItemsSource="{Binding Choices}" Margin="10,0,0,0">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate DataType="providers:ModelPick">
+                                                                                <Button Classes="vermenu" Content="{Binding Model}" Click="OnChooseModelClick" />
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </ScrollViewer>
+                                                                <TextBlock Text="{x:Static vm:MessageViewModel.NoChoicesText}" FontSize="11.5" Margin="8,4"
+                                                                           Foreground="{DynamicResource TextMuted}" IsVisible="{Binding HasNoChoices}" />
+                                                                <TextBlock Text="{Binding Question.RegenerateNote, FallbackValue=''}" FontSize="11.5" Margin="8,6,8,2"
+                                                                           TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                                                            </StackPanel>
+                                                        </Flyout>
+                                                    </Button.Flyout>
+                                                </Button>
+                                                <TextBlock Text="·" FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                <Button Classes="metaact" Content="Export" VerticalAlignment="Center" Click="OnExportClick" />
+                                                <StackPanel Orientation="Horizontal" Spacing="4" Margin="4,0,0,0"
+                                                            DataContext="{Binding Question}" IsVisible="{Binding HasReplyVersions, FallbackValue=False}" x:DataType="vm:MessageViewModel"
+                                                            AutomationProperties.Name="Versions of this reply">
+                                                    <Button Classes="metaact verstep" Content="‹" IsEnabled="{Binding HasPrevious}" Click="OnPreviousVersionClick"
+                                                            AutomationProperties.Name="Previous version" />
+                                                    <TextBlock Text="{Binding VersionText}" FontSize="11.5" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextMuted}" />
+                                                    <Button Classes="metaact verstep" Content="›" IsEnabled="{Binding HasNext}" Click="OnNextVersionClick"
+                                                            AutomationProperties.Name="Next version" />
+                                                </StackPanel>
                                             </StackPanel>
                                         </StackPanel>
                                         </Grid>

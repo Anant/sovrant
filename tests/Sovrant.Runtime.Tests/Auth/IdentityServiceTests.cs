@@ -47,7 +47,62 @@ public sealed class IdentityServiceTests : IAsyncDisposable
 
         _identity = new SqliteIdentityService(
             users, tokens, hasher, workspaces, db,
-            NullLogger<SqliteIdentityService>.Instance);
+            NullLogger<SqliteIdentityService>.Instance,
+            _webSignIns = new SqliteWebSignInService(db));
+    }
+
+    private SqliteWebSignInService _webSignIns = null!;
+
+    [Fact]
+    public async Task ChangePassword_EndsWebSignIns()
+    {
+        var registered = await _identity.RegisterAsync("web@example.com", "Passw0rd-long-1");
+        var policy = WebSignInPolicy.Default;
+        var (_, token) = await _webSignIns.CreateAsync(registered.UserId!, remember: true, userAgent: null, ipAddress: null, policy);
+
+        await _identity.ChangePasswordAsync(registered.UserId!, "Passw0rd-long-1", "Passw0rd-long-2");
+
+        var check = await _webSignIns.CheckAsync(token, policy, touch: false);
+        Assert.Equal(WebSignInStatus.Revoked, check.Status);
+    }
+
+    [Fact]
+    public async Task ChangePassword_SaysWhatIsWrong_AndStopsGuessing()
+    {
+        var me = (await _identity.RegisterAsync("web@example.com", "Passw0rd-long-1")).UserId!;
+
+        var weak = await Assert.ThrowsAsync<ArgumentException>(() => _identity.ChangePasswordAsync(me, "Passw0rd-long-1", "short"));
+        Assert.Contains("at least 8 characters", weak.Message, StringComparison.Ordinal);
+
+        for (var i = 0; i < LoginThrottle.MaxFailures; i++)
+        {
+            var wrong = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _identity.ChangePasswordAsync(me, "guess", "Passw0rd-long-2"));
+            Assert.Equal("Current password is incorrect.", wrong.Message);
+        }
+        var locked = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _identity.ChangePasswordAsync(me, "Passw0rd-long-1", "Passw0rd-long-2"));
+        Assert.StartsWith("Too many wrong passwords", locked.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ConcurrentFirstSignUps_MakeOnlyOneAdmin()
+    {
+        var results = await Task.WhenAll(Enumerable.Range(0, 5)
+            .Select(i => Task.Run(() => _identity.RegisterAsync($"first{i}@example.com", "Passw0rd-long-1"))));
+
+        Assert.Single(results, r => r.Role == "admin");
+    }
+
+    [Fact]
+    public async Task PendingUser_WithWrongPassword_GetsTheSameAnswerAsNobody()
+    {
+        await _identity.RegisterAsync("admin@example.com", "Passw0rd-long-1");
+        await _identity.SetRegistrationOpenAsync(true);
+        await _identity.RegisterAsync("waiting@example.com", "Passw0rd-long-1");
+
+        var waiting = await _identity.LoginAsync("waiting@example.com", "not-the-password");
+        var nobody = await _identity.LoginAsync("nobody@example.com", "not-the-password");
+
+        Assert.Equal(nobody.Error, waiting.Error);
     }
 
     public async ValueTask DisposeAsync()

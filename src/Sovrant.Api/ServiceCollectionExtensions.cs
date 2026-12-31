@@ -122,21 +122,9 @@ public static class ServiceCollectionExtensions
             }
 
             var capRegistry = sp.GetService<IModelCapabilityRegistry>();
-            var tierResolver = sp.GetService<IModelTierResolver>();
-            var routingConfig = sp.GetService<RoutingConfig>();
             var routerOptions = sp.GetRequiredService<RouterOptions>();
             return new SmartRouter(providers, routerOptions, pingClient, logger,
-                capRegistry, tierResolver, routingConfig);
-        });
-
-        // Phase 48 — intent-aware routing support.
-        services.AddSingleton<RoutingConfig>(_ => RoutingConfigLoader.Load());
-        services.AddSingleton<IModelTierResolver>(sp =>
-        {
-            var registry = sp.GetRequiredService<IModelCapabilityRegistry>();
-            var tierLogger = sp.GetRequiredService<ILogger<ModelTierResolver>>();
-            var config = sp.GetRequiredService<RoutingConfig>();
-            return new ModelTierResolver(registry, tierLogger, config.TierModels, config.FreeModelsOnly);
+                capRegistry);
         });
 
         services.AddSingleton<IScopedProviderFactory, DefaultScopedProviderFactory>();

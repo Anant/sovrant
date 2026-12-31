@@ -2,6 +2,7 @@ using System.Text;
 using Sovrant.Api.Routing;
 using Sovrant.Runtime.Conversation;
 using Microsoft.Extensions.DependencyInjection;
+using Sovrant.Server.Middleware;
 using Sovrant.Server.Auth;
 using Sovrant.Server.Permissions;
 using Sovrant.Server.ServerConfig;
@@ -32,6 +33,7 @@ internal static class WebhookRoutes
         MutableServerConfig serverConfig,
         ToolRegistrar toolRegistrar,
         WebhookCallbackService callbackService,
+        TurnModel turnModel,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(req);
@@ -75,30 +77,21 @@ internal static class WebhookRoutes
 
         await router.InitializeAsync(ct).ConfigureAwait(false);
 
-        // ── Derive session ID from source + user_id ─────────────────────────
-        var sessionId = $"webhook:{req.Source}:{req.UserId}";
+        // ── Derive session ID, isolated per authenticated owner ─────────────
+        // Webhook sessions are keyed by (source, external user), but must also be scoped to
+        // the authenticated caller — otherwise any account could read or continue another
+        // account's webhook conversation. Bind the owner into the id (hashed, so the account
+        // id is never echoed back in responses or callbacks) and stamp it on the session row.
+        var ownerUserId = ctx.GetUserId();
+        var sessionId = $"webhook:{WebhookOwnerTag(ownerUserId)}:{req.Source}:{req.UserId}";
 
-        var pooled = await sessionPool.GetOrCreateAsync(sessionId, ct: ct).ConfigureAwait(false);
+        var pooled = await sessionPool.GetOrCreateAsync(sessionId, ownerUserId: ownerUserId, ct: ct).ConfigureAwait(false);
         var runtime = pooled.Runtime;
         var sessionLock = pooled.Lock;
-        var sessionConfig = pooled.Config;
-
-        // No model asked for and none set on this webhook conversation yet: use the webhook owner's
-        // (the token's user) model pick, not the install default.
-        if (req.Model is null && sessionConfig is not null && string.IsNullOrEmpty(sessionConfig.Model)
-            && await Sovrant.Runtime.Providers.BackgroundModel.ContextForAsync(ctx.GetUserId(), workspaceId: null, sessionId,
-                ctx.RequestServices.GetService<Sovrant.Runtime.Preferences.IUserPreferenceStore>(),
-                ctx.RequestServices.GetService<Sovrant.Runtime.Providers.IProviderProfileStore>(),
-                ctx.RequestServices.GetService<Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore>(), ct).ConfigureAwait(false) is { } pick)
-        {
-            sessionConfig.ProviderProfileId = pick.ProviderProfileId;
-            sessionConfig.Model = pick.Model;
-        }
-
-        var model = req.Model ?? sessionConfig?.Model ?? serverConfig.Model;
+        var sessionConfig = pooled.Config ?? new SessionConfig { OwnerUserId = ownerUserId };
 
         // Apply model override to session config if provided.
-        if (req.Model is not null && sessionConfig is not null)
+        if (req.Model is not null)
         {
             if (!InputValidation.IsValidModelName(req.Model))
             {
@@ -108,7 +101,6 @@ internal static class WebhookRoutes
                     .ConfigureAwait(false);
                 return;
             }
-            sessionConfig.Model = req.Model;
         }
 
         // ── Run the agentic turn ────────────────────────────────────────────
@@ -118,6 +110,14 @@ internal static class WebhookRoutes
         WebhookResponse response;
         try
         {
+            if (await turnModel.ApplyAsync(ctx, sessionConfig, sessionId, req.Model, fromApp: false, ct).ConfigureAwait(false) is { } problem)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new { error = problem }, ct).ConfigureAwait(false);
+                return;
+            }
+
+            var model = sessionConfig.Model ?? serverConfig.Model;
             response = await RunTurnAsync(runtime, req, sessionId, model, sessionConfig, ct)
                 .ConfigureAwait(false);
         }
@@ -144,6 +144,18 @@ internal static class WebhookRoutes
             // Synchronous mode: return the full result inline.
             await ctx.Response.WriteAsJsonAsync(response, ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Short, stable tag for the authenticated owner, used to isolate webhook sessions per
+    /// account without echoing the account id into responses or callbacks. "anon" when there
+    /// is no authenticated user (the endpoint requires auth, so this is a defensive fallback).
+    /// </summary>
+    private static string WebhookOwnerTag(string? ownerUserId)
+    {
+        if (string.IsNullOrEmpty(ownerUserId)) return "anon";
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ownerUserId));
+        return Convert.ToHexStringLower(hash.AsSpan(0, 8));
     }
 
     private static async Task<WebhookResponse> RunTurnAsync(
@@ -187,7 +199,7 @@ internal static class WebhookRoutes
                     sessionConfig?.AddTokens(inp, outp);
                     break;
 
-                case RuntimeEvent.RuntimeError { Message: var msg }:
+                case { Failure: { } msg }:
                     response.Errors.Add(msg);
                     break;
             }

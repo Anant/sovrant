@@ -1,9 +1,11 @@
-using System.Text.Json.Serialization;
 using Sovrant.Api.Routing;
 using Sovrant.Runtime.Caching;
+using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Permissions;
+using Sovrant.Runtime.Workspaces;
 using Sovrant.Server.Auth;
 using Sovrant.Server.ServerConfig;
+using System.Text.Json.Serialization;
 
 namespace Sovrant.Server.Routes;
 
@@ -46,6 +48,8 @@ internal static class ConfigRoutes
         MutableServerConfig config,
         ISmartRouter router,
         CacheInvalidator cacheInvalidator,
+        SovrantConfig sovrantConfig,
+        IWorkspaceSettingsStore settings,
         HttpContext ctx,
         CancellationToken ct)
     {
@@ -56,7 +60,8 @@ internal static class ConfigRoutes
         {
             if (!InputValidation.IsValidModelName(req.Model))
                 return Results.BadRequest(new { error = "Invalid model name." });
-            config.Model = req.Model;
+            // The runtime reads its own config; the server's copy is what the API reports.
+            config.Model = sovrantConfig.Model = req.Model;
         }
 
         if (req.BaseUrl is not null)
@@ -67,11 +72,12 @@ internal static class ConfigRoutes
             if (await SsrfGuard.IsReservedAddressAsync(parsed.Host).ConfigureAwait(false))
                 return Results.BadRequest(new { error = "Invalid base_url: internal/reserved addresses are not allowed." });
             config.LlmBaseUrl = req.BaseUrl;
+            sovrantConfig.BaseUrl = parsed;
         }
 
-        if (req.PermissionMode is not null &&
-            Enum.TryParse<PermissionMode>(req.PermissionMode, ignoreCase: true, out var pm))
-            config.PermissionMode = pm;
+        PermissionMode? mode = Enum.TryParse<PermissionMode>(req.PermissionMode, ignoreCase: true, out var pm) ? pm : null;
+        if (mode is { } asked)
+            config.PermissionMode = asked;
 
         if (req.Provider is not null)
         {
@@ -85,6 +91,8 @@ internal static class ConfigRoutes
                 return Results.BadRequest(new { error = ex.Message });
             }
         }
+
+        await SavedServerSettings.SaveAsync(settings, req.Model, req.BaseUrl, mode, req.Provider, ct).ConfigureAwait(false);
 
         // Invalidate cached config so the next GET returns fresh data.
         await cacheInvalidator.InvalidateConfigAsync(ct).ConfigureAwait(false);

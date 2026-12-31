@@ -5,7 +5,8 @@ using Sovrant.Runtime.Session;
 
 namespace Sovrant.Storage.Postgres;
 
-internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) : ISessionStore
+internal sealed class PostgresSessionStore(
+    IPostgresConnectionFactory factory, Sovrant.Runtime.ChatFiles.LocalChatFileStore? chatFiles = null) : ISessionStore
 {
     private const string UtcNow =
         "to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')";
@@ -14,12 +15,26 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
     {
         using var conn = factory.CreateConnection();
 
+        // Reject appends to a session owned by someone else — mirrors SqliteSessionStore so
+        // a caller cannot write into another user's conversation. Null owner is unenforced.
+        if (ownerUserId is not null)
+        {
+            using var ownerCmd = conn.CreateCommand();
+            ownerCmd.CommandText = "SELECT user_id FROM sessions WHERE session_id = $1";
+            ownerCmd.Parameters.AddWithValue(sessionId);
+            if (await ownerCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string existingOwner
+                && !string.Equals(existingOwner, ownerUserId, StringComparison.Ordinal))
+            {
+                throw new UnauthorizedAccessException($"Session '{sessionId}' is owned by another user.");
+            }
+        }
+
         // New conversations are private by default, matching SqliteSessionStore (the column's
         // DEFAULT 0 only exists for rows that predate V030).
         using var ensureCmd = conn.CreateCommand();
         ensureCmd.CommandText = $"""
-            INSERT INTO sessions (session_id, user_id, model, started_at, updated_at, is_private)
-            VALUES ($1, $2, $3, {UtcNow}, {UtcNow}, 1)
+            INSERT INTO sessions (session_id, user_id, model, started_at, updated_at, is_private, kind)
+            VALUES ($1, $2, $3, {UtcNow}, {UtcNow}, 1, CASE WHEN $1 LIKE 'webhook:%' THEN 'webhook' ELSE 'chat' END)
             ON CONFLICT (session_id) DO UPDATE SET updated_at = {UtcNow}
             """;
         ensureCmd.Parameters.AddWithValue(sessionId);
@@ -47,6 +62,7 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
         cmd.Parameters.AddWithValue((object?)entry.ToolUseId ?? DBNull.Value);
         cmd.Parameters.AddWithValue(entry.IsError ? 1 : 0);
         await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await FollowHeadAsync(conn, sessionId, entry.Id, ct).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<SessionEntry>> LoadAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
@@ -63,6 +79,8 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
                 return [];
         }
 
+        var (tree, head) = await ReadTreeAsync(conn, sessionId, ct).ConfigureAwait(false);
+
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
             SELECT entry_uid, timestamp, role, content, model, provider, input_tokens, output_tokens,
@@ -70,7 +88,132 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
             FROM session_entries WHERE session_id = $1 ORDER BY entry_id
             """;
         cmd.Parameters.AddWithValue(sessionId);
-        return await ReadEntriesAsync(cmd, ct).ConfigureAwait(false);
+        var entries = await ReadEntriesAsync(cmd, ct).ConfigureAwait(false);
+        if (tree is null) return entries;
+
+        var byId = entries.ToDictionary(e => e.Id, StringComparer.Ordinal);
+        return tree.Path(head!).Select(id => byId[id]).ToList();
+    }
+
+    public async Task<SessionVersionState> GetVersionsAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        using var conn = factory.CreateConnection();
+        if (!await OwnsAsync(conn, sessionId, ownerUserId, ct).ConfigureAwait(false)) return SessionVersionState.None;
+        var (tree, head) = await ReadTreeAsync(conn, sessionId, ct).ConfigureAwait(false);
+        return tree is null ? SessionVersionState.None : tree.State(head!);
+    }
+
+    public async Task<bool> StartVersionAsync(string sessionId, string entryId, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        using var conn = factory.CreateConnection();
+        if (!await OwnsAsync(conn, sessionId, ownerUserId, ct).ConfigureAwait(false)) return false;
+
+        using var link = conn.CreateCommand();
+        link.CommandText = """
+            UPDATE session_entries e
+            SET parent_uid = COALESCE((SELECT p.entry_uid FROM session_entries p
+                                       WHERE p.session_id = e.session_id AND p.entry_id < e.entry_id
+                                       ORDER BY p.entry_id DESC LIMIT 1), '')
+            WHERE e.session_id = $1 AND EXISTS (SELECT 1 FROM sessions WHERE session_id = $1 AND head_uid IS NULL);
+            """;
+        link.Parameters.AddWithValue(sessionId);
+        using var start = conn.CreateCommand();
+        start.CommandText = """
+            UPDATE sessions
+            SET head_uid = COALESCE((SELECT entry_uid FROM session_entries WHERE session_id = $1 ORDER BY entry_id DESC LIMIT 1), '')
+            WHERE session_id = $1 AND head_uid IS NULL
+            """;
+        start.Parameters.AddWithValue(sessionId);
+        try
+        {
+            await link.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await start.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+        {
+            return false; // the schema of this database is from before message versions
+        }
+
+        var (tree, _) = await ReadTreeAsync(conn, sessionId, ct).ConfigureAwait(false);
+        return tree?.ParentOf(entryId) is { } before && await SetHeadAsync(conn, sessionId, before, ct).ConfigureAwait(false);
+    }
+
+    public async Task<bool> ShowVersionAsync(string sessionId, string entryId, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        using var conn = factory.CreateConnection();
+        if (!await OwnsAsync(conn, sessionId, ownerUserId, ct).ConfigureAwait(false)) return false;
+        var (tree, _) = await ReadTreeAsync(conn, sessionId, ct).ConfigureAwait(false);
+        return tree?.Latest(entryId) is { } latest && await SetHeadAsync(conn, sessionId, latest, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>In a conversation with versions, the entry just saved follows the last one on screen and becomes it.</summary>
+    private static async Task FollowHeadAsync(NpgsqlConnection conn, string sessionId, string entryId, CancellationToken ct)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE session_entries SET parent_uid = (SELECT head_uid FROM sessions WHERE session_id = $1)
+            WHERE session_id = $1 AND entry_uid = $2
+            """;
+        cmd.Parameters.AddWithValue(sessionId);
+        cmd.Parameters.AddWithValue(entryId);
+        using var head = conn.CreateCommand();
+        head.CommandText = "UPDATE sessions SET head_uid = $2 WHERE session_id = $1 AND head_uid IS NOT NULL";
+        head.Parameters.AddWithValue(sessionId);
+        head.Parameters.AddWithValue(entryId);
+        try
+        {
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await head.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+        {
+            // The schema of this database is from before message versions.
+        }
+    }
+
+    private static async Task<bool> OwnsAsync(NpgsqlConnection conn, string sessionId, string? ownerUserId, CancellationToken ct)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT user_id FROM sessions WHERE session_id = $1";
+        cmd.Parameters.AddWithValue(sessionId);
+        return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string owner
+            && (ownerUserId is null || string.Equals(owner, ownerUserId, StringComparison.Ordinal));
+    }
+
+    private static async Task<bool> SetHeadAsync(NpgsqlConnection conn, string sessionId, string head, CancellationToken ct)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE sessions SET head_uid = $1 WHERE session_id = $2";
+        cmd.Parameters.AddWithValue(head);
+        cmd.Parameters.AddWithValue(sessionId);
+        return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
+    }
+
+    private static async Task<(SessionVersions? Tree, string? Head)> ReadTreeAsync(NpgsqlConnection conn, string sessionId, CancellationToken ct)
+    {
+        try
+        {
+            using var headCmd = conn.CreateCommand();
+            headCmd.CommandText = "SELECT head_uid FROM sessions WHERE session_id = $1";
+            headCmd.Parameters.AddWithValue(sessionId);
+            if (await headCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not string head) return (null, null);
+
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT entry_uid, COALESCE(parent_uid, ''), role, content
+                FROM session_entries WHERE session_id = $1 ORDER BY entry_id
+                """;
+            cmd.Parameters.AddWithValue(sessionId);
+            using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            var nodes = new List<VersionNode>();
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                nodes.Add(new VersionNode(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3)));
+            return (new SessionVersions(nodes), head);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+        {
+            return (null, null);
+        }
     }
 
     public async Task<IReadOnlyList<string>> ListAsync(string? ownerUserId = null, CancellationToken ct = default)
@@ -91,6 +234,24 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
         return ids;
     }
 
+    public async Task<IReadOnlyDictionary<string, SessionTokenTotals>> SumTokensAsync(string? ownerUserId = null, CancellationToken ct = default)
+    {
+        using var conn = factory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT s.session_id, COALESCE(SUM(e.input_tokens), 0)::bigint, COALESCE(SUM(e.output_tokens), 0)::bigint
+            FROM sessions s LEFT JOIN session_entries e ON e.session_id = s.session_id
+            """ + (ownerUserId is null ? "" : " WHERE s.user_id = $1") + " GROUP BY s.session_id";
+        if (ownerUserId is not null)
+            cmd.Parameters.AddWithValue(ownerUserId);
+
+        using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        var totals = new Dictionary<string, SessionTokenTotals>(StringComparer.Ordinal);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            totals[reader.GetString(0)] = new SessionTokenTotals(reader.GetInt64(1), reader.GetInt64(2));
+        return totals;
+    }
+
     public async Task<bool> DeleteAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
     {
         using var conn = factory.CreateConnection();
@@ -106,7 +267,11 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
             cmd.Parameters.AddWithValue(sessionId);
             cmd.Parameters.AddWithValue(ownerUserId);
         }
-        return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
+        var deleted = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
+        // With an owner filter, nothing deleted can mean the chat is someone else's. Then its files stay.
+        if (deleted || ownerUserId is null)
+            chatFiles?.DeleteChat(sessionId);
+        return deleted;
     }
 
     public async Task<int> DeleteAllAsync(CancellationToken ct = default)
@@ -114,7 +279,9 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
         using var conn = factory.CreateConnection();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "DELETE FROM sessions";
-        return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        var rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        chatFiles?.DeleteAll();
+        return rows;
     }
 
     public async Task<string?> GetOwnerAsync(string sessionId, CancellationToken ct = default)
@@ -160,10 +327,10 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
         using var conn = factory.CreateConnection();
         using var cmd = conn.CreateCommand();
         if (ownerUserId is null)
-            cmd.CommandText = "SELECT session_id, title, updated_at, user_id, workspace_id, is_private, folder_id, agent_name FROM sessions ORDER BY updated_at DESC";
+            cmd.CommandText = "SELECT session_id, title, updated_at, user_id, workspace_id, is_private, folder_id, agent_name, kind, run_status FROM sessions ORDER BY updated_at DESC";
         else
         {
-            cmd.CommandText = "SELECT session_id, title, updated_at, user_id, workspace_id, is_private, folder_id, agent_name FROM sessions WHERE user_id = $1 ORDER BY updated_at DESC";
+            cmd.CommandText = "SELECT session_id, title, updated_at, user_id, workspace_id, is_private, folder_id, agent_name, kind, run_status FROM sessions WHERE user_id = $1 ORDER BY updated_at DESC";
             cmd.Parameters.AddWithValue(ownerUserId);
         }
         return await ReadSessionItemsAsync(cmd, ct).ConfigureAwait(false);
@@ -298,7 +465,9 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
                 WorkspaceId: await OptionalStringAsync(reader, "workspace_id", ct).ConfigureAwait(false),
                 IsPrivate: await OptionalFlagAsync(reader, "is_private", ct).ConfigureAwait(false),
                 FolderId: await OptionalStringAsync(reader, "folder_id", ct).ConfigureAwait(false),
-                AgentName: await OptionalStringAsync(reader, "agent_name", ct).ConfigureAwait(false)));
+                AgentName: await OptionalStringAsync(reader, "agent_name", ct).ConfigureAwait(false),
+                Kind: await OptionalStringAsync(reader, "kind", ct).ConfigureAwait(false) ?? SessionKind.Chat,
+                RunStatus: await OptionalStringAsync(reader, "run_status", ct).ConfigureAwait(false)));
         }
         return items;
     }
@@ -327,17 +496,73 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
         using var cmd = conn.CreateCommand();
         if (ownerUserId is null)
         {
-            cmd.CommandText = "UPDATE sessions SET agent_name = $1 WHERE session_id = $2";
+            cmd.CommandText = "UPDATE sessions SET agent_name = $1, kind = CASE WHEN kind = 'chat' THEN 'agent' ELSE kind END WHERE session_id = $2";
             cmd.Parameters.AddWithValue(agentName);
             cmd.Parameters.AddWithValue(sessionId);
         }
         else
         {
-            cmd.CommandText = "UPDATE sessions SET agent_name = $1 WHERE session_id = $2 AND user_id = $3";
+            // A chat gets its agent before its first message, so it may not exist yet.
+            using var ensureCmd = conn.CreateCommand();
+            ensureCmd.CommandText = $"""
+                INSERT INTO sessions (session_id, user_id, started_at, updated_at, is_private)
+                VALUES ($1, $2, {UtcNow}, {UtcNow}, 1)
+                ON CONFLICT (session_id) DO NOTHING
+                """;
+            ensureCmd.Parameters.AddWithValue(sessionId);
+            ensureCmd.Parameters.AddWithValue(ownerUserId);
+            await ensureCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+            cmd.CommandText = "UPDATE sessions SET agent_name = $1, kind = CASE WHEN kind = 'chat' THEN 'agent' ELSE kind END WHERE session_id = $2 AND user_id = $3";
             cmd.Parameters.AddWithValue(agentName);
             cmd.Parameters.AddWithValue(sessionId);
             cmd.Parameters.AddWithValue(ownerUserId);
         }
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task SetKindAsync(string sessionId, string kind, string? runStatus, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+        kind = SessionKind.Normalize(kind);
+
+        using var conn = factory.CreateConnection();
+        using (var ensureCmd = conn.CreateCommand())
+        {
+            ensureCmd.CommandText = $"""
+                INSERT INTO sessions (session_id, user_id, started_at, updated_at, is_private)
+                VALUES ($1, $2, {UtcNow}, {UtcNow}, 1)
+                ON CONFLICT (session_id) DO NOTHING
+                """;
+            ensureCmd.Parameters.AddWithValue(sessionId);
+            ensureCmd.Parameters.AddWithValue(ownerUserId ?? Environment.UserName);
+            await ensureCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE sessions SET kind = $1, run_status = $2 WHERE session_id = $3 AND ($4::text IS NULL OR user_id = $4)";
+        cmd.Parameters.AddWithValue(kind);
+        cmd.Parameters.AddWithValue(SessionKind.IsRun(kind) && runStatus is not null ? runStatus : DBNull.Value);
+        cmd.Parameters.AddWithValue(sessionId);
+        cmd.Parameters.AddWithValue((object?)ownerUserId ?? DBNull.Value);
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task SetRunStatusAsync(string sessionId, string runStatus, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+        ArgumentNullException.ThrowIfNull(runStatus);
+
+        using var conn = factory.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE sessions SET run_status = $1
+            WHERE session_id = $2
+              AND kind IN ('agent', 'team', 'swarm', 'workflow')
+              AND (run_status IS NULL OR run_status <> 'cancelled' OR $1 = 'cancelled')
+            """;
+        cmd.Parameters.AddWithValue(runStatus);
+        cmd.Parameters.AddWithValue(sessionId);
         await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
@@ -350,5 +575,83 @@ internal sealed class PostgresSessionStore(IPostgresConnectionFactory factory) :
         var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
         if (result is null || result is DBNull) return null;
         return (string)result;
+    }
+
+    public async Task SetEngineAsync(string sessionId, string engine, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+        ArgumentNullException.ThrowIfNull(engine);
+
+        using var connection = factory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "UPDATE sessions SET engine = $1 WHERE session_id = $2" + (ownerUserId is null ? "" : " AND user_id = $3");
+        cmd.Parameters.AddWithValue(engine);
+        cmd.Parameters.AddWithValue(sessionId);
+        if (ownerUserId is not null) cmd.Parameters.AddWithValue(ownerUserId);
+        try
+        {
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+        {
+            // The schema of this database is from before the choice of engine.
+        }
+    }
+
+    public async Task<string?> GetEngineAsync(string sessionId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+
+        using var connection = factory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT engine FROM sessions WHERE session_id = $1";
+        cmd.Parameters.AddWithValue(sessionId);
+        try
+        {
+            return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+        {
+            return null; // the schema of this database is from before the choice of engine
+        }
+    }
+
+    public async Task SetToolGroupsAsync(string sessionId, string toolGroups, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+        ArgumentNullException.ThrowIfNull(toolGroups);
+
+        using var connection = factory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "UPDATE sessions SET tool_groups = $1 WHERE session_id = $2" + (ownerUserId is null ? "" : " AND user_id = $3");
+        cmd.Parameters.AddWithValue(toolGroups);
+        cmd.Parameters.AddWithValue(sessionId);
+        if (ownerUserId is not null) cmd.Parameters.AddWithValue(ownerUserId);
+        try
+        {
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+        {
+            // The schema of this database is from before tool groups.
+        }
+    }
+
+    public async Task<string?> GetToolGroupsAsync(string sessionId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+
+        using var connection = factory.CreateConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT tool_groups FROM sessions WHERE session_id = $1";
+        cmd.Parameters.AddWithValue(sessionId);
+        try
+        {
+            return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedColumn)
+        {
+            return null; // the schema of this database is from before tool groups
+        }
     }
 }

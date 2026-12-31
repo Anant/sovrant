@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:ui="using:Sovrant.Api.Ui"
+             x:Class="Sovrant.Desktop.Views.Shared.PlanCardView"
+             x:DataType="vm:PlanCardViewModel">
+    <!-- Phase 152: the plan a reply works through, with the state of each step. -->
+    <UserControl.Styles>
+        <Style Selector="Arc.ring">
+            <Style.Animations>
+                <Animation Duration="0:0:0.9" IterationCount="Infinite">
+                    <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="TextBlock.step"><Setter Property="Foreground" Value="{DynamicResource TextPrimary}" /></Style>
+        <Style Selector="TextBlock.step.done"><Setter Property="Foreground" Value="{DynamicResource TextSecondary}" /></Style>
+    </UserControl.Styles>
+    <Border Margin="0,8,0,12" MaxWidth="720" CornerRadius="11" BorderThickness="1" ClipToBounds="True"
+            BorderBrush="{DynamicResource SurfaceBorder}" Background="{DynamicResource SurfaceCard}">
+        <StackPanel>
+            <Border Padding="12,9" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Workflow}" Size="14" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Static vm:PlanCardViewModel.Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Progress}" FontSize="12" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Steps}" Margin="0,5">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:PlanCardStep">
+                        <Grid ColumnDefinitions="16,*,Auto" Margin="14,6">
+                            <Panel Width="16" Height="16" Margin="0,1,0,0" VerticalAlignment="Top" Background="Transparent"
+                                   ToolTip.Tip="{Binding StateText}" AutomationProperties.Name="{Binding StateText}">
+                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Done}" Size="16" Foreground="{DynamicResource StatusPassText}" IsVisible="{Binding IsDone}" />
+                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Failed}" Size="16" Foreground="{DynamicResource StatusFailText}" IsVisible="{Binding IsFailed}" />
+                                <Ellipse Width="11" Height="11" StrokeThickness="1.5" Stroke="{DynamicResource TextMuted}" IsVisible="{Binding IsWaiting}" />
+                                <Panel Width="13" Height="13" IsVisible="{Binding IsRunning}">
+                                    <Ellipse StrokeThickness="2" Stroke="{DynamicResource SurfaceBorder}" />
+                                    <Arc Classes="ring" StartAngle="225" SweepAngle="90" StrokeThickness="2" Stroke="{DynamicResource BrandPrimary}" />
+                                </Panel>
+                            </Panel>
+                            <TextBlock Grid.Column="1" Classes="step" Classes.done="{Binding IsDone}" Margin="10,0" Text="{Binding Text}" FontSize="12.5" FontWeight="Medium" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="2" Text="{Binding Note}" FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -167,8 +167,8 @@ Tools are classified into four tiers:
 | Tier | Examples | Default behaviour |
 |---|---|---|
 | Safe | Read, Glob, Grep, WebFetch, WebSearch | Always allowed |
-| Moderate | WriteFile, EditFile, TaskCreate, MCP* | Allowed in AcceptEdits+ |
-| Dangerous | Bash, PowerShell, REPL | Requires confirmation |
+| Moderate | WriteFile, EditFile, MCP* | Allowed in AcceptEdits+ |
+| Dangerous | Bash, PowerShell, REPL, TaskCreate, Verify | Requires confirmation |
 | Escalation | Agent, Swarm, TeamCreate, Workflow | Requires confirmation |
 
 Unknown tools default to Moderate.
@@ -189,9 +189,85 @@ Token-level scopes are stored in the database but are not yet enforced at the to
 
 ### Dangerous Command Detection
 
-`DangerousCommandDetector` checks shell commands against 20+ built-in patterns (e.g., `rm -rf /`, `DROP TABLE`, `git push --force`, fork bombs). Matching is case-insensitive substring. User-configured additional patterns are supported. This is an advisory layer — it does not replace the tier-based permission system.
+`DangerousCommandDetector` checks shell commands against 20+ built-in patterns (e.g., `rm -rf /`, `DROP TABLE`, `git push --force`, fork bombs). Matching is case-insensitive and happens twice: against the text as written, and against each command the text would run. The second pass (`ShellCommandParser`) looks inside quotes, chains (`&&`, `||`, `;`, `|`), `$(...)` and backticks, skips `VAR=x` prefixes and wrappers (`sh -c`, `env`, `timeout`, `nice`, `sudo` and similar), and reads `rm` and `git` flags in any order. User-configured additional patterns go through both passes.
+
+It covers Bash, PowerShell, REPL and TaskCreate. What happens on a match depends on the governance level:
+
+| Level | A dangerous command that would run | Text that only mentions one, or `rm -rf` on an ordinary folder |
+|---|---|---|
+| Strict | Blocked | Blocked |
+| Standard (default) | Blocked | Runs, with a warning on the result |
+| Minimal | Runs | Runs |
+
+"Would run" means the program, subcommand and flags match, for example `rm -rf /` but not `grep shutdown log.txt` or `rm -rf ./build`. Commands added in `governance.blocked_commands` always count. Code in other languages (REPL Python, for example) is only searched as text, so at Standard it gets a warning.
+
+Deleting a system folder also counts as dangerous (`SystemFolders`), for `rm -r`, `Remove-Item -Recurse`, `rd /s` and `del /s`:
+
+- The folder and everything in it: `/bin`, `/sbin`, `/lib*`, `/boot`, `/dev`, `/proc`, `/sys`, `/etc`, `/usr` (but not inside `/usr/local` or `/usr/src`), macOS `/System`, and on any Windows drive `Windows`, `Program Files`, `Recovery` and `Boot`.
+- Only the folder itself: `/home`, `/root`, `/var`, `/var/lib`, `/var/log`, `/opt`, `/srv`, `/mnt`, `/media`, `/run`, macOS `/Users`, `/Applications`, `/Library`, `/Volumes`, and on Windows the drive root, `Users` and `ProgramData`.
+
+It judges the path as written. It does not follow a `cd` or a symlink, or see deletes made through `find -delete`, a pipe into `Remove-Item`, or a script.
+
+Admins manage these as **command rules** in Governance (Web and Desktop). Each built-in rule can be switched off. An added rule (`CommandRule`) has a program, optional subcommand and flags, an action and a message for the agent:
+
+- **Deny:** the command does not run at Standard or Strict. A deny rule always wins.
+- **Ask each time:** a person must approve every matching call. An earlier approval or a relaxed permission mode does not count. Where nobody can answer, the command does not run.
+
+Rules are stored in `governance.command_rules` and `governance.disabled_command_rules`, and are not applied at Minimal. **Test a command** uses the same code as the real check and runs nothing.
+
+These checks are guardrails, not an OS sandbox. They do not expand variables, run scripts or follow aliases, and they do not replace the tier-based permission system.
 
 ---
+
+
+### Folder Limit
+
+`FolderLimit` checks every path a file tool uses (Read, Write, Edit, NotebookEdit, Glob, Grep, LS, Verify, EnterWorktree and the Lsp tools) and the paths a shell command names. A refusal is logged as `directory_access_denied`.
+
+| Setting | Meaning |
+|---|---|
+| `governance.allowed_locations` | The only places the tools may use. Empty means anywhere. |
+| `governance.blocked_locations` | Places they may never use, also inside an allowed one. |
+| `governance.folder_limit_off` | Switches both lists off without losing them. |
+| `governance.allowed_system_folders` | System folders an admin allowed. |
+
+- `*` matches one level and `**` everything inside. A plain folder includes its contents.
+- Paths are made absolute, `..` is resolved and links are followed before matching. Drive paths ignore case. Glob and Grep leave out files the limit does not allow.
+- Saving into a system folder (see the list above) is refused even with no limit. Reading one is refused only when allowed locations are set.
+- The limit holds at every governance level, because an admin set it on purpose. With no limit, the system folder check follows the level like other blocks: it does not apply at Minimal.
+- Swarms that skip approval prompts, and tools called over MCP, go through the same command rules and folder limit (`IToolGuard`).
+
+### Folders of a Project, a Person and a Chat
+
+Inside the admin limit, `FolderGate` holds a tool call to the folders of its conversation. It runs after governance, so it can narrow the limit and never widen it.
+
+| Where | Stored as | Who changes it |
+|---|---|---|
+| Project | `project_config`: `folders.on_disk` (JSON array), `folders.save_here` | Its Lead |
+| Person, for chats outside a project | The same keys in the user preferences | The person |
+| One chat | `remembered_approvals` with kind `folder` | The person |
+
+- No value means no limit (installs and projects from before Phase 161). An empty array means "ask first"; new projects start that way.
+- A folder that is not listed is asked for in the chat. With nobody to ask, the call is refused and logged as `directory_access_denied`.
+- System folders, whole drives and places outside the admin limit are never offered and cannot be added.
+- Sub-agents use the folders of the chat that started them. Swarms that skip approval prompts still ask for a folder that is not listed.
+- Allowing a folder also approves the file operation shown on the card. A shell command still needs its own approval.
+
+### Remembered Approvals
+
+`CommandApprovalGate` runs after governance and only when the permission mode would ask. It can skip a question, never a rule: a deny rule still blocks and an "ask each time" rule still asks.
+
+| Choice | Covers | Stored as |
+|---|---|---|
+| Allow for this chat | Exactly this command, in this chat | `remembered_approvals`, kind `command`, with the session |
+| Allow for 1 hour | Exactly this command, in all chats of this person | The same, without a session and with `expires_at` |
+| Always allow commands starting with … (admins) | Commands whose first words are these, for everyone | `governance.always_allowed_commands` |
+
+`RememberableCommand` accepts only one plain command. Everything else is asked about every time and cannot be added to the admin list: chains, redirects, variables, substitutions, wrappers and inline code; package installs and publishes; network commands; deploys; commands that delete or change a lot, and most of `git`. The lists are best effort, and a remembered `npm test` runs whatever the project's test script says at that time.
+
+### What These Checks Do Not See
+
+Shell commands are checked as text, best effort. Variables other than the home folder, scripts, `cd` to a relative folder, and plain relative names are not followed, and Windows 8.3 short names are not expanded. Tools of connected MCP servers are not checked. This is a guardrail, not an operating-system sandbox.
 
 ## Governance & Secret Detection
 

@@ -72,7 +72,7 @@ public class OpenAiCompatProvider : ILlmProvider
         ArgumentNullException.ThrowIfNull(req);
         try
         {
-            var (plan, dialect) = ResolvePlanAndDialect(req.Model);
+            var (plan, dialect) = ResolvePlanAndDialect(req);
             var openAiReq = FormatConverter.ToOpenAi(req with { Stream = false }, plan, dialect);
             using var httpReq = await BuildRequestAsync(openAiReq, ct).ConfigureAwait(false);
             using var response = await _http.SendAsync(httpReq, ct).ConfigureAwait(false);
@@ -103,7 +103,7 @@ public class OpenAiCompatProvider : ILlmProvider
         [EnumeratorCancellation] CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(req);
-        var (plan, dialect) = ResolvePlanAndDialect(req.Model);
+        var (plan, dialect) = ResolvePlanAndDialect(req);
         var openAiReq = FormatConverter.ToOpenAi(req with { Stream = true }, plan, dialect);
         using var httpReq = await BuildRequestAsync(openAiReq, ct).ConfigureAwait(false);
         using var response = await _http.SendAsync(httpReq, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
@@ -116,7 +116,10 @@ public class OpenAiCompatProvider : ILlmProvider
         var responseStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         await using (responseStream.ConfigureAwait(false))
         {
-            var toolBuilders = new Dictionary<int, (string Id, string Name, System.Text.StringBuilder Args)>();
+            // One entry per tool call, in order. The position in this list is the call's block index: some providers
+            // send every call of a reply with index 0, so a new id at a known index is a new call.
+            var toolIds = new List<string>();
+            var callAtIndex = new Dictionary<int, int>();
             bool sentMessageStart = false;
             bool sentTextBlockStart = false;
             const int textBlockIndex = 0;
@@ -125,9 +128,11 @@ public class OpenAiCompatProvider : ILlmProvider
             // stream_options.include_usage=true (OpenAI sends usage AFTER finish_reason).
             string? capturedStopReason = null;
             OpenAiUsage? capturedUsage = null;
+            var sawDone = false;
 
             await foreach (var item in SseParser.Create(responseStream).EnumerateAsync(ct).ConfigureAwait(false))
             {
+                sawDone |= item.Data is "[DONE]";
                 if (item.Data is "[DONE]" or "") continue;
 
                 // OpenRouter (and other OpenAI-compatible gateways) can answer HTTP 200 and then
@@ -156,10 +161,10 @@ public class OpenAiCompatProvider : ILlmProvider
                     sentMessageStart = true;
                 }
 
+                // The finish reason can come without a delta.
                 var delta = choice?.Delta;
-                if (delta is null) continue;
 
-                if (delta.Content is { Length: > 0 } text)
+                if (delta?.Content is { Length: > 0 } text)
                 {
                     if (!sentTextBlockStart)
                     {
@@ -169,34 +174,26 @@ public class OpenAiCompatProvider : ILlmProvider
                     yield return new StreamEvent.ContentBlockDelta(textBlockIndex, new ContentBlockDelta.TextDelta(text));
                 }
 
-                if (delta.ToolCalls is { Count: > 0 } tcs)
+                foreach (var tc in delta?.ToolCalls ?? [])
                 {
-                    foreach (var tc in tcs)
+                    var known = callAtIndex.TryGetValue(tc.Index, out var call);
+                    if (!known || (tc.Id is { Length: > 0 } id && tc.Function?.Name is { Length: > 0 } && toolIds[call] != id))
                     {
-                        if (!toolBuilders.TryGetValue(tc.Index, out _))
-                        {
-                            var entry = (tc.Id ?? string.Empty, tc.Function?.Name ?? string.Empty, new System.Text.StringBuilder());
-                            toolBuilders[tc.Index] = entry;
-                            int toolIdx = textBlockIndex + 1 + tc.Index;
-                            yield return new StreamEvent.ContentBlockStart(toolIdx,
-                                new OutputContentBlock.ToolUseBlock(entry.Item1, entry.Item2, default));
-                        }
-                        if (tc.Function?.Arguments is { } args)
-                        {
-                            toolBuilders[tc.Index].Args.Append(args);
-                            yield return new StreamEvent.ContentBlockDelta(
-                                textBlockIndex + 1 + tc.Index,
-                                new ContentBlockDelta.InputJsonDelta(args));
-                        }
+                        call = callAtIndex[tc.Index] = toolIds.Count;
+                        toolIds.Add(tc.Id ?? string.Empty);
+                        yield return new StreamEvent.ContentBlockStart(textBlockIndex + 1 + call,
+                            new OutputContentBlock.ToolUseBlock(toolIds[call], tc.Function?.Name ?? string.Empty, default));
                     }
+                    if (tc.Function?.Arguments is { } args)
+                        yield return new StreamEvent.ContentBlockDelta(textBlockIndex + 1 + call, new ContentBlockDelta.InputJsonDelta(args));
                 }
 
                 if (choice?.FinishReason is not null)
                 {
                     if (sentTextBlockStart)
                         yield return new StreamEvent.ContentBlockStop(textBlockIndex);
-                    foreach (var kvp in toolBuilders)
-                        yield return new StreamEvent.ContentBlockStop(textBlockIndex + 1 + kvp.Key);
+                    for (var i = 0; i < toolIds.Count; i++)
+                        yield return new StreamEvent.ContentBlockStop(textBlockIndex + 1 + i);
 
                     capturedStopReason = choice.FinishReason switch
                     {
@@ -210,17 +207,21 @@ public class OpenAiCompatProvider : ILlmProvider
                 }
             }
 
+            // A connection that drops can look like an ordinary end of the stream. Servers mark the real end in at least one of these ways.
+            if (sentMessageStart && !sawDone && capturedStopReason is null && capturedUsage is null)
+                throw new IOException(StreamEndedEarly);
+
             // Emit final events after the stream ends (usage arrives in trailing chunk).
-            if (capturedStopReason is not null)
+            if (sentMessageStart)
             {
-                var usage = new Usage(
-                    InputTokens: capturedUsage?.PromptTokens ?? 0,
-                    OutputTokens: capturedUsage?.CompletionTokens ?? 0);
+                var usage = FormatConverter.ToUsage(capturedUsage);
                 yield return new StreamEvent.MessageDelta(new MessageDelta(capturedStopReason, null), usage);
                 yield return new StreamEvent.MessageStop();
             }
         }
     }
+
+    internal const string StreamEndedEarly = "the stream ended early";
 
     /// <summary>Builds the HTTP request to the OpenAI-compat endpoint.</summary>
     private protected virtual async Task<HttpRequestMessage> BuildRequestAsync(OpenAiChatRequest openAiReq, CancellationToken ct)
@@ -236,13 +237,15 @@ public class OpenAiCompatProvider : ILlmProvider
         }
 
         var json = JsonSerializer.Serialize(openAiReq, SovrantJsonContext.Default.OpenAiChatRequest);
+        if (OpenAiDialectResolver.Resolve(effectiveBase) == OpenAiDialect.OpenRouter)
+            json = PromptCacheMarker.ForOpenRouter(json, openAiReq.Model);
 
         // Use override base URL if available (desktop hot-swap), otherwise fall back to HttpClient.BaseAddress.
         Uri requestUri;
         if (_auth is Auth.IBaseUrlOverride { BaseUrl: { } overrideBase })
         {
             var baseStr = overrideBase.ToString();
-            if (!baseStr.EndsWith('/')) baseStr += "/";
+            if (!baseStr.EndsWith('/', StringComparison.Ordinal)) baseStr += "/";
             requestUri = new Uri(new Uri(baseStr), "chat/completions");
         }
         else
@@ -307,13 +310,13 @@ public class OpenAiCompatProvider : ILlmProvider
     /// <c>(null, Other)</c> when the required dependencies are absent so
     /// the legacy code path remains intact.
     /// </summary>
-    private (NativeWebSearchPlan? Plan, OpenAiDialect Dialect) ResolvePlanAndDialect(string model)
+    private (NativeWebSearchPlan? Plan, OpenAiDialect Dialect) ResolvePlanAndDialect(MessagesRequest req)
     {
         if (_webSearch is null) return (null, OpenAiDialect.Other);
 
         var effectiveBase = (_auth is IBaseUrlOverride { BaseUrl: { } ov } ? ov : _http.BaseAddress)?.ToString() ?? string.Empty;
         var dialect = OpenAiDialectResolver.Resolve(effectiveBase);
-        var plan = NativeWebSearchInjector.Plan(model, _webSearch, _capabilities, _hasBraveKey, _hasFirecrawlKey);
+        var plan = NativeWebSearchInjector.Plan(req.Model, _webSearch, _capabilities, _hasBraveKey, _hasFirecrawlKey, req.WebSearch);
         return (plan, dialect);
     }
 

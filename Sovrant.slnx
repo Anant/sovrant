@@ -12,12 +12,16 @@
     <Project Path="src/Sovrant.Tools/Sovrant.Tools.csproj" />
     <Project Path="src/Sovrant.Mcp/Sovrant.Mcp.csproj" />
     <Project Path="src/Sovrant.Agents/Sovrant.Agents.csproj" />
+    <Project Path="src/Sovrant.Rendering/Sovrant.Rendering.csproj" />
+    <Project Path="src/Sovrant.Voice/Sovrant.Voice.csproj" />
     <Project Path="src/Sovrant.Desktop/Sovrant.Desktop.csproj" />
+    <Project Path="src/Sovrant.Engine.Microsoft/Sovrant.Engine.Microsoft.csproj" />
     <Project Path="src/Sovrant.Web/Sovrant.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Sovrant.Agents.Tests/Sovrant.Agents.Tests.csproj" />
     <Project Path="tests/Sovrant.Api.Tests/Sovrant.Api.Tests.csproj" />
+    <Project Path="tests/Sovrant.Cli.Tests/Sovrant.Cli.Tests.csproj" />
     <Project Path="tests/Sovrant.Commands.Tests/Sovrant.Commands.Tests.csproj" />
     <Project Path="tests/Sovrant.Integration.Tests/Sovrant.Integration.Tests.csproj" />
     <Project Path="tests/Sovrant.Runtime.Tests/Sovrant.Runtime.Tests.csproj" />
@@ -31,5 +35,6 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/Sovrant.LoadTest/Sovrant.LoadTest.csproj" />
+    <Project Path="tools/Sovrant.ThirdPartyNotices/Sovrant.ThirdPartyNotices.csproj" />
   </Folder>
 </Solution>

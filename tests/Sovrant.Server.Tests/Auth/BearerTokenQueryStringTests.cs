@@ -67,7 +67,7 @@ public sealed class BearerTokenQueryStringTests
         Assert.NotEqual(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    #pragma warning disable ASPDEPR004 // WebHostBuilder is deprecated
+    #pragma warning disable ASPDEPR004, ASPDEPR008 // WebHostBuilder and the TestServer overload that takes it are deprecated
     private static Task<TestServer> CreateTestHost()
     {
         var builder = new WebHostBuilder()
@@ -88,7 +88,7 @@ public sealed class BearerTokenQueryStringTests
 
         return Task.FromResult(new TestServer(builder));
     }
-    #pragma warning restore ASPDEPR004
+    #pragma warning restore ASPDEPR004, ASPDEPR008
 
     /// <summary>Accepts a single known plaintext token; rejects all others.</summary>
     private sealed class FakeTokenService(string acceptedToken) : ITokenService
@@ -104,6 +104,9 @@ public sealed class BearerTokenQueryStringTests
 
         public Task<IReadOnlyList<ApiToken>> ListAsync(string userId, CancellationToken ct = default) =>
             throw new NotSupportedException();
+
+        public Task<int> RevokeAllForUserAsync(string userId, CancellationToken ct = default) =>
+            Task.FromResult(0);
 
         public Task<bool> RevokeAsync(string tokenId, CancellationToken ct = default) =>
             throw new NotSupportedException();

@@ -13,7 +13,7 @@ public static class BackgroundModel
 {
     /// <summary>
     /// A context to push for <paramref name="ownerUserId"/>'s background work (carrying their model and
-    /// provider), or null when there's no owner or nothing they're allowed to use. Push it in the caller
+    /// provider), or null when there's no owner. With no usable pick the context has none, and a shared server refuses it. Push it in the caller
     /// (<c>using var _ = SessionContext.Push(context)</c>): a push inside an async helper is lost when it returns.
     /// </summary>
     public static async Task<SessionConfig?> ContextForAsync(
@@ -29,14 +29,13 @@ public static class BackgroundModel
             return null;
         var workspace = string.IsNullOrEmpty(workspaceId) ? WorkspaceIdentity.DefaultPersonalFor(ownerUserId) : workspaceId;
         var pick = await ModelSelection.ResolveAsync(ownerUserId, workspace, prefs, profiles, wsSettings, ct).ConfigureAwait(false);
-        if (pick is null)
-            return null;
         return new SessionConfig
         {
             OwnerUserId = ownerUserId,
             SessionId = sessionId,
-            ProviderProfileId = pick.ProfileId,
-            Model = pick.Model,
+            ProviderProfileId = pick?.ProfileId,
+            Model = pick?.Model,
+            MustPickModel = true,
         };
     }
 }

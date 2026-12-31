@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Sovrant.Runtime.Tools;
 using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Runtime.Governance;
@@ -25,13 +27,8 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         GovernanceLevel Level,
         SecretDetector SecretDetector,
         DangerousCommandDetector CommandDetector,
+        FolderLimit Folders,
         ConfigProtectionRule ConfigProtection);
-
-    // Tool names that execute shell commands
-    private static readonly HashSet<string> ShellTools = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Bash", "PowerShell", "REPL",
-    };
 
     // Tool names that modify files
     private static readonly HashSet<string> FileModifyTools = new(StringComparer.OrdinalIgnoreCase)
@@ -74,7 +71,8 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         Config: config,
         Level: config.Level,
         SecretDetector: new SecretDetector(config.SecretPatterns),
-        CommandDetector: new DangerousCommandDetector(config.BlockedCommands),
+        CommandDetector: DangerousCommandDetector.From(config),
+        Folders: FolderLimit.From(config),
         ConfigProtection: new ConfigProtectionRule(config.ProtectedFiles));
 
     /// <inheritdoc/>
@@ -97,7 +95,7 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         // Log bash commands (post-execution audit)
         if (rules.Config.AuditLog &&
             context.Phase == GovernancePhase.Post &&
-            ShellTools.Contains(context.ToolName) &&
+            ToolPaths.IsShellTool(context.ToolName) &&
             !string.IsNullOrEmpty(context.ToolInput))
         {
             await _auditStore.LogBashCommandAsync(
@@ -112,21 +110,21 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         {
             case GovernanceAction.Block:
                 LogBlock(_logger, verdict.Rule, verdict.Reason, context.ToolName, context.SessionId ?? "unknown");
+                if (verdict.BlocksAlways)
+                    return verdict;
                 if (rules.Level == GovernanceLevel.Minimal)
                 {
                     // Minimal mode: downgrade block to audit-only
                     LogAudit(_logger, verdict.Rule, verdict.Reason, context.ToolName);
                     return GovernanceVerdict.Allowed;
                 }
-                if (rules.Level == GovernanceLevel.Standard)
+                if (rules.Level == GovernanceLevel.Standard && !verdict.BlocksAtStandard)
                 {
-                    // Standard mode: downgrade block to warn
                     return verdict with { Action = GovernanceAction.Warn };
                 }
-                // Strict mode: keep block
                 return verdict;
 
-            case GovernanceAction.Warn:
+            case GovernanceAction.Warn or GovernanceAction.Ask:
                 LogWarn(_logger, verdict.Rule, verdict.Reason, context.ToolName, context.SessionId ?? "unknown");
                 if (rules.Level == GovernanceLevel.Minimal)
                 {
@@ -143,13 +141,18 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
     private static GovernanceVerdict EvaluatePre(GovernanceContext context, RuleSet rules)
     {
         // Check for dangerous commands in shell tools
-        if (ShellTools.Contains(context.ToolName) && !string.IsNullOrEmpty(context.ToolInput))
+        if (ToolPaths.IsShellTool(context.ToolName) && !string.IsNullOrEmpty(context.ToolInput))
         {
-            var dangerousPattern = rules.CommandDetector.Check(context.ToolInput);
-            if (dangerousPattern is not null)
-                return new GovernanceVerdict(GovernanceAction.Block,
-                    $"Dangerous command detected: '{dangerousPattern}'",
-                    "DangerousCommand");
+            var command = ToolPaths.GetCommandText(context.ToolInput) ?? context.ToolInput;
+            var match = rules.CommandDetector.Find(command, rules.Level, context.ToolInput);
+            if (match?.Kind == CommandMatchKind.Deny)
+                return ToVerdict(match);
+
+            // A folder denial wins over a rule that only asks or warns.
+            if (CheckFolders(ToolPaths.OfCommand(command), rules.Folders) is { } folderVerdict)
+                return folderVerdict;
+            if (match is not null)
+                return ToVerdict(match);
 
             // Commit quality gate: check for git commit
             if (context.ToolInput.Contains("git commit", StringComparison.OrdinalIgnoreCase))
@@ -157,6 +160,9 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
                     "git commit detected — consider running /verify first",
                     "CommitQualityGate");
         }
+
+        if (CheckFolders(ToolPaths.OfFileTool(context.ToolName, context.ToolInput), rules.Folders) is { } denied)
+            return denied;
 
         // Check for config file protection on file-modifying tools
         if (FileModifyTools.Contains(context.ToolName))
@@ -168,6 +174,39 @@ public sealed partial class GovernanceMonitor : IGovernanceMonitor, IDisposable
         }
 
         return GovernanceVerdict.Allowed;
+    }
+
+    private static GovernanceVerdict? CheckFolders(IEnumerable<ToolPath> paths, FolderLimit folders)
+    {
+        foreach (var (path, writes) in paths)
+        {
+            var check = folders.Check(path, writes);
+            if (check.Outcome == FolderOutcome.Allowed || DefaultToolExecutor.IsOffloadedOutput(path))
+                continue;
+
+            var advice = check.Outcome == FolderOutcome.SystemFolder
+                ? "The computer needs that folder to run. Use another folder, such as one in Documents, or ask an admin to allow it under Governance."
+                : "Use another folder, or ask an admin to change the limit under Governance.";
+            return new GovernanceVerdict(GovernanceAction.Block, $"'{path}' is {check.Reason.Replace("the path cannot", "a path that cannot", StringComparison.Ordinal)}. {advice}", "directory_access_denied")
+            {
+                BlocksAtStandard = true,
+                BlocksAlways = folders.IsSet, // An admin drew this line; a relaxed level does not erase it.
+            };
+        }
+
+        return null;
+    }
+
+    private static GovernanceVerdict ToVerdict(CommandMatch match)
+    {
+        var action = match.Kind == CommandMatchKind.Ask ? GovernanceAction.Ask : GovernanceAction.Block;
+        var reason = match.IsBuiltIn
+            ? $"Dangerous command detected: '{match.Found}'"
+            : $"A command rule covers '{match.Found}'{(match.Message.Length > 0 ? $": {match.Message}" : string.Empty)}";
+        return new GovernanceVerdict(action, reason, match.IsBuiltIn ? "DangerousCommand" : "CommandRule")
+        {
+            BlocksAtStandard = match.Kind == CommandMatchKind.Deny,
+        };
     }
 
     private static GovernanceVerdict EvaluatePost(GovernanceContext context, RuleSet rules)

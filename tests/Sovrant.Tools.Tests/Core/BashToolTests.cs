@@ -148,10 +148,20 @@ public sealed class BashToolTests
 
     private static void AssertPathsEqual(string expected, string actual)
     {
-        // Normalize both sides: resolve symlinks/8.3 shortnames that Windows'
-        // %TEMP% may introduce, and trim trailing separators.
-        var e = Path.GetFullPath(expected).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var a = Path.GetFullPath(actual).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        // Normalize both sides: follow links (on macOS the temporary folder is behind one, and pwd
+        // reports where it leads) and trim trailing separators.
+        var e = FollowLinks(expected).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var a = FollowLinks(actual).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         Assert.Equal(e, a, ignoreCase: OperatingSystem.IsWindows());
+    }
+
+    private static string FollowLinks(string path)
+    {
+        var folder = new DirectoryInfo(Path.GetFullPath(path));
+        if (folder.Parent is null)
+            return folder.FullName;
+
+        var here = new DirectoryInfo(Path.Combine(FollowLinks(folder.Parent.FullName), folder.Name));
+        return here.LinkTarget is null ? here.FullName : FollowLinks(here.ResolveLinkTarget(returnFinalTarget: true)!.FullName);
     }
 }

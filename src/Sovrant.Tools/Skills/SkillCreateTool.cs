@@ -1,90 +1,58 @@
 using System.Text.Json;
 using Sovrant.Api.Types;
-using Sovrant.Runtime.Knowledge;
+using Sovrant.Runtime.Library;
+using Sovrant.Runtime.Session;
+using Sovrant.Runtime.Skills;
+using Sovrant.Tools.Library;
 
 namespace Sovrant.Tools.Skills;
 
-/// <summary>
-/// Creates a new skill in the <see cref="IKnowledgeStore"/> at project scope (Phase 112).
-/// The skill is immediately available via the refreshed <see cref="SkillRegistry"/>.
-/// </summary>
-public sealed class SkillCreateTool : ITool
+/// <summary>Saves a skill for the person who is asking. It is theirs alone until they share it.</summary>
+public sealed class SkillCreateTool(ISkillService skills, ILibraryService library, ISessionStore? sessions = null) : ITool
 {
-    private readonly SkillRegistry _registry;
-    private readonly IKnowledgeStore _store;
-
     private static readonly ToolDefinition s_definition = new("SkillCreate", CreateSchema())
     {
         Description =
-            "Creates a new skill in the knowledge store. " +
-            "Provide the skill name, description, trigger, and workflow body. " +
-            "The skill is immediately available for use.",
+            "Saves a new skill for the person: instructions to reuse later. " +
+            "It can be used by them only, until they share it on the Skills page.",
     };
-
-    public SkillCreateTool(SkillRegistry registry, IKnowledgeStore store)
-    {
-        _registry = registry;
-        _store = store;
-    }
 
     public ToolDefinition Definition => s_definition;
 
     public async Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
     {
         var name = input.GetStringProp("name");
-        if (string.IsNullOrWhiteSpace(name))
-            return "Error: name is required.";
-
-        if (name.Contains('/', StringComparison.Ordinal) ||
-            name.Contains('\\', StringComparison.Ordinal) ||
-            name.Contains("..", StringComparison.Ordinal) ||
-            name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            return "Error: name must be a plain kebab-case identifier.";
-
-        var description = input.GetStringProp("description", "Custom skill");
         var trigger = input.GetStringProp("trigger");
-        var agents = input.GetStringArrayProp("agents");
-        var tools = input.GetStringArrayProp("tools");
-        var body = input.GetStringProp("body");
+        if (await LibraryToolChat.GetAsync(library, sessions, ct).ConfigureAwait(false) is not { } chat
+            || await library.ViewerAsync(chat.UserId, chat.WorkspaceId, ct).ConfigureAwait(false) is not { } viewer)
+        {
+            return "Error: skills aren't available here.";
+        }
 
-        if (string.IsNullOrWhiteSpace(body))
-            return "Error: body is required (workflow steps and instructions).";
-
-        var projectId = KnowledgeScope.ProjectIdFor(Directory.GetCurrentDirectory());
-        var now = DateTimeOffset.UtcNow;
-        var page = new KnowledgePage(
-            KnowledgeId:   $"skill_{projectId}_{name}",
-            Kind:          "skills",
-            Slug:          name,
-            Name:          name,
-            Description:   description,
-            Tier:          "User",
-            Body:          body,
-            WorkspaceId:   projectId,
-            CreatedAt:     now,
-            UpdatedAt:     now,
-            Trigger:       string.IsNullOrWhiteSpace(trigger) ? null : trigger,
-            Agents:        agents.Length > 0 ? JsonSerializer.Serialize(agents) : null,
-            Tools:         tools.Length > 0 ? JsonSerializer.Serialize(tools) : null);
-
-        await _store.UpsertAsync(page, ct).ConfigureAwait(false);
-        _registry.Reload();
-
-        return $"Skill '{name}' created in knowledge store (project scope).";
+        try
+        {
+            var markdown = SkillMarkdown.Checked(name, input.GetStringProp("description"), trigger, input.GetStringProp("body"));
+            var file = new SkillFile("SKILL.md", System.Text.Encoding.UTF8.GetBytes(markdown.ToText()), false);
+            var skill = await skills.AddAsync(viewer, LibraryAudience.JustMe, new SkillPackage(markdown, [file], []),
+                SkillSourceKind.Written, ct: ct).ConfigureAwait(false);
+            return $"Saved the skill '{skill.Name}' ({skill.Command}), for you only.";
+        }
+        catch (SkillException ex)
+        {
+            return "Error: " + ex.Message;
+        }
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
-                "name":        {"type": "string", "description": "Kebab-case skill name (e.g. 'my-workflow')."},
-                "description": {"type": "string", "description": "One-line description of the skill."},
-                "trigger":     {"type": "string", "description": "Slash-command trigger (e.g. '/my-workflow')."},
-                "agents":      {"type": "array", "items": {"type": "string"}, "description": "Agent template names to delegate to."},
-                "tools":       {"type": "array", "items": {"type": "string"}, "description": "Tools this skill may use."},
-                "body":        {"type": "string", "description": "Markdown workflow body with steps, output format, etc."}
+                "name":        {"type": "string", "description": "Lowercase letters, digits and hyphens (e.g. 'release-notes')."},
+                "description": {"type": "string", "description": "What it does and when to use it."},
+                "trigger":     {"type": "string", "description": "Command in chat (e.g. '/release-notes')."},
+                "body":        {"type": "string", "description": "The instructions, in Markdown."}
             },
-            "required": ["name", "body"]
+            "required": ["name", "description", "body"]
         }
-        """).RootElement;
+        """);
 }

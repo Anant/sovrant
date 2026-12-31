@@ -122,13 +122,19 @@ public sealed class SqliteSessionStoreTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AppendWithOwner_SecondAppendDoesNotOverwriteOwner()
+    public async Task AppendWithOwner_DifferentOwner_IsRejected()
     {
         await _store.AppendAsync("s-alice", new SessionEntry("e1", DateTimeOffset.UtcNow, "user", "hi"), "usr-alice");
-        // A malicious second caller tries to hijack the session by re-appending with their id.
-        await _store.AppendAsync("s-alice", new SessionEntry("e2", DateTimeOffset.UtcNow, "user", "hi again"), "usr-mallory");
 
+        // A second caller must not be able to write into another user's session.
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            _store.AppendAsync("s-alice", new SessionEntry("e2", DateTimeOffset.UtcNow, "user", "hi again"), "usr-mallory"));
+
+        // Owner is unchanged and the intruder's entry was never stored.
         Assert.Equal("usr-alice", await _store.GetOwnerAsync("s-alice"));
+        var entries = await _store.LoadAsync("s-alice", ownerUserId: "usr-alice");
+        Assert.Single(entries);
+        Assert.Equal("e1", entries[0].Id);
     }
 
     [Fact]

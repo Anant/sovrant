@@ -1,0 +1,190 @@
+@using Sovrant.Rendering.Forms
+@inject FormDrafts Drafts
+
+@* Phase 150 — a form in a reply. Sending it sends words, as the person's own message, and nothing else. *@
+<div class="ch-card fm-card">
+    <div class="ch-h">
+        <span>@(_form.Title)</span>
+        @if (_form.AsksForSecrets)
+        {
+        }
+        else if (State is FormState.Sent && !_changing)
+        {
+            <span class="fm-state">@FormText.Sent</span>
+        }
+        else if (State is FormState.Passed)
+        {
+            <span class="fm-state">@FormText.NotSent</span>
+        }
+        else if (State is FormState.Arriving)
+        {
+            <span class="code-writing">Writing…</span>
+        }
+        <span class="ch-sp"></span>
+        @if (State is FormState.Sent && !_changing && Answer?.Version is { } version)
+        {
+            <VersionSwitcher Version="version" Label="Versions of these answers" Disabled="!CanAct" OnShow="OnShowVersion" />
+        }
+        @if (State is FormState.Sent && !_changing)
+        {
+            <button type="button" class="btn-copy" disabled="@(!CanAct)" @onclick="StartChange">@FormText.Change</button>
+        }
+    </div>
+
+    @if (_form.AsksForSecrets)
+    {
+        <div class="ch-note">@FormText.NoSecrets</div>
+    }
+    else if (State is FormState.Sent && !_changing)
+    {
+        <dl class="fm-answers">
+            @foreach (var field in _form.Fields)
+            {
+                <dt>@field.Label</dt>
+                <dd>@(_sent?.GetValueOrDefault(field.Name))</dd>
+            }
+        </dl>
+    }
+    else
+    {
+        var values = Values;
+        var off = State is FormState.Passed;
+        <div class="fm-fields">
+            @foreach (var field in _form.Fields)
+            {
+                var name = field.Name;
+                var value = values.GetValueOrDefault(name) ?? string.Empty;
+                var problem = _tried || _touched.Contains(name) ? ReplyForm.Check(field, value) : null;
+                if (field.Kind == FormFieldKind.Check)
+                {
+                    <label class="fm-wide fm-check">
+                        <input type="checkbox" disabled="@off" checked="@(value == ReplyForm.Yes)"
+                               @onchange="e => Set(name, e.Value is true ? ReplyForm.Yes : ReplyForm.No)" />
+                        @field.Label
+                    </label>
+                    continue;
+                }
+                <label class="@(field.Kind is FormFieldKind.Text or FormFieldKind.Email ? "fm-wide" : null)">
+                    @field.Label
+                    @if (field.Kind == FormFieldKind.Choice)
+                    {
+                        <select class="set-input" aria-label="@field.Label" disabled="@off" value="@value" @onchange="e => Set(name, e.Value as string)">
+                            @foreach (var option in field.Options)
+                            {
+                                <option value="@option" selected="@(option == value)">@option</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <input class="set-input" type="@InputType(field.Kind)" aria-label="@field.Label" disabled="@off" value="@value" aria-invalid="@(problem is null ? null : "true")"
+                               inputmode="@(field.Kind == FormFieldKind.Number ? "decimal" : null)" @oninput="e => Set(name, e.Value as string)" />
+                    }
+                    @if (problem is not null && !off)
+                    {
+                        <span class="fm-problem"><SovrantIcon Name="@Sovrant.Api.Ui.IconNames.Warning" Size="12" />@problem</span>
+                    }
+                </label>
+            }
+        </div>
+        @if (State is not FormState.Passed)
+        {
+            <div class="fm-foot">
+                <button type="button" class="btn-primary btn-sm" disabled="@(!CanAct || State is FormState.Arriving)" @onclick="SendAsync">@FormText.Send</button>
+                @if (_changing)
+                {
+                    <button type="button" class="btn-outline btn-sm" @onclick="() => _changing = false">@FormText.Cancel</button>
+                }
+                else
+                {
+                    <button type="button" class="btn-outline btn-sm" disabled="@(State is FormState.Arriving)" @onclick="() => OnAnswerInWords.InvokeAsync()">@FormText.InWords</button>
+                }
+                <span class="fm-fine">@FormText.Footnote</span>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>The block the form was read from.</summary>
+    [Parameter, EditorRequired] public string Source { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Conversation { get; set; } = string.Empty;
+
+    /// <summary>True while the reply holding the form is still being written.</summary>
+    [Parameter] public bool Arriving { get; set; }
+
+    /// <summary>The next message the person sent after this reply, if there is one.</summary>
+    [Parameter] public ChatMessageModel? Answer { get; set; }
+
+    [Parameter] public bool CanAct { get; set; } = true;
+
+    [Parameter] public EventCallback<string> OnSend { get; set; }
+
+    /// <summary>Sends other answers as a new version of the message that held the first ones.</summary>
+    [Parameter] public EventCallback<(ChatMessageModel Answer, string Text)> OnChange { get; set; }
+
+    [Parameter] public EventCallback OnAnswerInWords { get; set; }
+
+    [Parameter] public EventCallback<string> OnShowVersion { get; set; }
+
+    private ReplyForm _form = default!;
+    private string? _source;
+    private Dictionary<string, string>? _sent;
+    private Dictionary<string, string> _changed = [];
+    private readonly HashSet<string> _touched = [];
+    private bool _changing;
+    private bool _tried;
+
+    private FormState State => _form.State(Arriving, Answer?.Text);
+
+    private Dictionary<string, string> Values => _changing ? _changed : Drafts.For(Conversation, Source, _form);
+
+    protected override void OnParametersSet()
+    {
+        if (_source != Source)
+        {
+            _source = Source;
+            _form = FormReader.Read(Source) ?? new ReplyForm { Title = string.Empty };
+        }
+        _sent = _form.Answers(Answer?.Text);
+    }
+
+    private static string InputType(FormFieldKind kind) => kind switch
+    {
+        FormFieldKind.Email => "email",
+        FormFieldKind.Date => "date",
+        _ => "text",
+    };
+
+    private void Set(string name, string? value)
+    {
+        Values[name] = value ?? string.Empty;
+        _touched.Add(name);
+    }
+
+    private void StartChange()
+    {
+        _changed = new Dictionary<string, string>(_sent ?? _form.Defaults(), StringComparer.Ordinal);
+        _touched.Clear();
+        _tried = false;
+        _changing = true;
+    }
+
+    private async Task SendAsync()
+    {
+        var values = Values;
+        _tried = true;
+        if (!CanAct || Arriving || !_form.CanSend(values)) return;
+
+        var text = _form.Message(values);
+        if (_changing && Answer is not null)
+        {
+            _changing = false;
+            await OnChange.InvokeAsync((Answer, text));
+            return;
+        }
+        Drafts.Clear(Conversation, Source);
+        await OnSend.InvokeAsync(text);
+    }
+}

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Session;
 using Sovrant.Server.Auth;
 using Sovrant.Server.ServerConfig;
@@ -21,6 +22,10 @@ internal static class SessionFolderRoutes
         app.MapPatch("/v1/session-folders/{id}", UpdateFolder);
         app.MapDelete("/v1/session-folders/{id}", DeleteFolder);
         app.MapPut("/v1/sessions/{id}/folder", MoveSession);
+
+        // Phase 149 — moving a conversation between projects, and what a move would change.
+        app.MapPut("/v1/sessions/{id}/project", MoveSessionToProject);
+        app.MapGet("/v1/sessions/{id}/move-impact", GetMoveImpact);
     }
 
     private static async Task<IResult> ListFolders(HttpContext ctx, ISessionFolderStore store, CancellationToken ct)
@@ -32,13 +37,26 @@ internal static class SessionFolderRoutes
     }
 
     private static async Task<IResult> CreateFolder(
-        HttpContext ctx, CreateSessionFolderRequest req, ISessionFolderStore store, CancellationToken ct)
+        HttpContext ctx, CreateSessionFolderRequest req, ISessionFolderStore store, IProjectService projects, CancellationToken ct)
     {
         if (ctx.GetUserId() is not { } me)
             return Results.Unauthorized();
         try
         {
-            var folder = await store.CreateAsync(me, req.Name ?? string.Empty, req.ParentFolderId, ct).ConfigureAwait(false);
+            SessionFolder folder;
+            if (req.ProjectId is null)
+            {
+                // No project given: a top-level folder is a "No project" folder, a subfolder joins its parent's project.
+                folder = await store.CreateAsync(me, req.Name ?? string.Empty, req.ParentFolderId, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                if (!InputValidation.IsValidResourceId(req.ProjectId))
+                    return Results.BadRequest(new { error = "Invalid project ID format." });
+                if (!await projects.HasAccessAsync(req.ProjectId, me, ct).ConfigureAwait(false))
+                    return ProjectRoutes.Refused(new ProjectException(ProjectError.NoAccess));
+                folder = await store.CreateInProjectAsync(me, req.Name ?? string.Empty, req.ParentFolderId, req.ProjectId, ct).ConfigureAwait(false);
+            }
             return Results.Json(SessionFolderDto.From(folder), statusCode: StatusCodes.Status201Created);
         }
         catch (SessionFolderException ex)
@@ -127,6 +145,62 @@ internal static class SessionFolderRoutes
         }
     }
 
+    /// <summary>
+    /// Moves one of the caller's conversations into a project (and optionally one of their folders in it). A move that
+    /// would let more people read it answers 409 <c>confirmation_required</c> with the impact, unless
+    /// <c>confirm_widening</c> is true; <c>make_private</c> sets the conversation Private in the same call.
+    /// </summary>
+    private static async Task<IResult> MoveSessionToProject(
+        string id, HttpContext ctx, MoveSessionToProjectRequest req, IProjectConversationMover mover, CancellationToken ct)
+    {
+        if (ctx.GetUserId() is not { } me)
+            return Results.Unauthorized();
+        if (!InputValidation.IsValidSessionId(id))
+            return Results.BadRequest(new { error = "Invalid session ID format." });
+        if (req.ProjectId is not null && !InputValidation.IsValidResourceId(req.ProjectId))
+            return Results.BadRequest(new { error = "Invalid project ID format." });
+        try
+        {
+            await mover.MoveAsync(me, id, req.ProjectId, req.FolderId, req.ConfirmWidening, req.MakePrivate, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        }
+        catch (ProjectException ex) when (ex.Error == ProjectError.ConfirmationRequired)
+        {
+            var impact = await mover.AssessAsync(me, id, req.ProjectId, ct).ConfigureAwait(false);
+            return Results.Json(
+                new { error = ex.Message, code = "confirmation_required", impact = MoveImpactDto.From(impact) },
+                statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (ProjectException ex)
+        {
+            return ProjectRoutes.Refused(ex);
+        }
+        catch (SessionFolderException ex)
+        {
+            return Refused(ex);
+        }
+    }
+
+    /// <summary>What moving the caller's conversation into <c>project_id</c> (omit for "No project") would change. Changes nothing.</summary>
+    private static async Task<IResult> GetMoveImpact(
+        string id, string? project_id, HttpContext ctx, IProjectConversationMover mover, CancellationToken ct)
+    {
+        if (ctx.GetUserId() is not { } me)
+            return Results.Unauthorized();
+        if (!InputValidation.IsValidSessionId(id))
+            return Results.BadRequest(new { error = "Invalid session ID format." });
+        if (project_id is not null && !InputValidation.IsValidResourceId(project_id))
+            return Results.BadRequest(new { error = "Invalid project ID format." });
+        try
+        {
+            return Results.Ok(MoveImpactDto.From(await mover.AssessAsync(me, id, project_id, ct).ConfigureAwait(false)));
+        }
+        catch (ProjectException ex)
+        {
+            return ProjectRoutes.Refused(ex);
+        }
+    }
+
     /// <summary>NotFound → 404, a name clash → 409, any other rule refusal → 400. Body carries the code and sentence.</summary>
     private static IResult Refused(SessionFolderException ex)
     {
@@ -137,6 +211,7 @@ internal static class SessionFolderRoutes
             SessionFolderError.DuplicateName => "duplicate_name",
             SessionFolderError.TooDeep => "too_deep",
             SessionFolderError.Cycle => "cycle",
+            SessionFolderError.WrongProject => "wrong_project",
             _ => "refused",
         };
         var status = ex.Error switch
@@ -156,6 +231,41 @@ internal sealed class CreateSessionFolderRequest
 
     [JsonPropertyName("parent_folder_id")]
     public string? ParentFolderId { get; init; }
+
+    /// <summary>Phase 149 — the project to create the folder in; omit for a "No project" folder (or a subfolder of its parent's project).</summary>
+    [JsonPropertyName("project_id")]
+    public string? ProjectId { get; init; }
+}
+
+internal sealed class MoveSessionToProjectRequest
+{
+    /// <summary>The destination project; <c>null</c> moves the conversation to "No project".</summary>
+    [JsonPropertyName("project_id")]
+    public string? ProjectId { get; init; }
+
+    /// <summary>One of the caller's folders in that project; <c>null</c> leaves the conversation at the project's top level.</summary>
+    [JsonPropertyName("folder_id")]
+    public string? FolderId { get; init; }
+
+    /// <summary>Confirms a move that lets more people read the conversation.</summary>
+    [JsonPropertyName("confirm_widening")]
+    public bool ConfirmWidening { get; init; }
+
+    /// <summary>Sets the conversation Private as part of the move ("Move and make it Private"), so nothing is widened.</summary>
+    [JsonPropertyName("make_private")]
+    public bool MakePrivate { get; init; }
+}
+
+internal sealed class MoveImpactDto
+{
+    [JsonPropertyName("widens_access")]
+    public bool WidensAccess { get; init; }
+
+    /// <summary>The people who would gain access, or <c>null</c> when the whole workspace would.</summary>
+    [JsonPropertyName("new_readers")]
+    public IReadOnlyList<string>? NewReaders { get; init; }
+
+    public static MoveImpactDto From(MoveImpact impact) => new() { WidensAccess = impact.WidensAccess, NewReaders = impact.NewReaders };
 }
 
 internal sealed class MoveSessionToFolderRequest
@@ -173,6 +283,10 @@ internal sealed class SessionFolderDto
     [JsonPropertyName("parent_folder_id")]
     public string? ParentFolderId { get; init; }
 
+    /// <summary>The project the folder lives in, or <c>null</c> for the built-in "No project" bucket.</summary>
+    [JsonPropertyName("project_id")]
+    public string? ProjectId { get; init; }
+
     [JsonPropertyName("name")]
     public string Name { get; init; } = string.Empty;
 
@@ -189,6 +303,7 @@ internal sealed class SessionFolderDto
     {
         FolderId = f.FolderId,
         ParentFolderId = f.ParentFolderId,
+        ProjectId = f.ProjectId,
         Name = f.Name,
         SortOrder = f.SortOrder,
         CreatedAt = f.CreatedAt.ToString("o", CultureInfo.InvariantCulture),

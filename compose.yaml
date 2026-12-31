@@ -1,0 +1,33 @@
+# Sovrant Web with SQLite, kept in the "sovrant-data" volume. See docs/docker.md.
+#   docker compose up -d --build     then open http://localhost:5100
+name: sovrant
+
+services:
+  web:
+    build: .
+    image: sovrant-web
+    restart: unless-stopped
+    # Optional: copy .env.example to .env to set keys and settings.
+    env_file:
+      - path: .env
+        required: false
+    # These win over .env, so a .env written for a local run can't move data off the volume.
+    environment:
+      HOME: /data
+      SOVRANT_RUNTIME_MODE: embedded
+      SOVRANT_WEB_PORT: "5100"
+      SOVRANT_DB_PATH: /data/.sovrant/data/sovrant.db
+      SOVRANT_KEYSTORE_PATH: /data/.sovrant/credentials/.keystore
+      SOVRANT_ARTIFACTS_ROOT: /data/.sovrant/artifacts
+      SOVRANT_CHAT_FILES_ROOT: /data/.sovrant/chat-files
+      SOVRANT_LOG_FILE: /data/.sovrant/logs/sovrant-{Date}.log
+    # This computer only. The first account created becomes the admin, so create yours
+    # before opening it to others (SOVRANT_DOCKER_BIND=0.0.0.0, behind HTTPS).
+    ports:
+      - "${SOVRANT_DOCKER_BIND:-127.0.0.1}:${SOVRANT_WEB_PORT:-5100}:5100"
+    volumes:
+      - sovrant-data:/data
+
+volumes:
+  sovrant-data:
+    name: sovrant-data

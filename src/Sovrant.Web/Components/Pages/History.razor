@@ -1,0 +1,7 @@
+@page "/history"
+@inject NavigationManager Nav
+
+@* Phase 154: History became Home > Activity. Old links and bookmarks to /history land there. *@
+@code {
+    protected override void OnInitialized() => Nav.NavigateTo("/dashboard?tab=activity", replace: true);
+}

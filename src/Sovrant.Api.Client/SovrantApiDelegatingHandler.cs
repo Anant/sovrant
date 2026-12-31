@@ -24,10 +24,19 @@ public sealed class SovrantApiDelegatingHandler : DelegatingHandler
         if (!string.IsNullOrEmpty(_options.ApiToken))
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiToken);
 
+        if (!string.IsNullOrEmpty(_options.ForwardedFor))
+            request.Headers.TryAddWithoutValidation("X-Forwarded-For", _options.ForwardedFor);
+
         var response = await base.SendAsync(request, cancellationToken);
 
-        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        // A wrong current password is also answered with 401, but the sign-in itself is still good.
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized
+            && request.RequestUri?.AbsolutePath != RemoteIdentityService.ChangePasswordPath)
+        {
             _connectionState.Status = ConnectionStatus.Disconnected;
+            if (request.Headers.Authorization is not null && request.RequestUri?.AbsolutePath != RemoteIdentityService.LoginPath)
+                _options.TokenRefused?.Invoke();
+        }
 
         return response;
     }

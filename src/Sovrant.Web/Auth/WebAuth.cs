@@ -77,21 +77,39 @@ public static class WebAuth
         app.MapPost("/auth/login", async ([FromForm] SignInForm? form, HttpContext ctx, IIdentityService identity,
             IWebSignInService signIns, WebSignInPolicySource policy, IServiceProvider services) =>
         {
-            var result = await identity.LoginAsync(form?.Email ?? string.Empty, form?.Password ?? string.Empty, issueToken: false, ct: ctx.RequestAborted).ConfigureAwait(false);
+            var server = services.GetService<ServerSignIns>();
+            LoginResult result;
+            try
+            {
+                result = await identity.LoginAsync(form?.Email ?? string.Empty, form?.Password ?? string.Empty, issueToken: server is not null, ct: ctx.RequestAborted).ConfigureAwait(false);
+            }
+            catch (HttpRequestException)
+            {
+                return Results.Redirect(LoginUrl(email: form?.Email)); // the page says the server can't be reached
+            }
             if (!result.Success || result.UserId is null)
                 return Results.Redirect(LoginUrl(error: result.Error ?? "Sign-in failed.", email: form?.Email));
-            return await SignInAsync(ctx, result.UserId, form?.IsRemember == true, signIns, policy.Current, services).ConfigureAwait(false);
+            return await SignInAsync(ctx, result.UserId, result.Role, result.Token, form?.IsRemember == true, signIns, policy.Current, services).ConfigureAwait(false);
         });
 
         app.MapPost("/auth/register", async ([FromForm] SignInForm? form, HttpContext ctx, IIdentityService identity,
             IWebSignInService signIns, WebSignInPolicySource policy, IServiceProvider services) =>
         {
-            var result = await identity.RegisterAsync(form?.Email ?? string.Empty, form?.Password ?? string.Empty, issueToken: false, ct: ctx.RequestAborted).ConfigureAwait(false);
+            var server = services.GetService<ServerSignIns>();
+            RegisterResult result;
+            try
+            {
+                result = await identity.RegisterAsync(form?.Email ?? string.Empty, form?.Password ?? string.Empty, issueToken: server is not null, ct: ctx.RequestAborted).ConfigureAwait(false);
+            }
+            catch (HttpRequestException)
+            {
+                return Results.Redirect(LoginUrl(email: form?.Email));
+            }
             if (!result.Success || result.UserId is null)
                 return Results.Redirect(LoginUrl(error: result.Error ?? "Couldn't create the account.", email: form?.Email));
             if (result.IsPendingApproval)
                 return Results.Redirect(LoginUrl(info: "approval", email: form?.Email));
-            return await SignInAsync(ctx, result.UserId, form?.IsRemember == true, signIns, policy.Current, services).ConfigureAwait(false);
+            return await SignInAsync(ctx, result.UserId, result.Role, result.Token, form?.IsRemember == true, signIns, policy.Current, services).ConfigureAwait(false);
         });
 
         app.MapPost("/auth/logout", async ([FromForm] SignOutForm? form, HttpContext ctx, IWebSignInService signIns) =>
@@ -102,6 +120,8 @@ public static class WebAuth
                 await signIns.RevokeAllAsync(userId, WebSignInRevokeReasons.SignOutEverywhere, ct: ctx.RequestAborted).ConfigureAwait(false);
             else if (signInId is not null)
                 await signIns.RevokeAsync(signInId, WebSignInRevokeReasons.SignOut, ctx.RequestAborted).ConfigureAwait(false);
+            if (ctx.RequestServices.GetService<ServerSignIns>() is { } server)
+                await server.SweepAsync(ctx.RequestAborted).ConfigureAwait(false); // end the token on the server now
             DeleteCookie(ctx);
             return Results.Redirect(LoginUrl(info: "signedout"));
         });
@@ -122,31 +142,44 @@ public static class WebAuth
     /// <summary>Requests that check the sign-in without counting as activity.</summary>
     internal static bool IsPassiveCheck(HttpRequest request) => request.Path.StartsWithSegments("/auth/status", StringComparison.OrdinalIgnoreCase);
 
-    private static async Task<IResult> SignInAsync(HttpContext ctx, string userId, bool remember,
+    private static async Task<IResult> SignInAsync(HttpContext ctx, string userId, string? role, string? serverToken, bool remember,
         IWebSignInService signIns, WebSignInPolicy policy, IServiceProvider services)
     {
+        var server = services.GetService<ServerSignIns>();
+        if (server is not null)
+        {
+            if (serverToken is null)
+                return Results.Redirect(LoginUrl(error: "The server didn't complete the sign-in."));
+            await signIns.SaveAccountAsync(userId, role ?? "user", ctx.RequestAborted).ConfigureAwait(false);
+        }
+
         var (signIn, token) = await signIns.CreateAsync(userId, remember,
             ctx.Request.Headers.UserAgent.ToString(), ctx.Connection.RemoteIpAddress?.ToString(), policy, ctx.RequestAborted).ConfigureAwait(false);
+        if (server is not null)
+        {
+            // The server keeps the person's workspace, and Home isn't available while connected yet.
+            await server.KeepAsync(signIn.SignInId, serverToken!, ctx.RequestAborted).ConfigureAwait(false);
+            WriteCookie(ctx, token, signIn);
+            return Results.Redirect("/");
+        }
         WriteCookie(ctx, token, signIn);
 
         // The user's row and personal workspace. Their preferences are NOT copied into the global
         // config any more (Phase 145 Part B): each conversation applies its owner's pick itself.
-        _ = Task.Run(async () =>
+        // Awaited: these use the request's services, and the next page needs what they create.
+        try
         {
-            try
-            {
-                await Program.SeedUserAndWorkspaceAsync(services, userId).ConfigureAwait(false);
-                // LLM_API_KEY's shared profile appears once the first admin exists (Phase 145 Part B).
-                await Sovrant.Runtime.Config.EnvCredentialSeeder.EnsureSharedProfileAsync(services, Environment.GetEnvironmentVariable).ConfigureAwait(false);
-            }
+            await Program.SeedUserAndWorkspaceAsync(services, userId).ConfigureAwait(false);
+            // LLM_API_KEY's shared profile appears once the first admin exists (Phase 145 Part B).
+            await Sovrant.Runtime.Config.EnvCredentialSeeder.EnsureSharedProfileAsync(services, Environment.GetEnvironmentVariable).ConfigureAwait(false);
+        }
 #pragma warning disable CA1031 // best-effort; sign-in already succeeded
-            catch (Exception ex)
-            {
-                services.GetService<ILoggerFactory>()?.CreateLogger("Sovrant.Web.Auth")
-                    .LogWarning(ex, "Post-sign-in setup failed for {UserId}", userId);
-            }
+        catch (Exception ex)
+        {
+            services.GetService<ILoggerFactory>()?.CreateLogger("Sovrant.Web.Auth")
+                .LogWarning(ex, "Post-sign-in setup failed for {UserId}", userId);
+        }
 #pragma warning restore CA1031
-        });
         // Phase 141: every sign-in lands on Home.
         return Results.Redirect("/dashboard");
     }
@@ -191,7 +224,10 @@ internal sealed class WebAuthHandler(
             return AuthenticateResult.NoResult();
 
         var check = await signIns.CheckAsync(token, policy.Current, touch: !WebAuth.IsPassiveCheck(Request), Context.RequestAborted).ConfigureAwait(false);
-        if (check.IsValid && check.SignIn is not null && check.Role is not null)
+        // Connected to a server, a sign-in is no use without the server token that goes with it.
+        if (check.IsValid && check.SignIn is not null && check.Role is not null
+            && (Context.RequestServices.GetService<ServerSignIns>() is not { } server
+                || await server.GetAsync(check.SignIn.SignInId, Context.RequestAborted).ConfigureAwait(false) is not null))
             return AuthenticateResult.Success(new AuthenticationTicket(WebAuth.ToPrincipal(check.SignIn, check.Role), WebAuth.Scheme));
 
         // Refused: remember why (for the Sign in notice) and drop the dead cookie.

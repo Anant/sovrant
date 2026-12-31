@@ -109,7 +109,7 @@
                                     Command="{Binding DeleteWorkspaceCommand}"
                                     CommandParameter="{Binding SelectedWorkspace}"
                                     Padding="10,5" CornerRadius="4" FontSize="11"
-                                    Background="#44F44336" Foreground="{DynamicResource StatusFail}"
+                                    Background="#44F44336" Foreground="{DynamicResource StatusFailText}"
                                     IsVisible="{Binding SelectedWorkspace.IsPersonal, Converter={x:Static BoolConverters.Not}, FallbackValue=False}" />
                         </StackPanel>
 
@@ -146,7 +146,7 @@
                                                             Command="{Binding $parent[ItemsControl].((vm:WorkspacesViewModel)DataContext).RemoveMemberCommand}"
                                                             CommandParameter="{Binding}"
                                                             Padding="8,4" CornerRadius="4" FontSize="10"
-                                                            Background="#44F44336" Foreground="{DynamicResource StatusFail}" />
+                                                            Background="#44F44336" Foreground="{DynamicResource StatusFailText}" />
                                                     <StackPanel Spacing="2">
                                                         <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="SemiBold"
                                                                    Foreground="{DynamicResource TextPrimary}" />
@@ -224,19 +224,6 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <!-- Phase 145 Part B: the default set's default model -->
-                                    <DockPanel IsVisible="{Binding IsDefaultSetSelected}" Margin="0,6,0,0">
-                                        <ComboBox DockPanel.Dock="Right" MinWidth="220"
-                                                  ItemsSource="{Binding DefaultModelOptions}"
-                                                  SelectedItem="{Binding SelectedDefaultModel}" />
-                                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                                            <TextBlock Text="Default model" FontSize="12" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextPrimary}" />
-                                            <TextBlock Text="Used until a member picks another, and when their pick isn't allowed here."
-                                                       FontSize="10" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </DockPanel>
-
                                     <Button Content="Save Providers"
                                             Command="{Binding SaveProviderSettingsCommand}"
                                             HorizontalAlignment="Left"
@@ -245,7 +232,7 @@
                                             IsVisible="{Binding !ProvidersLoading}" />
 
                                     <!-- Phase 148: MCP servers everyone gets in their personal workspace -->
-                                    <StackPanel Spacing="8" Margin="0,12,0,0" IsVisible="{Binding IsDefaultSetSelected}">
+                                    <StackPanel Spacing="8" Margin="0,12,0,0" IsVisible="{Binding ShowDefaultIntegrations}">
                                         <TextBlock Text="Integrations (MCP servers)" FontSize="14" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource TextPrimary}" />
                                         <TextBlock Text="Everyone gets these in their personal workspace, plus any you enable for one person under Admin → Workspaces → Manage."

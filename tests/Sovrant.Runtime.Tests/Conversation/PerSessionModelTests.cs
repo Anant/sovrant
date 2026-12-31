@@ -63,7 +63,29 @@ public sealed class PerSessionModelTests
         }
 
         using (SessionContext.Push(new SessionConfig { ProviderProfileId = "deleted-profile" }))
-            Assert.Same(fallback.Provider, await router.RouteAsync(req)); // gone: the default
+            await Assert.ThrowsAsync<InvalidOperationException>(() => router.RouteAsync(req)); // gone: never someone else
+
+        using (SessionContext.Push(new SessionConfig()))
+            Assert.Same(fallback.Provider, await router.RouteAsync(req)); // a single-person app: its own provider
+
+        using (SessionContext.Push(new SessionConfig { MustPickModel = true }))
+            await Assert.ThrowsAsync<InvalidOperationException>(() => router.RouteAsync(req)); // shared, nothing picked
+    }
+
+    [Fact]
+    public async Task With_No_Model_Set_Nothing_Is_Sent_And_The_Reply_Says_So()
+    {
+        var provider = new ModelCapturingProvider();
+        var runtime = Runtime(new SingleRouter(provider), new SovrantConfig().Model);
+        var errors = new List<string>();
+
+        await foreach (var ev in runtime.RunTurnAsync("hello"))
+        {
+            if (ev is RuntimeEvent.RuntimeError error) errors.Add(error.Message);
+        }
+
+        Assert.StartsWith("No model is set.", Assert.Single(errors), StringComparison.Ordinal);
+        Assert.Null(provider.LastModel);
     }
 
     private static ConversationRuntime Runtime(ISmartRouter router, string model) => new(
@@ -103,14 +125,11 @@ public sealed class PerSessionModelTests
     private sealed class SingleRouter(ILlmProvider provider) : ISmartRouter
     {
         public ILlmProvider Provider { get; } = provider;
-        public bool IntentRoutingEnabled { get; set; }
         public Task InitializeAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task<ILlmProvider> RouteAsync(MessagesRequest req, CancellationToken ct = default) => Task.FromResult(Provider);
         public Task RecordResultAsync(string providerName, bool success, double durationMs, CancellationToken ct = default) => Task.CompletedTask;
         public IReadOnlyList<ProviderStatus> GetStatus() => [];
         public Task PinProviderAsync(string? providerName, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<RoutingDecision> RouteWithIntentAsync(MessagesRequest req, CancellationToken ct = default) =>
-            Task.FromResult(new RoutingDecision(Provider, null, null, null));
     }
 
     private sealed class Profiles(params ProviderProfile[] all) : IProviderProfileStore

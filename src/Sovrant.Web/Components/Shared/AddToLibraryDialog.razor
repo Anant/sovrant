@@ -1,0 +1,108 @@
+@using Sovrant.Runtime.Artifacts
+@using Sovrant.Runtime.Library
+@using Sovrant.Runtime.Projects
+@using Sovrant.Runtime.Workspaces
+@using Sovrant.Web.Services
+@inject ILibraryService Library
+@inject IWorkspaceService Workspaces
+@inject IProjectService Projects
+@inject IArtifactStore Artifacts
+@inject WebSessionService Session
+@inject ActiveContextService ActiveContext
+
+@* Phase 169 — copies an artifact into the Library. The person picks who can use it; agents never do this. *@
+@if (_open)
+{
+    <div class="palette-backdrop" @onclick="Close"></div>
+    <div class="sf-dialog lib-dialog" role="dialog" aria-label="Add to Library">
+        @if (_done)
+        {
+            <h3>Added to the Library</h3>
+            <p class="sf-dialog-sub">Agents can search “@_name” now.</p>
+            <div class="sf-dialog-ft">
+                <a class="btn-sm" href="/library" @onclick="Close">Open Library</a>
+                <span class="sf-sp"></span>
+                <button class="btn-sm btn-primary" @onclick="Close">Done</button>
+            </div>
+        }
+        else
+        {
+            <h3>Add “@_name” to Library</h3>
+            <p class="sf-dialog-sub">Agents will be able to search it.</p>
+            @if (_place is not null)
+            {
+                <div class="sf-dialog-body">
+                    <LibraryAudiencePicker Place="_place" @bind-Value="_audience" CurrentProjectId="@ActiveContext.ProjectId" />
+                    <p class="lib-note">The Library gets a copy. If the artifact changes later, add it again to update the copy.</p>
+                </div>
+            }
+            @if (_error is not null)
+            {
+                <div class="sf-error" role="alert">@_error</div>
+            }
+            <div class="sf-dialog-ft">
+                <span class="sf-sp"></span>
+                <button class="btn-sm" @onclick="Close">Cancel</button>
+                <button class="btn-sm btn-primary" disabled="@(_busy || _place is null)" @onclick="AddAsync">Add</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private const int MaxBytes = 25 * 1024 * 1024;
+
+    private bool _open;
+    private bool _busy;
+    private bool _done;
+    private string _name = string.Empty;
+    private string _url = string.Empty;
+    private string? _error;
+    private LibraryPlace? _place;
+    private LibraryAudience _audience = LibraryAudience.JustMe;
+
+    /// <summary>Whether a file of this name can go in the Library at all.</summary>
+    public static bool Supports(ILibraryService library, string fileName) =>
+        library.Extensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase);
+
+    public async Task OpenAsync(string fileName, string url)
+    {
+        _name = fileName;
+        _url = url;
+        _error = null;
+        _done = false;
+        _audience = LibraryAudience.JustMe;
+        _open = true;
+        _place = await LibraryPlace.LoadAsync(Library, Workspaces, Projects, Session.UserId ?? string.Empty, ActiveContext.WorkspaceId);
+        if (_place is null)
+            _error = "You aren't a member of this workspace.";
+        StateHasChanged();
+    }
+
+    private async Task AddAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var bytes = await ArtifactFiles.ReadAsync(_url, Artifacts, Workspaces, Session.UserId ?? string.Empty, Session.IsAdmin, MaxBytes);
+            if (bytes is null)
+                _error = "The file couldn't be read. It may be gone or larger than 25 MB.";
+            else
+            {
+                await Library.AddDocumentAsync(_place!.Viewer, _audience, _name, bytes, "artifact");
+                _done = true;
+            }
+        }
+        catch (LibraryException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Close() => _open = false;
+}

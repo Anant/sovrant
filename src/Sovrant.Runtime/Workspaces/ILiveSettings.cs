@@ -111,7 +111,7 @@ public sealed class LiveSettings<T> : ILiveSettings<T> where T : class
         {
 #pragma warning disable CA1031 // Intentional: one bad subscriber must not deny fan-out.
             try { handler(fresh); }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("A settings subscriber failed: {0}", ex); }
 #pragma warning restore CA1031
         }
     }

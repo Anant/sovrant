@@ -141,6 +141,10 @@ public sealed class WorkflowCommand : ISlashCommand
             return new SlashCommandResult(
                 $"Workflow `{workflow.Id}` → {workflow.Status}");
         }
+        catch (WorkflowPlanNotReadyException ex)
+        {
+            return new SlashCommandResult($"Error: {ex.Message}");
+        }
         catch (InvalidOperationException ex) when (ex.Message.Contains("not found", StringComparison.Ordinal))
         {
             return new SlashCommandResult($"Error: {ex.Message}");

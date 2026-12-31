@@ -20,7 +20,7 @@ Since this document was last refreshed (2026-04-29), Phase 90 (Public Release Re
 - **Automations.razor** — deleted in Phase 90 Track F. References to it in this document are stale; the architectural decision is that workflow automation comes via MCP-connected platforms (n8n, Zapier, Make), surfaced through Integrations.
 - **Repositioning** — README rewritten around BSL 1.1 / source-available framing; "command center for agents and agent activity" is the primary value prop.
 
-For anything below dated before the timeline above and still marked as open: re-evaluate against the current code or the [roadmap.md](roadmap.md) Phase 90 acceptance-criteria list (all checked) before treating it as a live finding. The line-number citations in particular have drifted as the codebase evolved.
+For anything below dated before the timeline above and still marked as open: re-evaluate against the current code or the [roadmap archive](roadmap-archive.md#phase-90--public-release-readiness-command-center-polish--repositioning) Phase 90 acceptance-criteria list (all checked) before treating it as a live finding. The line-number citations in particular have drifted as the codebase evolved.
 
 ---
 

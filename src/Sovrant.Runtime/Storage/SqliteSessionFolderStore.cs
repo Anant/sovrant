@@ -23,18 +23,36 @@ internal sealed class SqliteSessionFolderStore(ISqliteConnectionFactory connecti
 
     public async Task<SessionFolder> CreateAsync(string ownerUserId, string name, string? parentFolderId, CancellationToken ct = default)
     {
+        // A subfolder always lives in its parent's project; a top-level folder here is a "No project" folder.
+        string? projectId = null;
+        if (parentFolderId is not null)
+        {
+            using var connection = connectionFactory.CreateConnection();
+            projectId = (await GetAsync(connection, null, ownerUserId, parentFolderId, ct).ConfigureAwait(false))?.ProjectId;
+        }
+        return await CreateInProjectAsync(ownerUserId, name, parentFolderId, projectId, ct).ConfigureAwait(false);
+    }
+
+    public async Task<SessionFolder> CreateInProjectAsync(string ownerUserId, string name, string? parentFolderId, string? projectId, CancellationToken ct = default)
+    {
         var normalized = SessionFolderRules.NormalizeName(name);
         using var connection = connectionFactory.CreateConnection();
         using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
 
-        var folders = await LoadAsync(connection, tx, ownerUserId, ct).ConfigureAwait(false);
+        var all = await LoadAsync(connection, tx, ownerUserId, ct).ConfigureAwait(false);
+        var parent = parentFolderId is null ? null : all.FirstOrDefault(f => f.FolderId == parentFolderId);
+        if (parent is not null && !string.Equals(parent.ProjectId, projectId, StringComparison.Ordinal))
+            throw new SessionFolderException(SessionFolderError.WrongProject);
+
+        // The tree rules (depth, duplicate names) apply within one project.
+        var folders = SessionFolderRules.InProject(all, projectId);
         Throw(SessionFolderRules.CheckCreate(folders, parentFolderId, normalized));
 
         var folderId = $"fld-{Guid.NewGuid():N}";
         var sortOrder = folders.Where(f => f.ParentFolderId == parentFolderId).Select(f => f.SortOrder + 1).DefaultIfEmpty(0).Max();
         using (var cmd = Command(connection, tx, $"""
-            INSERT INTO session_folders (folder_id, owner_user_id, parent_folder_id, name, sort_order, created_at, updated_at)
-            VALUES ($id, $owner, $parent, $name, $sort, {Now}, {Now})
+            INSERT INTO session_folders (folder_id, owner_user_id, parent_folder_id, name, sort_order, created_at, updated_at, project_id)
+            VALUES ($id, $owner, $parent, $name, $sort, {Now}, {Now}, $project)
             """))
         {
             cmd.Parameters.AddWithValue("$id", folderId);
@@ -42,6 +60,7 @@ internal sealed class SqliteSessionFolderStore(ISqliteConnectionFactory connecti
             cmd.Parameters.AddWithValue("$parent", (object?)parentFolderId ?? DBNull.Value);
             cmd.Parameters.AddWithValue("$name", normalized);
             cmd.Parameters.AddWithValue("$sort", sortOrder);
+            cmd.Parameters.AddWithValue("$project", (object?)projectId ?? DBNull.Value);
             try
             {
                 await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -63,9 +82,10 @@ internal sealed class SqliteSessionFolderStore(ISqliteConnectionFactory connecti
         using var connection = connectionFactory.CreateConnection();
         using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
 
-        var folders = await LoadAsync(connection, tx, ownerUserId, ct).ConfigureAwait(false);
-        var folder = folders.FirstOrDefault(f => f.FolderId == folderId)
+        var all = await LoadAsync(connection, tx, ownerUserId, ct).ConfigureAwait(false);
+        var folder = all.FirstOrDefault(f => f.FolderId == folderId)
             ?? throw new SessionFolderException(SessionFolderError.NotFound);
+        var folders = SessionFolderRules.InProject(all, folder.ProjectId);
         if (SessionFolderRules.NameTaken(folders, folder.ParentFolderId, normalized, exceptFolderId: folderId))
             throw new SessionFolderException(SessionFolderError.DuplicateName);
 
@@ -80,9 +100,13 @@ internal sealed class SqliteSessionFolderStore(ISqliteConnectionFactory connecti
         using var connection = connectionFactory.CreateConnection();
         using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
 
-        var folders = await LoadAsync(connection, tx, ownerUserId, ct).ConfigureAwait(false);
+        var all = await LoadAsync(connection, tx, ownerUserId, ct).ConfigureAwait(false);
+        var folder = all.FirstOrDefault(f => f.FolderId == folderId) ?? throw new SessionFolderException(SessionFolderError.NotFound);
+        var newParent = newParentFolderId is null ? null : all.FirstOrDefault(f => f.FolderId == newParentFolderId);
+        if (newParent is not null && !string.Equals(newParent.ProjectId, folder.ProjectId, StringComparison.Ordinal))
+            throw new SessionFolderException(SessionFolderError.WrongProject);
+        var folders = SessionFolderRules.InProject(all, folder.ProjectId);
         Throw(SessionFolderRules.CheckMove(folders, folderId, newParentFolderId));
-        var folder = folders.First(f => f.FolderId == folderId);
 
         await SetFolderAsync(connection, tx, folderId, newParentFolderId, folder.Name, ct).ConfigureAwait(false);
         var moved = await GetAsync(connection, tx, ownerUserId, folderId, ct).ConfigureAwait(false);
@@ -95,10 +119,11 @@ internal sealed class SqliteSessionFolderStore(ISqliteConnectionFactory connecti
         using var connection = connectionFactory.CreateConnection();
         using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
 
-        var folders = (await LoadAsync(connection, tx, ownerUserId, ct).ConfigureAwait(false)).ToList();
-        var folder = folders.FirstOrDefault(f => f.FolderId == folderId);
+        var all = await LoadAsync(connection, tx, ownerUserId, ct).ConfigureAwait(false);
+        var folder = all.FirstOrDefault(f => f.FolderId == folderId);
         if (folder is null)
             return false;
+        var folders = SessionFolderRules.InProject(all, folder.ProjectId).ToList();
 
         // Conversations move up to the deleted folder's parent.
         using (var cmd = Command(connection, tx, "UPDATE sessions SET folder_id = $parent WHERE folder_id = $id AND user_id = $owner"))
@@ -135,11 +160,44 @@ internal sealed class SqliteSessionFolderStore(ISqliteConnectionFactory connecti
         using var connection = connectionFactory.CreateConnection();
         using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
 
-        if (folderId is not null && await GetAsync(connection, tx, ownerUserId, folderId, ct).ConfigureAwait(false) is null)
+        var folder = folderId is null ? null : await GetAsync(connection, tx, ownerUserId, folderId, ct).ConfigureAwait(false);
+        if (folderId is not null && folder is null)
             throw new SessionFolderException(SessionFolderError.NotFound);
 
-        // Owner predicate inside the UPDATE: another user's conversation is a silent no-op.
-        using var cmd = Command(connection, tx, "UPDATE sessions SET folder_id = $folder WHERE session_id = $sid AND user_id = $owner");
+        // Owner predicate inside the UPDATE: another user's conversation is a silent no-op. A conversation filed into a
+        // folder lives in that folder's project; unfiling it leaves its project as it was.
+        var sql = folder is null
+            ? "UPDATE sessions SET folder_id = NULL WHERE session_id = $sid AND user_id = $owner"
+            : "UPDATE sessions SET folder_id = $folder, project_id = $project WHERE session_id = $sid AND user_id = $owner";
+        using var cmd = Command(connection, tx, sql);
+        if (folder is not null)
+        {
+            cmd.Parameters.AddWithValue("$folder", folder.FolderId);
+            cmd.Parameters.AddWithValue("$project", (object?)folder.ProjectId ?? DBNull.Value);
+        }
+        cmd.Parameters.AddWithValue("$sid", sessionId);
+        cmd.Parameters.AddWithValue("$owner", ownerUserId);
+        var rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await tx.CommitAsync(ct).ConfigureAwait(false);
+        return rows > 0;
+    }
+
+    public async Task<bool> MoveConversationAsync(string ownerUserId, string sessionId, string? projectId, string? folderId, CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        if (folderId is not null)
+        {
+            var folder = await GetAsync(connection, tx, ownerUserId, folderId, ct).ConfigureAwait(false)
+                ?? throw new SessionFolderException(SessionFolderError.NotFound);
+            if (!string.Equals(folder.ProjectId, projectId, StringComparison.Ordinal))
+                throw new SessionFolderException(SessionFolderError.WrongProject);
+        }
+
+        // project and folder are set in one statement, and is_private is never touched.
+        using var cmd = Command(connection, tx, "UPDATE sessions SET project_id = $project, folder_id = $folder WHERE session_id = $sid AND user_id = $owner");
+        cmd.Parameters.AddWithValue("$project", (object?)projectId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$folder", (object?)folderId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$sid", sessionId);
         cmd.Parameters.AddWithValue("$owner", ownerUserId);
@@ -174,7 +232,7 @@ internal sealed class SqliteSessionFolderStore(ISqliteConnectionFactory connecti
     }
 
     private static async Task<SessionFolder?> GetAsync(
-        SqliteConnection connection, SqliteTransaction tx, string ownerUserId, string folderId, CancellationToken ct)
+        SqliteConnection connection, SqliteTransaction? tx, string ownerUserId, string folderId, CancellationToken ct)
     {
         using var cmd = Command(connection, tx, $"{Select} WHERE owner_user_id = $owner AND folder_id = $id");
         cmd.Parameters.AddWithValue("$owner", ownerUserId);
@@ -184,7 +242,7 @@ internal sealed class SqliteSessionFolderStore(ISqliteConnectionFactory connecti
     }
 
     private const string Select =
-        "SELECT folder_id, owner_user_id, parent_folder_id, name, sort_order, created_at, updated_at FROM session_folders";
+        "SELECT folder_id, owner_user_id, parent_folder_id, name, sort_order, created_at, updated_at, project_id FROM session_folders";
 
     private static async Task<IReadOnlyList<SessionFolder>> ReadAsync(SqliteCommand cmd, CancellationToken ct)
     {
@@ -199,7 +257,8 @@ internal sealed class SqliteSessionFolderStore(ISqliteConnectionFactory connecti
                 Name: r.GetString(3),
                 SortOrder: r.GetInt32(4),
                 CreatedAt: DateTimeOffset.Parse(r.GetString(5), CultureInfo.InvariantCulture),
-                UpdatedAt: DateTimeOffset.Parse(r.GetString(6), CultureInfo.InvariantCulture)));
+                UpdatedAt: DateTimeOffset.Parse(r.GetString(6), CultureInfo.InvariantCulture),
+                ProjectId: await r.IsDBNullAsync(7, ct).ConfigureAwait(false) ? null : r.GetString(7)));
         }
         return result;
     }

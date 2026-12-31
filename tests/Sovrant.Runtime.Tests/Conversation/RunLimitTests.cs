@@ -31,6 +31,9 @@ public sealed class RunLimitTests : IAsyncDisposable
         try { File.Delete(_dbPath); } catch (IOException) { }
     }
 
+    // Sign-out stops a person's runs across the whole process, so tests running beside these must not share the owner.
+    private const string Owner = "run-limit@example.com";
+
     [Fact]
     public async Task The_Limit_Is_Two_Hours_Unless_An_Admin_Or_The_Env_Says_Otherwise()
     {
@@ -47,7 +50,7 @@ public sealed class RunLimitTests : IAsyncDisposable
     [Fact]
     public async Task A_Workflow_That_Runs_Past_The_Limit_Is_Stopped_And_Says_Why()
     {
-        var wf = await _store.CreateAsync("a goal that takes forever", ownerUserId: "sam@example.com");
+        var wf = await _store.CreateAsync("a goal that takes forever", ownerUserId: Owner);
         await _store.UpdateStateAsync(wf.Id, WorkflowStatus.Running);
         var executor = new TimeLimitedWorkflowExecutor(new Forever(), _store, new MemorySettings(), clock: new InstantTimers());
 
@@ -61,7 +64,7 @@ public sealed class RunLimitTests : IAsyncDisposable
     [Fact]
     public async Task Stopping_A_Workflow_Yourself_Is_Not_Reported_As_The_Limit()
     {
-        var wf = await _store.CreateAsync("goal", ownerUserId: "sam@example.com");
+        var wf = await _store.CreateAsync("goal", ownerUserId: Owner);
         var executor = new TimeLimitedWorkflowExecutor(new Forever(), _store, new MemorySettings());
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
 

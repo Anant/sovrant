@@ -4,9 +4,9 @@
 
 # Sovrant
 
-**A source-available command center for agents and agent activity — built on .NET 10.**
+**A source-available command center for agents and agent activity — built on .NET 11.**
 
-Sovrant is a clean-room C# reimplementation inspired by the architecture and feature set of [OpenClaude](https://github.com/Gitlawb/openclaude) (the community fork of Anthropic's Claude Code). **No Anthropic source code was copied, translated, or incorporated.** Every line of Sovrant is original C# / .NET 10 code written from scratch — the project uses OpenClaude only as a functional reference for what an agentic coding tool should be able to do, not as a source of code.
+Sovrant is a clean-room C# reimplementation inspired by the architecture and feature set of [OpenClaude](https://github.com/Gitlawb/openclaude) (the community fork of Anthropic's Claude Code). **No Anthropic source code was copied, translated, or incorporated.** Every line of Sovrant is original C# / .NET 11 code written from scratch — the project uses OpenClaude only as a functional reference for what an agentic coding tool should be able to do, not as a source of code.
 
 We build Sovrant guided by four tenets:
 
@@ -21,13 +21,13 @@ The engine runs as a **CLI agent**, an **OpenAI-compatible HTTP server**, a **de
 
 > **Architecture note:** The CLI, Server, Desktop, and Web are independent frontends. All consume the runtime layer (`Sovrant.Runtime`) directly — the server does **not** depend on the CLI, and the desktop/web apps run the runtime in-process. You can deploy any frontend independently.
 
-**Runtime:** .NET 10 / C# 14
-**License:** Business Source License 1.1 — source-available, converts to Apache 2.0 on 2029-05-15. See [LICENSE](LICENSE).
-**Status:** 60 tools. 25 agent templates. 32 built-in skills. 138 HTTP endpoints + SignalR hub. Conversation folders. Command Center cockpit + User Dashboard (Web + Desktop). Per-record privacy toggles. Optional Supabase/PostgreSQL backend. Multi-user with login, registration, per-user API tokens, workspaces, projects, and ownership scoping. Team orchestration with per-team run profiles. Swarm orchestrator. Workflow engine with background scheduler. Inter-agent coordination. Cost tracking. Eval framework. MCP server mode. Desktop app. Web app (embedded + remote mode). Frontend SDK. 2,627 tests across 12 projects.
+**Runtime:** .NET 11 / C# 15
+**License:** Business Source License 1.1 — source-available, converts to Apache 2.0 on 2029-12-30. See [LICENSE](LICENSE). Third-party components are credited in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+**Status:** 64 tools. 25 agent templates. 32 built-in skills. 190+ HTTP endpoints + SignalR hub. Conversation folders. Command Center cockpit + User Dashboard (Web + Desktop). Per-record privacy toggles. Optional Supabase/PostgreSQL backend. Multi-user with login, registration, per-user API tokens, workspaces, projects, and ownership scoping. Team orchestration with per-team run profiles. Swarm orchestrator. Workflow engine with background scheduler. Inter-agent coordination. Cost tracking. Eval framework. MCP server mode. Desktop app. Web app (embedded + remote mode). Frontend SDK. 4,104 tests across 13 projects.
 
 | Web | Desktop |
 |---|---|
-| ![Sovrant Web Chat](docs/images/web-chat.png) | ![Sovrant Desktop Command Center](docs/images/desktop-CommandCenter.png) |
+| ![Sovrant Web: a project conversation](docs/images/web-chat.png) | ![Sovrant Desktop: a project conversation](docs/images/desktop-chat.png) |
 
 ---
 
@@ -83,7 +83,7 @@ Your tool will read the docs, build the solution, and start both surfaces. On fi
 
 ### Prerequisites
 
-- [.NET 10 SDK or Runtime](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK or Runtime](https://dotnet.microsoft.com/download), version 11.0.1 or later
 - An API key from any supported LLM provider
 
 ### Clone & Build
@@ -117,11 +117,17 @@ On first launch, the setup wizard guides you through provider configuration (API
 
 Browser-based UI on port 5100 with the full runtime embedded.
 
-> **Pre-release — multi-user Web is new in 2.1.0.** Embedded Web (the default) now signs in each browser separately, so a team can share one Web server: everyone sees only their own conversations and approvals and picks from the models their admins configured ([Phase 145](docs/roadmap.md), GitHub #32). Load-tested with 1,000 people connected to one 4-core server — see [Sizing Sovrant.Web](docs/web-sizing.md). **Remote mode** (Web in front of Sovrant.Server, `SOVRANT_RUNTIME_MODE=remote`) is still single-user — [Phase 146](docs/roadmap.md). See [Running Web for a team](#running-web-for-a-team).
+> **Pre-release.** Embedded Web (the default) signs in each browser separately, so a team can share one Web server: everyone sees only their own conversations and approvals and picks from the models their admins configured. It was load-tested with 1,000 people connected to one 4-core server (2.1.0; see [Sizing Sovrant.Web](docs/web-sizing.md)). **Remote mode** (Web in front of Sovrant.Server, `SOVRANT_RUNTIME_MODE=remote`) also signs in each person separately, though only some pages work there yet ([Phase 146](docs/roadmap.md)). See [Running Web for a team](#running-web-for-a-team). **Upgrading from 2.1.0?** Read the [3.0.0 upgrade notes](CHANGELOG.md#300--2026-12-30) first.
 
 ```bash
 dotnet run --project src/Sovrant.Web
 # Open http://localhost:5100
+```
+
+Or with Docker, with your data kept in a volume ([details](docs/docker.md)):
+
+```bash
+docker compose up -d --build
 ```
 
 ### CLI
@@ -178,6 +184,31 @@ dotnet run --project src/Sovrant.Cli -- --model gpt-4o-mini --session my-project
 # CI mode — machine-readable JSON output, non-zero exit on error
 dotnet run --project src/Sovrant.Cli -- --ci --model gpt-4o-mini prompt "Fix the failing tests"
 ```
+
+#### Commands
+
+With no command, `sovrant` opens the chat; type `/help` there for its slash commands.
+
+| Command | What it does |
+|---------|--------------|
+| `sovrant doctor` | Check the account, database, provider, model and tools |
+| `sovrant init` | Set up your account, provider and model (also starts by itself on a new computer) |
+| `sovrant provider list\|add\|use\|remove` | Manage model providers (in chat, `/provider` and `/model` switch) |
+| `sovrant prompt "<message>"` | Send one message and exit |
+| `sovrant swarm "<task>"` | Split a task across agents (`--file`, `--dry-run`, `--budget`, `--max-agents`) |
+| `sovrant status` | Show provider health (`--json`) |
+| `sovrant auth set\|list\|delete` | Manage stored API keys |
+| `sovrant document list\|fields\|render\|suggest\|lint` | Use document templates |
+| `sovrant mcp-server` | Serve Sovrant's tools to an IDE ([setup](docs/mcp-server.md)) |
+| `sovrant connect <url>` / `disconnect` | Switch between a Sovrant Server and this computer |
+| `sovrant login` / `logout` / `whoami` | Sign in or out, and show who is signed in |
+| `sovrant workspace list\|members <id>` | List workspaces and their members |
+| `sovrant db status\|version\|migrate\|backup\|inspect\|init\|reset\|import-swarm` | Look after the database |
+| `sovrant uninstall` | Delete everything in `~/.sovrant/` (`--include-project` also deletes `.sovrant/` here) |
+
+Options: `--model`, `--provider`, `--session <id>`, `--permission-mode <mode>` ([modes](#permission-modes)), `--no-stream`, `--no-color`, `--ci`, `--db-path <path>`.
+
+While connected to a server, chat offers `/help`, `/clear`, `/exit` and this folder's `.sovrant/commands`; `--model`, `--provider`, `status`, `swarm` and `document` are for this computer only.
 
 ### Server
 
@@ -295,40 +326,27 @@ See [`docs/server.md`](docs/server.md) for the endpoint contract.
 
 ### Provider-Agnostic LLM Routing
 
-Connect to **any OpenAI-compatible API** — OpenAI, OpenRouter, Google Gemini, DeepSeek, Groq, Mistral, Together AI, Ollama (local), LM Studio (local), Azure OpenAI, or any provider that speaks the OpenAI chat completions format. The `SmartRouter` pings all configured providers on startup, scores them by latency, cost, and error rate, and routes each request to the optimal one. Switch providers by changing an environment variable or from the desktop/web settings UI — no code changes.
+Connect to **any OpenAI-compatible API** — OpenAI, OpenRouter, Google Gemini, DeepSeek, Groq, Mistral, Together AI, Ollama (local), LM Studio (local), Azure OpenAI, or any provider that speaks the OpenAI chat completions format. Every request goes to the provider and model you chose. Add and switch providers from the Desktop or Web UI, with `sovrant provider`, or with environment variables — no code changes.
 
-### Intent-Aware Model Routing
+### Your model, every time
 
-Automatically selects the best model for each turn based on what you're asking. A rule-based `IntentClassifier` categorizes every input into one of 10 intent classes (`SimpleQa`, `CodeGeneration`, `Refactor`, `Planning`, `Debugging`, etc.) with a complexity score (0.0–1.0), then routes to the appropriate model tier (`fast` / `standard` / `high`). The `ModelTierResolver` auto-assigns your discovered models into tiers from OpenRouter pricing data — no manual configuration needed.
+Sovrant sends every request to the provider and model you chose. It never swaps in another model to save money or because a message looks easy or hard. Smart routing is planned as a deliberately designed feature (see the roadmap).
 
-**Free models only mode** — set `SOVRANT_FREE_MODELS_ONLY=true` to restrict routing to zero-cost models. On OpenRouter this means only `:free` variants are eligible; local/self-hosted models (Ollama) are always included.
+### Library and Team Skills
 
-**Tool-aware routing** — when the request includes tools, the resolver automatically filters to models that support native tool use, preventing 404 errors from providers that don't support `tool_calls`.
+**Knowledge → Library** holds what your agents can read: uploaded PDF, Word, PowerPoint, Excel, text and Markdown files, or pages you write, for yourself, a project or the whole workspace. **Knowledge → Skills** holds your team's own skills, written, pasted, uploaded or imported from a public Git repository. A skill's scripts stay off until a workspace admin allows them.
 
-Configure via the Settings UI (Web + Desktop, persists to the DB) or environment variables — `.sovrant/routing.json` is no longer read as of Phase 93; any pre-existing file is imported once on first boot via `LegacyConfigMigrator`:
+### Voice Input and Help
 
-```bash
-# Use OpenRouter as the provider
-export LLM_BASE_URL="https://openrouter.ai/api/v1"
-export LLM_API_KEY="sk-or-v1-..."
-export OPENROUTER_API_KEY="sk-or-v1-..."  # enables live model discovery
-export SOVRANT_MODEL="google/gemma-4-31b-it:free"
+A microphone beside Send, in Web and Desktop, writes your speech into the message box; it is turned into text on the computer running Sovrant and is never sent by itself. An admin sets it up once under **Governance → Voice input**. **Help** in both apps has search and short how-tos for each screen.
 
-# Restrict to free models only (no charges)
-export SOVRANT_FREE_MODELS_ONLY=true
-
-# Inspect tier assignments
-sovrant router models
-sovrant router status
-```
-
-### 60 Built-in Tools
+### 64 Built-in Tools
 
 Agents autonomously use tools for file operations, shell execution, web access, task management, plan/worktree mode, notebook editing, MCP resource access, LSP code intelligence, code verification, skill execution, agent delegation, team orchestration, swarm orchestration, workflow management, artifact retrieval, and document generation. Up to 20 tool rounds per turn with automatic retries.
 
 ### 25 Specialized Agent Templates
 
-Define reusable agent roles as `.md` files with YAML frontmatter — each specifying a name, recommended model tier, system prompt, and allowed tools. 25 built-in templates ship with the engine. Drop custom templates into `.sovrant/agents/` to override built-ins or add your own.
+Define reusable agent roles as `.md` files with YAML frontmatter — each specifying a name, recommended level, system prompt, and allowed tools. 25 built-in templates ship with the engine. Drop custom templates into `.sovrant/agents/` to override built-ins or add your own.
 
 ### 32 Built-in Skills (Composable Workflow Packages)
 
@@ -356,7 +374,7 @@ Every conversation is stored in a SQLite database with full-text search via FTS5
 
 ### Multi-User & Workspaces
 
-Sovrant ships as a proper multi-user system, not a single-admin tool. Sovrant.Server enforces it per request, and embedded Sovrant.Web per browser sign-in (2.1.0; see [Running Web for a team](#running-web-for-a-team)). Web in remote mode is still single-user until Phase 146.
+Sovrant ships as a proper multi-user system, not a single-admin tool. Sovrant.Server enforces it per request, and embedded Sovrant.Web per browser sign-in (2.1.0; see [Running Web for a team](#running-web-for-a-team)). Web in remote mode signs each person in to the server.
 
 - **Login + registration on Web and Desktop.** First-run goes through registration, not a blank config screen. Username + password (hashed in SQLite via V026). Admins can flip **open registration** and **require admin approval** flags from the Admin UI.
 - **Per-user API tokens.** Users issue `svt_*` bearer tokens via `POST /v1/users/me/tokens` (or admins via `POST /v1/users/{id}/tokens`); the plaintext is returned once and never recoverable. Tokens carry an optional expiry, a sliding `last_used_at` for inactivity TTL, and can be revoked at any time.
@@ -423,7 +441,7 @@ Rolling file logs, JSON structured output for log aggregators, configurable log 
     └───────────┬──────────────────┬─────────────────────────────┘
                 │                  │
     ┌───────────▼────────┐  ┌──────▼──────────────────────────┐
-    │  Sovrant.Api       │  │  Sovrant.Tools (60 tools)        │
+    │  Sovrant.Api       │  │  Sovrant.Tools (64 tools)        │
     │                    │  │                                  │
     │  SmartRouter       │  │  File:  Read Write Edit          │
     │  ├── OpenAI        │  │         Glob Grep LS             │
@@ -436,8 +454,8 @@ Rolling file logs, JSON structured output for log aggregators, configurable log 
     │  ├── LM Studio     │  │  Verify  NotebookEdit            │
     │  └── Custom        │  │  MCP: List Read MCPTool McpAuth  │
     │                    │  │  LSP: 5 tools (18 languages)     │
-    │  IntentClassifier  │  └──────────┬───────────────────────┘
-    │  ModelTierResolver │             │
+    │                    │  └──────────┬───────────────────────┘
+    │                    │             │
     └───────────┬────────┘  ┌──────────▼───────────────────────┐
                 │           │  Sovrant.Agents                   │
                 │           │                                   │
@@ -476,18 +494,19 @@ Rolling file logs, JSON structured output for log aggregators, configurable log 
 | Project | Description |
 |---|---|
 | `Sovrant.Cli` | Interactive REPL and one-shot `prompt` CLI. Entry point for local use. |
-| `Sovrant.Server` | ASP.NET Core Minimal API — OpenAI-compatible endpoints plus management APIs. 138 HTTP endpoints + SignalR hub. |
+| `Sovrant.Server` | ASP.NET Core Minimal API — OpenAI-compatible endpoints plus management APIs. 190+ HTTP endpoints + SignalR hub. |
 | `Sovrant.Desktop` | Avalonia desktop app — full GUI with streaming chat, tool use, settings, and management pages. |
 | `Sovrant.Web` | Blazor Server web app — browser-based UI with embedded or remote runtime. Port 5100. Dual-mode: `SOVRANT_RUNTIME_MODE=embedded` (default) or `remote` (connects to Sovrant.Server via SignalR). |
-| `Sovrant.Runtime` | Core agentic loop, workflow engine, planner/executor, SQLite persistence (48 migrations V001–V048), permission system, tool executor, MCP client, cost tracking. |
-| `Sovrant.Api` | LLM provider abstraction: OpenAI-compat, Ollama, native messages API. SmartRouter with health/latency/cost scoring. Intent-aware model routing. |
-| `Sovrant.Tools` | All 60 tool implementations. 32 built-in skill `.md` files. |
-| `Sovrant.Storage.Postgres` | Optional PostgreSQL/Supabase backend — overrides `ISessionStore` and `ICredentialStore` with Npgsql implementations. Schema mirrors SQLite (V001–V047; see `db/postgres/PostgresSchema.sql` and `db/supabase/migrations/`). Activated at boot when `system.database_backend = "supabase"` is set via the Admin → System Integrations UI. |
+| `Sovrant.Runtime` | Core agentic loop, workflow engine, planner/executor, SQLite persistence (60 migrations V001–V060), permission system, tool executor, MCP client, cost tracking. |
+| `Sovrant.Api` | LLM provider abstraction: OpenAI-compat, Ollama, native messages API. SmartRouter with health/latency/cost scoring. |
+| `Sovrant.Tools` | All 64 tool implementations. 32 built-in skill `.md` files. |
+| `Sovrant.Storage.Postgres` | Optional PostgreSQL/Supabase backend — overrides `ISessionStore` and `ICredentialStore` with Npgsql implementations. Schema mirrors SQLite through V048 (V049 `web_sign_ins` is SQLite-only so far; see `db/postgres/PostgresSchema.sql` and `db/supabase/migrations/`). Activated at boot when `system.database_backend = "supabase"` is set via the Admin → System Integrations UI. |
 | `Sovrant.Commands` | Slash commands for the REPL (`/help`, `/clear`, `/session`, `/memory`, etc.). |
 | `Sovrant.Agents` | Orchestration: team registry (SQLite-backed), agent factory, dual backends (isolated + shared), 25 agent templates, swarm orchestrator, unified run ledger, inter-agent coordination (PM agents + mailbox). |
 | `Sovrant.Mcp` | Shared MCP protocol handlers (tools/list, tools/call, resources, prompts, completions). Consumed by both the CLI's `mcp-server` stdio subcommand and `Sovrant.Server`'s HTTP/SSE MCP transport. |
+| `Sovrant.Engine.Microsoft` | Runs a chat on Microsoft Agent Framework, through Sovrant's own providers, tools and approvals. Used when an admin chooses it in Governance. |
 | `Sovrant.Lsp` | Language Server Protocol client: JSON-RPC over stdio, manages language server lifecycle, 5 LSP tools. |
-| `sdk/js` | TypeScript/JavaScript client SDK: `SovrantClient` covering the server API (incl. `login` / `register` / `getCommandCenterState` / `updateTeamProfile`), SSE streaming, React `useChat()` hook, 85+ TypeScript interfaces. |
+| `sdk/js` | TypeScript/JavaScript client SDK: `SovrantClient` covering the server API (incl. `login` / `register` / `getCommandCenterState` / `updateTeamProfile`), SSE streaming, React `useChat()` hook, 120+ TypeScript interfaces. |
 
 ### Key Design Decisions
 
@@ -495,7 +514,7 @@ Rolling file logs, JSON structured output for log aggregators, configurable log 
 
 **One runtime per session.** The server keeps one `ConversationRuntime` alive per `session_id` in a `ConcurrentDictionary`. Each runtime holds its own message history in memory, loaded from SQLite on first access.
 
-**SmartRouter with health fallback.** All LLM calls go through `ISmartRouter`. On startup it pings every configured provider and scores them by latency, cost, and error rate. If all providers fail the startup ping, the router falls back to the configured list rather than refusing to start.
+**The chosen provider, always.** All LLM calls go through `ISmartRouter`, which sends each conversation to the provider and model picked for it. If that provider is gone, the request fails instead of going somewhere else.
 
 **Tool execution is permission-gated.** Every tool call goes through `IPermissionPolicy` before execution. The CLI uses `ModeAwarePermissionPolicy` (interactive prompts based on `PermissionMode`). The server defaults to `DontAsk` and can be changed live via `PUT /v1/config`.
 
@@ -505,7 +524,7 @@ Rolling file logs, JSON structured output for log aggregators, configurable log 
 
 ## Tools
 
-60 tools available. All run inside the agentic loop with automatic retries up to 20 tool rounds per turn.
+64 tools available. All run inside the agentic loop with automatic retries up to 20 tool rounds per turn.
 
 > On Web and Server, file and shell tools (File, Shell, `TaskCreate`, code and LSP tools) are off unless an admin allows them — see [Running Web for a team](#running-web-for-a-team). Desktop and the CLI have them all.
 
@@ -580,7 +599,7 @@ The `Agent` tool spawns a lightweight, stateless sub-agent for a single task. Th
 
 ### 25 Agent Templates
 
-Agent templates are `.md` files with YAML frontmatter — each defines a reusable agent persona with a name, recommended model tier (High/Standard/Fast), system prompt, and optional tool restrictions. Templates live in `src/Sovrant.Agents/agents/` (built-in) and can be overridden by dropping `.md` files into `.sovrant/agents/`.
+Agent templates are `.md` files with YAML frontmatter — each defines a reusable agent persona with a name, recommended level (High/Standard/Fast), system prompt, and optional tool restrictions. Templates live in `src/Sovrant.Agents/agents/` (built-in) and can be overridden by dropping `.md` files into `.sovrant/agents/`.
 
 | Category | Templates |
 |---|---|
@@ -597,7 +616,7 @@ Agent(template: "security-auditor", prompt: "Audit the auth module for OWASP Top
 TeamCreate(name: "reviewer", template: "reviewer")
 ```
 
-Each template specifies a `recommended_level` that maps to a model string via `ModelLevels` config — so a "Fast" agent can use a cheaper model while a "High" agent gets the most capable one, without hardcoding model names.
+Each template states a `recommended_level` to describe how demanding its work is. Agents always run on your chosen model.
 
 ### Persistent Teams
 
@@ -775,7 +794,7 @@ GET  /v1/evals/{name}/history
 
 **Desktop / Web:** add a provider profile in Settings — the API key is stored in the AES-256-GCM encrypted keystore and never exposed in plaintext.
 
-**CLI:** use `sovrant auth set llm` (prompts without echo) to store the key in the same encrypted keystore, then set the base URL with `sovrant auth set base-url` or `LLM_BASE_URL`. Keys stored this way are managed, rotatable, and never land in shell history or config files.
+**CLI:** use `sovrant auth set llm` (prompts without echo) to store the key in the same encrypted keystore, then set the base URL with `LLM_BASE_URL`. Keys stored this way are managed, rotatable, and never land in shell history or config files. A provider set up in Desktop or Web on the same computer is used too: the one from the account you signed in to with `sovrant login`, or without signing in, from the only account that has one.
 
 > **CI / scripted deployments and containers:** set `LLM_API_KEY` (plus optional `LLM_BASE_URL`, `SOVRANT_MODEL`) in the environment or a `.env` file. On first boot the key is imported into the encrypted keystore and becomes one shared provider (owned by the first admin) in the default model set for everyone's personal workspace, so there's nothing to click through. After that the stored value wins; set `SOVRANT_ENV_OVERRIDE=true` to re-apply env values on every start.
 
@@ -787,7 +806,7 @@ The `SmartRouter` pings all configured providers on startup, scores them by late
 
 ## Server API
 
-The server exposes an OpenAI-compatible chat completions endpoint plus comprehensive management APIs. 138 HTTP endpoints + SignalR hub across 30 route groups:
+The server exposes an OpenAI-compatible chat completions endpoint plus comprehensive management APIs. 190+ HTTP endpoints + SignalR hub across 30 route groups:
 
 | Group | Endpoints | Description |
 |---|---|---|
@@ -795,9 +814,9 @@ The server exposes an OpenAI-compatible chat completions endpoint plus comprehen
 | **Command Center** | `GET /v1/command-center/state` | Live aggregated cockpit state (active workflows, team runs, agent runs, sessions); private records masked |
 | **User Dashboard** | `GET /v1/user-dashboard/state` | Personal cross-workspace activity view; own + teammates' public; own private; others' private excluded |
 | **Sessions** | 7 endpoints | CRUD, config, export, message history |
-| **Conversation folders** | 5 endpoints | Per-user folder tree (create, rename/move, delete), file a conversation into a folder |
+| **Conversation folders** | 7 endpoints | Per-user folder tree inside projects (create, rename/move, delete), file a conversation into a folder, move it to a project and preview what the move changes |
 | **Workspaces** | 17 endpoints | Workspace CRUD, members, invites, config, memory, usage |
-| **Projects** | 15 endpoints | Project CRUD within workspaces, members, config, archive |
+| **Projects** | 19 endpoints | Project CRUD within workspaces, Team/Private visibility and Lead, members, config, archive, delete impact |
 | **Users** | 9 endpoints | User management, profiles, usage, audit |
 | **Teams** | 10 endpoints | Team CRUD, members, runs, per-team run profile (`PUT /v1/teams/{id}/profile`) |
 | **Workflows** | 6 endpoints | Workflow CRUD, run, events, export |
@@ -810,7 +829,7 @@ The server exposes an OpenAI-compatible chat completions endpoint plus comprehen
 | **Config / Status / Models** | 5 endpoints | Runtime config, engine status, model discovery |
 | **Usage / Webhook / Health** | 4 endpoints | Token usage, webhook ingress, health check |
 | **MCP Auth** | 1 endpoint | OAuth callback for MCP server authorization |
-| **SignalR Hub** | `/hubs/chat` | Real-time streaming for web frontend (StreamTurn, ConfirmTool, DenyTool, CancelTurn) |
+| **SignalR Hub** | `/hubs/chat` | Real-time streaming for web frontend (StreamTurn, StreamTurnWithApprovals, AnswerApproval, CancelTurn) |
 
 All endpoints require `Authorization: Bearer <svt_token>` (except `/health`, `/v1/auth/login`, `/v1/auth/register`, and the MCP auth callback). See [`docs/server.md`](docs/server.md) for the full API reference.
 
@@ -857,7 +876,7 @@ dotnet run --project src/Sovrant.Web
 # Open http://localhost:5100
 ```
 
-**Dual-mode design:** Components depend on runtime interfaces (`IConversationRuntime`, `ISessionStore`, `IToolRegistry`, etc.). In embedded mode (default), these are real implementations via `AddSovrantRuntime()`. In remote mode (`SOVRANT_RUNTIME_MODE=remote`), they are replaced by HTTP/SignalR client wrappers that call `Sovrant.Server` via `AddSovrantClient()` — components never change. Set `SOVRANT_SERVER_URL` and `SOVRANT_API_TOKEN` to connect to a remote server. Remote mode is single-user for now (one token for the whole Web process) — per-person sign-in through Server is [Phase 146](docs/roadmap.md).
+**Dual-mode design:** Components depend on runtime interfaces (`IConversationRuntime`, `ISessionStore`, `IToolRegistry`, etc.). In embedded mode (default), these are real implementations via `AddSovrantRuntime()`. In remote mode (`SOVRANT_RUNTIME_MODE=remote`), they are replaced by HTTP/SignalR client wrappers that call `Sovrant.Server` via `AddSovrantClient()` — components never change. Set `SOVRANT_SERVER_URL` to the server; each person signs in with their own password. Some pages don't work in remote mode yet ([Phase 146](docs/roadmap.md)).
 
 ### Running Web for a team
 
@@ -897,7 +916,7 @@ The TypeScript/JavaScript SDK (`sdk/js`) provides a typed client for building cu
 - **`SovrantClient`** — covers the server API: chat, **auth (login, register, password reset, registration / approval toggles)**, command center (`getCommandCenterState`), user dashboard (`getUserDashboardState`), sessions, users (incl. admin `issueResetToken` / `approveUser`), workspaces, projects, teams (incl. `updateTeamProfile`), workflows, swarm, engine, evals, artifacts, and registries
 - **SSE streaming** — real-time token-by-token responses with `streamChat()`
 - **React `useChat()` hook** — drop-in conversational UI component
-- **85+ TypeScript interfaces** — full type coverage for all request/response shapes
+- **120+ TypeScript interfaces** — full type coverage for all request/response shapes
 - **Security** — AbortController timeouts, error body truncation, runtime input validation
 
 ```bash
@@ -996,7 +1015,7 @@ Any language server that speaks LSP over stdio can be plugged in.
 
 All durable state is stored in a single SQLite database at `~/.sovrant/data/sovrant.db`. The database is created automatically on first run — no installer or manual setup required.
 
-**48 migrations (V001–V048).** Covers sessions (with FTS5 full-text search and titles), agent memory, audit logs, credentials (AES-256-GCM encrypted), token usage, workspaces, projects, users (with password hashes + reset tokens), per-user API tokens (with sliding-TTL `last_used_at`), swarm events (with user ownership), runtime traces, workflows (renamed from missions in V047), teams (with per-team run profiles), agent runs, inter-agent coordination, hooks, workspace settings, MCP/LSP server registry (incl. MCP HTTP transport), user preferences, provider profiles (encrypted API keys via the keystore), per-session MCP gating, unified workspace identity, workspace provider profiles, agent run prompts, swarm federation (`parent_swarm_id`), and per-record privacy (`is_private` on workflows/agent_runs/sessions — V030).
+**60 migrations (V001–V060).** Covers sessions (with FTS5 full-text search and titles), agent memory, audit logs, credentials (AES-256-GCM encrypted), token usage, workspaces, projects, users (with password hashes + reset tokens), per-user API tokens (with sliding-TTL `last_used_at`), swarm events (with user ownership), runtime traces, workflows (renamed from missions in V047), teams (with per-team run profiles), agent runs, inter-agent coordination, hooks, workspace settings, MCP/LSP server registry (incl. MCP HTTP transport), user preferences, provider profiles (encrypted API keys via the keystore), per-session MCP gating, unified workspace identity, workspace provider profiles, agent run prompts, swarm federation (`parent_swarm_id`), and per-record privacy (`is_private` on workflows/agent_runs/sessions — V030), conversation folders (V048), and per-browser Web sign-ins (V049), remembered approvals, message versions, tool group choices, the Library and team skills.
 
 ### Optional Supabase / PostgreSQL Backend
 
@@ -1081,7 +1100,8 @@ Every variable works from the shell, a container's environment, or a `.env` file
 |---|---|---|
 | `LLM_API_KEY` | Yes (or the setup screen / `auth set llm`) | API key for the primary provider — **(stored)** as `llm`. Becomes one shared provider in the default model set for personal workspaces. Alias: `OPENAI_API_KEY` |
 | `LLM_BASE_URL` | No | Provider base URL. Default: inferred from the key (`sk-or-` → OpenRouter, `sk-ant-` → Anthropic), else `https://api.openai.com/v1` |
-| `SOVRANT_MODEL` | No | Default model when a user hasn't picked one |
+| `SOVRANT_MODEL` | No | The model for the command line, the Desktop app and the API server. Web members each pick from their workspace. With no model, Sovrant says none is set and never chooses one. |
+| `SOVRANT_CLAMD` | No | `host:port` of a ClamAV daemon. Skills are checked by it as they are added; a flagged file, or a daemon that can't be reached, refuses the skill. |
 | `SOVRANT_ENV_OVERRIDE` | No | How env relates to the app, for keys and settings. Default: env values seed the app once and the app's values win after that. `true`: env values are final — used on every start, and shown disabled in the app with a note. (`SOVRANT_ENV_KEYS_OVERRIDE` still accepted.) |
 | `OPENROUTER_API_KEY` | No | Live model metadata and pricing from OpenRouter — **(stored)** as `openrouter` |
 | `SOVRANT_PORT` | No | Server HTTP port (default: `5200`) — Server only |
@@ -1094,14 +1114,6 @@ Every variable works from the shell, a container's environment, or a `.env` file
 | `ROUTER_STRATEGY` | No | `Balanced` (default), `Latency`, or `Cost` |
 | `AGENT_MODE` | No | `isolated` (default, process-per-agent) or `shared` (in-process) |
 | `SOVRANT_COMPACT_THRESHOLD` | No | Token count that triggers context auto-compaction (default: `80000`). `0` to disable. |
-| `SOVRANT_INTENT_ROUTING` | No | `true` to enable intent-aware tier selection (default: `false`) |
-| `SOVRANT_FREE_MODELS_ONLY` | No | `true` to restrict routing to free/zero-cost models only |
-| `SOVRANT_ROUTING_DEFAULT_TIER` | No | Default tier when no intent match: `fast`, `standard` (default), `high` |
-| `SOVRANT_ROUTING_AUTO_TIER` | No | `true` (default) to auto-assign models to tiers from pricing data |
-| `SOVRANT_ROUTING_ESCALATION` | No | `true` (default) to retry with higher tier on low-quality responses |
-| `SOVRANT_ROUTING_MAX_ESCALATIONS` | No | Max tier escalations per turn (default: `1`) |
-| `SOVRANT_TIER_MODELS` | No | JSON object mapping tier → model ID, e.g. `{"fast":"gpt-4o-mini","standard":"auto","high":"claude-opus-4-6"}` |
-| `SOVRANT_ROUTING_RULES` | No | JSON array of custom routing rules, e.g. `[{"pattern":"fix.*bug","tier":"high"}]` |
 | `SOVRANT_WEB_SEARCH` | No | Backend selector: `auto` (default), `brave`, `firecrawl`, `native`, `off`. See [docs/web-search.md](docs/web-search.md). |
 | `LLM_WEB_SEARCH` | No | Deprecated alias — `true` is treated as `SOVRANT_WEB_SEARCH=native` and emits a warning |
 | `BRAVE_API_KEY` | No | Enables WebSearch via Brave Search API — **(stored)** as `brave` |
@@ -1150,53 +1162,41 @@ Every variable works from the shell, a container's environment, or a `.env` file
 
 ## Production Deployment
 
-### CLI — Native AOT
+### Release downloads
 
-The CLI is short-lived and invoked repeatedly, so cold start time matters. Native AOT produces a single self-contained binary with no .NET runtime dependency.
+Each [GitHub Release](https://github.com/Anant/sovrant/releases) from 3.0.0 has one zip for each app. The same zip runs on Windows, Linux and macOS. Install [.NET 11](https://dotnet.microsoft.com/download/dotnet/11.0) first (Web and Server need the ASP.NET Core runtime), unzip into its own folder, and run it with `dotnet`.
 
-```bash
-dotnet publish src/Sovrant.Cli/Sovrant.Cli.csproj \
-  -c Release -r linux-x64 \
-  --self-contained true \
-  -p:PublishAot=true \
-  -p:OptimizeSpeed=true \
-  -p:InvariantGlobalization=true \
-  -p:StripSymbols=true \
-  -o ./publish/cli
-```
+| Zip | Run | Then |
+|---|---|---|
+| `sovrant-web-<version>.zip` | `dotnet Sovrant.Web.dll` | Open `http://localhost:5100` |
+| `sovrant-desktop-<version>.zip` | `dotnet Sovrant.Desktop.dll` | |
+| `sovrant-server-<version>.zip` | `dotnet sovrant-server.dll` | Listens on `http://localhost:5200` |
+| `sovrant-cli-<version>.zip` | `dotnet sovrant.dll init` | |
 
-### Server — ReadyToRun + Trimming
+How releases are made: [AGENTS.md](AGENTS.md#releasing).
 
-The server is long-running — JIT warmup is paid once. ReadyToRun gives fast startup without AOT compatibility issues.
+To build one yourself:
 
 ```bash
-dotnet publish src/Sovrant.Server/Sovrant.Server.csproj \
-  -c Release -r linux-x64 \
-  --self-contained true \
-  -p:PublishReadyToRun=true \
-  -p:PublishTrimmed=true \
-  -p:TrimMode=link \
-  -o ./publish/server
+dotnet publish src/Sovrant.Server -c Release -o ./publish/server
 ```
 
 ### Docker
 
+**Web** has a ready `Dockerfile` and `compose.yaml` in the repository root; see [Running Sovrant Web in Docker](docs/docker.md). There is no Server image yet; the sketch below is a starting point only.
+
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY . .
 
 RUN dotnet publish src/Sovrant.Server/Sovrant.Server.csproj \
-    -c Release -r linux-x64 --self-contained true \
-    -p:PublishReadyToRun=true -p:PublishTrimmed=true -p:TrimMode=link \
-    -o /publish/server
+    -c Release -r linux-x64 --self-contained true -o /publish/server
 
 RUN dotnet publish src/Sovrant.Cli/Sovrant.Cli.csproj \
-    -c Release -r linux-x64 --self-contained true \
-    -p:PublishAot=true -p:InvariantGlobalization=true -p:StripSymbols=true \
-    -o /publish/cli
+    -c Release -r linux-x64 --self-contained true -o /publish/cli
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 COPY --from=build /publish/server /app/server
 COPY --from=build /publish/cli /app/cli
 ENV PATH="/app/cli:${PATH}"
@@ -1212,10 +1212,10 @@ Replace `-r linux-x64` with `-r win-x64` for Windows deployments.
 ## Tests
 
 ```bash
-dotnet test Sovrant.slnx   # 2,627 tests across 12 projects
+dotnet test Sovrant.slnx   # 4,104 tests across 13 projects
 ```
 
-Test projects (10): `Sovrant.Runtime.Tests` (998) · `Sovrant.Agents.Tests` (240) · `Sovrant.Tools.Tests` (404) · `Sovrant.Server.Tests` (161) · `Sovrant.Api.Tests` (215) · `Sovrant.Runtime.Documents.Tests` (87) · `Sovrant.Commands.Tests` (56) · `Sovrant.Mcp.Tests` (34) · `Sovrant.Lsp.Tests` (26) · `Sovrant.Integration.Tests` (1).
+Test projects (12): `Sovrant.Runtime.Tests` (1,242) · `Sovrant.Tools.Tests` (462) · `Sovrant.Agents.Tests` (253) · `Sovrant.Api.Tests` (232) · `Sovrant.Server.Tests` (183) · `Sovrant.Commands.Tests` (65) · `Sovrant.Ui.Tests` (63) · `Sovrant.Runtime.Documents.Tests` (54) · `Sovrant.Mcp.Tests` (34) · `Sovrant.Lsp.Tests` (26) · `Sovrant.Web.Tests` (8) · `Sovrant.Integration.Tests` (5, 4 of them skipped without live services). Counts verified 2026-12-11.
 
 All tests use isolated in-memory SQLite databases. No external services or API keys required.
 
@@ -1225,12 +1225,15 @@ All tests use isolated in-memory SQLite databases. No external services or API k
 
 | Document | Contents |
 |---|---|
-| [`docs/server.md`](docs/server.md) | Full server API reference — all 138 HTTP endpoints + SignalR hub, Command Center, auth, CORS, streaming format, cost tracking, remote mode |
+| [`docs/server.md`](docs/server.md) | Full server API reference — all HTTP endpoints + SignalR hub, Command Center, auth, CORS, streaming format, cost tracking, remote mode |
 | [`docs/frontend-integration.md`](docs/frontend-integration.md) | SDK reference, proxy setup, browser SSE, multi-tenant LLM keys, React hook, remote mode (dual-mode web frontend) |
-| [`docs/persistence.md`](docs/persistence.md) | SQLite schema reference — 48 migrations (V001–V048), domain stores, Supabase/PostgreSQL backend, security model, keystore integration |
+| [`docs/persistence.md`](docs/persistence.md) | SQLite schema reference — 60 migrations (V001–V060), domain stores, Supabase/PostgreSQL backend, security model, keystore integration |
 | [`docs/agent-systems.md`](docs/agent-systems.md) | Team vs Swarm deep dive — architecture, value analysis, unified orchestration, inter-agent coordination |
 | [`docs/mcp-server.md`](docs/mcp-server.md) | MCP server mode — IDE config, available tools/resources, OAuth, env vars |
+| [`docs/docker.md`](docs/docker.md) | Running Web in Docker: settings, data volume, backup, upgrade |
 | [`docs/webhooks.md`](docs/webhooks.md) | Webhook endpoint, Slack bot setup, Teams/Discord integration guides |
 | [`docs/ci-cd.md`](docs/ci-cd.md) | CI/CD integration — `--ci` flag, GitHub Actions, GitLab CI template |
 | [`docs/engine-status.md`](docs/engine-status.md) | Tool test results, provider compatibility, known issues |
 | [`docs/code-review.md`](docs/code-review.md) | Code review findings and coverage report |
+| [`docs/roadmap.md`](docs/roadmap.md) | What is current, planned or deferred: Current Focus, gap list, and the open phases |
+| [`docs/roadmap-archive.md`](docs/roadmap-archive.md) | Write-ups of shipped phases, with an index (the unsplit copy is [`docs/roadmap-deprecated.md`](docs/roadmap-deprecated.md)) |

@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:perm="using:Sovrant.Runtime.Permissions"
+             x:Class="Sovrant.Desktop.Views.Shared.RememberedApprovalsView"
+             x:DataType="vm:RememberedApprovalsViewModel">
+    <!-- Phase 161: what this person allowed for a chat or for an hour. -->
+    <StackPanel Spacing="10">
+        <TextBlock Text="Commands and folders you allowed for a chat or for an hour. Remove one and Sovrant asks again."
+                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+        <TextBlock Text="Nothing is remembered right now." IsVisible="{Binding IsEmpty}" FontSize="12" Foreground="{DynamicResource TextMuted}" />
+        <ItemsControl ItemsSource="{Binding Items}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="perm:RememberedApprovalItem">
+                    <Border Margin="0,0,0,6" Padding="10,4" MinHeight="34" CornerRadius="8" BorderThickness="1"
+                            BorderBrush="{DynamicResource SurfaceBorder}" Background="{DynamicResource InputBackground}">
+                        <Grid ColumnDefinitions="3*,2*,Auto" ColumnSpacing="10">
+                            <TextBlock Text="{Binding Value}" ToolTip.Tip="{Binding Value}" FontFamily="Consolas,Menlo,monospace" FontSize="12"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Holds}" ToolTip.Tip="{Binding Holds}" FontSize="12"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" />
+                            <Button Grid.Column="2" Classes="gsec" Content="Revoke" Height="24" Padding="9,0" FontSize="11"
+                                    Command="{Binding $parent[ItemsControl].((vm:RememberedApprovalsViewModel)DataContext).RevokeCommand}" CommandParameter="{Binding}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

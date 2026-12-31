@@ -30,7 +30,7 @@ public sealed class MutableServerConfig
         set => _model = value;
     }
 
-    /// <summary>The base URL of the LLM provider. Changing this requires a server restart.</summary>
+    /// <summary>The base URL of the LLM provider. A change applies to the next request.</summary>
     public string LlmBaseUrl
     {
         get => _llmBaseUrl;

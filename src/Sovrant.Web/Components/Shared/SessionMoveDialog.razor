@@ -1,13 +1,15 @@
+@using Sovrant.Runtime.Projects
 @using Sovrant.Runtime.Session
 @using Sovrant.Web.Services
 @inject IServiceProvider Services
 @inject ActiveContextService ActiveContext
 @inject Sovrant.Web.Services.WebSessionService Session
 
-@* Phase 133 — "Move to folder" picker, shared by the sidebar's ⋯ menus and the
-   chat header's Move button. Moves either a conversation or a folder. Folders
-   that would break a tree rule (own subfolder, depth limit, name clash) are
-   shown but disabled, with the reason as a tooltip. *@
+@* Phase 133 / 149 — "Move" picker, shared by the sidebar's ⋯ menus, drag-and-drop and the chat header's Move button.
+   A conversation moves to "No project" or to a project (and, optionally, one of your folders in it); a folder moves
+   within its own project. Folders that would break a tree rule (own subfolder, depth limit, name clash) are shown but
+   disabled, with the reason as a tooltip. A move that would let more people read a Shared conversation asks first:
+   "Move and make it Private" or "Move and keep it Shared" — the conversation's own flag never changes silently. *@
 
 @if (_open)
 {
@@ -16,28 +18,25 @@
         <h3>@_heading</h3>
         <p class="sf-dialog-sub">
             @(_movingFolderId is null
-                ? "Pick a folder. Links to its agent, workflow, and runs stay as they are — a folder only changes where the conversation is listed."
-                : "Pick where this folder and everything in it should go.")
+                ? "Pick a project and, optionally, one of your folders in it. Links to its agent, workflow, and runs stay as they are."
+                : "Pick where this folder and everything in it should go. A folder stays in its project.")
         </p>
         <div class="sf-pick">
-            <button class="sf-pick-row @(_target is null ? "on" : "")" style="--d:0" @onclick="() => Select(null)">
-                <span class="sf-ico"><SovrantIcon Name="@(_movingFolderId is null ? IconNames.Chat : IconNames.Folder)" /></span>
-                <span class="sf-name">@(_movingFolderId is null ? "Unfiled" : "Top level")</span>
-                @if (_currentParent is null)
-                {
-                    <span class="sf-cur">Current</span>
-                }
-            </button>
-            @foreach (var (folder, depth, refusal) in _rows)
+            @foreach (var row in _rows)
             {
-                var isCurrent = folder.FolderId == _currentParent;
-                var disabled = refusal is not null;
-                <button class="sf-pick-row @(_target == folder.FolderId ? "on" : "") @(disabled ? "dis" : "")"
-                        style="--d:@depth" disabled="@disabled"
-                        title="@(disabled ? SessionFolderRules.Describe(refusal!.Value) : null)"
-                        @onclick="() => Select(folder.FolderId)">
-                    <span class="sf-ico"><SovrantIcon Name="@IconNames.Folder" /></span>
-                    <span class="sf-name">@folder.Name</span>
+                var isTarget = row.ProjectId == _targetProject && row.FolderId == _targetFolder;
+                var isCurrent = row.ProjectId == _currentProject && row.FolderId == _currentFolder;
+                var disabled = row.Refusal is not null;
+                <button class="sf-pick-row @(isTarget ? "on" : "") @(disabled ? "dis" : "")"
+                        style="--d:@row.Depth" disabled="@disabled"
+                        title="@(disabled ? SessionFolderRules.Describe(row.Refusal!.Value) : null)"
+                        @onclick="() => Select(row)">
+                    <span class="sf-ico"><SovrantIcon Name="@row.Icon" /></span>
+                    <span class="sf-name">@row.Text</span>
+                    @if (row.IsPrivateProject)
+                    {
+                        <span class="sf-vis"><SovrantIcon Name="@IconNames.Private" Size="11" StrokeWidth="2.2" /> Private</span>
+                    }
                     @if (isCurrent)
                     {
                         <span class="sf-cur">Current</span>
@@ -53,15 +52,35 @@
                 </div>
             }
         </div>
+        @if (_impact is { WidensAccess: true } widened)
+        {
+            <div class="sf-warn" role="alert">
+                <SovrantIcon Name="@IconNames.Warning" Size="15" />
+                <div>
+                    <b>This widens who can open it.</b>
+                    This conversation is Shared. Moving it here lets
+                    @(widened.NewReaders is null ? "everyone in the workspace" : $"{widened.NewReaders.Count} more {(widened.NewReaders.Count == 1 ? "person" : "people")}")
+                    read it.
+                </div>
+            </div>
+            <div class="sf-opts">
+                <button class="sf-opt @(_makePrivate ? "on" : "")" @onclick="() => _makePrivate = true">
+                    <span class="sf-rd"></span><span><b>Move and make it Private</b>Only you can open it, in or out of the project.</span>
+                </button>
+                <button class="sf-opt @(!_makePrivate ? "on" : "")" @onclick="() => _makePrivate = false">
+                    <span class="sf-rd"></span><span><b>Move and keep it Shared</b>Everyone who can open that project can open it.</span>
+                </button>
+            </div>
+        }
         @if (!string.IsNullOrEmpty(_error))
         {
             <div class="sf-error" role="alert">@_error</div>
         }
         <div class="sf-dialog-ft">
-            <button class="btn-sm sf-ghost" @onclick="StartCreate"><SovrantIcon Name="@IconNames.NewFolder" /> New folder</button>
+            <button class="btn-sm sf-ghost" @onclick="StartCreate" disabled="@(_creatingDisabled)"><SovrantIcon Name="@IconNames.NewFolder" /> New folder</button>
             <span class="sf-sp"></span>
             <button class="btn-sm" @onclick="Close">Cancel</button>
-            <button class="btn-sm btn-primary" disabled="@(_busy || _target == _currentParent)" @onclick="Move">Move here</button>
+            <button class="btn-sm btn-primary" disabled="@(_busy || IsUnchanged)" @onclick="Move">Move@(_impact is { WidensAccess: true } ? "" : " here")</button>
         </div>
     </div>
 }
@@ -70,43 +89,71 @@
     /// <summary>Raised after a successful move so the caller can refresh.</summary>
     [Parameter] public EventCallback OnMoved { get; set; }
 
+    private sealed record PickRow(string? ProjectId, string? FolderId, string Text, int Depth, string Icon, bool IsPrivateProject = false, SessionFolderError? Refusal = null);
+
     private bool _open;
     private bool _busy;
     private string _heading = string.Empty;
     private string? _sessionId;
     private string? _movingFolderId;
-    private string? _currentParent;
-    private string? _target;
+    private string? _currentProject;
+    private string? _currentFolder;
+    private string? _targetProject;
+    private string? _targetFolder;
     private string? _error;
     private bool _creating;
     private string _newName = string.Empty;
     private ElementReference _newInput;
     private IReadOnlyList<SessionFolder> _folders = [];
-    private IReadOnlyList<(SessionFolder Folder, int Depth, SessionFolderError? Refusal)> _rows = [];
+    private IReadOnlyList<SidebarProject> _projects = [];
+    private IReadOnlyList<PickRow> _rows = [];
+    private MoveImpact? _impact;
+    private bool _makePrivate = true;
 
     private SessionSidebarService Sidebar => SessionSidebarService.From(Services);
+    private IProjectConversationMover Mover => Services.GetRequiredService<IProjectConversationMover>();
     private string Me => Session.UserId ?? string.Empty;
 
-    /// <summary>Opens the picker for a conversation currently in <paramref name="currentFolderId"/>.</summary>
-    public Task OpenForSessionAsync(string sessionId, string title, string? currentFolderId) =>
-        OpenAsync($"Move “{title}”", sessionId, null, currentFolderId);
+    private bool IsUnchanged => _targetProject == _currentProject && _targetFolder == _currentFolder;
+    private bool _creatingDisabled => _movingFolderId is null && _targetProject is null; // a folder needs a project
 
-    /// <summary>Opens the picker for a folder currently under <paramref name="currentParentId"/>.</summary>
-    public Task OpenForFolderAsync(string folderId, string name, string? currentParentId) =>
-        OpenAsync($"Move “{name}”", null, folderId, currentParentId);
+    /// <summary>Opens the picker for a conversation currently in <paramref name="currentProjectId"/> / <paramref name="currentFolderId"/>.</summary>
+    public Task OpenForSessionAsync(string sessionId, string title, string? currentProjectId, string? currentFolderId) =>
+        OpenAsync($"Move “{title}”", sessionId, null, currentProjectId, currentFolderId);
 
-    private async Task OpenAsync(string heading, string? sessionId, string? folderId, string? currentParent)
+    /// <summary>Opens the picker for a folder currently under <paramref name="currentParentId"/> in <paramref name="projectId"/>.</summary>
+    public Task OpenForFolderAsync(string folderId, string name, string? projectId, string? currentParentId) =>
+        OpenAsync($"Move “{name}”", null, folderId, projectId, currentParentId);
+
+    /// <summary>
+    /// Moves a conversation straight to <paramref name="projectId"/> / <paramref name="folderId"/> (drag-and-drop). If the move
+    /// would let more people read it, the picker opens on that destination with the confirm step instead.
+    /// </summary>
+    public async Task MoveOrAskAsync(string sessionId, string title, string? currentProjectId, string? currentFolderId, string? projectId, string? folderId)
+    {
+        await OpenAsync($"Move “{title}”", sessionId, null, currentProjectId, currentFolderId, quiet: true);
+        _targetProject = projectId;
+        _targetFolder = folderId;
+        await MoveAsync(closeIfNothingToAsk: true);
+        StateHasChanged();
+    }
+
+    private async Task OpenAsync(string heading, string? sessionId, string? folderId, string? currentProject, string? currentFolder, bool quiet = false)
     {
         _heading = heading;
         _sessionId = sessionId;
         _movingFolderId = folderId;
-        _currentParent = currentParent;
-        _target = currentParent;
+        _currentProject = currentProject;
+        _currentFolder = currentFolder;
+        _targetProject = currentProject;
+        _targetFolder = currentFolder;
         _error = null;
         _creating = false;
         _newName = string.Empty;
+        _impact = null;
+        _makePrivate = true;
         await LoadAsync();
-        _open = true;
+        _open = !quiet;
         StateHasChanged();
     }
 
@@ -114,8 +161,10 @@
     {
         try
         {
-            _folders = (await Sidebar.LoadAsync(Me)).Folders;
-            _rows = SessionFolderTree.PickerRows(_folders, _movingFolderId);
+            var snapshot = await Sidebar.LoadAsync(Me, ActiveContext.WorkspaceId);
+            _folders = snapshot.Folders;
+            _projects = snapshot.VisibleProjects;
+            _rows = BuildRows();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -123,10 +172,40 @@
         }
     }
 
-    private void Select(string? folderId)
+    private IReadOnlyList<PickRow> BuildRows()
     {
-        _target = folderId;
+        var rows = new List<PickRow>();
+        if (_movingFolderId is not null)
+        {
+            // A folder stays in its project: pick a new parent folder there, or the project's top level.
+            var inProject = SessionFolderRules.InProject(_folders, _currentProject);
+            rows.Add(new PickRow(_currentProject, null, "Top level", 0, IconNames.Folder));
+            rows.AddRange(SessionFolderTree.PickerRows(inProject, _movingFolderId)
+                .Select(r => new PickRow(_currentProject, r.Folder.FolderId, r.Folder.Name, r.Depth + 1, IconNames.Folder, Refusal: r.Refusal)));
+            return rows;
+        }
+
+        rows.Add(new PickRow(null, null, "No project", 0, IconNames.Chat));
+        foreach (var project in _projects.OrderByDescending(p => p.IsPinned).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            rows.Add(new PickRow(project.ProjectId, null, project.Name, 0, IconNames.Projects, project.IsPrivate));
+            rows.AddRange(SessionFolderTree.PickerRows(SessionFolderRules.InProject(_folders, project.ProjectId))
+                .Select(r => new PickRow(project.ProjectId, r.Folder.FolderId, r.Folder.Name, r.Depth + 1, IconNames.Folder)));
+        }
+        return rows;
+    }
+
+    private async Task Select(PickRow row)
+    {
+        _targetProject = row.ProjectId;
+        _targetFolder = row.FolderId;
         _error = null;
+        _impact = null;
+        if (_sessionId is not null && !IsUnchanged)
+        {
+            try { _impact = await Mover.AssessAsync(Me, _sessionId, _targetProject); }
+            catch (Exception ex) when (ex is ProjectException or NotSupportedException) { _impact = null; }
+        }
     }
 
     private async Task StartCreate()
@@ -148,38 +227,60 @@
     {
         try
         {
-            var created = await Sidebar.CreateFolderAsync(Me, _newName, _target);
+            // New folders live in the chosen project, under the chosen folder (or at its top level).
+            var created = await Sidebar.CreateFolderInProjectAsync(Me, _newName, _targetFolder, _targetProject);
             _creating = false;
             _newName = string.Empty;
             await LoadAsync();
-            _target = created.FolderId;
+            _targetFolder = created.FolderId;
             ActiveContext.NotifyDataChanged();
         }
         catch (SessionFolderException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (NotSupportedException ex)
         {
             _error = ex.Message;
         }
     }
 
-    private async Task Move()
+    private Task Move() => MoveAsync(closeIfNothingToAsk: false);
+
+    private async Task MoveAsync(bool closeIfNothingToAsk)
     {
         _busy = true;
         try
         {
             if (_movingFolderId is not null)
-                await Sidebar.MoveFolderAsync(Me, _movingFolderId, _target);
-            else if (_sessionId is not null && !await Sidebar.MoveSessionAsync(Me, _sessionId, _target))
             {
-                _error = "That conversation can't be moved — it may have been deleted.";
-                return;
+                await Sidebar.MoveFolderAsync(Me, _movingFolderId, _targetFolder);
+            }
+            else if (_sessionId is not null)
+            {
+                var asked = _impact is { WidensAccess: true };
+                if (!asked)
+                {
+                    _impact = await Mover.AssessAsync(Me, _sessionId, _targetProject);
+                    if (_impact.WidensAccess)
+                    {
+                        // Ask first: nothing moves until they choose "make Private" or "keep Shared".
+                        _open = true;
+                        return;
+                    }
+                }
+                await Mover.MoveAsync(Me, _sessionId, _targetProject, _targetFolder,
+                    confirmWidening: _impact is { WidensAccess: true } && !_makePrivate, makePrivate: _impact is { WidensAccess: true } && _makePrivate);
             }
             _open = false;
+            _impact = null;
             ActiveContext.NotifyDataChanged();
             await OnMoved.InvokeAsync();
         }
-        catch (SessionFolderException ex)
+        catch (Exception ex) when (ex is ProjectException or SessionFolderException or NotSupportedException)
         {
-            _error = ex.Message;
+            _error = ex is NotSupportedException ? "Moving between projects isn't available on this storage provider yet." : ex.Message;
+            _open = true;
         }
         finally
         {
@@ -187,5 +288,9 @@
         }
     }
 
-    private void Close() => _open = false;
+    private void Close()
+    {
+        _open = false;
+        _impact = null;
+    }
 }

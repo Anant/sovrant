@@ -8,6 +8,18 @@ namespace Sovrant.Runtime.Conversation;
 public interface IRuntimeSessionPool
 {
     /// <summary>
+    /// The id a session is persisted and owner-checked under: everything before a provider
+    /// "::" suffix. Callers that check ownership must use this, not the raw session id, so a
+    /// request like <c>victim::provider</c> is checked against the real session <c>victim</c>.
+    /// </summary>
+    static string PersistenceId(string sessionId)
+    {
+        ArgumentNullException.ThrowIfNull(sessionId);
+        var idx = sessionId.IndexOf("::", StringComparison.Ordinal);
+        return idx >= 0 ? sessionId[..idx] : sessionId;
+    }
+
+    /// <summary>
     /// Returns the existing runtime for <paramref name="sessionId"/>, or creates and initialises
     /// a new one (replaying any persisted JSONL history) if none exists yet.
     /// The returned <see cref="PooledSession"/> includes a per-session lock for turn serialization.
@@ -31,7 +43,8 @@ public interface IRuntimeSessionPool
     /// Ignored if the session already exists in the pool.
     /// </param>
     /// <param name="agentName">
-    /// Name of the agent template, stored in <see cref="SessionConfig.AgentName"/> for display.
+    /// Name of the agent template, stored in <see cref="SessionConfig.AgentName"/> for display. A new session is
+    /// limited to the tools on that agent's list, and gets its system prompt when none is given.
     /// </param>
     /// <param name="ct">A cancellation token.</param>
     Task<PooledSession> GetOrCreateAsync(
@@ -50,6 +63,12 @@ public interface IRuntimeSessionPool
     /// evicted — used by admin flows.
     /// </summary>
     void Evict(string sessionId, string? ownerUserId = null);
+
+    /// <summary>
+    /// Phase 152 — makes the pooled runtimes of <paramref name="sessionId"/> read the saved conversation again, after
+    /// another version of a message was put on screen. Unlike <see cref="Evict"/> the session goes on.
+    /// </summary>
+    Task ReloadAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default) => Task.CompletedTask;
 
     /// <summary>Returns the number of active sessions in the pool.</summary>
     int ActiveCount { get; }

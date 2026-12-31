@@ -5,6 +5,8 @@ using Sovrant.Agents.Models;
 using Sovrant.Agents.Teams;
 using Sovrant.Api.Types;
 using Sovrant.Runtime.Knowledge;
+using Sovrant.Runtime.Session;
+using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Tools.Team;
 
@@ -24,14 +26,19 @@ public sealed class TeamDelegateTool : ITool
 
     private readonly ITeamRegistry _registry;
     private readonly IOrchestrationSystem _agentSystem;
+    private readonly IWorkspaceService? _workspaces;
+    private readonly ISessionStore? _sessions;
     private readonly Func<TeamMemberInfo, IAgent> _agentFactory;
     private readonly ConcurrentDictionary<string, byte> _initialized = new(StringComparer.Ordinal);
 
     public TeamDelegateTool(
         ITeamRegistry registry,
         IOrchestrationSystem agentSystem,
-        Func<TeamMemberInfo, IAgent> agentFactory)
+        Func<TeamMemberInfo, IAgent> agentFactory,
+        IWorkspaceService? workspaces = null, ISessionStore? sessions = null)
     {
+        _workspaces = workspaces;
+        _sessions = sessions;
         _registry = registry;
         _agentSystem = agentSystem;
         _agentFactory = agentFactory;
@@ -50,20 +57,31 @@ public sealed class TeamDelegateTool : ITool
             return "Error: 'prompt' is required.";
 
         var member = _registry.GetMember(memberId);
-        if (member is null)
+        if (member is null || !await TeamAccess.CanUseAsync(member, _registry, _workspaces, _sessions, ct).ConfigureAwait(false))
             return $"Error: no team member found with ID '{memberId}'.";
 
         // Lazy-create and register the agent on first delegation
         if (_initialized.TryAdd(member.Id, 0))
         {
-            var agent = _agentFactory(member);
-            _agentSystem.RegisterAgent(agent);
+            // Registered by id: members of different teams can have the same name.
+            _agentSystem.RegisterAgent(new MemberAgent(member.Id, () => _agentFactory(_registry.GetMember(member.Id) ?? member)));
         }
 
         member.Status = TeamMemberStatus.Running;
+        Save(member);
 
-        var task = AgentTask.Create(prompt, member.Name);
-        var result = await _agentSystem.RunTaskAsync(task, ct).ConfigureAwait(false);
+        AgentResult result;
+        try
+        {
+            result = await _agentSystem.RunTaskAsync(AgentTask.Create(prompt, member.Id), ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            member.Status = TeamMemberStatus.Failed;
+            member.LastError = ex.Message;
+            Save(member);
+            throw;
+        }
 
         if (result.Success)
         {
@@ -83,6 +101,7 @@ public sealed class TeamDelegateTool : ITool
             member.LastError = result.Error;
             member.LastOutput = null;
         }
+        Save(member);
 
         return result.Success
             ? result.Output
@@ -90,7 +109,24 @@ public sealed class TeamDelegateTool : ITool
     }
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    /// <summary>The registry hands out copies, so the status is written back, unless the member was removed meanwhile.</summary>
+    private void Save(TeamMemberInfo member)
+    {
+        if (_registry.GetMember(member.Id) is not null)
+            _registry.RegisterMember(member);
+    }
+
+    /// <summary>
+    /// A team member as the agent system sees it. Each task gets an agent of its own: tasks can come from several
+    /// conversations at once, and one must not see what another was about.
+    /// </summary>
+    private sealed class MemberAgent(string id, Func<IAgent> create) : IAgent
+    {
+        public string Name => id;
+        public Task<AgentResult> HandleAsync(AgentTask task, CancellationToken ct = default) => create().HandleAsync(task, ct);
+    }
+
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -99,5 +135,5 @@ public sealed class TeamDelegateTool : ITool
             },
             "required": ["member_id", "prompt"]
         }
-        """).RootElement;
+        """);
 }

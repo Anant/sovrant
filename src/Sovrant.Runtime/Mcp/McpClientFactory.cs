@@ -1,5 +1,7 @@
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
 using Sovrant.Runtime.Config;
 
 namespace Sovrant.Runtime.Mcp;
@@ -28,9 +30,23 @@ public sealed class SovrantMcpClientFactory : IMcpClientFactory
             ? CreateHttpTransport(name, config)
             : CreateStdioTransport(name, config);
 
-        return await McpClient.CreateAsync(transport, loggerFactory: _loggerFactory, cancellationToken: ct)
+        return await McpClient.CreateAsync(transport, Options(), _loggerFactory, ct)
             .ConfigureAwait(false);
     }
+
+    // Says that views can be shown, so an integration offers them.
+#pragma warning disable MCPEXP001 // the SDK still marks extensions experimental
+    private static McpClientOptions Options() => new()
+    {
+        Capabilities = new ClientCapabilities
+        {
+            Extensions = new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                [Views.IntegrationViews.ExtensionId] = new JsonObject { ["mimeTypes"] = new JsonArray(Views.IntegrationViews.MimeType) },
+            },
+        },
+    };
+#pragma warning restore MCPEXP001
 
     private static StdioClientTransport CreateStdioTransport(string name, McpServerConfig config)
     {

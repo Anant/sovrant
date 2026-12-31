@@ -12,6 +12,9 @@ public sealed class SessionConfig
     /// <summary>The conversation this config belongs to (set by the session pool). Phase 145: approvals are routed by it.</summary>
     public string? SessionId { get; set; }
 
+    /// <summary>The workspace picked in the app, for a conversation that isn't filed in a project.</summary>
+    public string? WorkspaceId { get; set; }
+
     /// <summary>Who owns the conversation (set by the session pool), or null for single-user hosts.</summary>
     public string? OwnerUserId { get; set; }
 
@@ -21,8 +24,27 @@ public sealed class SessionConfig
     /// </summary>
     public string? ProviderProfileId { get; set; }
 
+    /// <summary>
+    /// The person has to have picked a model for this conversation. On a shared server, one with no pick then
+    /// fails instead of using the install's provider.
+    /// </summary>
+    public bool MustPickModel { get; set; }
+
+    /// <summary>A model a client asked this conversation to use, in place of its owner's pick.</summary>
+    public string? RequestedModel { get; set; }
+
     private volatile string? _model;
     private volatile int _permissionModeInt = -1; // -1 = use global default
+
+    /// <summary>The mode that was in force when Plan mode was entered by the model, if it was.</summary>
+    public PermissionMode? ModeBeforePlan { get; set; }
+
+    /// <summary>
+    /// The person works in Plan mode and approved one plan. Approving covers that plan only, so the
+    /// conversation goes back to Plan mode when the reply ends.
+    /// </summary>
+    public bool LeftPlanModeForReply { get; set; }
+
     private IReadOnlyList<string>? _allowedMcpServers;
     private HashSet<string>? _allowedMcpServersSet;
 
@@ -48,6 +70,12 @@ public sealed class SessionConfig
     /// tests in hot paths. Rebuilt only when the list is reassigned.
     /// </summary>
     internal IReadOnlySet<string>? AllowedMcpServersSet => _allowedMcpServersSet;
+
+    /// <summary>
+    /// The person's Auto, On or Off choices for groups of tools in this chat, or null to keep what is saved with it
+    /// (hosts with no tools menu). A group that isn't named is Auto.
+    /// </summary>
+    public IReadOnlyDictionary<string, Tools.ToolGroupMode>? ToolGroups { get; set; }
 
     /// <summary>
     /// When set, the session runtime uses this system prompt instead of the default Sovrant prompt.
@@ -82,6 +110,30 @@ public sealed class SessionConfig
         }
         set => _permissionModeInt = value.HasValue ? (int)value.Value : -1;
     }
+
+    /// <summary>Phase 158: the owner's limit for one reply, or null for the install default.</summary>
+    public int? MaxTokens { get; set; }
+
+    /// <summary>Phase 158: the owner's web search, or null for the install default.</summary>
+    public Sovrant.Api.Config.WebSearchBackend? WebSearch { get; set; }
+
+    /// <summary>Phase 158: whether an unclear message is asked about before it is sent.</summary>
+    public bool IntentCheck { get; set; } = true;
+
+    /// <summary>
+    /// Phase 150: true when whoever shows this conversation can draw charts, forms and follow-up buttons, and the person wants them. Off unless an app
+    /// turns it on, so that a surface which only prints text is never sent one.
+    /// </summary>
+    public bool ReplyCharts { get; set; }
+
+    /// <summary>Phase 165: whether the working folder's AGENTS.md or CLAUDE.md is followed.</summary>
+    public bool FollowFolderInstructions { get; set; } = true;
+
+    /// <summary>Phase 165: whether code changes are built and tested before the reply is finished.</summary>
+    public bool CheckCodeChanges { get; set; } = true;
+
+    /// <summary>Phase 102: true when whoever shows this conversation can show an integration's view and Governance allows it.</summary>
+    public bool ReplyViews { get; set; }
 
     private long _totalInputTokens;
     private long _totalOutputTokens;

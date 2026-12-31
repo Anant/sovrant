@@ -13,6 +13,23 @@ public interface IToolExecutor
     Task<ToolExecutionResult> ExecuteAsync(string toolName, JsonElement input, CancellationToken ct = default);
 }
 
+/// <summary>A tool call an integration's view asked for (Phase 102).</summary>
+/// <param name="Server">The integration whose view is asking; only its own tools can be called.</param>
+/// <param name="Handler">Calls the integration.</param>
+/// <param name="Approve">Puts the request to the person. Always asked, after the checks that could refuse it.</param>
+public sealed record ViewToolCall(
+    string Server,
+    string ToolName,
+    JsonElement Input,
+    Func<JsonElement, CancellationToken, Task<string>> Handler,
+    Func<CancellationToken, Task<bool>> Approve);
+
+/// <summary>Runs a view's tool call with the same checks as the model's.</summary>
+public interface IViewToolExecutor
+{
+    Task<ToolExecutionResult> ExecuteForViewAsync(ViewToolCall call, CancellationToken ct = default);
+}
+
 /// <summary>The result of executing a tool.</summary>
 /// <param name="Success">Whether the tool executed without error.</param>
 /// <param name="Output">The tool's output text.</param>

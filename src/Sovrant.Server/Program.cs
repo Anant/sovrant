@@ -1,5 +1,6 @@
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
+using Sovrant.Engine.Microsoft;
 using Sovrant.Api.Auth;
 using Sovrant.Api.Config;
 using Sovrant.Agents;
@@ -34,10 +35,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.WebHost.ConfigureKestrel(o =>
 {
-    o.ListenAnyIP(serverPort);
+    // This machine only, unless SOVRANT_BIND opens it up.
+    var bind = Environment.GetEnvironmentVariable("SOVRANT_BIND");
+    Sovrant.Server.ListenAddress.Listen(o, bind, serverPort);
     if (bootstrapConfig.HasTls)
     {
-        o.ListenAnyIP(serverHttpsPort, listenOpts =>
+        Sovrant.Server.ListenAddress.Listen(o, bind, serverHttpsPort, listenOpts =>
         {
             if (!string.IsNullOrEmpty(bootstrapConfig.TlsKeyPath))
                 listenOpts.UseHttps(X509Certificate2.CreateFromPemFile(bootstrapConfig.TlsCertPath!, bootstrapConfig.TlsKeyPath));
@@ -72,12 +75,19 @@ builder.Services.AddSingleton<IAuthProvider, MutableApiKeyAuthProvider>();
 builder.Services.AddSingleton<IPermissionModeAccessor, SessionAwarePermissionModeAdapter>();
 builder.Services.AddSingleton<IPermissionPolicy, MutablePermissionPolicy>();
 
+// Questions to the person travel over the chat hub; everything else that needs approval is refused (Phase 161).
+builder.Services.AddSingleton<Sovrant.Server.Hubs.HubApprovals>();
+builder.Services.AddSingleton<IToolConfirmationHandler>(sp => sp.GetRequiredService<Sovrant.Server.Hubs.HubApprovals>());
+// Phase 163: AG-UI turns that wait for an answer.
+builder.Services.AddSingleton<Sovrant.Server.AgUi.AgUiRuns>();
+
 // ILogger (non-generic) needed by typed HTTP client providers.
 builder.Services.AddSingleton<ILogger>(sp =>
     sp.GetRequiredService<ILoggerFactory>().CreateLogger("Sovrant.Server"));
 
 // Tools.
 builder.Services.AddSovrantTools();
+builder.Services.AddMicrosoftAgentEngine();
 
 // Orchestration system.
 builder.Services.AddOrchestrationSystem();
@@ -88,7 +98,9 @@ var mcpHttpEnabled = string.Equals(
 if (mcpHttpEnabled)
 {
     builder.Services.AddMcpServer(McpServerSetup.ConfigureMcpServerOptions)
-        .WithHttpTransport()
+        // Version 2 of the SDK is stateless unless told otherwise. Resource subscriptions and the
+        // logging level need a session, so keep sessions as before.
+        .WithHttpTransport(o => o.Stateless = false)
         .AddSovrantMcpHandlers();
 }
 
@@ -97,12 +109,15 @@ builder.Services.AddSingleton<IUserInputProvider, HttpUserInputProvider>();
 
 // Named HttpClient for per-request scoped providers (Phase 9).
 builder.Services.AddHttpClient("ScopedProvider");
+builder.Services.AddHttpClient("ProviderProbe", client => client.Timeout = TimeSpan.FromSeconds(10));
 
 // Named HttpClient for webhook callback delivery (Phase 12).
 builder.Services.AddHttpClient("WebhookCallback", client =>
 {
     client.Timeout = TimeSpan.FromSeconds(30);
-});
+})
+// Checked again when the connection is made, so redirects and DNS rebinding cannot reach private addresses.
+.ConfigurePrimaryHttpMessageHandler(Sovrant.Tools.Core.OutboundAddressGuard.CreateHandler);
 builder.Services.AddSingleton<WebhookCallbackService>();
 
 // Session eviction background service — TTL sweep + LRU cap (Phase 9.1).
@@ -121,6 +136,9 @@ builder.Services.AddSignalR()
 
 // Middleware.
 builder.Services.AddSingleton<BearerTokenMiddleware>();
+builder.Services.AddSingleton<Sovrant.Server.Middleware.TurnModel>();
+// Each conversation goes to the provider its owner picked.
+Sovrant.Runtime.Conversation.SessionProviderRoutingExtensions.AddSessionProviderRouting(builder.Services);
 builder.Services.AddSingleton<RequestLoggingMiddleware>();
 
 // IPrincipalAccessor — reads the authenticated caller from HttpContext.Items.
@@ -157,32 +175,36 @@ var corsOrigins = !string.IsNullOrWhiteSpace(corsOriginsEnv)
 builder.Services.AddCors(o => o.AddDefaultPolicy(policy =>
     policy
         .WithOrigins(corsOrigins)
-        .WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
-        .WithHeaders("Content-Type", "Accept", "Authorization", "X-Session-Id", "X-Workspace-Id", "X-Project-Id")
+        .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+        .WithHeaders("Content-Type", "Accept", "Authorization", "X-Session-Id", "X-Workspace-Id", "X-Project-Id", "X-Folder-Id")
         .AllowCredentials()));
 
-// Per-session rate limiting — keyed on session_id from the request body or "anonymous".
+// Rate limiting. "per-session" is keyed on the signed-in user (not on a header the client chooses);
+// "auth" covers the unauthenticated sign-in routes and is keyed on the client address.
 var rateLimitRpm = int.TryParse(
     Environment.GetEnvironmentVariable("SOVRANT_RATE_LIMIT_RPM"), out var rpm) ? rpm : 60;
+var authRateLimitRpm = int.TryParse(
+    Environment.GetEnvironmentVariable("SOVRANT_AUTH_RATE_LIMIT_RPM"), out var authRpm) ? authRpm : 20;
 
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("per-session", httpContext =>
-    {
-        // Key on X-Session-Id header (set by proxies) or the connection IP.
-        // Never fall back to a shared bucket — each client gets its own limit.
-        var key = httpContext.Request.Headers["X-Session-Id"].FirstOrDefault()
-                  ?? httpContext.Connection.RemoteIpAddress?.ToString()
-                  ?? httpContext.Connection.Id;
+    options.AddPolicy("per-session", httpContext => PerMinute(
+        httpContext.GetUserId()
+            ?? httpContext.Connection.RemoteIpAddress?.ToString()
+            ?? httpContext.Connection.Id,
+        rateLimitRpm));
+    options.AddPolicy("auth", httpContext => PerMinute(
+        httpContext.Connection.RemoteIpAddress?.ToString() ?? httpContext.Connection.Id,
+        authRateLimitRpm));
 
-        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+    static RateLimitPartition<string> PerMinute(string key, int limit) =>
+        RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = rateLimitRpm,
+            PermitLimit = limit,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0,
         });
-    });
 });
 
 // ── App pipeline ──────────────────────────────────────────────────────────────
@@ -198,17 +220,20 @@ if (bootstrapConfig.HasTls)
     app.UseHttpsRedirection();
 
 app.UseCors();
-app.UseRateLimiter();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseMiddleware<BearerTokenMiddleware>();
+// After authentication, so limits can be keyed on the signed-in user.
+app.UseRateLimiter();
 app.UseMiddleware<Sovrant.Server.Middleware.ETagMiddleware>();
 app.UseMiddleware<Sovrant.Server.Middleware.WorkspaceContextMiddleware>();
 app.UseMiddleware<Sovrant.Server.Middleware.ProjectContextMiddleware>();
+app.UseMiddleware<Sovrant.Server.Middleware.ProviderAccessMiddleware>();
 
 // Health check — unauthenticated so load balancers / monitors can ping it.
-// Phase 42.5 — also reports DB path/schema/liveness so operators can detect
+// Phase 42.5 — also reports DB schema/liveness so operators can detect
 // a "running but DB broken" state. The DB probe is a cheap COUNT against
-// schema_version; any failure flips db.status to "error".
+// schema_version; any failure flips db.status to "error". No file path or error text:
+// the caller is anonymous (the storage provider logs the reason).
 app.MapGet("/health", (IStorageProvider storage) =>
 {
     var health = storage.CheckHealth();
@@ -220,8 +245,6 @@ app.MapGet("/health", (IStorageProvider storage) =>
         {
             status = health.Ok ? "ok" : "error",
             schema_version = health.SchemaVersion,
-            path = health.Path,
-            error = health.Error,
         },
     });
 });
@@ -250,6 +273,9 @@ await app.Services.InitializeRuntimeAsync().ConfigureAwait(false);
 mutableConfig.Model = sovrantConfig.Model;
 if (sovrantConfig.BaseUrl is not null)
     mutableConfig.LlmBaseUrl = sovrantConfig.BaseUrl.ToString();
+// What an admin set with PUT /v1/config wins over both.
+await SavedServerSettings.ApplyAsync(
+    app.Services.GetRequiredService<Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore>(), mutableConfig, sovrantConfig).ConfigureAwait(false);
 
 // First-run hint — log a startup message when no users exist yet.
 var identityService = app.Services.GetRequiredService<Sovrant.Runtime.Auth.IIdentityService>();
@@ -259,11 +285,18 @@ if (await identityService.IsFirstRunAsync().ConfigureAwait(false))
 // Routes.
 AuthRoutes.Map(app);
 ChatRoutes.Map(app);
+AgUiRoutes.Map(app);
 ConfigRoutes.Map(app);
 StatusRoutes.Map(app);
 ModelsRoutes.Map(app);
 SessionRoutes.Map(app);
 SessionFolderRoutes.Map(app);
+DiskFolderRoutes.Map(app);
+ChatFileRoutes.Map(app);
+ProjectFileRoutes.Map(app);
+CodeFolderRoutes.Map(app);
+GovernanceRoutes.Map(app);
+ProviderRoutes.Map(app);
 UsageRoutes.Map(app);
 WebhookRoutes.Map(app);
 McpAuthRoutes.Map(app);
@@ -281,6 +314,8 @@ KnowledgeAuthoringRoutes.Map(app);
 AgentTemplateRoutes.Map(app);
 WorkspaceRoutes.Map(app);
 ProjectRoutes.Map(app);
+LibraryRoutes.Map(app);
+TeamSkillRoutes.Map(app);
 UserRoutes.Map(app);
 MeRoutes.Map(app);
 CostRoutes.Map(app);

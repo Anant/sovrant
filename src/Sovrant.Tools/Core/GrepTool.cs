@@ -5,11 +5,12 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.FileSystemGlobbing;
 using Microsoft.Extensions.FileSystemGlobbing.Abstractions;
 using Sovrant.Api.Types;
+using Sovrant.Runtime.Governance;
 
 namespace Sovrant.Tools.Core;
 
 /// <summary>Searches file contents for a regular-expression pattern.</summary>
-public sealed class GrepTool : ITool
+public sealed class GrepTool(IFolderAccess? folders = null) : ITool
 {
     private const int MaxMatchLines = 500;
 
@@ -18,7 +19,8 @@ public sealed class GrepTool : ITool
         Description =
             "Searches file contents using a regular expression. " +
             "output_mode can be \"files_with_matches\" (default), \"content\" (matching lines), or \"count\". " +
-            "Use glob to restrict to specific file types (e.g. \"*.cs\").",
+            "Use glob to restrict to specific file types (e.g. \"*.cs\" matches at any depth). " +
+            "Version control, package and build output folders are skipped unless path or glob names them.",
     };
 
     public ToolDefinition Definition => s_definition;
@@ -60,8 +62,11 @@ public sealed class GrepTool : ITool
         foreach (var file in files)
         {
             ct.ThrowIfCancellationRequested();
+            if (folders?.CanRead(file) == false) continue;
             try
             {
+                var info = new FileInfo(file);
+                if (FileKind.IsStream(info) || await FileKind.BinaryStartAsync(file, ct).ConfigureAwait(false) is not null) continue;
                 var fileLines = await File.ReadAllLinesAsync(file, ct).ConfigureAwait(false);
                 var fileMatched = false;
 
@@ -96,13 +101,16 @@ public sealed class GrepTool : ITool
 
     private static IEnumerable<string> GetMatchingFiles(string root, string globPattern)
     {
+        // "*.cs" means C# files anywhere under the folder, not only directly in it.
+        var pattern = globPattern.AsSpan().IndexOfAny('/', '\\') < 0 ? "**/" + globPattern : globPattern;
         var matcher = new Matcher();
-        matcher.AddInclude(globPattern);
-        var dirInfo = new DirectoryInfoWrapper(new DirectoryInfo(root));
-        return matcher.Execute(dirInfo).Files.Select(f => Path.Combine(root, f.Path));
+        matcher.AddInclude(pattern);
+        var dirInfo = new SearchDirectory(root);
+        var searched = SearchFolders.Filter(root, pattern);
+        return matcher.Execute(dirInfo).Files.Where(f => searched(f.Path)).Select(f => Path.Combine(root, f.Path));
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -114,5 +122,5 @@ public sealed class GrepTool : ITool
             },
             "required": ["pattern"]
         }
-        """).RootElement;
+        """);
 }

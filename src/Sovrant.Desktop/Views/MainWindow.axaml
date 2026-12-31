@@ -17,7 +17,7 @@
         <!-- Left-nav redesign: smooth background fade on nav-row buttons (hover and
              active-state changes alike), matching Web's 0.12s CSS transition. Scoped to
              the sidebar so it doesn't touch button behavior elsewhere in the app. -->
-        <Style Selector="Border.nav-shell Button">
+        <Style Selector="Window.motion Border.nav-shell Button">
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.12" />
@@ -59,6 +59,17 @@
         <Style Selector="Button.navrow ctrl|SovrantIcon.navicon">
             <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
         </Style>
+        <Style Selector="Button.navmode">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontSize" Value="12.5" />
+        </Style>
+        <Style Selector="Button.navmode.on">
+            <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+            <Setter Property="Foreground" Value="{DynamicResource BrandPrimary}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
         <Style Selector="Button.navrow.active ctrl|SovrantIcon.navicon">
             <Setter Property="Foreground" Value="{DynamicResource BrandPrimary}" />
         </Style>
@@ -81,6 +92,9 @@
         <DataTemplate DataType="vm:ChatViewModel">
             <views:ChatView />
         </DataTemplate>
+        <DataTemplate DataType="vm:HelpViewModel">
+            <views:HelpView />
+        </DataTemplate>
         <DataTemplate DataType="vm:SettingsViewModel">
             <views:SettingsView />
         </DataTemplate>
@@ -93,27 +107,24 @@
         <DataTemplate DataType="vm:ArtifactsViewModel">
             <views:ArtifactsView />
         </DataTemplate>
-        <DataTemplate DataType="vm:DocumentsViewModel">
-            <views:DocumentsView />
-        </DataTemplate>
 
-        <DataTemplate DataType="vm:ToolsViewModel">
-            <views:ToolsView />
-        </DataTemplate>
         <DataTemplate DataType="vm:SkillsViewModel">
             <views:SkillsView />
         </DataTemplate>
+        <DataTemplate DataType="vm:LibraryViewModel">
+            <views:LibraryView />
+        </DataTemplate>
         <DataTemplate DataType="vm:MemoryViewModel">
             <views:MemoryView />
-        </DataTemplate>
-        <DataTemplate DataType="vm:GuidelinesViewModel">
-            <views:GuidelinesView />
         </DataTemplate>
         <DataTemplate DataType="vm:GovernanceViewModel">
             <views:GovernanceView />
         </DataTemplate>
         <DataTemplate DataType="vm:TrustBoundaryViewModel">
             <views:TrustBoundaryView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:ProjectPageViewModel">
+            <views:ProjectPageView />
         </DataTemplate>
         <DataTemplate DataType="vm:ProjectsViewModel">
             <views:ProjectsView />
@@ -172,7 +183,7 @@
                             BorderBrush="{DynamicResource SurfaceBorder}">
                         <DockPanel LastChildFill="True">
                             <Button DockPanel.Dock="Right"
-                                    Content="↪" ToolTip.Tip="Log out"
+                                    Content="↪" ToolTip.Tip="Sign out"
                                     Command="{Binding LogoutCommand}"
                                     Width="34" Height="34" CornerRadius="9"
                                     FontSize="16" Padding="0" Margin="4,0,0,0"
@@ -212,7 +223,17 @@
                         <ScrollViewer x:Name="RailScroll" IsVisible="{Binding IsNavExpanded}"
                                       HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                             <Grid x:Name="RailGrid" RowDefinitions="Auto,Auto,*">
-                                <ItemsControl x:Name="NavRows" Grid.Row="0" Margin="10,6,10,6"
+                                <StackPanel Grid.Row="0">
+                                <!-- Phase 149: Chat | Agents toggle -->
+                                <Grid x:Name="ModeToggle" ColumnDefinitions="*,*" Margin="10,8,10,10" Height="32">
+                                    <Button Grid.Column="0" Classes="navmode" Classes.on="{Binding IsChatMode}" Content="Chat"
+                                            Command="{Binding SetNavModeCommand}" CommandParameter="chat"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="8,0,0,8" />
+                                    <Button Grid.Column="1" Classes="navmode" Classes.on="{Binding IsAgentsMode}" Content="Agents"
+                                            Command="{Binding SetNavModeCommand}" CommandParameter="agents"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="0,8,8,0" />
+                                </Grid>
+                                <ItemsControl x:Name="NavRows" Margin="10,6,10,6"
                                               ItemsSource="{Binding AppNav.Rows}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:AppNavRowViewModel">
@@ -227,7 +248,9 @@
                                                               VerticalAlignment="Center" Margin="0,0,12,0" />
                                                         <TextBlock Grid.Column="1" Classes="navlabel" Text="{Binding Label}" FontSize="14.5" FontWeight="Medium"
                                                                    VerticalAlignment="Center" />
-                                                        <ctrl:SovrantIcon Grid.Column="2" IconName="{x:Static ui:IconNames.Expand}" IsVisible="{Binding IsCollapsible}"
+                                                        <TextBlock Grid.Column="1" Text="{Binding Shortcut}" IsVisible="{Binding HasShortcut}" FontSize="11"
+                                                                   Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                        <ctrl:SovrantIcon Grid.Column="2" IconName="{x:Static ui:IconNames.Expand}" IsVisible="{Binding ShowsChevron}"
                                                               Size="13" Foreground="{DynamicResource TextMuted}" StrokeWidth="2.4"
                                                               VerticalAlignment="Center">
                                                             <ctrl:SovrantIcon.RenderTransform>
@@ -250,12 +273,12 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                </StackPanel>
 
                                 <Border Grid.Row="1" Height="1" Margin="10,0" Background="{DynamicResource SurfaceBorder}" />
 
+                                <!-- Phase 154: one session list in every mode (Agents mode's pages are the Studio row's sub-menu). -->
                                 <DockPanel Grid.Row="2" MinHeight="160">
-                                    <TextBlock DockPanel.Dock="Top" Text="CONVERSATIONS" FontSize="10.5" FontWeight="Bold"
-                                               Foreground="{DynamicResource TextMuted}" Margin="14,10,0,0" />
                                     <views:SidebarView DataContext="{Binding Sidebar}" />
                                 </DockPanel>
                             </Grid>
@@ -266,7 +289,9 @@
                                       ItemsSource="{Binding AppNav.Groups}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AppNavRowViewModel">
-                                    <Button Classes="navrow railicon" Classes.active="{Binding IsActive}" Height="40" Margin="0,1"
+                                    <Panel>
+                                    <Border IsVisible="{Binding IsSeparator}" Height="1" Margin="4,7" Background="{DynamicResource SurfaceBorder}" />
+                                    <Button IsVisible="{Binding !IsSeparator}" Classes="navrow railicon" Classes.active="{Binding IsActive}" Height="40" Margin="0,1"
                                             HorizontalContentAlignment="Center" ToolTip.Tip="{Binding Label}"
                                             PointerEntered="OnRailIconPointerEntered"
                                             Click="OnRailIconClick">
@@ -313,10 +338,36 @@
                                                                        Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
                                                         </Button>
                                                     </StackPanel>
+                                                    <StackPanel IsVisible="{Binding IsSessionsGroup}">
+                                                        <Border Height="1" Margin="2,4" Background="{DynamicResource SurfaceBorder}" />
+                                                        <Button Classes="navitem flyitem" Height="32" Click="OnShowAllConversationsClick">
+                                                            <TextBlock Text="Show all sessions" FontSize="12.5" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <!-- Projects: the project list + Show all -->
+                                                    <StackPanel IsVisible="{Binding IsProjectsGroup}">
+                                                        <ItemsControl ItemsSource="{Binding $parent[Window].((vm:MainViewModel)DataContext).Sidebar.ActiveContext.Projects}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate x:DataType="vm:ProjectOption">
+                                                                    <Button Classes="navitem flyitem" Height="32" Click="OnFlyoutProjectClick" Tag="{Binding Id}">
+                                                                        <TextBlock Classes="navitemlabel" Text="{Binding Name}" FontSize="12.5"
+                                                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                                    </Button>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                        <Border Height="1" Margin="2,4" Background="{DynamicResource SurfaceBorder}" />
+                                                        <Button Classes="navitem flyitem" Height="32" Click="OnShowAllConversationsClick">
+                                                            <TextBlock Text="Show all projects" FontSize="12.5" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource BrandPrimary}" VerticalAlignment="Center" />
+                                                        </Button>
+                                                    </StackPanel>
                                                 </StackPanel>
                                             </Flyout>
                                         </FlyoutBase.AttachedFlyout>
                                     </Button>
+                                    </Panel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

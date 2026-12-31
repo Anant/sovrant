@@ -17,8 +17,8 @@ namespace Sovrant.Runtime.Config;
 ///   <c>SOVRANT_ENV_KEYS_OVERRIDE=true</c> re-imports env values on every start (CI, ephemeral containers).</item>
 ///   <item><b>Shared profile (Phase 145 Part B):</b> when <c>LLM_API_KEY</c> is set, one admin-owned
 ///   provider profile for it (base URL from <c>LLM_BASE_URL</c> or inferred from the key, model from
-///   <c>SOVRANT_MODEL</c>), which becomes the default model set for personal workspaces if the admin
-///   hasn't chosen one, so a fresh container can chat with nothing to set up.</item>
+///   <c>SOVRANT_MODEL</c>), which becomes the model set offered in personal workspaces if the admin
+///   hasn't chosen one. Each person picks from it.</item>
 /// </list>
 /// Values are never logged; only variable names.
 /// </summary>
@@ -118,8 +118,14 @@ public static partial class EnvCredentialSeeder
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(env);
-        if (config.BaseUrl is null && LlmKey(env) is { } key)
-            config.BaseUrl = BaseUrlFor(key, env);
+        // LLM_BASE_URL counts on its own: the key may already be stored (sovrant auth set llm).
+        if (config.BaseUrl is null)
+        {
+            if (env("LLM_BASE_URL") is { } raw && Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var address))
+                config.BaseUrl = address;
+            else if (LlmKey(env) is { } key)
+                config.BaseUrl = BaseUrlFor(key, env);
+        }
         if (env("SOVRANT_MODEL") is { } model && !string.IsNullOrWhiteSpace(model) && PreferenceValidation.IsValidModelName(model.Trim()))
             config.Model = model.Trim();
     }
@@ -131,7 +137,7 @@ public static partial class EnvCredentialSeeder
     /// Phase 145 Part B: members have no providers of their own, so <c>LLM_API_KEY</c> becomes one
     /// shared, admin-owned provider profile (owned by the first active admin, so it shows under
     /// Admin → Providers) instead of a profile per user. If the admin hasn't chosen a default model set
-    /// yet, it becomes the default set (and its default) for every personal workspace; a set the admin
+    /// yet, it becomes the set offered in every personal workspace; a set the admin
     /// already chose is never changed. Idempotent: runs at start-up and when the first admin signs up.
     /// Does nothing without <c>LLM_API_KEY</c> or before any admin exists.
     /// </summary>
@@ -182,7 +188,6 @@ public static partial class EnvCredentialSeeder
         if (await wsSettings.GetGlobalAsync(WorkspaceSettingsKeys.PersonalDefaultProfileIds, ct).ConfigureAwait(false) is null)
         {
             await wsSettings.SetAsync(global, WorkspaceSettingsKeys.PersonalDefaultProfileIds, SharedProfileId, ct).ConfigureAwait(false);
-            await wsSettings.SetAsync(global, WorkspaceSettingsKeys.PersonalDefaultProfileId, SharedProfileId, ct).ConfigureAwait(false);
         }
     }
 

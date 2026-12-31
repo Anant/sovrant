@@ -26,12 +26,8 @@ public sealed class TaskGetTool : ITool
         if (!_registry.TryGet(taskId, out var info) || info is null)
             return Task.FromResult($"Error: task '{taskId}' not found.");
 
-        string outputPreview;
-        lock (info.OutputBuffer)
-        {
-            var output = info.OutputBuffer.ToString();
-            outputPreview = output.Length > 500 ? $"...{output[^500..]}" : output;
-        }
+        var output = info.OutputBuffer.ToString();
+        var outputPreview = output.Length > 500 ? $"...{output[^500..]}" : output;
 
         var duration = (info.CompletedAt ?? DateTimeOffset.UtcNow) - info.StartedAt;
         var result =
@@ -46,7 +42,7 @@ public sealed class TaskGetTool : ITool
     }
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -54,5 +50,5 @@ public sealed class TaskGetTool : ITool
             },
             "required": ["task_id"]
         }
-        """).RootElement;
+        """);
 }

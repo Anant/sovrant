@@ -33,14 +33,14 @@ public static class EnsembleSelector
         }
 
         var result = new Dictionary<string, TeamMemberInfo?>(StringComparer.Ordinal);
-        var assigned = new HashSet<string>(StringComparer.Ordinal);
+        var assigned = new Dictionary<string, int>(StringComparer.Ordinal);
 
         foreach (var task in tasks)
         {
             var best = FindBestMember(task, roster, assigned);
             result[task.Id] = best;
             if (best is not null)
-                assigned.Add(best.Id);
+                assigned[best.Id] = assigned.GetValueOrDefault(best.Id) + 1;
         }
 
         return result;
@@ -49,15 +49,14 @@ public static class EnsembleSelector
     private static TeamMemberInfo? FindBestMember(
         SwarmTaskNode task,
         List<TeamMemberInfo> roster,
-        HashSet<string> assigned)
+        Dictionary<string, int> assigned)
     {
         TeamMemberInfo? bestMatch = null;
         var bestScore = -1;
+        var bestLoad = 0;
 
         foreach (var member in roster)
         {
-            if (assigned.Contains(member.Id)) continue;
-
             var score = 0;
 
             // Template match is the strongest signal
@@ -94,8 +93,11 @@ public static class EnsembleSelector
                 score += overlap;
             }
 
-            if (score > bestScore)
+            // Between equal matches the one with the least to do gets it, so everyone takes part.
+            var load = assigned.GetValueOrDefault(member.Id);
+            if (score > bestScore || (score == bestScore && load < bestLoad))
             {
+                bestLoad = load;
                 bestScore = score;
                 bestMatch = member;
             }

@@ -25,7 +25,7 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
     public async Task AllMigrations_RunSuccessfully()
     {
         await _provider.InitializeAsync();
-        Assert.Equal(49, _provider.SchemaVersion);
+        Assert.Equal(60, _provider.SchemaVersion);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
     {
         await _provider.InitializeAsync();
         await _provider.InitializeAsync();
-        Assert.Equal(49, _provider.SchemaVersion);
+        Assert.Equal(60, _provider.SchemaVersion);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
         var expectedTables = new[]
         {
             "users", "workspaces", "projects", "config", "api_tokens",
-            "roles", "permissions", "sessions", "session_entries", "token_usage",
+            "roles", "permissions", "sessions", "session_entries", "token_usage", "library_items", "library_chunks",
             "session_summaries", "learned_patterns", "instincts",
             "credentials", "swarm_events", "eval_runs", "eval_results",
             "audit_governance", "audit_bash", "workspace_memory",
@@ -58,7 +58,7 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
 
         // Verify tables exist by checking the DB file was created and schema version is correct.
         Assert.True(File.Exists(_dbPath));
-        Assert.Equal(49, _provider.SchemaVersion);
+        Assert.Equal(60, _provider.SchemaVersion);
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
     {
         // First boot: apply migrations normally.
         await _provider.InitializeAsync();
-        Assert.Equal(49, _provider.SchemaVersion);
+        Assert.Equal(60, _provider.SchemaVersion);
 
         var factory = (ISqliteConnectionFactory)_provider;
 
@@ -288,7 +288,60 @@ public sealed class MigrationRunnerTests : IAsyncDisposable
         using var probe = factory.CreateConnection();
         var runner = new MigrationRunner(NullLogger<MigrationRunner>.Instance);
         var version = runner.RunPendingMigrations(probe);
-        Assert.Equal(49, version);
+        Assert.Equal(60, version);
+    }
+
+    [Theory]
+    [InlineData(false)] // checksum recorded from a CRLF checkout (Windows) - raw text
+    [InlineData(true)]  // checksum recorded from an LF build (Linux / CI)
+    public async Task ChecksumDrift_IgnoresLineEndings(bool lf)
+    {
+        await _provider.InitializeAsync();
+        var factory = (ISqliteConnectionFactory)_provider;
+
+        // V001's SQL in the other line-ending form, hashed the way an older or differently-built install would have.
+        var assembly = typeof(MigrationRunner).Assembly;
+        var res = assembly.GetManifestResourceNames().First(n => n.Contains(".Migrations.V001__", StringComparison.Ordinal));
+        using var stream = assembly.GetManifestResourceStream(res)!;
+        var sql = new StreamReader(stream).ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal);
+        var text = lf ? sql : sql.Replace("\n", "\r\n", StringComparison.Ordinal);
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+
+        using (var conn = factory.CreateConnection())
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "UPDATE schema_version SET checksum = $c WHERE version = 1";
+            cmd.Parameters.AddWithValue("$c", hash);
+            cmd.ExecuteNonQuery();
+        }
+
+        using var probe = factory.CreateConnection();
+        var runner = new MigrationRunner(NullLogger<MigrationRunner>.Instance);
+        Assert.Equal(60, runner.RunPendingMigrations(probe));
+    }
+
+    [Fact]
+    public async Task ChecksumDrift_StillDetectsARealEdit_EvenIfOnlyOneCharacterChanged()
+    {
+        await _provider.InitializeAsync();
+        var factory = (ISqliteConnectionFactory)_provider;
+        var assembly = typeof(MigrationRunner).Assembly;
+        var res = assembly.GetManifestResourceNames().First(n => n.Contains(".Migrations.V001__", StringComparison.Ordinal));
+        using var stream = assembly.GetManifestResourceStream(res)!;
+        var edited = new StreamReader(stream).ReadToEnd() + " ";
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(edited)));
+
+        using (var conn = factory.CreateConnection())
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "UPDATE schema_version SET checksum = $c WHERE version = 1";
+            cmd.Parameters.AddWithValue("$c", hash);
+            cmd.ExecuteNonQuery();
+        }
+
+        using var probe = factory.CreateConnection();
+        var runner = new MigrationRunner(NullLogger<MigrationRunner>.Instance);
+        Assert.Throws<MigrationDriftException>(() => runner.RunPendingMigrations(probe));
     }
 
     private static string FindMigrationFile(string name)

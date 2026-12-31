@@ -9,113 +9,291 @@
 @using Sovrant.Runtime.Workspaces
 @using Sovrant.Web.Adapters
 @using Sovrant.Web.Services
+@using Sovrant.Web.Components.Shared
+@using Sovrant.Api.Ui
 
 @inject IPrincipalAccessor Principal
 @inject MutableAuthProvider AuthProvider
 @inject SovrantConfig Config
 @inject IUserPreferenceStore Prefs
-@inject IProviderProfileStore ProfileStore
+@inject IProviderAdmin ProviderAdmin
 @inject ICredentialStore Credentials
 @inject IWorkspaceService WorkspaceService
-@inject IWorkspaceSettingsStore WsSettings
 @inject WebSessionService Session
 @inject ActiveContextService ActiveContext
 @inject NavigationManager Nav
 
-<div class="settings-page">
-    <h1>Providers</h1>
+<PageHeader Title="Providers" Subtitle="API keys and endpoints. The model dropdown at the top uses the active provider's connection." OnRefresh="LoadProfilesAsync">
+    <Actions>
+        <button class="btn-primary ph-btn" type="button" @onclick="OpenAdd"><SovrantIcon Name="@IconNames.Add" StrokeWidth="2.4" />Add provider</button>
+    </Actions>
+</PageHeader>
 
-    <div class="settings-section">
-        <h2>Your Providers</h2>
-        <p class="text-muted text-sm">Configure API keys and endpoints. The model dropdown above uses the active provider's connection.</p>
-
+<div class="gwrap">
+    @if (!string.IsNullOrEmpty(_statusMessage))
+    {
+        <div class="status-message" style="margin:0 22px 8px">@_statusMessage</div>
+    }
+    <div class="ggrid">
         @if (_savedProfiles.Count == 0)
         {
-            <p class="text-secondary">Add a provider below to get started.</p>
+            <div class="gempty"><div class="h">No providers yet</div><div class="p">Add a provider to get started.</div></div>
         }
         @foreach (var profile in _savedProfiles)
         {
-            <div class="provider-card">
-                <div class="provider-info">
-                    <div class="provider-name">@profile.Provider</div>
-                    <div class="provider-detail">@profile.BaseUrl</div>
+            <div class="gcard" style="min-height:0" role="button" tabindex="0" aria-label="Edit @profile.Name"
+                 @onclick="() => OpenEdit(profile)" @onkeydown="e => OnCardKey(e, profile)">
+                <div class="gtop">
+                    <span class="gic c-ok"><SovrantIcon Name="@IconNames.Model" StrokeWidth="2" /></span>
+                    <div class="gtt">
+                        <div class="gnm">@(string.IsNullOrWhiteSpace(profile.Name) ? profile.Provider : profile.Name)</div>
+                        <div class="gsub">@profile.Provider</div>
+                    </div>
                 </div>
-                <div class="provider-actions">
-                    <button class="btn-sm btn-danger" @onclick="() => RequestDeleteProfile(profile)">Delete</button>
+                <div class="gdesc">@profile.BaseUrl</div>
+                <div class="gmeta">
+                    <span class="gm">@(IsLocalProvider(profile.Provider) ? "Local endpoint" : "Key stored encrypted")</span>
                 </div>
             </div>
         }
-
-        <h2 class="mt-16">Add Provider</h2>
-
-        <form autocomplete="off" @onsubmit:preventDefault>
-        <div class="form-field">
-            <label>Provider</label>
-            <select @bind="_selectedProvider" @bind:after="OnProviderChanged">
-                @foreach (var p in Providers)
-                {
-                    <option value="@p">@p</option>
-                }
-            </select>
-        </div>
-
-        <div class="form-field">
-            <label>API Key @(IsLocalProvider(_selectedProvider) ? "(optional)" : "")</label>
-            <input type="password" @bind="_apiKey" placeholder="@(IsLocalProvider(_selectedProvider) ? "Not required for local providers" : "sk-...")" autocomplete="off" data-lpignore="true" data-1p-ignore />
-        </div>
-
-        <div class="form-field">
-            <label>Base URL</label>
-            <input type="text" @bind="_baseUrl" placeholder="https://api.openai.com/v1" />
-            <span class="text-muted text-sm">Auto-filled when you select a provider. Edit for custom endpoints.</span>
-        </div>
-
-        <div class="card">
-            <div class="form-field">
-                <input type="text" @bind="_newProfileName" placeholder="Display name (or leave blank for auto)" />
-            </div>
-
-            @* Phase 148: team workspaces plus one option for every personal workspace (the default set) —
-               not one checkbox per person. Nothing ticked by default: a new provider can cost money. *@
-            <div class="form-field">
-                <label>Available in</label>
-                <div class="multi-select-box">
-                    @foreach (var ws in _allWorkspaces.Where(w => w.Type != Sovrant.Runtime.Workspaces.WorkspaceType.Personal))
-                    {
-                        <label>
-                            <input type="checkbox"
-                                   checked="@_selectedWorkspaceIds.Contains(ws.WorkspaceId)"
-                                   @onchange="e => ToggleWorkspace(ws.WorkspaceId, (bool)(e.Value ?? false))" />
-                            @ws.Name
-                        </label>
-                    }
-                    <label>
-                        <input type="checkbox" checked="@_addToDefaultSet" @onchange="e => _addToDefaultSet = (bool)(e.Value ?? false)" />
-                        Personal workspaces (default set)
-                    </label>
-                </div>
-                <span class="text-muted text-sm">The default set is what every personal workspace uses. Leave everything unticked to decide later under Workspaces.</span>
-            </div>
-
-            <button class="btn-primary" @onclick="AddProvider">Add Provider</button>
-        </div>
-        </form>
-
-        @if (!string.IsNullOrEmpty(_statusMessage))
-        {
-            <div class="status-message">@_statusMessage</div>
-        }
-
-        <p class="text-muted text-sm">API keys are encrypted with AES-256-GCM and stored in the Sovrant database. Switch between providers from the model dropdown at the top.</p>
     </div>
+    <p class="text-muted text-sm" style="padding:0 22px 14px">API keys are encrypted with AES-256-GCM and stored in the Sovrant database.</p>
 </div>
+
+<SideDrawer Open="_adding" Wide="true" Title="Add provider" Icon="@IconNames.Add" OnClose="CloseAdd">
+    <form autocomplete="off" @onsubmit:preventDefault>
+    <div class="form-field">
+        <label>Provider</label>
+        <select @bind="_selectedProvider" @bind:after="OnProviderChanged">
+            @foreach (var p in Providers)
+            {
+                <option value="@p">@p</option>
+            }
+        </select>
+    </div>
+
+    <div class="form-field">
+        <label>API Key @(IsLocalProvider(_selectedProvider) ? "(optional)" : "")</label>
+        <input type="password" @bind="_apiKey" placeholder="@(IsLocalProvider(_selectedProvider) ? "Not required for local providers" : "sk-...")" autocomplete="off" data-lpignore="true" data-1p-ignore />
+    </div>
+
+    <div class="form-field">
+        <label>Base URL</label>
+        <input type="text" @bind="_baseUrl" placeholder="https://api.openai.com/v1" />
+        <span class="text-muted text-sm">Auto-filled when you select a provider. Edit for custom endpoints.</span>
+    </div>
+
+    <div class="card">
+        <div class="form-field">
+            <input type="text" @bind="_newProfileName" placeholder="Display name (or leave blank for auto)" />
+        </div>
+
+        @* Phase 148: team workspaces plus one option for every personal workspace (the default set) —
+           not one checkbox per person. Nothing ticked by default: a new provider can cost money. *@
+        <div class="form-field">
+            <label>Available in</label>
+            <div class="multi-select-box">
+                @foreach (var ws in _allWorkspaces.Where(w => w.Type != Sovrant.Runtime.Workspaces.WorkspaceType.Personal))
+                {
+                    <label>
+                        <input type="checkbox"
+                               checked="@_selectedWorkspaceIds.Contains(ws.WorkspaceId)"
+                               @onchange="e => ToggleWorkspace(ws.WorkspaceId, (bool)(e.Value ?? false))" />
+                        @ws.Name
+                    </label>
+                }
+                <label>
+                    <input type="checkbox" checked="@_addToDefaultSet" @onchange="e => _addToDefaultSet = (bool)(e.Value ?? false)" />
+                    Personal workspaces (default set)
+                </label>
+            </div>
+            <span class="text-muted text-sm">The default set is what every personal workspace uses. Leave everything unticked to decide later under Workspaces.</span>
+        </div>
+
+        <button class="btn-primary" @onclick="AddProvider">Add provider</button>
+    </div>
+    </form>
+</SideDrawer>
+
+<SideDrawer Open="_editing is not null" Wide="true" Title="@(_editing is null ? "" : (string.IsNullOrWhiteSpace(_editing.Name) ? _editing.Provider : _editing.Name))"
+            Subtitle="@(_editing?.Provider)" Icon="@IconNames.Model" OnClose="CloseEdit">
+    <ChildContent>
+        @if (_editing is not null)
+        {
+            <form autocomplete="off" @onsubmit:preventDefault>
+                <p class="text-muted text-sm" style="margin:0 0 12px">Changes apply when you press Save.</p>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+                    <div class="form-field">
+                        <label>Name</label>
+                        <input type="text" @bind="_editName" />
+                        <span class="text-muted text-sm">Shown in model pickers.</span>
+                    </div>
+                    <div class="form-field">
+                        <label>Address</label>
+                        <input type="text" @bind="_editUrl" placeholder="https://api.openai.com/v1" />
+                        <span class="text-muted text-sm">Change this for a proxy or self-hosted endpoint.</span>
+                    </div>
+                </div>
+
+                <div class="form-field" style="margin-top:18px">
+                    <label>API key</label>
+                    @if (_replacingKey)
+                    {
+                        <input type="password" @bind="_editKey" placeholder="@(IsLocalProvider(_editing.Provider) ? "Optional for local providers" : "sk-...")" autocomplete="off" data-lpignore="true" data-1p-ignore />
+                        <span class="text-muted text-sm">Stored encrypted when you press Save. <a href="javascript:void(0)" @onclick="CancelReplaceKey">Keep the current key</a></span>
+                    }
+                    else
+                    {
+                        <div style="display:flex;align-items:center;gap:12px">
+                            <span class="text-muted text-sm">@(!_editing.HasKey ? "No key saved" : "•••••••• saved. It is never shown again.")</span>
+                            <button type="button" class="btn-outline" @onclick="() => _replacingKey = true">Replace key</button>
+                        </div>
+                    }
+                </div>
+
+                <div class="form-field" style="margin-top:18px">
+                    <label>Available in</label>
+                    <div class="multi-select-box">
+                        @foreach (var ws in _allWorkspaces.Where(w => w.Type != Sovrant.Runtime.Workspaces.WorkspaceType.Personal))
+                        {
+                            <label>
+                                <input type="checkbox" checked="@_editTeamIds.Contains(ws.WorkspaceId)"
+                                       @onchange="e => ToggleEditWorkspace(ws.WorkspaceId, (bool)(e.Value ?? false))" />
+                                @ws.Name
+                            </label>
+                        }
+                        <label>
+                            <input type="checkbox" checked="@_editInDefaultSet" @onchange="e => _editInDefaultSet = (bool)(e.Value ?? false)" />
+                            Personal workspaces (default set)
+                        </label>
+                    </div>
+                    <span class="text-muted text-sm">Turning a workspace off stops new chats there from using this provider; existing conversations keep their history.</span>
+                </div>
+
+                @if (!string.IsNullOrEmpty(_editMessage))
+                {
+                    <div class="status-message" style="@(_editMessageIsError ? "color:var(--status-fail,#ef4444)" : "")">@_editMessage</div>
+                }
+            </form>
+        }
+    </ChildContent>
+    <Footer>
+        <div style="display:flex;gap:14px;align-items:center;width:100%">
+            <button class="btn-primary" type="button" @onclick="SaveEdit" disabled="@_editBusy">Save</button>
+            <button class="btn-outline" type="button" @onclick="CloseEdit">Cancel</button>
+            <button class="btn-outline" type="button" @onclick="TestEdit" disabled="@_editBusy">@(_editBusy ? "Testing…" : "Test")</button>
+            <span style="flex:1"></span>
+            <button class="btn-outline" type="button" style="color:var(--status-fail,#ef4444)" @onclick="DeleteFromEdit">Delete</button>
+        </div>
+    </Footer>
+</SideDrawer>
 
 <DeleteConfirmModal @ref="_deleteModal" />
 
 @code {
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
+    // Phase 153 follow-up: Edit provider. An explicit form (Save / Cancel / Test / Delete): it holds an address
+    // and a secret, and a half-typed value must never be stored. The key is never shown.
+    private ProviderProfileVm? _editing;
+    private string _editName = string.Empty;
+    private string _editUrl = string.Empty;
+    private string _editKey = string.Empty;
+    private bool _replacingKey;
+    private HashSet<string> _editTeamIds = [];
+    private bool _editInDefaultSet;
+    private string _editMessage = string.Empty;
+    private bool _editMessageIsError;
+    private bool _editBusy;
+
+    private void OnCardKey(KeyboardEventArgs e, ProviderProfileVm profile)
+    {
+        if (e.Key is "Enter" or " ") OpenEdit(profile);
+    }
+
+    private void OpenEdit(ProviderProfileVm profile)
+    {
+        _editing = profile;
+        _editName = profile.Name;
+        _editUrl = profile.BaseUrl;
+        _editKey = string.Empty;
+        _replacingKey = false;
+        _editMessage = string.Empty;
+        _editMessageIsError = false;
+        _statusMessage = string.Empty;
+        _editTeamIds = [.. profile.TeamWorkspaceIds];
+        _editInDefaultSet = profile.InDefaultSet;
+    }
+
+    private void CloseEdit() => _editing = null;
+
+    private void CancelReplaceKey() { _replacingKey = false; _editKey = string.Empty; }
+
+    private void ToggleEditWorkspace(string workspaceId, bool on)
+    {
+        if (on) _editTeamIds.Add(workspaceId);
+        else _editTeamIds.Remove(workspaceId);
+    }
+
+    private async Task SaveEdit()
+    {
+        if (_editing is null) return;
+        var profile = _editing;
+        _editBusy = true;
+        try
+        {
+            var newKey = _replacingKey ? _editKey : null;
+            if (_replacingKey && string.IsNullOrWhiteSpace(_editKey) && !IsLocalProvider(profile.Provider))
+            {
+                _editMessage = "Type the new API key, or choose \"Keep the current key\".";
+                _editMessageIsError = true;
+                return;
+            }
+
+            var result = await ProviderAdmin.UpdateAsync(profile.ProfileId,
+                new ProviderChange(_editName, _editUrl, newKey, [.. _editTeamIds], _editInDefaultSet));
+            if (result.Provider is null)
+            {
+                _editMessage = result.Problem ?? "Could not save.";
+                _editMessageIsError = true;
+                return;
+            }
+
+            var shown = _editName.Trim();
+            _editing = null;
+            await LoadProfilesAsync();
+            _statusMessage = $"'{shown}' saved.";
+        }
+        catch (Exception ex) { _editMessage = $"Could not save: {ex.Message}"; _editMessageIsError = true; }
+        finally { _editBusy = false; }
+    }
+
+    private async Task TestEdit()
+    {
+        if (_editing is null) return;
+        _editBusy = true;
+        _editMessage = string.Empty;
+        try
+        {
+            var result = await ProviderAdmin.TestAsync(_editing.ProfileId, _editUrl, _replacingKey ? _editKey : null);
+            _editMessage = result.Message;
+            _editMessageIsError = !result.Ok;
+        }
+        finally { _editBusy = false; }
+    }
+
+    private void DeleteFromEdit()
+    {
+        if (_editing is null) return;
+        var profile = _editing;
+        _editing = null;
+        RequestDeleteProfile(profile);
+    }
+
     private DeleteConfirmModal _deleteModal = default!;
+    private bool _adding;
+    private void OpenAdd() { _adding = true; _statusMessage = string.Empty; }
+    private void CloseAdd() => _adding = false;
 
     private string _selectedProvider = "OpenAI";
     private string _apiKey = string.Empty;
@@ -199,58 +377,25 @@
         var displayName = string.IsNullOrWhiteSpace(_newProfileName)
             ? _selectedProvider : _newProfileName.Trim();
 
-        var trimmedKey = _apiKey.Trim();
-        var trimmedBase = (_baseUrl ?? string.Empty).Trim();
-        var profileId = MakeProfileId(_selectedProvider, displayName);
-        var credentialId = $"provider.{profileId}.api_key";
         var userId = Session.UserId!;
 
         try
         {
-            await Credentials.StoreAsync(credentialId, trimmedKey);
-
-            var now = DateTimeOffset.UtcNow;
-            var existingRow = await ProfileStore.GetAsync(profileId);
-            var profile = new ProviderProfile(
-                ProfileId: profileId,
-                UserId: userId,
-                Name: displayName,
-                ProviderKind: _selectedProvider,
-                BaseUrl: trimmedBase,
-                DefaultModel: null,
-                MaxTokens: Config.MaxTokens,
-                CredentialId: credentialId,
-                CreatedAt: existingRow?.CreatedAt ?? now,
-                UpdatedAt: now);
-            if (existingRow is null)
-                await ProfileStore.CreateAsync(profile);
-            else
-                await ProfileStore.UpdateAsync(profile);
-
-            await Prefs.DeleteAsync(userId, UserPreferenceKeys.Model);
-            await Prefs.DeleteAsync(userId, UserPreferenceKeys.ActiveProviderProfileId);
-            Config.Model = string.Empty;
-            ActiveContext.SetModel(string.Empty, string.Empty);
-
-            // Every personal workspace, through the default set.
-            if (_addToDefaultSet)
+            var added = await ProviderAdmin.AddAsync(userId,
+                new ProviderDraft(displayName, _selectedProvider, _baseUrl, _apiKey, [.. _selectedWorkspaceIds], _addToDefaultSet));
+            if (added.Provider is null)
             {
-                var raw = await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.PersonalDefaultProfileIds);
-                var set = new HashSet<string>(string.IsNullOrEmpty(raw)
-                    ? []
-                    : raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.Ordinal) { profileId };
-                await WsSettings.SetAsync(WorkspaceSettingsKeys.GlobalWorkspaceId, WorkspaceSettingsKeys.PersonalDefaultProfileIds, string.Join(',', set));
+                _statusMessage = added.Problem ?? "Could not add the provider.";
+                return;
             }
 
-            // Update enabled_profile_ids for each selected (team) workspace
-            foreach (var wsId in _selectedWorkspaceIds)
+            // All in one, this app holds the admin's own pick, which starts again with a new provider.
+            if (!Sovrant.Web.Program.IsRemoteMode)
             {
-                var existing = await WsSettings.GetAsync(wsId, WorkspaceSettingsKeys.EnabledProviderProfileIds);
-                var ids = new HashSet<string>(string.IsNullOrEmpty(existing)
-                    ? []
-                    : existing.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-                ids.Add(profileId);
-                await WsSettings.SetAsync(wsId, WorkspaceSettingsKeys.EnabledProviderProfileIds, string.Join(',', ids));
+                await Prefs.DeleteAsync(userId, UserPreferenceKeys.Model);
+                await Prefs.DeleteAsync(userId, UserPreferenceKeys.ActiveProviderProfileId);
+                Config.Model = string.Empty;
+                ActiveContext.SetModel(string.Empty, string.Empty);
             }
 
             await LoadProfilesAsync();
@@ -258,6 +403,7 @@
             _newProfileName = string.Empty;
             _selectedWorkspaceIds.Clear();
             _statusMessage = $"Provider '{_selectedProvider}' saved. Pick a model from the dropdown at the top.";
+            _adding = false;
         }
         catch (Exception ex) { _statusMessage = $"Failed to add provider: {ex.Message}"; }
     }
@@ -269,17 +415,20 @@
     }
 
     private void RequestDeleteProfile(ProviderProfileVm profile) =>
-        _deleteModal.Show("Provider", profile.Provider, () => DeleteProfile(profile), requireTypeName: false);
+        _deleteModal.Show("Provider", string.IsNullOrWhiteSpace(profile.Name) ? profile.Provider : profile.Name, () => DeleteProfile(profile), requireTypeName: false);
 
     private async Task DeleteProfile(ProviderProfileVm profile)
     {
         try
         {
-            await ProfileStore.DeleteAsync(profile.ProfileId);
-            if (!string.IsNullOrWhiteSpace(profile.CredentialId))
-                await Credentials.DeleteAsync(profile.CredentialId);
-
+            await ProviderAdmin.DeleteAsync(profile.ProfileId);
             await LoadProfilesAsync();
+            if (Sovrant.Web.Program.IsRemoteMode)
+            {
+                _statusMessage = $"Profile '{profile.Name}' deleted.";
+                StateHasChanged();
+                return;
+            }
 
             var userId = Session.UserId!;
             var activeId = await Prefs.GetAsync(userId, UserPreferenceKeys.ActiveProviderProfileId);
@@ -317,42 +466,28 @@
     {
         try
         {
-            var rows = await ProfileStore.ListAsync(Session.UserId!);
-            var list = new List<ProviderProfileVm>(rows.Count);
-            foreach (var row in rows)
+            _savedProfiles = [.. (await ProviderAdmin.ListAsync()).Select(p => new ProviderProfileVm
             {
-                var apiKey = await Credentials.RetrieveAsync(row.CredentialId) ?? string.Empty;
-                list.Add(new ProviderProfileVm
-                {
-                    ProfileId = row.ProfileId,
-                    CredentialId = row.CredentialId,
-                    Name = row.Name,
-                    Provider = row.ProviderKind,
-                    ApiKey = apiKey,
-                    BaseUrl = row.BaseUrl ?? string.Empty,
-                    MaxTokens = row.MaxTokens ?? 32000,
-                });
-            }
-            _savedProfiles = list;
+                ProfileId = p.Id,
+                Name = p.Name,
+                Provider = p.Kind,
+                HasKey = p.HasKey,
+                BaseUrl = p.BaseUrl,
+                TeamWorkspaceIds = p.TeamWorkspaceIds,
+                InDefaultSet = p.InDefaultSet,
+            })];
         }
         catch { _savedProfiles = []; }
-    }
-
-    private static string MakeProfileId(string provider, string name)
-    {
-        var slug = $"{provider}-{name}".ToLowerInvariant();
-        var sanitized = new string(slug.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
-        return sanitized.Trim('-');
     }
 
     private class ProviderProfileVm
     {
         public string ProfileId { get; set; } = string.Empty;
-        public string CredentialId { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string Provider { get; set; } = string.Empty;
-        public string ApiKey { get; set; } = string.Empty;
+        public bool HasKey { get; set; }
         public string BaseUrl { get; set; } = string.Empty;
-        public int MaxTokens { get; set; } = 32000;
+        public IReadOnlyList<string> TeamWorkspaceIds { get; set; } = [];
+        public bool InDefaultSet { get; set; }
     }
 }

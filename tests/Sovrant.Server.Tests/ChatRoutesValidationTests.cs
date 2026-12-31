@@ -60,6 +60,19 @@ public sealed class ChatRoutesValidationTests : IClassFixture<SovrantWebAppFacto
     }
 
     [Fact]
+    public async Task ChatCompletions_WithoutStream_AnswersWithOneJsonBody()
+    {
+        var req = AuthPost("/v1/chat/completions", new
+        {
+            messages = new[] { new { role = "user", content = "hello" } },
+        });
+
+        var resp = await _client.SendAsync(req);
+
+        Assert.Equal("application/json", resp.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
     public async Task ChatCompletions_NoUserMessage_Returns400()
     {
         var req = AuthPost("/v1/chat/completions", new

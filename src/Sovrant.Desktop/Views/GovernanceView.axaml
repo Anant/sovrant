@@ -1,244 +1,507 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:views="using:Sovrant.Desktop.Views"
              x:Class="Sovrant.Desktop.Views.GovernanceView"
              x:DataType="vm:GovernanceViewModel"
              Background="{DynamicResource SurfaceBackground}">
 
-    <ScrollViewer Padding="32,24">
-        <StackPanel MaxWidth="640" Spacing="20">
-            <!-- Header -->
+    <UserControl.Resources>
+        <!-- Phase 161: a list of places on disk with an add row. -->
+        <DataTemplate x:Key="LocationList" x:DataType="vm:LocationListViewModel">
+            <StackPanel Spacing="6">
+                <TextBlock Text="{Binding Title}" IsVisible="{Binding HasTitle}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                <TextBlock Text="{Binding EmptyText}" IsVisible="{Binding !Items.Count}" FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                <ItemsControl ItemsSource="{Binding Items}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <DockPanel Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Classes="gghost" Content="Remove" FontSize="11"
+                                        Command="{Binding $parent[ItemsControl].((vm:LocationListViewModel)DataContext).RemoveCommand}"
+                                        CommandParameter="{Binding}" />
+                                <Border Classes="gmeta" HorizontalAlignment="Left">
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                </Border>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Grid.Column="0" Text="{Binding NewLocation}" PlaceholderText="{Binding Example}" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="1" Classes="gsec" Content="{Binding AddLabel}" Command="{Binding AddCommand}" />
+                </Grid>
+                <TextBlock Text="{Binding Problem}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusWarnText}"
+                           IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <!-- Phase 153: sections in a responsive grid; every change saves as it is made (no save bar). -->
+    <ScrollViewer Padding="32,24" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="880" Spacing="18">
             <DockPanel>
-                <Button DockPanel.Dock="Right"
-                        Content="Refresh"
-                        Command="{Binding RefreshCommand}"
-                        Padding="12,6" CornerRadius="6"
-                        Background="Transparent"
-                        Foreground="{DynamicResource TextPrimary}" />
-                <StackPanel>
-                    <TextBlock Text="Governance" FontSize="24" FontWeight="Bold"
-                               Foreground="{DynamicResource TextPrimary}" />
-                    <TextBlock Text="{Binding StatusMessage}"
-                               FontSize="11" Foreground="{DynamicResource TextMuted}"
+                <Button DockPanel.Dock="Right" Classes="gsec" Content="Refresh" Command="{Binding RefreshCommand}" VerticalAlignment="Top" />
+                <StackPanel Spacing="3">
+                    <TextBlock Text="Governance" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Rules that apply to everyone in this workspace. Every change saves as you make it."
+                               FontSize="13" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="{DynamicResource TextMuted}"
                                IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
             </DockPanel>
 
-            <!-- Level + Audit -->
-            <Border Padding="14,10" CornerRadius="8"
-                    Background="{DynamicResource SurfaceCard}"
-                    BorderBrush="{DynamicResource SurfaceBorder}"
-                    BorderThickness="1">
-                <StackPanel Spacing="8">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <TextBlock Text="Governance Level:" FontWeight="SemiBold" FontSize="14"
-                                   Foreground="{DynamicResource TextPrimary}" />
-                        <TextBlock Text="{Binding GovernanceLevel}" FontSize="14"
-                                   Foreground="{DynamicResource BrandPrimary}" FontWeight="Bold" />
+            <!-- Phase 164: the engine new chats run on. -->
+            <Border Classes="gsection">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Agent engine" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="The part of Sovrant that talks to the model, runs tools and decides when a reply is finished. Your models, tools, approvals and folder rules are the same with either."
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
                     </StackPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right"
-                                Content="Toggle"
-                                Command="{Binding ToggleAuditLogCommand}" IsEnabled="{Binding AuditLogLock.IsEditable}"
-                                Padding="8,4" CornerRadius="4" FontSize="11"
-                                Background="Transparent" Foreground="{DynamicResource TextSecondary}" />
-                        <StackPanel Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <TextBlock Text="Audit Logging:" FontWeight="SemiBold" FontSize="14"
-                                           Foreground="{DynamicResource TextPrimary}" />
-                                <TextBlock Text="Enabled" FontSize="14"
-                                           Foreground="{DynamicResource StatusPass}"
-                                           IsVisible="{Binding AuditLogEnabled}" />
-                                <TextBlock Text="Disabled" FontSize="14"
-                                           Foreground="{DynamicResource StatusFail}"
-                                           IsVisible="{Binding !AuditLogEnabled}" />
+                    <ctrl:AutoGridPanel MinItemWidth="340" Spacing="8">
+                        <ctrl:AutoGridPanel.Styles>
+                            <Style Selector="Button.gcard.on /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+                            </Style>
+                        </ctrl:AutoGridPanel.Styles>
+                        <Button Classes="gcard" Classes.on="{Binding IsOwnEngine}" Command="{Binding ChooseEngineCommand}" CommandParameter="sovrant" Padding="12,10"
+                                AutomationProperties.Name="Sovrant">
+                            <StackPanel Spacing="3">
+                                <WrapPanel>
+                                    <TextBlock Text="Sovrant" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                                    <Border Classes="gmeta"><TextBlock Text="Default" Foreground="{DynamicResource TextSecondary}" /></Border>
+                                </WrapPanel>
+                                <TextBlock Text="Sovrant's own engine. Used everywhere: chats, agents, teams and workflows." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
                             </StackPanel>
-                            <TextBlock Text="{Binding AuditLogLock.Note}" IsVisible="{Binding AuditLogLock.IsLocked}"
-                                       FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="480" />
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right"
-                                Content="Toggle"
-                                Command="{Binding ToggleHostFileToolsCommand}" IsEnabled="{Binding HostToolsLock.IsEditable}"
-                                Padding="8,4" CornerRadius="4" FontSize="11"
-                                Background="Transparent" Foreground="{DynamicResource TextSecondary}" />
-                        <StackPanel Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <TextBlock Text="Allow file and shell tools on Web and Server:" FontWeight="SemiBold" FontSize="14"
-                                           Foreground="{DynamicResource TextPrimary}" />
-                                <TextBlock Text="Allowed" FontSize="14"
-                                           Foreground="{DynamicResource StatusWarn}"
-                                           IsVisible="{Binding HostFileToolsEnabled}" />
-                                <TextBlock Text="Off" FontSize="14"
-                                           Foreground="{DynamicResource StatusPass}"
-                                           IsVisible="{Binding !HostFileToolsEnabled}" />
+                        </Button>
+                        <Button Classes="gcard" Classes.on="{Binding IsMicrosoftEngine}" Command="{Binding ChooseEngineCommand}" CommandParameter="microsoft" Padding="12,10"
+                                AutomationProperties.Name="Microsoft Agent Framework">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Microsoft Agent Framework" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                                <TextBlock Text="Microsoft's open source engine, for teams that already build on it or want to compare. Used in chats, with or without an agent." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
                             </StackPanel>
-                            <TextBlock Text="For everyone, admins included. They run as the server's own account with no folder limits, so an agent could reach other people's files, the database and the server's settings. Leave off unless one trusted team uses the server. Doesn't affect this desktop app."
-                                       FontSize="12" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextSecondary}" />
-                            <TextBlock Text="{Binding HostToolsLock.Note}" IsVisible="{Binding HostToolsLock.IsLocked}"
-                                       FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="480" />
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right"
-                                Content="Toggle"
-                                Command="{Binding ToggleMemberFileToolsCommand}" IsEnabled="{Binding MemberToolsLock.IsEditable}"
-                                Padding="8,4" CornerRadius="4" FontSize="11"
-                                Background="Transparent" Foreground="{DynamicResource TextSecondary}" />
-                        <StackPanel Spacing="2">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <TextBlock Text="Let members use file and shell tools (Web):" FontWeight="SemiBold" FontSize="14"
-                                           Foreground="{DynamicResource TextPrimary}" />
-                                <TextBlock Text="Allowed" FontSize="14"
-                                           Foreground="{DynamicResource StatusWarn}"
-                                           IsVisible="{Binding MemberFileToolsEnabled}" />
-                                <TextBlock Text="Off" FontSize="14"
-                                           Foreground="{DynamicResource StatusPass}"
-                                           IsVisible="{Binding !MemberFileToolsEnabled}" />
-                            </StackPanel>
-                            <TextBlock Text="These tools run as the server's account with no folder limits, so a member's agent could reach other people's files. Only applies when the switch above is on; otherwise nobody can use them on Web or Server."
-                                       FontSize="12" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextSecondary}" />
-                            <TextBlock Text="{Binding MemberToolsLock.Note}" IsVisible="{Binding MemberToolsLock.IsLocked}"
-                                       FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="480" />
-                        </StackPanel>
+                        </Button>
+                    </ctrl:AutoGridPanel>
+                    <DockPanel IsVisible="{Binding IsMicrosoftEngine}">
+                        <ctrl:SovrantIcon DockPanel.Dock="Left" IconName="warning" Size="14" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Text="New chats use it from now on. Chats that are already open keep the engine they started with. Teams, swarms and workflows stay on Sovrant's engine."
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
                     </DockPanel>
                 </StackPanel>
             </Border>
 
-            <!-- Blocked Commands -->
-            <StackPanel Spacing="8">
-                <TextBlock Text="Blocked Commands" FontSize="16" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimary}" />
-                <TextBlock Text="{Binding BlockedLock.Note}" IsVisible="{Binding BlockedLock.IsLocked}"
-                           FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="480" />
-                <DockPanel>
-                    <Button DockPanel.Dock="Right"
-                            Content="Add"
-                            Command="{Binding AddBlockedCommandCommand}" IsEnabled="{Binding BlockedLock.IsEditable}"
-                            Padding="10,6" CornerRadius="6" Margin="8,0,0,0"
-                            Background="{DynamicResource BrandPrimary}" Foreground="White" FontSize="12" />
-                    <TextBox Text="{Binding NewBlockedCommand}" IsEnabled="{Binding BlockedLock.IsEditable}"
-                             PlaceholderText="e.g. rm -rf /"
-                             FontSize="12" Padding="8,6" CornerRadius="6" />
+            <!-- Voice input: speak a message (docs/design: Governance → Voice input). -->
+            <Border Classes="gsection" x:Name="VoiceSection">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <DockPanel>
+                        <ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0" OnContent="" OffContent=""
+                                      IsChecked="{Binding IsVoiceOn, Mode=OneWay}" Command="{Binding ToggleVoiceInputCommand}" IsEnabled="{Binding !IsVoiceBusy}"
+                                      AutomationProperties.Name="Let people speak messages" />
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Voice input" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="Let people speak messages. Speech is turned into text on this computer. No recording is saved or sent to a model provider."
+                                       FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ctrl:AutoGridPanel MinItemWidth="340" Spacing="8" IsVisible="{Binding IsVoiceOn}">
+                        <ctrl:AutoGridPanel.Styles>
+                            <Style Selector="Button.gcard.on /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+                            </Style>
+                        </ctrl:AutoGridPanel.Styles>
+                        <Button Classes="gcard" Classes.on="{Binding IsVoiceBase}" Command="{Binding ChooseVoiceModelCommand}" CommandParameter="base" Padding="12,10" IsEnabled="{Binding !IsVoiceBusy}" AutomationProperties.Name="Base">
+                            <StackPanel Spacing="3">
+                                <WrapPanel>
+                                    <TextBlock Text="Base" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                                    <Border Classes="gmeta"><TextBlock Text="Default" Foreground="{DynamicResource TextSecondary}" /></Border>
+                                </WrapPanel>
+                                <TextBlock Text="142 MB. Quicker, good for short messages." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="gcard" Classes.on="{Binding IsVoiceSmall}" Command="{Binding ChooseVoiceModelCommand}" CommandParameter="small" Padding="12,10" IsEnabled="{Binding !IsVoiceBusy}" AutomationProperties.Name="Small">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Small" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                                <TextBlock Text="466 MB. More accurate, slower." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                    </ctrl:AutoGridPanel>
+                    <TextBlock Text="{Binding VoiceNote}" IsVisible="{Binding VoiceNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Phase 102: integrations' own screens in chats. -->
+            <Border Classes="gsection">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Integrations in chat" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="Some integrations can show their own screen in a chat. It runs in a closed box that can't see the chat, files or sign-in."
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                    <ctrl:AutoGridPanel MinItemWidth="220" Spacing="8">
+                        <ctrl:AutoGridPanel.Styles>
+                            <Style Selector="Button.gcard.on /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{DynamicResource BrandPrimarySoft}" />
+                            </Style>
+                        </ctrl:AutoGridPanel.Styles>
+                        <Button Classes="gcard" Classes.on="{Binding AreViewsOff}" Command="{Binding ChooseViewsCommand}" CommandParameter="off" Padding="12,10"
+                                AutomationProperties.Name="Off">
+                            <StackPanel Spacing="3">
+                                <WrapPanel>
+                                    <TextBlock Text="Off" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                                </WrapPanel>
+                                <TextBlock Text="The text answer only." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="gcard" Classes.on="{Binding AreViewsAsked}" Command="{Binding ChooseViewsCommand}" CommandParameter="ask" Padding="12,10"
+                                AutomationProperties.Name="Ask first">
+                            <StackPanel Spacing="3">
+                                <WrapPanel>
+                                    <TextBlock Text="Ask first" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                                    <Border Classes="gmeta"><TextBlock Text="Default" Foreground="{DynamicResource TextSecondary}" /></Border>
+                                </WrapPanel>
+                                <TextBlock Text="Each person is asked the first time, and can say always for one integration." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="gcard" Classes.on="{Binding AreViewsShown}" Command="{Binding ChooseViewsCommand}" CommandParameter="always" Padding="12,10"
+                                AutomationProperties.Name="Always show">
+                            <StackPanel Spacing="3">
+                                <WrapPanel>
+                                    <TextBlock Text="Always show" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                                </WrapPanel>
+                                <TextBlock Text="Views open without asking." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                    </ctrl:AutoGridPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Phase 163: the server's AG-UI switch, as in Web. -->
+            <Border Classes="gsection" IsVisible="{Binding IsConnected}">
+                <DockPanel Margin="14,12,14,14">
+                    <ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0" OnContent="" OffContent=""
+                                  IsChecked="{Binding IsAgUiOn, Mode=OneWay}" Command="{Binding ToggleAgUiCommand}"
+                                  AutomationProperties.Name="Let other apps use Sovrant (AG-UI)" />
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Other apps" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="Let other apps use Sovrant (AG-UI). Apps built with the open AG-UI standard can chat with Sovrant Server at /v1/ag-ui. Each person signs in with their own token, and every rule on this page still applies."
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
                 </DockPanel>
-                <ItemsControl ItemsSource="{Binding BlockedCommands}">
+            </Border>
+
+            <!-- Phase 161: command rules, full width above the grid. -->
+            <Border Classes="gsection">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="Command rules" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="A rule matches the program, subcommand and flags, also inside quotes, &amp;&amp; chains, VAR=x prefixes and wrappers like sh -c, env and timeout. The message is shown to the agent so it can tell you why."
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                        <TextBlock Text="Rules are not applied at the Minimal level." FontSize="12" Foreground="{DynamicResource StatusWarnText}"
+                                   IsVisible="{Binding AreRulesIgnored}" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="5*,6*,110,80">
+                        <TextBlock Grid.Column="0" Text="Rule" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="Matches" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Grid.Column="2" Text="Action" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding CommandRuleRows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CommandRuleRow">
+                                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SurfaceBorder}" Padding="0,6">
+                                    <Grid ColumnDefinitions="5*,6*,110,80">
+                                        <StackPanel Grid.Column="0" Spacing="1" Margin="0,0,10,0" VerticalAlignment="Center" Opacity="{Binding RowOpacity}">
+                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                            <TextBlock Text="{Binding Source}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="1" Margin="0,0,10,0" VerticalAlignment="Center" Opacity="{Binding RowOpacity}">
+                                            <TextBlock Text="{Binding Matches}" FontFamily="Consolas,Menlo,monospace" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                                            <TextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                                        </StackPanel>
+                                        <Panel Grid.Column="2" VerticalAlignment="Center" Opacity="{Binding RowOpacity}">
+                                            <TextBlock Text="{Binding Action}" IsVisible="{Binding IsDeny}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusFailText}" />
+                                            <TextBlock Text="{Binding Action}" IsVisible="{Binding IsAsk}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusWarnText}" />
+                                        </Panel>
+                                        <Panel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <ToggleSwitch IsVisible="{Binding IsBuiltIn}" OnContent="" OffContent="" MinWidth="0"
+                                                          AutomationProperties.Name="{Binding Name}"
+                                                          IsChecked="{Binding IsOn, Mode=OneWay}"
+                                                          Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).ToggleBuiltInRuleCommand}"
+                                                          CommandParameter="{Binding}" />
+                                            <Button IsVisible="{Binding IsAdded}" Classes="gghost" Content="Remove" FontSize="11"
+                                                    Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveCommandRuleCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </Panel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid ColumnDefinitions="2*,2*,2*,140,4*,Auto" ColumnSpacing="8">
+                        <TextBox Grid.Column="0" Text="{Binding NewRuleProgram}" PlaceholderText="Program" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                        <TextBox Grid.Column="1" Text="{Binding NewRuleSubcommand}" PlaceholderText="Subcommand" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                        <TextBox Grid.Column="2" Text="{Binding NewRuleFlags}" PlaceholderText="Flags" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                        <ComboBox Grid.Column="3" ItemsSource="{Binding RuleActionOptions}" SelectedItem="{Binding NewRuleAction, Mode=TwoWay}" FontSize="12" Height="34" CornerRadius="8" HorizontalAlignment="Stretch" AutomationProperties.Name="Action" />
+                        <TextBox Grid.Column="4" Text="{Binding NewRuleMessage}" PlaceholderText="Message to the agent" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                        <Button Grid.Column="5" Classes="gpri" Content="Add rule" Command="{Binding AddCommandRuleCommand}" />
+                    </Grid>
+                    <TextBlock Text="{Binding RuleProblem}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusWarnText}"
+                               IsVisible="{Binding RuleProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Text="Test a command" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource TextPrimary}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Grid.Column="0" Text="{Binding TestCommandText}" PlaceholderText="Type a command" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding TestCommandCommand}" />
+                            </TextBox.KeyBindings>
+                        </TextBox>
+                        <Button Grid.Column="1" Classes="gpri" Content="Test" Command="{Binding TestCommandCommand}" />
+                    </Grid>
+                    <StackPanel IsVisible="{Binding HasTestResult}" Spacing="2">
+                        <TextBlock Text="{Binding TestResult.Command}" FontFamily="Consolas,Menlo,monospace" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding TestResult.Label}" IsVisible="{Binding IsTestBlocked}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusFailText}" />
+                            <TextBlock Text="{Binding TestResult.Label}" IsVisible="{Binding IsTestCaution}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusWarnText}" />
+                            <TextBlock Text="{Binding TestResult.Label}" IsVisible="{Binding IsTestNoRule}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" />
+                            <TextBlock Text="{Binding TestResult.Reason}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="Testing never runs the command. These rules are guardrails, not an operating-system sandbox: a program Sovrant starts can still do whatever its account can."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Phase 161: commands that never ask. -->
+            <Border Classes="gsection">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <TextBlock Text="Always-allowed commands" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Commands that start with these never ask. npm test also covers npm test -- --watch, not npm testing. A command rule always wins. Chained or dynamic shell, package installs and publishes, network commands, deploys and destructive commands can never be added."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <ContentControl Content="{Binding AlwaysAllowed}" ContentTemplate="{StaticResource LocationList}" />
+                    <TextBlock Text="{Binding ActiveApprovalsText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                </StackPanel>
+            </Border>
+
+            <ctrl:AutoGridPanel MinItemWidth="400" Spacing="16">
+        <Border Classes="gsection">
+            <StackPanel>
+                <StackPanel Margin="14,12,14,4" Spacing="3">
+                    <TextBlock Text="Safety switches" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Governance level" FontSize="12" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                        <ComboBox ItemsSource="{Binding LevelOptions}" SelectedItem="{Binding SelectedLevel, Mode=TwoWay}"
+                                  IsEnabled="{Binding LevelLock.IsEditable}" Width="150" CornerRadius="8" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding LevelLock.Note}" IsVisible="{Binding LevelLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+                <Border Padding="14,12" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
+                    <DockPanel>
+                        <ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0" OnContent="" OffContent=""
+                                      IsChecked="{Binding AuditLogEnabled, Mode=OneWay}"
+                                      Command="{Binding ToggleAuditLogCommand}" IsEnabled="{Binding AuditLogLock.IsEditable}" />
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Audit logging" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBlock Text="{Binding AuditLogLock.Note}" IsVisible="{Binding AuditLogLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Padding="14,12" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
+                    <DockPanel>
+                        <ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0" OnContent="" OffContent=""
+                                      IsChecked="{Binding HostFileToolsEnabled, Mode=OneWay}"
+                                      Command="{Binding ToggleHostFileToolsCommand}" IsEnabled="{Binding HostToolsLock.IsEditable}" />
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Allow file and shell tools on Web and Server" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="For everyone, admins included. They run as the server's own account, so an agent could reach other people's files, the database and the server's settings. Leave off unless one trusted team uses the server. Doesn't affect this desktop app." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            <TextBlock Text="{Binding HostToolsLock.Note}" IsVisible="{Binding HostToolsLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Padding="14,12" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource SurfaceBorder}">
+                    <DockPanel>
+                        <ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0" OnContent="" OffContent=""
+                                      IsChecked="{Binding MemberFileToolsEnabled, Mode=OneWay}"
+                                      Command="{Binding ToggleMemberFileToolsCommand}" IsEnabled="{Binding MemberToolsLock.IsEditable}" />
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Let members use file and shell tools (Web)" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="These tools run as the server's account, so a member's agent could reach other people's files. Only applies when the switch above is on; otherwise nobody can use them on Web or Server." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                            <TextBlock Text="{Binding MemberToolsLock.Note}" IsVisible="{Binding MemberToolsLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+        <Border Classes="gsection">
+            <StackPanel>
+                <StackPanel Margin="14,12,14,8" Spacing="3">
+                    <TextBlock Text="Blocked commands" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Blocks any command that contains this text. To match a program and its flags, add a command rule instead." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="{Binding BlockedLock.Note}" IsVisible="{Binding BlockedLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" Margin="14,0,14,10">
+                    <TextBox Grid.Column="0" Text="{Binding NewBlockedCommand}" IsEnabled="{Binding BlockedLock.IsEditable}" PlaceholderText="e.g. rm -rf /"
+                             FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                    <Button Grid.Column="1" Classes="gpri" Content="Add" Margin="10,0,0,0" Command="{Binding AddBlockedCommandCommand}" IsEnabled="{Binding BlockedLock.IsEditable}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding BlockedCommands}" Margin="14,0,14,6">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Margin="0,2" Padding="10,6" CornerRadius="6"
-                                    Background="{DynamicResource SurfaceCard}"
-                                    BorderBrush="{DynamicResource StatusFail}"
-                                    BorderThickness="1">
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right"
-                                            Content="Remove"
-                                            Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveBlockedCommandCommand}" IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).BlockedLock.IsEditable}"
-                                            CommandParameter="{Binding}"
-                                            Padding="6,2" CornerRadius="4" FontSize="10"
-                                            Background="#44F44336" Foreground="{DynamicResource StatusFail}" />
-                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace"
-                                               FontSize="13" Foreground="{DynamicResource StatusFail}"
-                                               VerticalAlignment="Center" />
-                                </DockPanel>
-                            </Border>
+                            <DockPanel Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Classes="gghost" Content="Remove" FontSize="11"
+                                        Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveBlockedCommandCommand}"
+                                        IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).BlockedLock.IsEditable}"
+                                        CommandParameter="{Binding}" />
+                                <Border Classes="gmeta" HorizontalAlignment="Left">
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="{DynamicResource StatusFailText}" />
+                                </Border>
+                            </DockPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="No blocked commands configured"
-                           FontSize="12" Foreground="{DynamicResource TextMuted}"
+                <TextBlock Text="No blocked commands configured" FontSize="12" Margin="14,0,14,14" Foreground="{DynamicResource TextMuted}"
                            IsVisible="{Binding !BlockedCommands.Count}" />
             </StackPanel>
-
-            <!-- Protected Files -->
-            <StackPanel Spacing="8">
-                <TextBlock Text="Protected Files" FontSize="16" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimary}" />
-                <TextBlock Text="{Binding ProtectedLock.Note}" IsVisible="{Binding ProtectedLock.IsLocked}"
-                           FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="480" />
-                <DockPanel>
-                    <Button DockPanel.Dock="Right"
-                            Content="Add"
-                            Command="{Binding AddProtectedFileCommand}" IsEnabled="{Binding ProtectedLock.IsEditable}"
-                            Padding="10,6" CornerRadius="6" Margin="8,0,0,0"
-                            Background="{DynamicResource BrandPrimary}" Foreground="White" FontSize="12" />
-                    <TextBox Text="{Binding NewProtectedFile}" IsEnabled="{Binding ProtectedLock.IsEditable}"
-                             PlaceholderText="e.g. .env, credentials.json"
-                             FontSize="12" Padding="8,6" CornerRadius="6" />
-                </DockPanel>
-                <ItemsControl ItemsSource="{Binding ProtectedFiles}">
+        </Border>
+        <Border Classes="gsection">
+            <StackPanel>
+                <StackPanel Margin="14,12,14,8" Spacing="3">
+                    <TextBlock Text="Protected files" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Files agents may not read or change." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="{Binding ProtectedLock.Note}" IsVisible="{Binding ProtectedLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" Margin="14,0,14,10">
+                    <TextBox Grid.Column="0" Text="{Binding NewProtectedFile}" IsEnabled="{Binding ProtectedLock.IsEditable}" PlaceholderText="e.g. .env, credentials.json"
+                             FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                    <Button Grid.Column="1" Classes="gpri" Content="Add" Margin="10,0,0,0" Command="{Binding AddProtectedFileCommand}" IsEnabled="{Binding ProtectedLock.IsEditable}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding ProtectedFiles}" Margin="14,0,14,6">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Margin="0,2" Padding="10,6" CornerRadius="6"
-                                    Background="{DynamicResource SurfaceCard}"
-                                    BorderBrush="{DynamicResource StatusWarn}"
-                                    BorderThickness="1">
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right"
-                                            Content="Remove"
-                                            Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveProtectedFileCommand}" IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).ProtectedLock.IsEditable}"
-                                            CommandParameter="{Binding}"
-                                            Padding="6,2" CornerRadius="4" FontSize="10"
-                                            Background="#44F44336" Foreground="{DynamicResource StatusFail}" />
-                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace"
-                                               FontSize="13" Foreground="{DynamicResource StatusWarn}"
-                                               VerticalAlignment="Center" />
-                                </DockPanel>
-                            </Border>
+                            <DockPanel Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Classes="gghost" Content="Remove" FontSize="11"
+                                        Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveProtectedFileCommand}"
+                                        IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).ProtectedLock.IsEditable}"
+                                        CommandParameter="{Binding}" />
+                                <Border Classes="gmeta" HorizontalAlignment="Left">
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="{DynamicResource StatusWarnText}" />
+                                </Border>
+                            </DockPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="No protected files configured"
-                           FontSize="12" Foreground="{DynamicResource TextMuted}"
+                <TextBlock Text="No protected files configured" FontSize="12" Margin="14,0,14,14" Foreground="{DynamicResource TextMuted}"
                            IsVisible="{Binding !ProtectedFiles.Count}" />
             </StackPanel>
-
-            <!-- Secret Patterns -->
-            <StackPanel Spacing="8">
-                <TextBlock Text="Secret Detection Patterns" FontSize="16" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimary}" />
-                <TextBlock Text="{Binding SecretsLock.Note}" IsVisible="{Binding SecretsLock.IsLocked}"
-                           FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="480" />
-                <DockPanel>
-                    <Button DockPanel.Dock="Right"
-                            Content="Add"
-                            Command="{Binding AddSecretPatternCommand}" IsEnabled="{Binding SecretsLock.IsEditable}"
-                            Padding="10,6" CornerRadius="6" Margin="8,0,0,0"
-                            Background="{DynamicResource BrandPrimary}" Foreground="White" FontSize="12" />
-                    <TextBox Text="{Binding NewSecretPattern}" IsEnabled="{Binding SecretsLock.IsEditable}"
-                             PlaceholderText="e.g. sk-[a-zA-Z0-9]{32}"
-                             FontSize="12" Padding="8,6" CornerRadius="6" />
-                </DockPanel>
-                <ItemsControl ItemsSource="{Binding SecretPatterns}">
+        </Border>
+        <Border Classes="gsection">
+            <StackPanel>
+                <StackPanel Margin="14,12,14,8" Spacing="3">
+                    <TextBlock Text="Secret detection patterns" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Extra patterns checked for secrets, on top of the built-in ones." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <TextBlock Text="{Binding SecretsLock.Note}" IsVisible="{Binding SecretsLock.IsLocked}" FontSize="12" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" Margin="14,0,14,10">
+                    <TextBox Grid.Column="0" Text="{Binding NewSecretPattern}" IsEnabled="{Binding SecretsLock.IsEditable}" PlaceholderText="e.g. sk-[a-zA-Z0-9]{32}"
+                             FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8" />
+                    <Button Grid.Column="1" Classes="gpri" Content="Add" Margin="10,0,0,0" Command="{Binding AddSecretPatternCommand}" IsEnabled="{Binding SecretsLock.IsEditable}" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding SecretPatterns}" Margin="14,0,14,6">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Margin="0,2" Padding="10,6" CornerRadius="6"
-                                    Background="{DynamicResource SurfaceCard}"
-                                    BorderBrush="{DynamicResource SurfaceBorder}"
-                                    BorderThickness="1">
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right"
-                                            Content="Remove"
-                                            Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveSecretPatternCommand}" IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).SecretsLock.IsEditable}"
-                                            CommandParameter="{Binding}"
-                                            Padding="6,2" CornerRadius="4" FontSize="10"
-                                            Background="#44F44336" Foreground="{DynamicResource StatusFail}" />
-                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace"
-                                               FontSize="13" Foreground="{DynamicResource TextPrimary}"
-                                               VerticalAlignment="Center" />
-                                </DockPanel>
-                            </Border>
+                            <DockPanel Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Classes="gghost" Content="Remove" FontSize="11"
+                                        Command="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).RemoveSecretPatternCommand}"
+                                        IsEnabled="{Binding $parent[ItemsControl].((vm:GovernanceViewModel)DataContext).SecretsLock.IsEditable}"
+                                        CommandParameter="{Binding}" />
+                                <Border Classes="gmeta" HorizontalAlignment="Left">
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
+                                </Border>
+                            </DockPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="No custom secret patterns (built-in patterns active)"
-                           FontSize="12" Foreground="{DynamicResource TextMuted}"
+                <TextBlock Text="No custom secret patterns (built-in patterns active)" FontSize="12" Margin="14,0,14,14" Foreground="{DynamicResource TextMuted}"
                            IsVisible="{Binding !SecretPatterns.Count}" />
             </StackPanel>
+        </Border>
+            </ctrl:AutoGridPanel>
 
-            <TextBlock Text="Configuration saved to the workspace settings database."
-                       FontSize="11" TextWrapping="Wrap"
+            <!-- Phase 146 step 3: connected, these are the server's code folders, as in Web. -->
+            <Border Classes="gsection" IsVisible="{Binding IsConnected}">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <TextBlock Text="Code folders" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <views:CodeFoldersView DataContext="{Binding ServerFolders}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Phase 161: last and off by default, because on Desktop people choose their own folders. -->
+            <Border Classes="gsection">
+                <StackPanel Margin="14,12,14,14" Spacing="10">
+                    <TextBlock Text="Folder limit for managed computers" IsVisible="{Binding IsLocal}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Folder rules" IsVisible="{Binding IsConnected}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
+                    <ContentControl IsVisible="{Binding IsConnected}" Content="{Binding BlockedLocations}" ContentTemplate="{StaticResource LocationList}" />
+                    <StackPanel IsVisible="{Binding IsLocal}" Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding IsFolderLimitOff}">
+                        <TextBlock Grid.Column="0" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}"
+                                   Text="Off. Sovrant may use any folder on this computer that you can, except to save in system folders. Set a limit only if your organization manages this computer and needs to control where Sovrant may go." />
+                        <Button Grid.Column="1" Classes="gsec" Content="Set a limit" Command="{Binding SetFolderLimitCommand}" />
+                    </Grid>
+                    <StackPanel IsVisible="{Binding IsFolderLimitOn}" Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Panel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock IsVisible="{Binding !HasNoLocations}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"
+                                           Text="Limit set. The file and shell tools can only use the allowed locations, and never the blocked ones." />
+                                <TextBlock IsVisible="{Binding HasNoLocations}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource StatusWarnText}"
+                                           Text="Nothing is limited yet. Add a location below." />
+                            </Panel>
+                            <Button Grid.Column="1" Classes="gsec" Content="Turn off" Command="{Binding TurnOffFolderLimitCommand}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                            <ContentControl Grid.Column="0" Content="{Binding AllowedLocations}" ContentTemplate="{StaticResource LocationList}" />
+                            <ContentControl Grid.Column="1" Content="{Binding BlockedLocations}" ContentTemplate="{StaticResource LocationList}" />
+                        </Grid>
+                        <TextBlock Text="A blocked location wins over an allowed one. * matches one level, ** everything inside. The folders in the left rail are Sovrant's own way of filing conversations and are not affected."
+                                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                    </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="System folders" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="Folders the computer Sovrant runs on needs, such as C:\Windows, C:\Program Files, /etc and /usr, or a whole drive. Sovrant does not save there, even with no limit set. To make an exception, allow the folder here. Deleting a system folder is a separate command rule and stays blocked."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                    <ContentControl Content="{Binding AllowedSystemFolders}" ContentTemplate="{StaticResource LocationList}" />
+                    <TextBlock Text="Try a path" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource TextPrimary}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Grid.Column="0" Text="{Binding PathToTry}" PlaceholderText="Type a path to see how it resolves" FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding TryPathCommand}" />
+                            </TextBox.KeyBindings>
+                        </TextBox>
+                        <Button Grid.Column="1" Classes="gpri" Content="Check" Command="{Binding TryPathCommand}" />
+                    </Grid>
+                    <StackPanel IsVisible="{Binding HasPathResult}" Spacing="2">
+                        <TextBlock Text="{Binding PathResult.Path}" FontFamily="Consolas,Menlo,monospace" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimary}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding PathResult.Label}" IsVisible="{Binding IsPathAllowed}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusPassText}" />
+                            <TextBlock Text="{Binding PathResult.Label}" IsVisible="{Binding IsPathRefused}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource StatusFailText}" />
+                            <TextBlock Text="{Binding PathResult.Reason}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="These rules are guardrails, not an operating-system sandbox. They stop Sovrant's own file and shell tools. A program Sovrant starts can still do whatever this account can."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Configuration is saved to the workspace settings database." FontSize="11" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextMuted}" />
         </StackPanel>
     </ScrollViewer>

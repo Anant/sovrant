@@ -1,11 +1,14 @@
+using Sovrant.Runtime.Checks;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sovrant.Runtime.Folders;
 using Sovrant.Api.Ui;
 using Sovrant.Desktop.Adapters;
+using Sovrant.Rendering;
 using Sovrant.Runtime.Knowledge;
 
 namespace Sovrant.Desktop.ViewModels;
@@ -25,10 +28,18 @@ public partial class MessageViewModel : ViewModelBase
     private DispatcherTimer? _elapsedTimer;
     private readonly Stopwatch _stopwatch = new();
 
+    /// <summary>The files sent with the message (Phase 146 step 2).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFiles))]
+    private IReadOnlyList<Sovrant.Runtime.ChatFiles.ChatFile> _files = [];
+
+    public bool HasFiles => Files.Count > 0;
+
     [ObservableProperty]
     private string _role = "user";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownText))]
     private string _text = string.Empty;
 
     [ObservableProperty]
@@ -46,6 +57,7 @@ public partial class MessageViewModel : ViewModelBase
 
     /// <summary>True when streaming is done and markdown should be rendered.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMetaLine), nameof(PlanCard))]
     private bool _isComplete;
 
     /// <summary>Elapsed time string shown while thinking/streaming (e.g. "3s", "1m 12s").</summary>
@@ -59,6 +71,17 @@ public partial class MessageViewModel : ViewModelBase
     /// <summary>User-friendly error message.</summary>
     [ObservableProperty]
     private string _errorMessage = string.Empty;
+
+    /// <summary>The reply ended before the model was done with it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownText))]
+    private bool _isCutOff;
+
+    /// <summary>The text to draw: a reply that was cut off can end in the middle of a mark.</summary>
+    public string ShownText => IsCutOff ? UnfinishedMarkdown.Tidy(Text) : Text;
+
+    [ObservableProperty]
+    private string _errorTitle = string.Empty;
 
     // ── Phase 59 properties ─────────────────────────────────────────────
 
@@ -81,33 +104,21 @@ public partial class MessageViewModel : ViewModelBase
     [ObservableProperty]
     private string? _clarificationQuestion;
 
-    /// <summary>Phase 59b — formatted plan text awaiting approval.</summary>
+    /// <summary>Phase 152 — the plan this reply works through, or empty when it has none.</summary>
     [ObservableProperty]
-    private string? _planContent;
+    [NotifyPropertyChangedFor(nameof(PlanCard))]
+    private IReadOnlyList<Sovrant.Runtime.Conversation.PlanStep> _plan = [];
 
-    /// <summary>Phase 59b — whether the presented plan requires user approval.</summary>
-    [ObservableProperty]
-    private bool _planRequiresApproval;
-
-    /// <summary>Phase 59b — ID of the presented plan.</summary>
-    [ObservableProperty]
-    private string? _planId;
-
-    /// <summary>Phase 59e — current step index (1-based).</summary>
-    [ObservableProperty]
-    private int _currentStep;
-
-    /// <summary>Phase 59e — total number of steps in the plan.</summary>
-    [ObservableProperty]
-    private int _totalSteps;
-
-    /// <summary>Phase 59e — human-readable step progress summary.</summary>
-    [ObservableProperty]
-    private string? _stepProgressText;
+    /// <summary>The card for <see cref="Plan"/>.</summary>
+    public PlanCardViewModel? PlanCard => Plan.Count > 0 ? new(Plan, live: !IsComplete) : null;
 
     /// <summary>Phase 59e — whether tools are actively executing (shows status bar).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowRunningTools))]
     private bool _isExecutingTools;
+
+    /// <summary>Whether to show the status bar: not while a plan waits, because then nothing runs.</summary>
+    public bool ShowRunningTools => IsExecutingTools && !ToolUses.Any(t => t.IsPendingPlan);
 
     /// <summary>Status text shown during tool execution (e.g. "Running Read...").</summary>
     [ObservableProperty]
@@ -116,6 +127,18 @@ public partial class MessageViewModel : ViewModelBase
     /// <summary>The model that generated this response (e.g. "deepseek/deepseek-chat:free").</summary>
     [ObservableProperty]
     private string? _modelName;
+
+    /// <summary>Phase 164: the engine that made this reply, or null for Sovrant's own, which is not named.</summary>
+    [ObservableProperty]
+    private string? _engineName;
+
+    /// <summary>Phase 164: the chat's engine could not start, so the message was not sent.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMetaLine))]
+    private bool _engineFailed;
+
+    /// <summary>The line under a reply. A message that was never sent has none.</summary>
+    public bool HasMetaLine => IsComplete && !EngineFailed;
 
     /// <summary>The provider that served this response (e.g. "OpenRouter").</summary>
     [ObservableProperty]
@@ -149,15 +172,12 @@ public partial class MessageViewModel : ViewModelBase
     private static string FormatModelName(string model)
     {
         // Strip the provider prefix (e.g. "deepseek/" from "deepseek/deepseek-chat:free").
-        var slash = model.LastIndexOf('/');
+        var slash = model.LastIndexOf('/', StringComparison.Ordinal);
         return slash >= 0 ? model[(slash + 1)..] : model;
     }
 
     /// <summary>Count of completed tool calls in this message.</summary>
     private int _completedToolCount;
-
-    /// <summary>Raw text passed to the Markdig-based markdown presenter.</summary>
-    public string SafeMarkdown => Text;
 
     public ObservableCollection<ToolUseViewModel> ToolUses { get; } = [];
 
@@ -208,6 +228,7 @@ public partial class MessageViewModel : ViewModelBase
     private void RaiseWorkStripChanged()
     {
         OnPropertyChanged(nameof(NonPendingToolCount));
+        OnPropertyChanged(nameof(ShowRunningTools));
         OnPropertyChanged(nameof(HasAnyToolUses));
         OnPropertyChanged(nameof(ShowWorkSeparator));
         OnPropertyChanged(nameof(ErrorToolCount));
@@ -323,6 +344,10 @@ public partial class MessageViewModel : ViewModelBase
         "TeamRun" => "Run Team",
         "TeamDelegate" => "Delegate to Team",
         "Workflow" => "Workflow",
+        "EnterPlanMode" => "Start Planning",
+        "ExitPlanMode" => "Show Plan",
+        "TodoWrite" => "Update Plan",
+        "LoadTools" => "Load tools",
         _ => toolName,
     };
 
@@ -344,6 +369,10 @@ public partial class MessageViewModel : ViewModelBase
         "TeamRun" => "Running team...",
         "TeamDelegate" => "Delegating task...",
         "Workflow" => "Running workflow...",
+        "EnterPlanMode" => "Planning...",
+        "ExitPlanMode" => "Showing you the plan...",
+        "TodoWrite" => "Updating the plan...",
+        "LoadTools" => "Loading tools...",
         _ => $"Running {toolName}...",
     };
 
@@ -353,13 +382,26 @@ public partial class MessageViewModel : ViewModelBase
         IsComplete = false;
     }
 
-    public void CompleteStreaming()
+    /// <summary>
+    /// Marks the reply as finished. <paramref name="cutOff"/> is true when it did not get to its end, for example
+    /// after Stop; it has no effect on a reply that already finished.
+    /// </summary>
+    public void CompleteStreaming(bool cutOff = false)
     {
+        // Stopped before a word arrived: say so, as on the web, instead of leaving the waiting line.
+        if (cutOff && IsThinking && !IsComplete && string.IsNullOrEmpty(Text))
+        {
+            Text = "[Stopped]";
+            cutOff = false;
+        }
+        StopThinking();
+        if (!IsComplete) IsCutOff = cutOff;
+        Checks = CodeCheckText.Ended(Checks);
+        CloseOpenQuestions();
         IsStreaming = false;
         IsComplete = true;
         IsExecutingTools = false;
         StopElapsedTimer();
-        OnPropertyChanged(nameof(SafeMarkdown));
         ActionSummary = BuildActionSummary();
     }
 
@@ -395,14 +437,33 @@ public partial class MessageViewModel : ViewModelBase
     {
         StopThinking();
         StopElapsedTimer();
+        Checks = CodeCheckText.Ended(Checks);
+        CloseOpenQuestions();
         IsStreaming = false;
         HasError = true;
-        ErrorMessage = FriendlyError(rawError);
-        // If there was partial text, still mark complete so it renders.
-        if (!string.IsNullOrEmpty(Text))
+        ErrorTitle = ReplyErrorText.Title(textArrived: !string.IsNullOrEmpty(Text));
+        ErrorMessage = ReplyErrorText.Detail(FriendlyError(rawError), textArrived: !string.IsNullOrEmpty(Text));
+        if (string.IsNullOrEmpty(Text)) return;
+        IsCutOff = true;
+        IsComplete = true;
+    }
+
+    /// <summary>
+    /// What nobody answered before the reply ended can't be answered any more: a plan goes, and an action stays
+    /// listed as stopped, without its buttons.
+    /// </summary>
+    private void CloseOpenQuestions()
+    {
+        foreach (var tool in ToolUses.Where(t => t.IsPendingConfirmation).ToList())
         {
-            IsComplete = true;
-            OnPropertyChanged(nameof(SafeMarkdown));
+            if (tool.IsPendingPlan)
+            {
+                ToolUses.Remove(tool);
+                continue;
+            }
+            tool.IsPendingConfirmation = false;
+            tool.Status = "Stopped";
+            tool.IsError = true;
         }
     }
 
@@ -477,6 +538,12 @@ public partial class MessageViewModel : ViewModelBase
             return $"{prefix}The provider hit an internal error (500). Try again.";
 
         // Connection errors
+        if (raw.Contains("connection to the provider was lost", StringComparison.OrdinalIgnoreCase))
+            return $"{prefix}The connection to the provider was lost before the reply was finished. Try again.";
+        if (raw.Contains("took too long to answer", StringComparison.OrdinalIgnoreCase))
+            return $"{prefix}The provider took too long to answer. Try again or switch to a different model.";
+        if (raw.Contains("returned an empty response", StringComparison.OrdinalIgnoreCase))
+            return $"{prefix}The model returned an empty response. This often happens when a free model is busy. Try again.";
         if (raw.Contains("connection", StringComparison.OrdinalIgnoreCase) && raw.Contains("refused", StringComparison.OrdinalIgnoreCase))
             return $"{prefix}Could not connect to the provider. Check your internet connection and the base URL in Settings.";
         if (raw.Contains("No such host", StringComparison.OrdinalIgnoreCase) ||
@@ -502,7 +569,7 @@ public partial class MessageViewModel : ViewModelBase
     {
         if (raw.Length > 2 && raw[0] == '[')
         {
-            var end = raw.IndexOf(']', 1);
+            var end = raw.IndexOf(']', 1, StringComparison.Ordinal);
             if (end > 1) return raw[1..end];
         }
         return null;
@@ -533,15 +600,23 @@ public partial class MessageViewModel : ViewModelBase
 
     public void AddConfirmation(ConfirmationRequest request)
     {
-        ToolUses.Add(new ToolUseViewModel
+        // The action asking is already listed as running: ask on that row, so it isn't counted twice.
+        var label = FriendlyToolLabel(request.ToolName);
+        var tool = request.Plan is null
+            ? ToolUses.LastOrDefault(t => t.ToolName == label && t.PendingRequest is null && t.Status == "Running...")
+            : null;
+        if (tool is null)
         {
-            ToolName = request.ToolName,
-            ToolUseId = string.Empty,
-            Status = "Awaiting approval...",
-            IsPendingConfirmation = true,
-            PendingRequest = request,
-            Result = request.Input.ToString(),
-        });
+            tool = new ToolUseViewModel { ToolName = request.ToolName, ToolUseId = string.Empty };
+            tool.PlanAnswered += t => ToolUses.Remove(t);
+            ToolUses.Add(tool);
+        }
+
+        tool.PendingRequest = request;
+        tool.Result = request.Folder?.Path ?? request.Command?.Command
+            ?? (request.Plan is { } plan ? string.Join('\n', plan.Steps) : Sovrant.Runtime.Permissions.ApprovalSummary.For(request.Input));
+        tool.Status = "Awaiting approval...";
+        tool.IsPendingConfirmation = true;
     }
 
     public void UpdateToolResult(string toolUseId, string content, bool isError)
@@ -550,9 +625,15 @@ public partial class MessageViewModel : ViewModelBase
         {
             if (tu.ToolUseId == toolUseId)
             {
+                // The reply ended while this action waited for an answer: nobody declined it, so it stays "Stopped".
+                if (tu.Status == "Stopped") break;
                 tu.Result = content;
+                tu.IsPendingConfirmation = false;
                 tu.IsError = isError;
                 tu.Status = isError ? "Error" : "Done";
+                if (tu.ToolName == FriendlyToolLabel(Sovrant.Runtime.Tools.ToolGroups.LoaderName)
+                    && Sovrant.Runtime.Tools.ToolGroups.LoadedLabel(content) is { } loaded)
+                    tu.ToolName = loaded;
                 _completedToolCount++;
                 ExecutionStatusText = $"Completed {_completedToolCount}/{ToolUses.Count} tool calls";
                 break;
@@ -619,11 +700,78 @@ public partial class ToolUseViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isActiveDetail;
 
-    public ConfirmationRequest? PendingRequest { get; set; }
+    /// <summary>The question to answer. It can arrive on a row already on screen, so its card is told about it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FolderQuestion), nameof(CommandQuestion), nameof(PlanQuestion))]
+    [NotifyPropertyChangedFor(nameof(IsPendingTool), nameof(IsPendingFolder), nameof(IsPendingCommand), nameof(IsPendingPlan))]
+    private ConfirmationRequest? _pendingRequest;
+
+    /// <summary>The card for a question about a folder on disk (Phase 161), instead of the usual approval.</summary>
+    public FolderQuestionViewModel? FolderQuestion => _folderQuestion ??=
+        PendingRequest?.Folder is { } folder && App.Services?.GetService(typeof(IFolderService)) is IFolderService service
+            ? new(folder, service, AnswerFolder)
+            : null;
+
+    private FolderQuestionViewModel? _folderQuestion;
+
+    /// <summary>The card for a shell command (Phase 161), instead of the usual approval.</summary>
+    public CommandQuestionViewModel? CommandQuestion => _commandQuestion ??=
+        PendingRequest?.Command is { } options ? new(options, AnswerCommand) : null;
+
+    private CommandQuestionViewModel? _commandQuestion;
+
+    /// <summary>The card for a plan to approve (Phase 152), instead of the usual approval.</summary>
+    public PlanQuestionViewModel? PlanQuestion => _planQuestion ??=
+        PendingRequest?.Plan is { } plan ? new(plan, AnswerPlan) : null;
+
+    private PlanQuestionViewModel? _planQuestion;
+
+    public bool IsPendingTool => IsPendingConfirmation && PendingRequest is not ({ Folder: not null } or { Command: not null } or { Plan: not null });
+    public bool IsPendingPlan => IsPendingConfirmation && PendingRequest?.Plan is not null;
+    public bool IsPendingCommand => IsPendingConfirmation && PendingRequest?.Command is not null;
+    public bool IsPendingFolder => IsPendingConfirmation && PendingRequest?.Folder is not null;
+
+    partial void OnIsPendingConfirmationChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsPendingTool));
+        OnPropertyChanged(nameof(IsPendingFolder));
+        OnPropertyChanged(nameof(IsPendingCommand));
+        OnPropertyChanged(nameof(IsPendingPlan));
+    }
+
+    private void AnswerCommand(Sovrant.Runtime.Permissions.ConfirmationDecision decision)
+    {
+        var allowed = decision != Sovrant.Runtime.Permissions.ConfirmationDecision.Deny;
+        PendingRequest?.Answer(decision);
+        IsPendingConfirmation = false;
+        Status = allowed ? "Approved" : "Denied";
+        IsError = !allowed;
+    }
+
+    /// <summary>Raised once a plan is answered. The tool that asked has its own line with the answer, so this one goes.</summary>
+    internal event Action<ToolUseViewModel>? PlanAnswered;
+
+    private void AnswerPlan(Sovrant.Runtime.Permissions.PlanAnswer answer)
+    {
+        PlanAnswered?.Invoke(this);
+        PendingRequest?.AnswerPlan(answer);
+        IsPendingConfirmation = false;
+    }
+
+    private void AnswerFolder(FolderAnswer answer)
+    {
+        var allowed = answer.Choice != FolderChoice.Decline;
+        if (allowed)
+            Result = answer.Folder ?? PendingRequest?.Folder?.Folder ?? Result;
+        PendingRequest?.AnswerFolder(answer);
+        IsPendingConfirmation = false;
+        Status = allowed ? "Allowed" : "Declined";
+        IsError = !allowed;
+    }
 
     public bool HasResult => !string.IsNullOrEmpty(Result);
 
-    public bool IsStatusDone => !IsError && (Status == "Done" || Status == "Approved");
+    public bool IsStatusDone => !IsError && (Status == "Done" || Status is "Approved" or "Allowed");
     public bool IsStatusError => IsError || Status == "Denied";
     public bool IsStatusRunning => !IsStatusDone && !IsStatusError;
 

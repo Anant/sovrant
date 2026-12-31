@@ -1,0 +1,69 @@
+@using Sovrant.Runtime.Folders
+@inject IServiceProvider Services
+@inject Sovrant.Web.Services.WebSessionService Session
+@implements IDisposable
+
+@* Phase 167 - the server folders this chat works in. Counts folders, not files. Only an admin changes them. *@
+
+@if (_folders is not null)
+{
+    <button class="fold-chip" aria-expanded="@(_open ? "true" : "false")" @onclick="ToggleAsync"
+            title="Code folders on the server for this chat. These are not Sovrant folders.">
+        <SovrantIcon Name="@IconNames.Disk" /> @FolderWording.Chip(_folders, serverManaged: true)
+    </button>
+    @if (_open)
+    {
+        <div class="pop-shade" @onclick="() => _open = false"></div>
+        <div class="fold-pop" role="dialog" aria-label="Code folders for this chat">
+            <h6>Code folders for this chat</h6>
+            <CodeFolderList Folders="_folders" />
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public string SessionId { get; set; } = string.Empty;
+
+    /// <summary>Only to reload when the conversation moves to another project.</summary>
+    [Parameter] public string? ProjectId { get; set; }
+
+    private ChatFolders? _folders;
+    private bool _open;
+    private (string, string?)? _loadedFor;
+
+    private string Me => Session.UserId ?? string.Empty;
+
+    protected override void OnInitialized()
+    {
+        if (Services.GetService<IFolderService>() is { } folders) folders.Changed += OnFoldersChanged;
+    }
+
+    public void Dispose()
+    {
+        if (Services.GetService<IFolderService>() is { } folders) folders.Changed -= OnFoldersChanged;
+    }
+
+    private void OnFoldersChanged(object? sender, EventArgs e) => _ = InvokeAsync(LoadAsync);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == (SessionId, ProjectId)) return;
+        _loadedFor = (SessionId, ProjectId);
+        _open = false;
+        await LoadAsync();
+    }
+
+    /// <summary>Reads the folders again.</summary>
+    private async Task LoadAsync()
+    {
+        if (Services.GetService<IFolderService>() is not { } folders || Me.Length == 0) return;
+        _folders = await folders.GetForChatAsync(Me, SessionId);
+        StateHasChanged();
+    }
+
+    private async Task ToggleAsync()
+    {
+        _open = !_open;
+        if (_open) await LoadAsync();
+    }
+}

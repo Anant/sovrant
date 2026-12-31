@@ -1,0 +1,67 @@
+@using Sovrant.Rendering.Charts
+@using Sovrant.Runtime.Metrics
+@inject IUsageReports Reports
+
+@* Phase 150: the Usage tab of Home (your own) and Command Center (everyone, admins only). *@
+<div class="us-bar">
+    <span>@(Everyone ? UsageCharts.Everyones : UsageCharts.Mine)</span>
+    <span class="us-periods" role="group" aria-label="Period">
+        @foreach (var period in UsageCharts.Periods)
+        {
+            <button type="button" class="us-period @(_days == period ? "on" : "")" aria-pressed="@(_days == period)" @onclick="() => ShowAsync(period)">@period days</button>
+        }
+    </span>
+</div>
+
+@if (_problem)
+{
+    <div class="cc-empty"><p class="text-fail">Usage could not be loaded.</p></div>
+}
+else if (_report is { IsEmpty: true })
+{
+    <div class="cc-empty"><p><b>@UsageCharts.Empty</b></p><p class="text-secondary">@UsageCharts.EmptyHint</p></div>
+}
+else if (_cards.Count > 0)
+{
+    <div class="us-grid">
+        @for (var i = 0; i < _cards.Count; i++)
+        {
+            <div class="@(i == 0 || i == _cards.Count - 1 && _report!.Models.Count > 0 ? "us-wide" : "")" @key="_cards[i]">@((MarkupString)_cards[i])</div>
+        }
+    </div>
+    <p class="us-note">@UsageCharts.Footnote</p>
+}
+
+@code {
+    /// <summary>Whose use to show: null with <see cref="Everyone"/> for the whole install.</summary>
+    [Parameter] public string? UserId { get; set; }
+
+    [Parameter] public bool Everyone { get; set; }
+
+    private int _days = 7;
+    private UsageReport? _report;
+    private List<string> _cards = [];
+    private bool _problem;
+
+    protected override Task OnInitializedAsync() => ShowAsync(_days);
+
+    private async Task ShowAsync(int days)
+    {
+        _days = days;
+        // Without a person there is nothing of "mine" to show; null would mean everyone's.
+        if (!Everyone && string.IsNullOrEmpty(UserId)) return;
+        try
+        {
+            var report = await Reports.GetAsync(Everyone ? null : UserId, days);
+            if (days != _days) return;
+            _report = report;
+            // The figures and the table span the page; the charts sit two to a row.
+            _cards = [.. UsageCharts.Cards(report).Select(c => ChartHtml.Card(c, ChartModel.HalfWidth))];
+            _problem = false;
+        }
+        catch (Exception)
+        {
+            _problem = true;
+        }
+    }
+}

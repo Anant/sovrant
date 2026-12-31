@@ -57,13 +57,24 @@ public sealed class OpenRouterCostModelTests
             CacheWriteTokens = 2000
         };
 
-        var cost = OpenRouterCostModel.ComputeCost(pricing, 1000, 500, hints);
+        // The input count includes the 7,000 cached tokens.
+        var cost = OpenRouterCostModel.ComputeCost(pricing, 8000, 500, hints);
 
         Assert.NotNull(cost);
         var baseCost = (1000m * 0.000003m) + (500m * 0.000015m);
         var cacheReadCost = 5000m * 0.0000003m;
         var cacheWriteCost = 2000m * 0.00000375m;
         Assert.Equal(baseCost + cacheReadCost + cacheWriteCost, cost.Value);
+    }
+
+    [Fact]
+    public void ComputeCost_CachedTokensWithNoListedRate_CostTheSameAsOtherInput()
+    {
+        var pricing = new ModelPricing { Prompt = "0.000003", Completion = "0.000015" };
+
+        var cost = OpenRouterCostModel.ComputeCost(pricing, 1000, 0, new CostHints { CacheReadTokens = 600 });
+
+        Assert.Equal(1000m * 0.000003m, cost);
     }
 
     [Fact]

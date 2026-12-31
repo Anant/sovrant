@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sovrant.Rendering;
 using Sovrant.Runtime.Artifacts;
 using Sovrant.Runtime.Engine;
+using Sovrant.Runtime.Storage;
 using Sovrant.Runtime.Workflows;
 
 namespace Sovrant.Desktop.ViewModels;
@@ -14,19 +16,31 @@ public partial class WorkflowsViewModel : ViewModelBase
 
     private readonly IWorkflowStore _store;
     private readonly IWorkflowExecutor _executor;
+    private readonly IRuntimeTraceStore _traces;
     private readonly WorkflowPlanningService _planner;
     private readonly WorkflowExportService _exporter;
     private readonly WorkflowSessionNotifier _sessionNotifier;
     private readonly IArtifactStore _artifactStore;
     private readonly ActiveContextViewModel _activeContext;
 
+    /// <summary>Phase 154: where a run started here is filed (the project and folder you are working in).</summary>
+    public string FilingText => _activeContext.FilingText;
+
     /// <summary>Raised when the user asks to open the workflow's linked chat session — MainViewModel wires this to the same resume-session flow used elsewhere.</summary>
     public event EventHandler<string>? OpenSessionRequested;
 
     [ObservableProperty] private int _workflowCount;
     [ObservableProperty] private string _statusMessage = string.Empty;
+    /// <summary>Why the last action failed, shown at the top of the drawer.</summary>
+    [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private WorkflowItemViewModel? _selectedWorkflow;
     [ObservableProperty] private string _activeTab = "plan";
+
+    /// <summary>Whether the plan's steps are shown as a drawing rather than a list.</summary>
+    [ObservableProperty] private bool _showsDiagram;
+
+    [RelayCommand]
+    private void ShowSteps(string view) => ShowsDiagram = view == "diagram";
 
     [ObservableProperty] private bool _isCreating;
     [ObservableProperty] private string _createGoal = string.Empty;
@@ -69,11 +83,75 @@ public partial class WorkflowsViewModel : ViewModelBase
             OpenSessionRequested?.Invoke(this, sessionId);
     }
 
+    /// <summary>Every workflow the store returned (newest first, capped at 200); the page slices this.</summary>
     public ObservableCollection<WorkflowItemViewModel> Workflows { get; } = [];
+
+    /// <summary>The workflows on the current page (after search and chip).</summary>
+    public ObservableCollection<WorkflowItemViewModel> PageWorkflows { get; } = [];
+
+    /// <summary>Phase 153 - All / Active / Needs review / Done / Stopped chips with counts.</summary>
+    public ObservableCollection<GalleryChip> Chips { get; } = [];
+
+    public GalleryPaging Paging { get; } = new() { Noun = "workflows" };
+
+    [ObservableProperty] private string _searchText = string.Empty;
+    [ObservableProperty] private bool _isDrawerOpen;
+    [ObservableProperty] private bool _isEmpty;
+    [ObservableProperty] private string _subtitle = string.Empty;
+
+    private string _category = "all";
+
+    public string DrawerTitle => IsCreating ? "New workflow" : SelectedWorkflow?.Goal ?? string.Empty;
+    public string DrawerSubtitle => IsCreating ? "Give an AI team a goal"
+        : SelectedWorkflow is null ? string.Empty : $"{SelectedWorkflow.StatusName} - {SelectedWorkflow.Subtitle}";
+
+    partial void OnSearchTextChanged(string value) => ApplyFilter(resetPage: true);
+
+    private static string CategoryOf(WorkflowStatus status) => status switch
+    {
+        WorkflowStatus.Planning or WorkflowStatus.Running => "active",
+        WorkflowStatus.AwaitingHuman => "review",
+        WorkflowStatus.Completed => "done",
+        WorkflowStatus.Failed or WorkflowStatus.Cancelled => "stopped",
+        _ => "active",
+    };
+
+    [RelayCommand]
+    private void SelectChip(GalleryChip chip)
+    {
+        if (chip is null) return;
+        _category = chip.Key;
+        foreach (var c in Chips) c.IsSelected = c.Key == chip.Key;
+        ApplyFilter(resetPage: true);
+    }
+
+    [RelayCommand]
+    private void CloseDrawer()
+    {
+        IsDrawerOpen = false;
+        IsCreating = false;
+        ShowExport = false;
+        ErrorMessage = null;
+        SelectedWorkflow = null;
+    }
+
+    private void ApplyFilter(bool resetPage)
+    {
+        var q = SearchText.Trim();
+        var matched = Workflows.Where(w =>
+            (_category == "all" || CategoryOf(w.Status) == _category)
+            && (q.Length == 0 || w.Goal.Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
+
+        Paging.SetTotal(matched.Count, resetPage);
+        PageWorkflows.Clear();
+        foreach (var w in Paging.Slice(matched)) PageWorkflows.Add(w);
+        IsEmpty = matched.Count == 0;
+    }
 
     public WorkflowsViewModel(
         IWorkflowStore store,
         IWorkflowExecutor executor,
+        IRuntimeTraceStore traces,
         WorkflowPlanningService planner,
         WorkflowExportService exporter,
         WorkflowSessionNotifier sessionNotifier,
@@ -82,11 +160,14 @@ public partial class WorkflowsViewModel : ViewModelBase
     {
         _store = store;
         _executor = executor;
+        _traces = traces;
         _planner = planner;
         _exporter = exporter;
         _sessionNotifier = sessionNotifier;
         _artifactStore = artifactStore;
         _activeContext = activeContext;
+        _activeContext.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ActiveContextViewModel.FilingText)) OnPropertyChanged(nameof(FilingText)); };
+        Paging.Changed += (_, _) => ApplyFilter(resetPage: false);
         LoadAll();
     }
 
@@ -100,7 +181,10 @@ public partial class WorkflowsViewModel : ViewModelBase
     {
         IsCreating = false;
         ShowExport = false;
+        ErrorMessage = null;
         SelectedWorkflow = workflow;
+        ActiveTab = "plan";
+        IsDrawerOpen = workflow is not null;
     }
 
     // ── Create ───────────────────────────────────────────────────────────
@@ -110,13 +194,15 @@ public partial class WorkflowsViewModel : ViewModelBase
     {
         IsCreating = true;
         SelectedWorkflow = null;
+        IsDrawerOpen = true;
         ShowExport = false;
         CreateGoal = string.Empty;
         StatusMessage = string.Empty;
+        ErrorMessage = null;
     }
 
     [RelayCommand]
-    private void CancelCreate() => IsCreating = false;
+    private void CancelCreate() => CloseDrawer();
 
     [RelayCommand]
     private async Task ConfirmCreateAsync()
@@ -129,12 +215,13 @@ public partial class WorkflowsViewModel : ViewModelBase
             workspaceId: _activeContext.ActiveWorkspaceId,
             projectId: string.IsNullOrEmpty(_activeContext.ActiveProjectId) ? null : _activeContext.ActiveProjectId,
             ownerUserId: App.SovrantUserId).ConfigureAwait(true);
-        await _sessionNotifier.NotifyCreatedAsync(workflow).ConfigureAwait(true);
+        await _sessionNotifier.NotifyCreatedAsync(workflow, _activeContext.ActiveFolderId).ConfigureAwait(true);
 
         IsCreating = false;
         StatusMessage = "Workflow created — the scheduler will pick it up on its next poll tick.";
         LoadAll();
         SelectedWorkflow = Workflows.FirstOrDefault(w => w.Id == workflow.Id);
+        IsDrawerOpen = SelectedWorkflow is not null;
         if (SelectedWorkflow is not null)
             await LoadDetailAsync(SelectedWorkflow).ConfigureAwait(true);
     }
@@ -146,24 +233,32 @@ public partial class WorkflowsViewModel : ViewModelBase
         if (string.IsNullOrEmpty(goal) || IsGeneratingPlan) return;
 
         IsGeneratingPlan = true;
+        ErrorMessage = null;
         try
         {
             var workflow = await _planner.GenerateAsync(
                 goal,
                 workspaceId: _activeContext.ActiveWorkspaceId,
                 projectId: string.IsNullOrEmpty(_activeContext.ActiveProjectId) ? null : _activeContext.ActiveProjectId,
-                ownerUserId: App.SovrantUserId).ConfigureAwait(true);
+                ownerUserId: App.SovrantUserId,
+                folderId: _activeContext.ActiveFolderId).ConfigureAwait(true);
 
             IsCreating = false;
             StatusMessage = "Plan generated — review the steps below, then Save or Resume to run.";
             LoadAll();
             SelectedWorkflow = Workflows.FirstOrDefault(w => w.Id == workflow.Id);
+            IsDrawerOpen = SelectedWorkflow is not null;
             if (SelectedWorkflow is not null)
                 await LoadDetailAsync(SelectedWorkflow).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
-            await Dispatcher.UIThread.InvokeAsync(() => StatusMessage = $"Plan generation failed: {ex.Message}");
+            // The goal stays in the form so it can be tried again; the failed workflow is in the list.
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                ErrorMessage = $"Plan generation failed: {ex.Message}";
+                LoadAll();
+            });
         }
         finally
         {
@@ -237,6 +332,7 @@ public partial class WorkflowsViewModel : ViewModelBase
         if (SelectedWorkflow is null || IsRunning || SelectedWorkflow.Status == WorkflowStatus.Running) return;
 
         IsRunning = true;
+        ErrorMessage = null;
         try
         {
             await _executor.RunAsync(SelectedWorkflow.Id).ConfigureAwait(true);
@@ -244,7 +340,7 @@ public partial class WorkflowsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            await Dispatcher.UIThread.InvokeAsync(() => StatusMessage = $"Run failed: {ex.Message}");
+            await Dispatcher.UIThread.InvokeAsync(() => ErrorMessage = $"Run failed: {ex.Message}");
         }
         finally
         {
@@ -283,6 +379,8 @@ public partial class WorkflowsViewModel : ViewModelBase
 
     partial void OnSelectedWorkflowChanged(WorkflowItemViewModel? value)
     {
+        OnPropertyChanged(nameof(DrawerTitle));
+        OnPropertyChanged(nameof(DrawerSubtitle));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(HasNoSelection));
         OnPropertyChanged(nameof(RunButtonLabel));
@@ -295,6 +393,8 @@ public partial class WorkflowsViewModel : ViewModelBase
 
     partial void OnIsCreatingChanged(bool value)
     {
+        OnPropertyChanged(nameof(DrawerTitle));
+        OnPropertyChanged(nameof(DrawerSubtitle));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(HasNoSelection));
     }
@@ -354,6 +454,16 @@ public partial class WorkflowsViewModel : ViewModelBase
         WorkflowCount = Workflows.Count;
         if (previousId is not null)
             SelectedWorkflow = Workflows.FirstOrDefault(w => w.Id == previousId);
+
+        Subtitle = $"{WorkflowCount} workflows - the scheduler keeps each one moving on its own";
+        Chips.Clear();
+        Chips.Add(new GalleryChip("all", "All", Workflows.Count));
+        Chips.Add(new GalleryChip("active", "Active", Workflows.Count(w => CategoryOf(w.Status) == "active")));
+        Chips.Add(new GalleryChip("review", "Needs review", Workflows.Count(w => CategoryOf(w.Status) == "review")));
+        Chips.Add(new GalleryChip("done", "Done", Workflows.Count(w => CategoryOf(w.Status) == "done")));
+        Chips.Add(new GalleryChip("stopped", "Stopped", Workflows.Count(w => CategoryOf(w.Status) == "stopped")));
+        foreach (var c in Chips) c.IsSelected = c.Key == _category;
+        ApplyFilter(resetPage: false);
     }
 
     private async Task LoadDetailAsync(WorkflowItemViewModel item)
@@ -367,13 +477,23 @@ public partial class WorkflowsViewModel : ViewModelBase
                 item.Steps.Add(new PlanStepViewModel { Index = s.Index, Intent = s.Intent, Expected = s.ExpectedOutcome, Tier = s.ModelTier.ToString() });
 
         var events = await _store.GetEventsAsync(item.Id).ConfigureAwait(true);
+        item.StepsDiagram = plan is null ? null
+            : WorkflowDiagram.Draw(plan.Steps, await WorkflowStepProgress.LoadAsync(_traces, item.Status, events).ConfigureAwait(true));
+        item.NoPlanText = item.Status == WorkflowStatus.Failed
+            && events.LastOrDefault(e => e.EventType == WorkflowEventTypes.Failed) is { } failed
+            && WorkflowPlanReview.ReasonFor(failed) is { } failure
+                ? failure
+                : "No plan yet.";
+        item.StandInReason = WorkflowPlanReview.StandInReason(events);
         item.HasRunStarted = events.Any(e => e.EventType == WorkflowEventTypes.RunStarted);
         foreach (var e in events)
         {
             item.Events.Add(new WorkflowEventItemViewModel
             {
                 Timestamp = e.Timestamp.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture),
-                EventType = HumanizeEventType(e.EventType),
+                EventType = WorkflowPlanReview.ReasonFor(e) is { } reason
+                    ? $"{HumanizeEventType(e.EventType)} — {reason}"
+                    : HumanizeEventType(e.EventType),
             });
         }
 
@@ -426,6 +546,12 @@ public partial class WorkflowItemViewModel : ViewModelBase
     [ObservableProperty] private string? _projectId;
     [ObservableProperty] private string? _sessionId;
     [ObservableProperty] private int _artifactCount;
+    /// <summary>The saved steps as a drawing; null without a plan.</summary>
+    [ObservableProperty] private Diagram? _stepsDiagram;
+    /// <summary>What the Plan tab says when there are no steps: why the workflow failed, or that there is no plan yet.</summary>
+    [ObservableProperty] private string _noPlanText = "No plan yet.";
+    /// <summary>Why the plan under review only repeats the goal, or null for a real plan.</summary>
+    [ObservableProperty] private string? _standInReason;
 
     /// <summary>Whether a RunStarted event has ever been journaled for this workflow — distinguishes a pre-run plan review from a post-run acceptance pause, both of which report AwaitingHuman.</summary>
     [ObservableProperty] private bool _hasRunStarted;
@@ -439,7 +565,12 @@ public partial class WorkflowItemViewModel : ViewModelBase
 
 public partial class PlanStepViewModel : ViewModelBase
 {
-    [ObservableProperty] private int _index;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Number))]
+    private int _index;
+
+    /// <summary>The step's number as people count.</summary>
+    public int Number => Index + 1;
     [ObservableProperty] private string _intent = string.Empty;
     [ObservableProperty] private string _expected = string.Empty;
     [ObservableProperty] private string _tier = string.Empty;

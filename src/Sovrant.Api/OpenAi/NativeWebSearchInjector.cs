@@ -50,7 +50,8 @@ internal static class NativeWebSearchInjector
     /// </list>
     /// </summary>
     /// <param name="model">The model ID being targeted by the request.</param>
-    /// <param name="options">Resolved <see cref="WebSearchOptions"/> (or a session override).</param>
+    /// <param name="options">Resolved <see cref="WebSearchOptions"/> .</param>
+    /// <param name="requested">The conversation's own choice, which wins over <paramref name="options"/>; null for none.</param>
     /// <param name="capabilities">Capability registry — used to look up <see cref="ModelCapabilities.SupportsNativeWebSearch"/>.</param>
     /// <param name="hasBraveKey">Whether <c>BRAVE_API_KEY</c> is configured.</param>
     /// <param name="hasFirecrawlKey">Whether <c>FIRECRAWL_API_KEY</c> is configured.</param>
@@ -59,14 +60,15 @@ internal static class NativeWebSearchInjector
         WebSearchOptions options,
         IModelCapabilityRegistry? capabilities,
         bool hasBraveKey,
-        bool hasFirecrawlKey)
+        bool hasFirecrawlKey,
+        WebSearchBackend? requested = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
         bool modelSupportsNative = capabilities is not null
             && capabilities.GetCapabilities(model).SupportsNativeWebSearch;
 
-        switch (options.Backend)
+        switch (requested ?? options.Backend)
         {
             case WebSearchBackend.Off:
                 return new NativeWebSearchPlan(false, true, "backend=off");

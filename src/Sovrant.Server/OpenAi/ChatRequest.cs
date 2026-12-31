@@ -13,9 +13,9 @@ public sealed class ChatCompletionRequest
     [JsonPropertyName("messages")]
     public IReadOnlyList<ChatMessage> Messages { get; init; } = [];
 
-    /// <summary>Whether to stream the response as SSE chunks.</summary>
+    /// <summary>Whether to stream the response as SSE chunks. Off when left out, as in the OpenAI API.</summary>
     [JsonPropertyName("stream")]
-    public bool Stream { get; init; } = true;
+    public bool Stream { get; init; }
 
     /// <summary>Maximum tokens to generate.</summary>
     [JsonPropertyName("max_tokens")]
@@ -27,6 +27,10 @@ public sealed class ChatCompletionRequest
     /// </summary>
     [JsonPropertyName("session_id")]
     public string? SessionId { get; init; }
+
+    /// <summary>Extension field: ids of files attached to the chat that go with this message. Needs <c>session_id</c>.</summary>
+    [JsonPropertyName("files")]
+    public IReadOnlyList<string>? Files { get; init; }
 
     /// <summary>
     /// Extension field: per-session MCP connection allow-list. Names of MCP

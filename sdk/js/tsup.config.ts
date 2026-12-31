@@ -13,9 +13,9 @@ export default defineConfig({
   // Match the TypeScript target already used in the project.
   target: "es2022",
 
-  // Generate .d.ts declaration files for IDE / TypeScript consumers.
-  // Type definitions are not minified — they carry no runtime logic.
-  dts: true,
+  // Type files are written by tsc after this step (see "build" in package.json):
+  // tsup's own d.ts build needs a compiler API that TypeScript 7.1 does not provide to it.
+  dts: false,
 
   // No source maps in the published dist.
   // Source maps would map minified names back to originals, undoing the minification.

@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:ui="using:Sovrant.Api.Ui"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             x:Class="Sovrant.Desktop.Views.ProjectFilesView"
+             x:DataType="vm:ProjectFilesViewModel">
+
+    <!-- Phase 146 step 2 - a project's code folders, read only (docs/design/desktop.html, Project, Files). -->
+    <StackPanel Spacing="10">
+        <TextBlock Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   Foreground="{DynamicResource StatusFailText}" TextWrapping="Wrap" />
+
+        <StackPanel IsVisible="{Binding HasNoFolder}" Spacing="4" Margin="10,16">
+            <TextBlock Text="No code folder" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+            <TextBlock Text="{Binding NoFolderText}" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+        </StackPanel>
+
+        <DockPanel IsVisible="{Binding HasFolder}">
+            <Button DockPanel.Dock="Right" Content="Download folder (.zip)" Click="OnDownloadFolder" Padding="12,6" CornerRadius="8" />
+            <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding Folders}" SelectedItem="{Binding Folder, Mode=TwoWay}" MaxWidth="340" />
+            <TextBlock Text="{Binding Where}" Margin="12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       FontFamily="Consolas,Menlo,monospace" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+        </DockPanel>
+
+        <Border IsVisible="{Binding HasFolder}" CornerRadius="10" BorderThickness="1" Height="460"
+                Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource SurfaceBorder}">
+            <Grid ColumnDefinitions="280,*">
+                <Border BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="0,0,1,0">
+                    <ScrollViewer>
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding Items}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ProjectFileItem">
+                                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" Padding="12,7"
+                                                Command="{Binding $parent[UserControl].((vm:ProjectFilesViewModel)DataContext).SelectCommand}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Spacing="2">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Folder}" Size="14" IsVisible="{Binding IsFolder}"
+                                                                      Foreground="{DynamicResource TextSecondary}" />
+                                                    <TextBlock Text="{Binding Name}" FontFamily="Consolas,Menlo,monospace" FontSize="12.5"
+                                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimary}" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Meta}" FontSize="11" Foreground="{DynamicResource TextMuted}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{Binding Note}" Margin="12,8" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <DockPanel Grid.Column="1" Margin="16,14">
+                    <TextBlock Text="Choose a file to read or download it." IsVisible="{Binding !HasSelection}" DockPanel.Dock="Top"
+                               Foreground="{DynamicResource TextMuted}" />
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding Selected.Name}" IsVisible="{Binding HasSelection}" FontWeight="SemiBold"
+                               FontFamily="Consolas,Menlo,monospace" Margin="0,0,0,10" Foreground="{DynamicResource TextPrimary}" />
+                    <Button DockPanel.Dock="Bottom" Content="Download" Click="OnDownloadFile" IsVisible="{Binding HasSelection}" Margin="0,10,0,0"
+                            Padding="14,6" CornerRadius="8" Background="{DynamicResource BrandPrimary}" Foreground="White" />
+                    <Panel>
+                        <TextBox Text="{Binding Text, Mode=OneWay}" IsVisible="{Binding HasText}" IsReadOnly="True" AcceptsReturn="True"
+                                 FontFamily="Consolas,Menlo,monospace" FontSize="12" TextWrapping="NoWrap" VerticalContentAlignment="Top" />
+                        <TextBlock Text="Too large or not text, so it isn't shown here." IsVisible="{Binding ShowNotShown}"
+                                   Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap" />
+                    </Panel>
+                </DockPanel>
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>

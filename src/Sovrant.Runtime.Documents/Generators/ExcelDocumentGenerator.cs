@@ -110,7 +110,7 @@ public sealed class ExcelDocumentGenerator : DocumentGeneratorBase
             return new ParsedSheet([], [], []);
 
         var trimmed = body.TrimStart();
-        if (trimmed.StartsWith('{'))
+        if (trimmed.StartsWith('{', StringComparison.Ordinal))
         {
             try
             {

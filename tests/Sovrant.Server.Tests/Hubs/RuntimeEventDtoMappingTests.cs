@@ -27,6 +27,7 @@ public sealed class RuntimeEventDtoMappingTests
             new RuntimeEvent.PlanApproved("p1"),
             new RuntimeEvent.PlanRejected("p1", "bad"),
             new RuntimeEvent.StepProgress(1, 3, "do", "done"),
+            new RuntimeEvent.PlanUpdated([new PlanStep("do")]),
         };
 
         var types = events.Select(e => RuntimeEventDto.FromEvent(e).Type).ToList();

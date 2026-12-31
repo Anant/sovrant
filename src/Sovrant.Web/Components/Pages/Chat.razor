@@ -1,7 +1,10 @@
 @page "/"
 @page "/chat"
 @using Sovrant.Runtime.Conversation
+@using Sovrant.Runtime.Conversation.Engines
 @using Sovrant.Runtime.Mcp
+@using Sovrant.Runtime.Mcp.Views
+@using Sovrant.Runtime.Workspaces
 @using Sovrant.Runtime.Session
 @using Sovrant.Commands
 @using Sovrant.Web.Adapters
@@ -11,6 +14,7 @@
 @implements IDisposable
 
 <div class="chat-page" @onkeydown="HandleGlobalKeyDown" tabindex="0">
+    <ExportDialog @ref="_export" />
     <!-- Page-level error banner (shown for failures not tied to a single message,
          e.g. session load, runtime init, slash-command load). -->
     @if (!string.IsNullOrEmpty(_pageError))
@@ -25,7 +29,7 @@
     @if (_messages.Count > 0)
     {
         <!-- Phase 133 — where this conversation is filed, its links, and Move -->
-        <SessionFolderHeader SessionId="@_sessionId" />
+        <SessionFolderHeader SessionId="@_sessionId" IsPrivate="_isPrivate" OnTogglePrivacy="TogglePrivacyAsync" AgentName="@_agentName" />
     }
 
     <!-- Messages area -->
@@ -45,16 +49,35 @@
                     </div>
                 }
                 <h1 class="hero-title">@(_agentName is not null ? $"Ask {_agentName} anything" : "What are you working on?")</h1>
-                <p class="hero-subtitle">Chat with any model, or put agents, teams and workflows to work. Pick a starting point, or just type below.</p>
-                <div class="hero-suggestions">
-                    @foreach (var s in _suggestions)
-                    {
-                        <button class="suggestion-card" @onclick="() => SendSuggestion(s)">
-                            <span class="suggestion-icon"><SovrantIcon Name="@s.Icon" /></span>
-                            <span>@s.Text</span>
-                        </button>
-                    }
-                </div>
+                <p class="hero-subtitle">@StarterPrompts.WelcomeLine</p>
+                @if (_showProjectIntro)
+                {
+                    @* Phase 149 — first-project onboarding: what Team and Private mean, and a one-step create. *@
+                    <div class="hero-project-intro">
+                        <div class="hpi-title"><SovrantIcon Name="@IconNames.Projects" Size="16" /> Keep related work together</div>
+                        <p>A project holds one piece of work: its conversations, files, documents, memory and instructions. Your conversations stay private to you unless you share them.</p>
+                        <div class="hpi-opts">
+                            <div><b><SovrantIcon Name="@IconNames.Team" Size="13" /> Team</b>Everyone in @(string.IsNullOrEmpty(ActiveContext.WorkspaceName) ? "the workspace" : ActiveContext.WorkspaceName) can open it. Best for shared work.</div>
+                            <div><b><SovrantIcon Name="@IconNames.Private" Size="13" /> Private</b>Only people you add, plus workspace admins. Best for sensitive work.</div>
+                        </div>
+                        <div class="hpi-actions">
+                            <button class="btn-primary btn-sm" @onclick="() => ActiveContext.RequestNewProject()">Create your first project</button>
+                            <button class="btn-link" @onclick="DismissProjectIntroAsync">Skip — keep chatting without a project</button>
+                        </div>
+                    </div>
+                }
+                @if (StarterPrompts.Enabled)
+                {
+                    <div class="hero-suggestions">
+                        @foreach (var s in StarterPrompts.For(Session.IsAdmin, _swarmEnabled))
+                        {
+                            <button class="suggestion-card" @onclick="() => StartFromAsync(s)">
+                                <span class="suggestion-icon"><SovrantIcon Name="@s.Icon" /></span>
+                                <span>@s.Text</span>
+                            </button>
+                        }
+                    </div>
+                }
                 @* Phase 140 — a compact "What Sovrant can do" strip; same areas as the Welcome page. *@
                 <div class="hero-caps">
                     <div class="hero-caps-label"><span>What Sovrant can do</span><a href="/dashboard">See everything on Home →</a></div>
@@ -69,21 +92,54 @@
         }
         else
         {
+            ChatMessageModel? question = null;
+            var answers = NextFromPerson();
             @foreach (var msg in _messages)
             {
-                <ChatMessage Message="msg"
+                if (msg.IsUser)
+                {
+                    question = msg;
+                    // A form's card already shows these answers.
+                    if (IsShownInForm(msg)) continue;
+                }
+                <ChatMessage @key="msg" Message="msg"
+                             Question="@(msg.IsUser ? null : question)"
+                             CanAct="!_isSending"
+                             Answer="@(msg.IsUser ? null : answers.GetValueOrDefault(msg))"
+                             Conversation="@_sessionId"
+                             OnSendForm="SendFormAsync"
+                             OnDownloadFile="DownloadFileAsync"
+                             OnAsk="SendFormAsync"
+                             OnShowView="ShowViewAsync"
+                             OnViewCall="CallViewToolAsync"
+                             IsLatest="@(msg == _messages[^1])"
+                             OnFollowUp="UseFollowUpAsync"
+                             OnTurnOnTools="TurnOnToolsAsync"
+                             OnAnswerInWords="FocusMessageBoxAsync"
+                             CurrentModel="@(msg.ModelName ?? Config.Model)"
+                             ModelChoices="ModelChoicesAsync"
+                             OnRegenerate="RegenerateAsync"
+                             OnEdit="EditAsync"
+                             OnShowVersion="ShowVersionAsync"
+                             OnExport="ExportAsync"
                              OnRetry="RetryLast"
+                             OnUseOwnEngine="UseOwnEngine"
                              OnApprove="ApproveTool"
                              OnApproveForTurn="ApproveToolForTurn"
-                             OnDeny="DenyTool" />
+                             OnDeny="DenyTool"
+                             OnCommandAnswer="AnswerCommand"
+                             OnFolderAnswer="AnswerFolder"
+                             OnPlanAnswer="AnswerPlan" />
             }
         }
     </div>
 
     <!-- Privacy toggle + token count — sits between messages and input, matching Desktop layout -->
     <div class="chat-bottom-bar">
+        @if (_messages.Count == 0)
+        {
         <button class="privacy-toggle @(_isPrivate ? "private" : "public")"
-                title="@(_isPrivate ? "Private — only you can see this session" : "Public — visible to your workspace and admins")"
+                title="@(_isPrivate ? "Private — only you can see this session" : "Shared — visible to your workspace and admins")"
                 @onclick="TogglePrivacyAsync">
             <span class="privacy-icon">
                 @if (_isPrivate)
@@ -95,11 +151,15 @@
                     <SovrantIcon Name="@IconNames.Public" Size="12" StrokeWidth="2" />
                 }
             </span>
-            <span class="privacy-label">@(_isPrivate ? "Private" : "Public")</span>
+            <span class="privacy-label">@(_isPrivate ? "Private" : "Shared")</span>
         </button>
+        }
+        @if (!Program.IsRemoteMode)
+        {
         <button class="remember-btn" title="Save a note to memory — injected into every future chat session" @onclick="() => _showRemember = !_showRemember">
             + Remember
         </button>
+        }
         @if (_tokenCount > 0)
         {
             <div class="token-counter">
@@ -137,13 +197,33 @@
        focus and Esc can stop the turn. *@
     <div class="chat-input-bar">
         <div class="composer-box @(_isSending ? "busy" : "")">
+            @if (!Program.IsRemoteMode)
+            {
+                <ChatSkills @ref="_skillsBar" SessionId="@_sessionId" />
+            }
+            <ChatAttachments @ref="_attachments" SessionId="@_sessionId" OnChanged="StateHasChanged" />
             <textarea @ref="_inputRef"
                       @bind="_inputText"
                       @bind:event="oninput"
                       @onkeydown="HandleKeyDown"
                       placeholder="@(_isSending ? "Generating a reply…" : "Type a message or / for commands...")"
                       readonly="@_isSending"></textarea>
-            <div class="composer-bar">
+            <div class="composer-bar @(_voiceActive ? "voice-active" : "")">
+                @* Phase 149 — the model and integrations belong to this chat, so they sit in its composer. *@
+                @if (Program.IsRemoteMode)
+                {
+                    @* The server runs the tools and keeps the memory; this app's own choices of those would have no effect. *@
+                    <ChatAddMenu FilesOnly="true" />
+                    <ChatContextChips ModelOnly="true" Placement="up" />
+                    <span class="composer-note">The server picks the tools</span>
+                }
+                else
+                {
+                <ChatAddMenu OnOpenIntegrations="() => _chips?.OpenIntegrationsAsync() ?? Task.CompletedTask" />
+                <ChatContextChips @ref="_chips" Placement="up" ChatTools="true" />
+                }
+                <span class="composer-bar-spacer"></span>
+                <VoiceButton SessionId="@_sessionId" Hidden="_isSending" OnText="AddSpokenAsync" OnActiveChanged="active => _voiceActive = active" />
                 @if (_isSending)
                 {
                     <button class="composer-send stop" title="Stop generating (Esc)" aria-label="Stop generating" @onclick="StopAsync">
@@ -162,6 +242,14 @@
 </div>
 
 @code {
+    private ChatContextChips? _chips;
+    private ChatAttachments? _attachments;
+    private ChatSkills? _skillsBar;
+    [Inject] private Sovrant.Runtime.ChatFiles.IChatFiles ChatFileStore { get; set; } = default!;
+
+    /// <summary>Files of a message being sent again, which go with the new copy.</summary>
+    private IReadOnlyList<Sovrant.Runtime.ChatFiles.ChatFile> _filesAgain = [];
+
     /// <summary>The user signed in on this browser tab (Phase 145).</summary>
     private string Me => Session.UserId ?? string.Empty;
 
@@ -170,6 +258,8 @@
     [Inject] private SlashCommandDispatcher CommandDispatcher { get; set; } = default!;
     [Inject] private BlazorConfirmationHandler ConfirmationHandler { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private ViewPages ViewPages { get; set; } = default!;
+    [Inject] private IServiceProvider Services { get; set; } = default!;
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
     [Inject] private ActiveSessionsService ActiveSessions { get; set; } = default!;
     [Inject] private SovrantConfig Config { get; set; } = default!;
@@ -179,12 +269,14 @@
     [Inject] private Sovrant.Runtime.Providers.IProviderProfileStore ProfileStore { get; set; } = default!;
     [Inject] private Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore WsSettings { get; set; } = default!;
     [Inject] private Sovrant.Agents.Templates.AgentTemplateRegistry AgentRegistry { get; set; } = default!;
+    [Inject] private Sovrant.Api.Config.WebSearchOptions WebSearch { get; set; } = default!;
+    [Inject] private Sovrant.Agents.Swarm.ISwarmConfigStore SwarmConfigs { get; set; } = default!;
     [Inject] private ChatSeedService ChatSeed { get; set; } = default!;
     [Inject] private Sovrant.Runtime.Governance.IAuditStore AuditStore { get; set; } = default!;
     [Inject] private Sovrant.Runtime.Knowledge.IKnowledgeAttributionStore AttributionStore { get; set; } = default!;
     [Inject] private Sovrant.Runtime.Workspaces.IWorkspaceService WorkspaceService { get; set; } = default!;
 
-    private string _userDisplayName => LocalPart(Session.Email) ?? "You";
+    private string _userDisplayName => ActiveContext.PersonName ?? LocalPart(Session.Email) ?? "You";
     private static string? LocalPart(string? email)
     {
         if (email is null) return null;
@@ -229,7 +321,6 @@
     ];
 
     // Icon is an IconNames value (Phase 136).
-    private record Suggestion(string Icon, string Text);
 
     // Phase 140 — the chat welcome's capabilities strip. Integrations and Trust Boundary are
     // admin-only pages, so members get Projects and the Privacy card instead.
@@ -238,7 +329,7 @@
         (IconNames.Agents, "Agents", "Your own assistants", "/agents"),
         (IconNames.Team, "Teams & Swarms", "Agents working together", "/orchestration"),
         (IconNames.Workflow, "Workflows", "Planned, scheduled work", "/workflows"),
-        (IconNames.Knowledge, "Knowledge", "Skills, memory, docs", "/skills"),
+        (IconNames.Knowledge, "Knowledge", "Library, skills, memory", "/library"),
         .. (Session.IsAdmin
             ? new[] { (IconNames.Integrations, "Integrations", "MCP tools and platforms", "/admin/integrations"),
                       (IconNames.Trust, "Trust Boundary", "Redaction and controls", "/trust-boundary") }
@@ -247,17 +338,22 @@
     ];
 
 
-    private static readonly Suggestion[] _suggestions =
-    [
-        new(IconNames.Agents, "Create a custom agent with tools for web research and summarization"),
-        new(IconNames.Team, "Create a team that researches a topic and produces a structured report"),
-        new(IconNames.Swarm, "Build a best-practice swarm that parallelizes tasks across agents"),
-        new(IconNames.Workflow, "Set up a workflow that monitors a project and sends daily updates"),
-        new(IconNames.Orchestration, "Orchestrate a multi-agent pipeline for code review and testing"),
-        new(IconNames.Integrations, "Connect an MCP server and create an agent that uses its tools"),
-    ];
+    private bool _swarmEnabled;
 
-    private bool CanSend => !_isSending && !string.IsNullOrWhiteSpace(_inputText);
+    private DotNetObjectReference<Chat>? _selfRef;
+
+    private bool _voiceActive;
+
+    /// <summary>Puts spoken words where the cursor is. The person sends them, or doesn't.</summary>
+    private async Task AddSpokenAsync(string words)
+    {
+        var at = await JS.InvokeAsync<int>("sovrantVoice.caret", _inputRef);
+        (_inputText, at) = Sovrant.Voice.VoiceText.Insert(_inputText, at, words);
+        StateHasChanged();
+        await JS.InvokeVoidAsync("sovrantVoice.place", _inputRef, at);
+    }
+
+    private bool CanSend => !_isSending && !_voiceActive && !string.IsNullOrWhiteSpace(_inputText) && _attachments?.Uploading != true;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -265,6 +361,13 @@
         {
             try { await JS.InvokeVoidAsync("sovrantInterop.initTextareaAutoResize", _inputRef); }
             catch { }
+            _selfRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("sovrantDiagrams.register", _selfRef);
+            await Sovrant.Web.Program.RuntimeReady.Task;
+            await RefreshProjectIntroAsync();
+            if (StarterPrompts.Enabled)
+                _swarmEnabled = (await SwarmConfigs.GetAsync()).Enabled;
+            StateHasChanged();
         }
     }
 
@@ -274,8 +377,11 @@
         if (!string.IsNullOrEmpty(Me))
             _approvals = ConfirmationHandler.Subscribe(Me, () => _sessionId, OnConfirmationRequested);
         ActiveContext.OnChanged += OnContextChanged;
+        ActiveContext.OnDataChanged += OnProjectsMayHaveChanged;
         ActiveContext.OnSessionResume += OnSessionResume;
         ActiveContext.OnNewSession += OnNewSession;
+        // The last chat's choices don't belong to this new one.
+        ResetToolGroups();
         ActiveContext.SetCurrentSession(_sessionId);
 
         // Resume from ?session=<id> in the URL (Command Center deep-link).
@@ -285,12 +391,13 @@
         // Agent-scoped session: ?agent=<name> scopes this chat to the named agent's system prompt.
         if (query.TryGetValue("agent", out var agentParam) && !string.IsNullOrWhiteSpace(agentParam))
         {
+            // While connected the agents are the server's: it says so with the first message when it has none of that name.
             var template = AgentRegistry.TryGet(agentParam.ToString());
-            if (template is not null)
+            if (template is not null || Program.IsRemoteMode)
             {
-                _agentName = template.Name;
-                _agentSystemPrompt = template.SystemPrompt;
-                ActiveContext.SetActiveAgent(template.Name);
+                _agentName = template?.Name ?? agentParam.ToString();
+                _agentSystemPrompt = template?.SystemPrompt;
+                ActiveContext.SetActiveAgent(_agentName);
             }
         }
 
@@ -336,17 +443,14 @@
             if (ActiveSessions.IsRunning(sessionId))
             {
                 await LoadSessionAsync(sessionId);
-                // The running reply isn't saved yet, so the saved history ends with your message:
-                // give the reply its own bubble. (FindLast picked the previous answer, so the rest of
-                // the running reply was glued onto it.)
-                var lastAssistant = _messages.LastOrDefault() is { Role: "assistant" } tail ? tail : null;
-                if (lastAssistant is null)
-                {
-                    lastAssistant = new ChatMessageModel { Role = "assistant", ModelName = Config.Model };
-                    _messages.Add(lastAssistant);
-                }
-                var (buffered, isRunning) = ActiveSessions.Attach(sessionId, evt =>
-                    InvokeAsync(() => { HandleEvent((RuntimeEvent)evt, lastAssistant); StateHasChanged(); return Task.CompletedTask; }));
+                // What is saved after your message is the start of the running reply (text before a tool
+                // call is saved right away). The buffered events hold all of it, so replay them into a
+                // fresh bubble instead of adding the same text twice.
+                while (_messages.LastOrDefault() is { Role: "assistant" })
+                    _messages.RemoveAt(_messages.Count - 1);
+                var lastAssistant = new ChatMessageModel { Role = "assistant", ModelName = Config.Model };
+                _messages.Add(lastAssistant);
+                var (buffered, isRunning) = ActiveSessions.Attach(sessionId, evt => InvokeAsync(() => ShowEvent((RuntimeEvent)evt, lastAssistant)));
                 if (!isRunning)
                 {
                     // It finished just now, between the check and attaching: load the saved conversation.
@@ -380,6 +484,7 @@
         {
             await Sovrant.Web.Program.RuntimeReady.Task;
             var entries = await SessionStore.LoadAsync(sessionId, ownerUserId: Me);
+            var engine = AgentEngines.NameOf(await SessionStore.GetEngineAsync(sessionId));
             var compactedPending = false;
             foreach (var entry in entries)
             {
@@ -399,6 +504,7 @@
                         UserDisplayName = entry.Role == "user" ? _userDisplayName : null,
                         ModelName = entry.Role == "assistant" ? entry.Model : null,
                         ProviderName = entry.Role == "assistant" ? entry.Provider : null,
+                        EngineName = entry.Role == "assistant" ? engine : null,
                         HistoryCompacted = compactedPending && entry.Role == "assistant",
                     });
                     if (entry.Role == "assistant") compactedPending = false;
@@ -406,11 +512,15 @@
             }
             if (compactedPending && _messages.LastOrDefault(m => !m.IsUser) is { } lastReply)
                 lastReply.HistoryCompacted = true;
+            await RefreshVersionsAsync(sessionId, restoreUnfinished: true, entries);
+            ActiveContext.SetToolGroups(Sovrant.Runtime.Tools.ToolGroupState.Parse(await SessionStore.GetToolGroupsAsync(sessionId)).Modes);
             var storedPrivacy = await SessionStore.GetIsPrivateAsync(sessionId);
             _isPrivate = storedPrivacy ?? true;
-            var storedAgent = await SessionStore.GetAgentNameAsync(sessionId);
-            _agentName = storedAgent ?? string.Empty;
-            ActiveContext.SetActiveAgent(storedAgent);
+            // A new chat started from an agent has nothing saved yet: it keeps the agent it was opened with.
+            var agent = await SessionStore.GetAgentNameAsync(sessionId) ?? (entries.Count == 0 ? _agentName : null);
+            _agentName = string.IsNullOrEmpty(agent) ? null : agent;
+            _agentSystemPrompt = _agentName is null ? null : AgentRegistry.TryGet(_agentName)?.SystemPrompt;
+            ActiveContext.SetActiveAgent(_agentName);
             await InvokeAsync(StateHasChanged);
         }
         catch (Exception ex)
@@ -452,7 +562,7 @@
 
     private void OnConfirmationRequested(ConfirmationRequest request)
     {
-        InvokeAsync(() =>
+        InvokeAsync(async () =>
         {
             // Phase 145 A8.2: a request from another conversation stays waiting — the banner at the top
             // links to it, and its card appears when that conversation is opened.
@@ -460,6 +570,7 @@
                 return;
             ShowApprovalCard(request);
             StateHasChanged();
+            await ScrollToBottom(); // the reply waits for this card, so it has to be in view
         });
     }
 
@@ -476,14 +587,21 @@
             return;
         {
             var lastAssistant = _messages.FindLast(m => m.Role == "assistant");
-            lastAssistant?.ToolUses.Add(new ToolUseModel
-            {
-                ToolName = request.ToolName,
-                Status = "Awaiting approval...",
-                IsPendingConfirmation = true,
-                PendingRequest = request,
-                Result = request.Input.ToString(),
-            });
+            if (lastAssistant is null)
+                return;
+
+            // The action asking is already listed as running: ask on that row, so it isn't counted twice.
+            var row = request.Plan is null
+                ? lastAssistant.ToolUses.FindLast(t => t.ToolName == request.ToolName && t.PendingRequest is null && t.Status == "Running...")
+                : null;
+            if (row is null)
+                lastAssistant.ToolUses.Add(row = new ToolUseModel { ToolName = request.ToolName });
+
+            row.Status = "Awaiting approval...";
+            row.IsPendingConfirmation = true;
+            row.PendingRequest = request;
+            row.Result = request.Folder?.Path ?? request.Command?.Command
+                ?? (request.Plan is { } plan ? string.Join('\n', plan.Steps) : Sovrant.Runtime.Permissions.ApprovalSummary.For(request.Input));
         }
     }
 
@@ -491,7 +609,8 @@
     {
         if (e.Key == "Enter" && !e.ShiftKey)
         {
-            await SendAsync();
+            // Words still being spoken would be left behind.
+            if (!_voiceActive) await SendAsync();
             return;
         }
 
@@ -533,6 +652,7 @@
         _agentName = null;
         _agentSystemPrompt = null;
         ActiveContext.SetActiveAgent(null);
+        ResetToolGroups();
         StateHasChanged();
     }
 
@@ -586,9 +706,14 @@
         }
     }
 
-    private async Task SendSuggestion(Suggestion s)
+    private async Task StartFromAsync(StarterPrompt starter)
     {
-        _inputText = s.Text;
+        if (starter.WebHref is { } page)
+        {
+            Nav.NavigateTo(page);
+            return;
+        }
+        _inputText = starter.Text;
         await SendAsync();
     }
 
@@ -601,7 +726,7 @@
     private async Task SendAsync()
     {
         var text = _inputText.Trim();
-        if (string.IsNullOrEmpty(text) || _isSending) return;
+        if (string.IsNullOrEmpty(text) || _isSending || _attachments?.Uploading == true) return;
         // Phase 145: a tab whose sign-in has ended can't start work as that user.
         if (!Session.IsAuthenticated)
         {
@@ -612,14 +737,94 @@
         _inputText = string.Empty;
         await ResetTextareaHeight();
 
-        if (text.StartsWith('/'))
+        // A team skill's command goes to the agent as written, with the skill's instructions.
+        if (text.StartsWith('/') && _skillsBar?.HasCommand(text) != true)
         {
             await HandleSlashCommandAsync(text);
             return;
         }
 
-        await SendToRuntimeAsync(text);
+        var files = _attachments?.TakeReady() ?? [];
+        await SendToRuntimeAsync(text, files: [.. _filesAgain, .. files]);
     }
+
+    private async Task DownloadFileAsync(Sovrant.Runtime.ChatFiles.ChatFile file)
+    {
+        try
+        {
+            await using var content = await ChatFileStore.OpenAsync(_sessionId, file.Id);
+            if (content is null)
+            {
+                ShowPageError($"'{file.Name}' is no longer there.");
+                return;
+            }
+            using var reference = new DotNetStreamReference(content);
+            await JS.InvokeVoidAsync("sovrantInterop.downloadStream", file.Name, reference);
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException or JSException)
+        {
+            ShowPageError($"Couldn't download '{file.Name}': {ex.Message}");
+        }
+    }
+
+    /// <summary>For each reply, the next message the person sent: a form in the reply may have been answered there.</summary>
+    private Dictionary<ChatMessageModel, ChatMessageModel> NextFromPerson()
+    {
+        var answers = new Dictionary<ChatMessageModel, ChatMessageModel>();
+        ChatMessageModel? next = null;
+        for (var i = _messages.Count - 1; i >= 0; i--)
+        {
+            if (_messages[i].IsUser) next = _messages[i];
+            else if (next is not null) answers[_messages[i]] = next;
+        }
+        return answers;
+    }
+
+    private bool IsShownInForm(ChatMessageModel message)
+    {
+        var at = _messages.IndexOf(message);
+        return at > 0 && !_messages[at - 1].IsUser
+            && Sovrant.Rendering.Forms.FormReader.IsAnswerTo(_messages[at - 1].ShownText, message.Text);
+    }
+
+    // Only fills the box: the person reads it and sends it, or not.
+    private async Task UseFollowUpAsync(string suggestion)
+    {
+        _inputText = string.IsNullOrWhiteSpace(_inputText) ? suggestion : $"{_inputText.TrimEnd()} {suggestion}";
+        await FocusMessageBoxAsync();
+    }
+
+    /// <summary>A form's answers are sent as the person's message. What is typed in the message box stays there.</summary>
+    private async Task SendFormAsync(string answers)
+    {
+        if (_isSending || string.IsNullOrWhiteSpace(answers) || !Session.IsAuthenticated) return;
+        await SendToRuntimeAsync(answers);
+    }
+
+    private async Task FocusMessageBoxAsync() => await _inputRef.FocusAsync();
+
+    private void ResetToolGroups() => ActiveContext.SetToolGroups(new Dictionary<string, Sovrant.Runtime.Tools.ToolGroupMode>());
+
+    /// <summary>"Turn on and continue": the group is on for this chat from now, and the model is asked to go on.</summary>
+    private async Task TurnOnToolsAsync((string Id, string Name) group)
+    {
+        if (_isSending || !Session.IsAuthenticated) return;
+        var modes = new Dictionary<string, Sovrant.Runtime.Tools.ToolGroupMode>(ActiveContext.ToolGroups)
+        {
+            [group.Id] = Sovrant.Runtime.Tools.ToolGroupMode.On,
+        };
+        ActiveContext.SetToolGroups(modes);
+        await Sovrant.Runtime.Tools.ToolGroupState.SaveChoicesAsync(SessionStore, _sessionId, Me, modes);
+        await SendToRuntimeAsync($"{group.Name} is on now. Please carry on.");
+    }
+
+    /// <summary><em>Ask for a fix</em> on a diagram that couldn't be drawn. What is typed in the message box stays there.</summary>
+    [JSInvokable]
+    public Task OnAskForDiagramFix(string request) => InvokeAsync(async () =>
+    {
+        if (_isSending || string.IsNullOrWhiteSpace(request) || !Session.IsAuthenticated) return;
+        await SendToRuntimeAsync(request);
+    });
 
     private async Task HandleSlashCommandAsync(string text)
     {
@@ -645,6 +850,7 @@
             _sessionCost = 0;
                 _sessionId = $"session-{Guid.NewGuid():N}";
                 ActiveContext.SetCurrentSession(_sessionId);
+                ResetToolGroups();
                 return;
             }
 
@@ -669,8 +875,11 @@
         await FocusInput();
     }
 
-    private async Task SendToRuntimeAsync(string text)
+    private async Task SendToRuntimeAsync(
+        string text, Sovrant.Runtime.Providers.ModelPick? model = null, bool newVersion = false,
+        IReadOnlyList<Sovrant.Runtime.ChatFiles.ChatFile>? files = null)
     {
+        _filesAgain = [];
         const int maxActive = 5;
         if (ActiveSessions.RunningCount() >= maxActive)
         {
@@ -684,14 +893,33 @@
             return;
         }
 
+        var isFirstMessage = !newVersion && _messages.All(m => m.Role != "user");
         _isSending = true;
+        if (isFirstMessage && _agentName is not null)
+        {
+            try
+            {
+                await SessionStore.SetAgentNameAsync(_sessionId, _agentName, ownerUserId: Me);
+            }
+            catch (Exception ex)
+            {
+                _isSending = false;
+                _inputText = text;
+                ShowPageError($"Couldn't start a chat with {_agentName}: {ex.Message}");
+                return;
+            }
+        }
         _stopRequested = false;
-        var isFirstMessage = _messages.All(m => m.Role != "user");
 
         if (_messages.Count == 0 || _messages[^1].Role != "user" || _messages[^1].Text != text)
             _messages.Add(new ChatMessageModel { Role = "user", Text = text, IsComplete = true, UserDisplayName = _userDisplayName });
 
-        var assistantMsg = new ChatMessageModel { Role = "assistant", ModelName = Config.Model, TurnIndex = _nextTurnIndex++ };
+        var sent = _messages[^1];
+        if (files is { Count: > 0 })
+            sent.Files = files;
+        var fileIds = sent.Files.Select(f => f.Id).ToList();
+
+        var assistantMsg = new ChatMessageModel { Role = "assistant", ModelName = string.Empty, TurnIndex = _nextTurnIndex++ };
         assistantMsg.StartThinking(text);
         _messages.Add(assistantMsg);
         _streamingMsg = assistantMsg;
@@ -703,26 +931,102 @@
         {
             title = text.Length > 60 ? text[..60] + "..." : text;
             await SessionStore.SetTitleAsync(_sessionId, title, ownerUserId: Me);
-            if (_agentName is not null)
-                await SessionStore.SetAgentNameAsync(_sessionId, _agentName, ownerUserId: Me);
+            await FileInCurrentProjectAsync();
             ActiveContext.NotifyDataChanged();
         }
 
         var sessionId = _sessionId;
         var turnCts = new CancellationTokenSource();
         _isBackgroundSession = true;
-        ActiveSessions.TryRegister(sessionId, title ?? sessionId, turnCts);
-        ActiveSessions.Attach(sessionId, evt =>
-            InvokeAsync(() => { HandleEvent((RuntimeEvent)evt, assistantMsg); StateHasChanged(); return Task.CompletedTask; }));
+        ActiveSessions.BeginTurn(sessionId, title, turnCts);
+        ActiveSessions.Attach(sessionId, evt => InvokeAsync(() => ShowEvent((RuntimeEvent)evt, assistantMsg)));
 
-        _ = Task.Run(async () => await RunTurnCoreAsync(text, assistantMsg, sessionId, turnCts.Token));
+        _ = Task.Run(async () => await RunTurnCoreAsync(text, fileIds, assistantMsg, sessionId, turnCts, model));
     }
 
-    private async Task RunTurnCoreAsync(string text, ChatMessageModel assistantMsg, string sessionId, CancellationToken ct)
+    // ── Phase 149: first-project explainer ───────────────────────────────────
+
+    private bool _showProjectIntro;
+
+    private void OnProjectsMayHaveChanged() => _ = InvokeAsync(async () =>
     {
+        await RefreshProjectIntroAsync();
+        StateHasChanged();
+    });
+
+    /// <summary>
+    /// Shown on the empty chat to someone with no projects in this workspace who hasn't skipped it. It never blocks chatting:
+    /// "No project" conversations keep working without one.
+    /// </summary>
+    private async Task RefreshProjectIntroAsync()
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(ActiveContext.WorkspaceId) || string.IsNullOrEmpty(Me)) { _showProjectIntro = false; return; }
+            var prefs = Services.GetService<Sovrant.Runtime.Preferences.IUserPreferenceStore>();
+            if (prefs is not null && await prefs.GetAsync(Me, Sovrant.Runtime.Preferences.UserPreferenceKeys.ProjectIntroDismissed) == "true")
+            {
+                _showProjectIntro = false;
+                return;
+            }
+            var projects = await Services.GetRequiredService<Sovrant.Runtime.Projects.IProjectService>()
+                .ListVisibleAsync(ActiveContext.WorkspaceId, Me);
+            _showProjectIntro = projects.Count == 0;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _showProjectIntro = false;
+        }
+    }
+
+    private async Task DismissProjectIntroAsync()
+    {
+        _showProjectIntro = false;
+        try
+        {
+            if (Services.GetService<Sovrant.Runtime.Preferences.IUserPreferenceStore>() is { } prefs && !string.IsNullOrEmpty(Me))
+                await prefs.SetAsync(Me, Sovrant.Runtime.Preferences.UserPreferenceKeys.ProjectIntroDismissed, "true");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* best effort: it just shows again next time */ }
+    }
+
+    /// <summary>
+    /// Phase 149 — a new conversation starts in the project the sidebar has selected, so "New chat" in a project files it
+    /// there on its first message. New conversations are Private, so this never widens who can read it; if the project can't
+    /// be used (the storage provider doesn't support projects yet, or it was just made private), the chat simply stays in "No project".
+    /// </summary>
+    private async Task FileInCurrentProjectAsync()
+    {
+        var projectId = ActiveContext.ProjectId;
+        if (string.IsNullOrEmpty(projectId))
+            return;
+        try
+        {
+            var mover = Services.GetRequiredService<Sovrant.Runtime.Projects.IProjectConversationMover>();
+            try
+            {
+                await mover.MoveAsync(Me, _sessionId, projectId, ActiveContext.FolderId);
+            }
+            catch (Sovrant.Runtime.Session.SessionFolderException) when (ActiveContext.FolderId is not null)
+            {
+                // the folder was deleted or belongs to another project: file it at the project's top level instead
+                await mover.MoveAsync(Me, _sessionId, projectId, null);
+            }
+        }
+        catch (Exception ex) when (ex is Sovrant.Runtime.Projects.ProjectException or Sovrant.Runtime.Session.SessionFolderException or NotSupportedException)
+        {
+            // stays in "No project"
+        }
+    }
+
+    private async Task RunTurnCoreAsync(string text, IReadOnlyList<string> fileIds, ChatMessageModel assistantMsg, string sessionId, CancellationTokenSource turn,
+        Sovrant.Runtime.Providers.ModelPick? model = null)
+    {
+        var ct = turn.Token;
         // Phase 145: the turn runs as this tab's user, so tool policies and background work see who it is.
         using var _asUser = string.IsNullOrEmpty(Me) ? null : Sovrant.Runtime.Auth.AmbientPrincipal.Push(Me, Session.Role);
         SessionPool.BeginTurn(sessionId, Me);
+        Action? restoreModel = null;
         try
         {
             await Sovrant.Web.Program.RuntimeReady.Task.WaitAsync(ct);
@@ -738,6 +1042,14 @@
                     Me, ActiveContext.WorkspaceId, Prefs, ProfileStore, WsSettings, ct);
                 pooled.Config.ProviderProfileId = pick?.ProfileId;
                 pooled.Config.Model = pick?.Model;
+                assistantMsg.ModelName = pick?.Model ?? string.Empty;
+                pooled.Config.MustPickModel = true;
+                // Phase 158: this person's own reply limit, web search and intent check, for this conversation only.
+                (await Sovrant.Runtime.Preferences.ChatDefaults.LoadAsync(Me, Prefs, WsSettings, WebSearch, ActiveContext.WorkspaceId, ct)).ApplyTo(pooled.Config);
+                _viewMode = IntegrationViews.ModeFrom(await WsSettings.GetGlobalAsync(WorkspaceSettingsKeys.IntegrationViews, ct));
+                pooled.Config.ReplyViews = _viewMode != IntegrationViewMode.Off;
+                // Which workspace's Library a chat that isn't saved yet reads from.
+                pooled.Config.WorkspaceId = ActiveContext.WorkspaceId;
             }
 
             // Phase 145: this user's permission mode applies to this conversation only. Applied when the
@@ -748,8 +1060,28 @@
                        await Prefs.GetAsync(Me, Sovrant.Runtime.Preferences.UserPreferenceKeys.PermissionMode, ct), out var myMode)
                 && (pooled.Config.PermissionMode is null || _modeApplied != (sessionId, myMode)))
             {
-                pooled.Config.PermissionMode = myMode;
+                // Only an admin can turn approval prompts off on this shared host.
+                if (!Session.IsAdmin && myMode is Sovrant.Runtime.Permissions.PermissionMode.BypassPermissions
+                        or Sovrant.Runtime.Permissions.PermissionMode.DontAsk)
+                    pooled.Config.PermissionMode = Sovrant.Runtime.Permissions.PermissionMode.Default;
+                else
+                    pooled.Config.PermissionMode = myMode;
                 _modeApplied = (sessionId, myMode);
+            }
+
+            // Connected to a server, it runs the turn on this person's pick; the reply says which.
+            if (Sovrant.Web.Program.IsRemoteMode && !string.IsNullOrEmpty(Me))
+            {
+                var pick = await Services.GetRequiredService<Sovrant.Runtime.Providers.IPersonModels>().GetAsync(Me, ActiveContext.WorkspaceId, ct);
+                assistantMsg.ModelName = pick?.Model ?? string.Empty;
+            }
+
+            // "Try with another model" is for this one reply: the next message resolves the person's own pick again.
+            var (ownProfile, ownModel) = (pooled.Config.ProviderProfileId, pooled.Config.Model);
+            if (model is not null)
+            {
+                (pooled.Config.ProviderProfileId, pooled.Config.Model) = (model.ProfileId, model.Model);
+                restoreModel = () => (pooled.Config.ProviderProfileId, pooled.Config.Model) = (ownProfile, ownModel);
             }
 
             // Sync privacy — the session row may have just been created with the
@@ -760,28 +1092,36 @@
 
             // Apply the session-level MCP selection from the context bar (opt-in).
             var activeMcps = ActiveContext.ActiveMcpServers;
-            pooled.Config.AllowedMcpServers = activeMcps.Count > 0 ? activeMcps : null;
+            // Nothing ticked means no integration tools: null would mean every connected server.
+            pooled.Config.AllowedMcpServers = activeMcps;
             await SessionStore.SetMcpConnectionsAsync(sessionId, pooled.Config.AllowedMcpServers, ownerUserId: Me);
 
+            // The person's Auto, On or Off choices for this chat.
+            pooled.Config.ToolGroups = ActiveContext.ToolGroups;
+
             using var _scope = SessionContext.Push(pooled.Config);
+            using var _attached = Sovrant.Runtime.ChatFiles.TurnFiles.Begin(fileIds);
             await foreach (var ev in pooled.Runtime.RunTurnAsync(text, ct))
             {
-                ActiveSessions.PushEvent(sessionId, ev);
+                ActiveSessions.PushEvent(sessionId, ev, turn);
             }
 
-            ActiveSessions.Complete(sessionId);
+            ActiveSessions.Complete(sessionId, turn);
         }
         catch (OperationCanceledException)
         {
-            ActiveSessions.Fail(sessionId, "Cancelled");
+            ActiveSessions.Fail(sessionId, "Cancelled", turn);
         }
         catch (Exception ex)
         {
-            ActiveSessions.Fail(sessionId, ex.Message);
+            ActiveSessions.Fail(sessionId, ex.Message, turn);
         }
         finally
         {
+            restoreModel?.Invoke();
             SessionPool.EndTurn(sessionId, Me);
+            // The message just sent is saved now: it can be edited, and may have a second version.
+            _ = InvokeAsync(() => sessionId == _sessionId ? RefreshVersionsAsync(sessionId) : Task.CompletedTask);
 
             // Phase 116 H — load attributions for this turn off the UI thread.
             List<Sovrant.Runtime.Knowledge.KnowledgeAttribution>? sources = null;
@@ -796,14 +1136,17 @@
 
             await InvokeAsync(async () =>
             {
-                _isSending = false;
-                _streamingMsg = null;
-                _isBackgroundSession = false;
-                assistantMsg.CompleteStreaming();
+                // After Stop the next reply may be running already: leave its state alone.
+                if (!ActiveSessions.IsRunning(_sessionId))
+                {
+                    _isSending = false;
+                    _streamingMsg = null;
+                    _isBackgroundSession = false;
+                }
+                assistantMsg.CompleteStreaming(cutOff: true);
                 if (sources is not null)
                     foreach (var a in sources) assistantMsg.Sources.Add(a);
                 StateHasChanged();
-                await ScrollToBottom();
                 await FocusInput();
                 ActiveContext.NotifyDataChanged();
             });
@@ -817,9 +1160,10 @@
 
         if (_streamingMsg is { } msg)
         {
-            if (string.IsNullOrEmpty(msg.Text)) msg.Text = "[Stopped]";
+            var cutOff = !string.IsNullOrEmpty(msg.Text);
+            if (!cutOff) msg.Text = "[Stopped]";
             msg.StopThinking();
-            msg.CompleteStreaming();
+            msg.CompleteStreaming(cutOff);
         }
         _streamingMsg = null;
         _isSending = false;
@@ -831,13 +1175,35 @@
         return Task.CompletedTask;
     }
 
+    private bool _redrawPlanned;
+
+    /// <summary>Words arrive faster than anyone reads, so text redraws the page a few times a second; the rest shows at once.</summary>
+    private async Task ShowEvent(RuntimeEvent ev, ChatMessageModel msg)
+    {
+        HandleEvent(ev, msg);
+        if (ev is RuntimeEvent.TextChunk)
+        {
+            if (_redrawPlanned) return;
+            _redrawPlanned = true;
+            await Task.Delay(ReplyMarkdown.RedrawInterval);
+            _redrawPlanned = false;
+        }
+        StateHasChanged();
+    }
+
     private void HandleEvent(RuntimeEvent ev, ChatMessageModel msg)
     {
         switch (ev)
         {
-            case RuntimeEvent.ModelSelected { Model: var model, ProviderName: var prov }:
+            case RuntimeEvent.ModelSelected { Model: var model, ProviderName: var prov, Engine: var engine }:
                 msg.ModelName = model;
                 msg.ProviderName = prov;
+                msg.EngineName = engine;
+                break;
+
+            case RuntimeEvent.EngineUnavailable:
+                msg.StopThinking();
+                msg.EngineFailed = true;
                 break;
 
             case RuntimeEvent.TextChunk { Text: var chunk }:
@@ -863,7 +1229,7 @@
                 if (!msg.IsComplete) msg.SetError(errMsg);
                 break;
             case RuntimeEvent.PermissionDenied { ToolName: var tool, Reason: var reason }:
-                msg.Text += $"\n\n*Permission denied for {tool}: {reason}*";
+                msg.Text += $"\n\n*Permission denied for {tool}: {reason}*\n\n";
                 break;
 
             case RuntimeEvent.ArtifactWritten a:
@@ -886,41 +1252,216 @@
                 msg.HistoryCompacted = true;
                 break;
 
+            case RuntimeEvent.CodeChecks checks:
+                msg.Checks = checks;
+                break;
+
+            case RuntimeEvent.InstructionsFollowed instructions:
+                msg.Instructions = instructions;
+                break;
+
+            case RuntimeEvent.ReplyLimitReached { Limit: var limit }:
+                msg.LimitReached = limit;
+                break;
+
             case RuntimeEvent.ClarificationNeeded { Question: var question }:
                 if (msg.IsThinking) msg.StopThinking();
                 msg.ClarificationQuestion = question;
                 msg.AppendText($"\n\n**Clarification needed:** {question}");
                 break;
 
-            case RuntimeEvent.PlanPresented { PlanId: var planId, FormattedPlan: var plan, RequiresApproval: var needsApproval }:
-                if (msg.IsThinking) msg.StopThinking();
-                msg.PlanId = planId;
-                msg.PlanContent = plan;
-                msg.PlanRequiresApproval = needsApproval;
-                msg.AppendText($"\n\n**Plan:**\n```\n{plan}\n```");
-                if (needsApproval)
-                    msg.AppendText("\n\n*This plan requires approval before execution.*");
+            case RuntimeEvent.PlanUpdated { Steps: var steps }:
+                msg.Plan = steps;
                 break;
 
-            case RuntimeEvent.StepProgress { Current: var current, Total: var total, Intent: var intent, Status: var status }:
-                msg.CurrentStep = current;
-                msg.TotalSteps = total;
-                msg.StepProgressText = $"Step {current}/{total}: {intent} [{status}]";
+            case RuntimeEvent.ToolGroupNeeded needed:
+                msg.ToolGroupNeeded = (needed.GroupId, needed.GroupName);
+                break;
+
+            case RuntimeEvent.ViewOffered { View: var view }:
+                var offer = new ViewOfferModel(view);
+                msg.Views.Add(offer);
+                _ = InvokeAsync(() => ShowIfAllowedAsync(offer));
                 break;
         }
+    }
+
+    private IntegrationViewMode _viewMode;
+
+    // Governance may show views without asking, and a person may have said "always" for this integration.
+    private async Task ShowIfAllowedAsync(ViewOfferModel offer)
+    {
+        if (_viewMode == IntegrationViewMode.Always || await IntegrationViewChoices.IsAlwaysAsync(Prefs, Me, offer.View.Server))
+            await LoadViewAsync(offer);
+    }
+
+    private async Task ShowViewAsync((ViewOfferModel Offer, bool Always) choice)
+    {
+        if (!Session.IsAuthenticated) return;
+        if (choice.Always)
+            await IntegrationViewChoices.AllowAlwaysAsync(Prefs, Me, choice.Offer.View.Server);
+        await LoadViewAsync(choice.Offer);
+    }
+
+    // Run as this conversation, so its permission mode and rules apply to what the view asks for.
+    private async Task<string> CallViewToolAsync(string server, string toolName, string argumentsJson, Func<CancellationToken, Task<bool>> approve)
+    {
+        if (!Session.IsAuthenticated || _sessionId is not { } sessionId)
+            return IntegrationViewActions.Refusal("Sign in to do this.");
+        using var _asUser = Sovrant.Runtime.Auth.AmbientPrincipal.Push(Me, Session.Role);
+        var pooled = await SessionPool.GetOrCreateAsync(sessionId, ownerUserId: Me, agentSystemPrompt: _agentSystemPrompt, agentName: _agentName);
+        using var _scope = SessionContext.Push(pooled.Config);
+        return await Services.GetRequiredService<IntegrationViewActions>()
+            .CallAsync(server, toolName, argumentsJson, sessionId, approve);
+    }
+
+    private async Task LoadViewAsync(ViewOfferModel offer)
+    {
+        offer.State = ViewState.Loading;
+        StateHasChanged();
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            if (await Services.GetRequiredService<IntegrationViews>().LoadAsync(offer.View, timeout.Token) is { } document)
+            {
+                offer.Address = ViewPages.Add(document);
+                offer.State = ViewState.Shown;
+            }
+            else
+            {
+                offer.State = ViewState.Failed;
+            }
+        }
+#pragma warning disable CA1031 // whatever an integration does, the chat carries on with the text answer
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            offer.State = ViewState.Failed;
+        }
+        StateHasChanged();
+    }
+
+    /// <summary>Phase 164: the chat's engine could not start. The person moves this chat to Sovrant's own and sends again.</summary>
+    private async Task UseOwnEngine()
+    {
+        try
+        {
+            await SessionStore.SetEngineAsync(_sessionId, AgentEngines.Sovrant, ownerUserId: Me);
+        }
+        catch (Exception ex)
+        {
+            ShowPageError($"Couldn't change the engine of this chat: {ex.Message}");
+            return;
+        }
+        await RetryLast();
+    }
+
+    // ── Phase 152: message versions and export ───────────────────────────────
+
+    private ExportDialog? _export;
+
+    private Task ExportAsync() => _export?.ShowAsync(_sessionId, Me) ?? Task.CompletedTask;
+
+    /// <summary>Puts each message's saved entry and versions on screen.</summary>
+    private async Task RefreshVersionsAsync(string sessionId, bool restoreUnfinished = false, IReadOnlyList<SessionEntry>? entries = null)
+    {
+        try
+        {
+            var state = await SessionStore.GetVersionsAsync(sessionId, Me);
+            // A new version that was started and never written (the app closed in between): bring the earlier one back.
+            if (restoreUnfinished && state.UnfinishedEntryId is { } unfinished && !ActiveSessions.IsRunning(sessionId)
+                && await VersionActions.ShowAsync(SessionStore, SessionPool, sessionId, unfinished, Me))
+            {
+                _messages.Clear();
+                await LoadSessionAsync(sessionId);
+                return;
+            }
+
+            entries ??= await SessionStore.LoadAsync(sessionId, ownerUserId: Me);
+            if (sessionId != _sessionId) return;
+            var asked = _messages.Where(m => m.IsUser).ToList();
+            var ids = VersionActions.Match(asked.Select(m => m.Text).ToList(), entries);
+            var versions = state.Messages.ToDictionary(v => v.EntryId, StringComparer.Ordinal);
+            var files = await ChatFileStore.ListAsync(sessionId);
+            if (!Sovrant.Web.Program.IsRemoteMode)
+                files = Sovrant.Runtime.ChatFiles.ChatFileVisibility.For(files, await SessionStore.GetOwnerAsync(sessionId), Me);
+            for (var i = 0; i < asked.Count; i++)
+            {
+                asked[i].EntryId = ids[i];
+                if (ids[i] is { } saved)
+                    asked[i].Files = [.. files.Where(f => f.MessageIds.Contains(saved))];
+                asked[i].Version = ids[i] is { } id ? versions.GetValueOrDefault(id) : null;
+                asked[i].ReplyChanged = ids[i] is { } replied ? ReplyChanges.Describe(entries, replied) : null;
+                asked[i].LaterChanged = ids[i] is { } later ? ReplyChanges.Describe(entries, later, andLater: true) : null;
+            }
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ShowPageError($"Couldn't read the versions of this conversation: {ex.Message}");
+        }
+    }
+
+    private async Task<IReadOnlyList<Sovrant.Runtime.Providers.ModelPick>> ModelChoicesAsync(ChatMessageModel reply)
+    {
+        if (Sovrant.Web.Program.IsRemoteMode || string.IsNullOrEmpty(Me)) return [];
+        var allowed = await Sovrant.Runtime.Providers.ProviderProfileStoreExtensions.ListUserAndWorkspaceAsync(
+            ProfileStore, Me, ActiveContext.WorkspaceId, WsSettings);
+        return Sovrant.Runtime.Providers.KnownModels.Choices(allowed, _messages.Select(m => m.ModelName), reply.ModelName ?? Config.Model);
+    }
+
+    private Task RegenerateAsync((ChatMessageModel Question, Sovrant.Runtime.Providers.ModelPick? Model) ask) =>
+        StartVersionAsync(ask.Question, ask.Question.Text, ask.Model);
+
+    private Task EditAsync((ChatMessageModel Question, string Text) edit) => StartVersionAsync(edit.Question, edit.Text, null);
+
+    private async Task StartVersionAsync(ChatMessageModel question, string text, Sovrant.Runtime.Providers.ModelPick? model)
+    {
+        if (_isSending || question.EntryId is not { } entryId) return;
+        if (!Session.IsAuthenticated)
+        {
+            Nav.NavigateTo(Session.EndedReason is { } why ? $"/login?reason={why}" : "/login", forceLoad: true);
+            return;
+        }
+
+        var at = _messages.IndexOf(question);
+        if (at < 0 || !await VersionActions.StartAsync(SessionStore, SessionPool, _sessionId, entryId, Me))
+        {
+            ShowPageError("Couldn't start a new version of that message.");
+            return;
+        }
+
+        _messages.RemoveRange(at, _messages.Count - at);
+        await SendToRuntimeAsync(text, model, newVersion: true, files: question.Files);
+    }
+
+    private async Task ShowVersionAsync(string entryId)
+    {
+        if (_isSending) return;
+        if (!await VersionActions.ShowAsync(SessionStore, SessionPool, _sessionId, entryId, Me))
+        {
+            ShowPageError("Couldn't show that version.");
+            return;
+        }
+
+        _messages.Clear();
+        await LoadSessionAsync(_sessionId);
+        StateHasChanged();
     }
 
     private async Task RetryLast()
     {
         string? lastUserText = null;
+        IReadOnlyList<Sovrant.Runtime.ChatFiles.ChatFile> lastFiles = [];
         for (var i = _messages.Count - 1; i >= 0; i--)
         {
             if (_messages[i].Role == "assistant") { _messages.RemoveAt(i); continue; }
-            if (_messages[i].Role == "user") { lastUserText = _messages[i].Text; _messages.RemoveAt(i); break; }
+            if (_messages[i].Role == "user") { (lastUserText, lastFiles) = (_messages[i].Text, _messages[i].Files); _messages.RemoveAt(i); break; }
         }
         if (lastUserText is not null)
         {
             _inputText = lastUserText;
+            _filesAgain = lastFiles;
             await SendAsync();
         }
     }
@@ -941,6 +1482,43 @@
         StateHasChanged();
     }
 
+    private void AnswerCommand((ToolUseModel Tool, Sovrant.Runtime.Permissions.ConfirmationDecision Decision) answered)
+    {
+        var (tool, decision) = answered;
+        if (decision == Sovrant.Runtime.Permissions.ConfirmationDecision.Deny)
+        {
+            DenyTool(tool);
+            return;
+        }
+
+        tool.PendingRequest?.Answer(decision);
+        tool.IsPendingConfirmation = false;
+        tool.Status = "Approved";
+        StateHasChanged();
+    }
+
+    private void AnswerFolder((ToolUseModel Tool, Sovrant.Runtime.Folders.FolderAnswer Answer) answered)
+    {
+        var (tool, answer) = answered;
+        var allowed = answer.Choice != Sovrant.Runtime.Folders.FolderChoice.Decline;
+        if (allowed && tool.PendingRequest?.Folder is { } asked)
+            tool.Result = answer.Folder ?? asked.Folder;
+        tool.PendingRequest?.AnswerFolder(answer);
+        tool.IsPendingConfirmation = false;
+        tool.Status = allowed ? "Allowed" : "Declined";
+        tool.IsError = !allowed;
+        StateHasChanged();
+    }
+
+    private void AnswerPlan((ToolUseModel Tool, Sovrant.Runtime.Permissions.PlanAnswer Answer) answered)
+    {
+        var (tool, answer) = answered;
+        // The tool that asked has its own line with the answer, so the question needs none.
+        _messages.Find(m => m.ToolUses.Contains(tool))?.ToolUses.Remove(tool);
+        tool.PendingRequest?.AnswerPlan(answer);
+        StateHasChanged();
+    }
+
     private void DenyTool(ToolUseModel tool)
     {
         tool.PendingRequest?.Deny();
@@ -952,7 +1530,11 @@
 
     private async Task ScrollToBottom()
     {
-        try { await JS.InvokeVoidAsync("sovrantInterop.scrollToBottom", "chat-messages"); }
+        try
+        {
+            await JS.InvokeVoidAsync("sovrantInterop.followBottom", "chat-messages");
+            await JS.InvokeVoidAsync("sovrantInterop.scrollToBottom", "chat-messages");
+        }
         catch { /* circuit may not be ready */ }
     }
 
@@ -988,8 +1570,10 @@
         catch (Exception ex) { _rememberStatus = $"Failed: {ex.Message}"; }
     }
 
-    private void OnContextChanged() => InvokeAsync(() =>
+    private void OnContextChanged() => InvokeAsync(async () =>
     {
+        // A different workspace has its own projects, so the first-project explainer may now apply (or not).
+        await RefreshProjectIntroAsync();
         // Mirror agent clear from the header X button back into local state.
         if (ActiveContext.ActiveAgentName is null && _agentName is not null)
         {
@@ -997,7 +1581,6 @@
             _agentSystemPrompt = null;
         }
         StateHasChanged();
-        return Task.CompletedTask;
     });
 
     private void OnNewSession() => InvokeAsync(() => { ClearChat(); return Task.CompletedTask; });
@@ -1005,7 +1588,9 @@
     public void Dispose()
     {
         _approvals?.Dispose();
+        _selfRef?.Dispose();
         ActiveContext.OnChanged -= OnContextChanged;
+        ActiveContext.OnDataChanged -= OnProjectsMayHaveChanged;
         ActiveContext.OnSessionResume -= OnSessionResume;
         ActiveContext.OnNewSession -= OnNewSession;
 

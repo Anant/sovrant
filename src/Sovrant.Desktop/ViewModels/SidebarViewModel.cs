@@ -26,6 +26,10 @@ public partial class SidebarViewModel : ViewModelBase
     private readonly IHttpClientFactory? _httpFactory;
     private readonly IUserPreferenceStore _prefs;
     private readonly IProviderProfileStore _profileStore;
+    private readonly Sovrant.Runtime.Providers.IPersonModels? _personModels;
+
+    /// <summary>The server's models and the person's pick while connected to one; null when this app keeps its own.</summary>
+    private Sovrant.Runtime.Providers.IPersonModels? Server => App.IsConnectedToServer ? _personModels : null;
     private readonly ICredentialStore _credentials;
     private readonly IWorkspaceSettingsStore? _wsSettings;
     private readonly IModelCapabilityRegistry? _capabilityRegistry;
@@ -72,7 +76,11 @@ public partial class SidebarViewModel : ViewModelBase
     public ObservableCollection<ProviderProfileEntry> ProviderProfiles { get; } = [];
     public ObservableCollection<ProviderTreeGroup> TreeGroups { get; } = [];
     public ObservableCollection<UnconfiguredProviderItem> UnconfiguredProviders { get; } = [];
-    public bool HasUnconfiguredProviders => UnconfiguredProviders.Count > 0;
+    /// <summary>Members only use configured providers; setting one up is an admin job (set by MainViewModel from the principal).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUnconfiguredProviders))]
+    private bool _canManageProviders;
+    public bool HasUnconfiguredProviders => CanManageProviders && UnconfiguredProviders.Count > 0;
     public string UnconfiguredSectionLabel => HasProviderProfiles ? "AVAILABLE TO SET UP" : "GET STARTED";
 
     private ActiveSessionsViewModel? _activeSessions;
@@ -87,17 +95,7 @@ public partial class SidebarViewModel : ViewModelBase
     /// empty-state shown in the dropdown when the user has not added any provider yet.</summary>
     public bool HasProviderProfiles => ProviderProfiles.Count > 0;
 
-    private static readonly Dictionary<string, string[]> StaticProviderModels = new(StringComparer.Ordinal)
-    {
-        ["OpenAI"] = ["gpt-5", "gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano", "gpt-4o", "gpt-4o-mini", "o4-mini", "o3", "o3-mini", "o1", "o1-mini"],
-        // OpenRouter intentionally omitted — live fetch returns the full catalog, including free and paid.
-        ["DeepSeek"] = ["deepseek-chat", "deepseek-reasoner"],
-        ["Groq"] = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768", "gemma2-9b-it"],
-        ["Mistral"] = ["mistral-large-latest", "mistral-medium-latest", "mistral-small-latest", "open-mixtral-8x22b"],
-        ["Together AI"] = ["meta-llama/Llama-3.3-70B-Instruct-Turbo", "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo", "mistralai/Mixtral-8x7B-Instruct-v0.1", "Qwen/Qwen2.5-72B-Instruct-Turbo"],
-        ["Google"] = ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"],
-        ["Azure OpenAI"] = ["gpt-4o", "gpt-4o-mini", "gpt-4.1"],
-    };
+    private static IReadOnlyDictionary<string, string[]> StaticProviderModels => Sovrant.Runtime.Providers.KnownModels.ByProvider;
 
     // Phase 136: Lucide has no brand logos, so each provider shows its category icon
     // (hosted vs local) until licensed brand logos are added.
@@ -110,11 +108,11 @@ public partial class SidebarViewModel : ViewModelBase
     public event EventHandler<string>? SessionResumeRequested;
 
     /// <summary>Updates the user chip in the sidebar after login.</summary>
-    public void SetCurrentUser(string emailOrId)
+    public void SetCurrentUser(string emailOrId, string? chosenName = null)
     {
-        // Use the local part of the email (before @) as the display name if it's an email.
+        // Without a name of their own, the local part of the email (before @) if it's an email.
         var atIdx = emailOrId.IndexOf('@', StringComparison.Ordinal);
-        CurrentUserName = atIdx > 0 ? emailOrId[..atIdx] : emailOrId;
+        CurrentUserName = chosenName ?? (atIdx > 0 ? emailOrId[..atIdx] : emailOrId);
         UserInitial = CurrentUserName.Length > 0 ? CurrentUserName[..1].ToUpperInvariant() : "U";
     }
 
@@ -129,8 +127,10 @@ public partial class SidebarViewModel : ViewModelBase
         MutableAuthProvider? authProvider = null,
         IHttpClientFactory? httpFactory = null,
         IModelCapabilityRegistry? capabilityRegistry = null,
-        IWorkspaceSettingsStore? wsSettings = null)
+        IWorkspaceSettingsStore? wsSettings = null,
+        Sovrant.Runtime.Providers.IPersonModels? personModels = null)
     {
+        _personModels = personModels;
         _sessionStore = sessionStore;
         _config = config;
         _authProvider = authProvider;
@@ -144,10 +144,15 @@ public partial class SidebarViewModel : ViewModelBase
         ActiveContext.AvailableMcpServers.CollectionChanged += (_, e) =>
         {
             OnPropertyChanged(nameof(McpSummaryLabel));
+            OnPropertyChanged(nameof(ToolsLabel));
             // Subscribe to IsActive changes on newly added items so the label updates on toggle.
             if (e.NewItems is null) return;
             foreach (McpServerToggleItem item in e.NewItems)
-                item.PropertyChanged += (_, _) => OnPropertyChanged(nameof(McpSummaryLabel));
+                item.PropertyChanged += (_, _) =>
+                {
+                    OnPropertyChanged(nameof(McpSummaryLabel));
+                    OnPropertyChanged(nameof(ToolsLabel));
+                };
         };
         _activeSessions = activeSessions;
         if (_activeSessions is not null)
@@ -167,6 +172,13 @@ public partial class SidebarViewModel : ViewModelBase
         };
         UnconfiguredProviders.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasUnconfiguredProviders));
         ActiveContext.ContextChanged += OnWorkspaceContextChanged;
+        ActiveContext.ScopeChanged += () =>
+        {
+            // A newly selected project opens so its folders and conversations are in view. Only on selection: doing it
+            // on every rebuild would reopen a project the moment it is closed. (Before the post, so a row click wins.)
+            ExpandScope(ActiveContext.Scope);
+            Dispatcher.UIThread.Post(() => { Scope = ActiveContext.Scope; RebuildRows(); });
+        };
         LoadFromConfig(config);
         _ = LoadProviderProfilesAsync().ContinueWith(
             t => System.Diagnostics.Debug.WriteLine($"[SidebarViewModel] LoadProviderProfilesAsync failed: {t.Exception}"),
@@ -183,6 +195,9 @@ public partial class SidebarViewModel : ViewModelBase
     private void OnWorkspaceContextChanged()
     {
         _ = Dispatcher.UIThread.InvokeAsync(LoadProviderProfilesAsync);
+        // The workspace is only known once the runtime is ready (after this view-model's first load), so the
+        // Projects list has to be loaded again here, and again when the person switches workspace.
+        _ = LoadSessionsAsync();
     }
 
     partial void OnSelectedTreeGroupChanged(ProviderTreeGroup? value)
@@ -219,8 +234,27 @@ public partial class SidebarViewModel : ViewModelBase
     [RelayCommand]
     private void ClearAgent() => ActiveContext.ActiveAgentName = null;
 
+    /// <summary>The chat composer's chip: the same menu with the tool groups on top.</summary>
+    public string ToolsLabel => ActiveContext.ActiveMcpServers.Count switch
+    {
+        0 => "Tools",
+        1 => "Tools · 1 integration",
+        var n => $"Tools · {n} integrations",
+    };
+
     [RelayCommand]
-    private void ToggleMcpDropdown() => IsMcpDropdownOpen = !IsMcpDropdownOpen;
+    private void ToggleMcpDropdown()
+    {
+        IsMcpDropdownOpen = !IsMcpDropdownOpen;
+        if (IsMcpDropdownOpen && App.Services?.GetService(typeof(Sovrant.Runtime.Mcp.McpClientRegistry)) is Sovrant.Runtime.Mcp.McpClientRegistry clients)
+        {
+            foreach (var server in ActiveContext.AvailableMcpServers)
+            {
+                var count = clients.ToolToServer.Count(t => t.Value == server.Name);
+                server.ToolCountText = count switch { 0 => string.Empty, 1 => "1 tool", _ => $"{count} tools" };
+            }
+        }
+    }
 
     [RelayCommand]
     private void GoToIntegrations()
@@ -340,6 +374,17 @@ public partial class SidebarViewModel : ViewModelBase
         if (option.Group is null) return;
         var group = option.Group;
 
+        if (Server is { } server)
+        {
+            // Refused when an admin changed what is allowed since the list was loaded; reload shows what is.
+            var refused = await server.SetAsync(App.SovrantUserId, ActiveContext.ActiveWorkspaceId, group.ProfileId, option.Model);
+            IsDropdownOpen = false;
+            SelectedTreeGroup = null;
+            await LoadProviderProfilesAsync();
+            if (refused is not null) ConnectionStatus = refused;
+            return;
+        }
+
         // Retrieve credential on demand — never carried in view-model state.
         var rawKey = string.IsNullOrWhiteSpace(group.CredentialId)
             ? string.Empty
@@ -387,6 +432,9 @@ public partial class SidebarViewModel : ViewModelBase
 
     private async void SwitchToProfile(ProviderProfileEntry profile)
     {
+        // Connected, the pick is made from the model list and saved on the server.
+        if (Server is not null) return;
+
         try
         {
             // Guard: profile must still be in the workspace-allowed list held in memory.
@@ -440,8 +488,60 @@ public partial class SidebarViewModel : ViewModelBase
         }
     }
 
+    // The server says which providers this workspace allows and what they have. No key comes to this app.
+    private async Task LoadServerModelsAsync(Sovrant.Runtime.Providers.IPersonModels server)
+    {
+        var providers = await server.ListAsync(App.SovrantUserId, ActiveContext.ActiveWorkspaceId).ConfigureAwait(false);
+        var pick = await server.GetAsync(App.SovrantUserId, ActiveContext.ActiveWorkspaceId).ConfigureAwait(false);
+
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            _suppressProfileSwitch = true;
+            ProviderProfiles.Clear();
+            TreeGroups.Clear();
+            UnconfiguredProviders.Clear();
+            foreach (var provider in providers)
+            {
+                ProviderProfiles.Add(new ProviderProfileEntry
+                {
+                    ProfileId = provider.ProviderId,
+                    Name = provider.Name,
+                    Provider = provider.Name,
+                    ApiKey = string.Empty,
+                    IsWorkspaceProfile = true,
+                });
+                var group = new ProviderTreeGroup
+                {
+                    Provider = provider.Name,
+                    ProfileId = provider.ProviderId,
+                    IsWorkspaceProfile = true,
+                    IsCurrent = provider.ProviderId == pick?.ProfileId,
+                };
+                foreach (var model in provider.Models)
+                    group.Models.Add(new ModelOption(model, group, IsFreeModel(model)));
+                group.ModelCount = group.Models.Count;
+                TreeGroups.Add(group);
+            }
+
+            var matched = ProviderProfiles.FirstOrDefault(p => p.ProfileId == pick?.ProfileId);
+            SelectedProfile = matched;
+            CurrentModel = matched is null ? "No model" : ShortenModelName(pick!.Model);
+            CurrentProvider = matched?.Name ?? (ProviderProfiles.Count == 0 ? "Ask an admin" : "Select a provider");
+            IsConnected = matched is not null;
+            ConnectionStatus = matched is null ? "No model" : "Connected";
+            _suppressProfileSwitch = false;
+            OnPropertyChanged(nameof(HasUnconfiguredProviders));
+        });
+    }
+
     public async Task LoadProviderProfilesAsync()
     {
+        if (Server is { } server)
+        {
+            await LoadServerModelsAsync(server).ConfigureAwait(false);
+            return;
+        }
+
         // Credentials are NOT loaded here — retrieved on demand at activate-time
         // so plaintext keys don't sit in view-model state for the process lifetime.
         var rows = await _profileStore.ListUserAndWorkspaceAsync(
@@ -501,8 +601,7 @@ public partial class SidebarViewModel : ViewModelBase
             SelectedProfile = matched;
 
             // Three-state display, driven by profile + model-pref state (NOT
-            // SovrantConfig.Model — that carries the hardcoded "gpt-4o-mini"
-            // bootstrap default and a stale legacy LlmApiKey credential can keep
+            // SovrantConfig.Model — a stale legacy LlmApiKey credential can keep
             // ApiKey populated even after the user deletes their provider).
             if (matched is null)
             {
@@ -602,9 +701,6 @@ public partial class SidebarViewModel : ViewModelBase
             if (!string.IsNullOrWhiteSpace(profile.BaseUrl))
                 await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.BaseUrl, profile.BaseUrl);
 
-            await _prefs.SetAsync(App.SovrantUserId, UserPreferenceKeys.MaxTokens,
-                profile.MaxTokens.ToString(System.Globalization.CultureInfo.InvariantCulture));
-
             // Refresh the credential under the global key so the next boot's
             // fallback path (no profile) finds the same value too.
             if (!string.IsNullOrWhiteSpace(profile.CredentialId))
@@ -673,6 +769,7 @@ public partial class SidebarViewModel : ViewModelBase
     private void AddProvider()
     {
         IsDropdownOpen = false;
+        if (!CanManageProviders) return;
         Navigate("Settings:Providers");
     }
 
@@ -681,6 +778,7 @@ public partial class SidebarViewModel : ViewModelBase
     private void SetUpProvider(UnconfiguredProviderItem item)
     {
         IsDropdownOpen = false;
+        if (!CanManageProviders) return;
         Navigate($"Settings:Providers:{item.Name}");
     }
 

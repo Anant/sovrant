@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Sovrant.Api.Routing;
+using Sovrant.Runtime.ChatFiles;
 using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Hooks;
@@ -44,6 +45,8 @@ internal static class ChatRoutes
         ILoggerFactory loggerFactory,
         IWorkspaceSettingsStore? workspaceSettings,
         IMcpServerStore? mcpServerStore,
+        IChatFiles chatFiles,
+        TurnModel turnModel,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(req);
@@ -86,7 +89,10 @@ internal static class ChatRoutes
             // owned session (R4-M3).
             if (!ctx.IsAdmin())
             {
-                var recordedOwner = await sessionStore.GetOwnerAsync(req.SessionId, ct).ConfigureAwait(false);
+                // Check ownership against the persistence id (everything before a "::" provider
+                // suffix), so "victim::provider" is checked against the real session "victim".
+                var persistenceId = IRuntimeSessionPool.PersistenceId(req.SessionId);
+                var recordedOwner = await sessionStore.GetOwnerAsync(persistenceId, ct).ConfigureAwait(false);
                 if (recordedOwner is not null
                     && (ownerUserId is null
                         || !string.Equals(recordedOwner, ownerUserId, StringComparison.Ordinal)))
@@ -135,16 +141,14 @@ internal static class ChatRoutes
             return;
         }
 
+        if (await ChatFileRoutes.CheckMessageFilesAsync(ctx, req.SessionId, req.Files, chatFiles, sessionStore, ct).ConfigureAwait(false) is { } fileProblem)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await ctx.Response.WriteAsJsonAsync(new { error = fileProblem }, ct).ConfigureAwait(false);
+            return;
+        }
+
         var completionId = $"chatcmpl-{Guid.NewGuid():N}";
-        var model = req.Model ?? sessionConfig?.Model ?? serverConfig.Model;
-
-        // Apply per-request model override to the session config if present,
-        // so subsequent requests in the same session default to this model.
-        // Never mutate global serverConfig.Model from a per-request context — it races
-        // with concurrent requests.
-        if (req.Model is not null && sessionConfig is not null)
-            sessionConfig.Model = req.Model;
-
         // Filter requested MCP connections to only those enabled for the workspace.
         // Strict opt-in: an MCP that hasn't been enabled for this workspace is silently
         // dropped, so clients with a stale list can't activate removed servers.
@@ -188,12 +192,24 @@ internal static class ChatRoutes
         if (sessionLock is not null)
             await sessionLock.WaitAsync(ct).ConfigureAwait(false);
 
+        // A one-off request has no conversation to keep settings on, but still runs on the caller's model.
+        var turnConfig = sessionConfig ?? new SessionConfig { OwnerUserId = ownerUserId };
+
         // Set the session config on the AsyncLocal so EnterPlanMode/ExitPlanMode
         // write to this session's config instead of the global singleton.
-        SessionAwarePermissionModeAdapter.SetCurrent(sessionConfig);
+        SessionAwarePermissionModeAdapter.SetCurrent(turnConfig);
+        using var attached = TurnFiles.Begin(req.Files);
 
         try
         {
+            if (await turnModel.ApplyAsync(ctx, turnConfig, req.SessionId, req.Model, fromApp: false, ct).ConfigureAwait(false) is { } problem)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new { error = problem }, ct).ConfigureAwait(false);
+                return;
+            }
+
+            var model = turnConfig.Model ?? serverConfig.Model;
             if (req.Stream)
             {
                 await StreamResponseAsync(ctx, runtime, completionId, model, userMessage, sessionConfig, ct).ConfigureAwait(false);
@@ -274,7 +290,7 @@ internal static class ChatRoutes
                         SseWriter.StopChunk(completionId, model, inp, outp), ct).ConfigureAwait(false);
                     break;
 
-                case RuntimeEvent.RuntimeError { Message: var msg }:
+                case { Failure: { } msg }:
                     await SseWriter.WriteChunkAsync(ctx.Response, new ChatCompletionChunk
                     {
                         Id = completionId,
@@ -330,6 +346,7 @@ internal static class ChatRoutes
         SovrantEvent? presentedPlan = null;
         decimal? estimatedUsd = null;
         string? costSource = null;
+        string? error = null;
 
         await foreach (var ev in runtime.RunTurnAsync(userMessage, ct).ConfigureAwait(false))
         {
@@ -342,6 +359,9 @@ internal static class ChatRoutes
                     inputTokens = inp;
                     outputTokens = outp;
                     sessionConfig?.AddTokens(inp, outp);
+                    break;
+                case RuntimeEvent.RuntimeError { Message: var msg }:
+                    error = msg;
                     break;
                 case RuntimeEvent.ClarificationNeeded { Question: var question }:
                     clarification = question;
@@ -360,6 +380,19 @@ internal static class ChatRoutes
                     costSource = source;
                     break;
             }
+        }
+
+        // A failed turn is not a successful empty reply. Text that did arrive is kept, with the error
+        // after it, as the streamed reply does.
+        if (error is not null)
+        {
+            if (sb.Length == 0)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status502BadGateway;
+                await ctx.Response.WriteAsJsonAsync(new { error }, ct).ConfigureAwait(false);
+                return;
+            }
+            sb.Append("\n\n[Error: ").Append(error).Append(']');
         }
 
         // Build the Sovrant extension if any Phase 59/55 events were captured.

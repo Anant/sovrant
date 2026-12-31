@@ -1,0 +1,238 @@
+@using Sovrant.Runtime.ChatFiles
+@using Sovrant.Runtime.Folders
+@inject IProjectFiles Files
+@inject IFolderService Folders
+@inject IJSRuntime JS
+
+@*
+    Phase 146 step 2: the files in a project's code folders, read only (docs/design/web.html, Project → Files).
+*@
+@if (!string.IsNullOrEmpty(_problem))
+{
+    <div class="sf-error" role="alert">@_problem</div>
+}
+
+@if (_listing is null)
+{
+    @if (_loading)
+    {
+        <p class="loading-row">Loading files…</p>
+    }
+}
+else if (_listing.Folder is null)
+{
+    <div class="pj-empty">
+        <b>No code folder</b><br />
+        @(Folders.ServerManaged
+            ? "An admin adds code folders in Governance and says which projects use them."
+            : "Add one in this project's Settings, under Folders on disk.")
+    </div>
+}
+else
+{
+    <div class="pf-bar">
+        <select class="pf-folder" aria-label="Code folder" value="@_listing.Folder" @onchange='e => OpenAsync((string?)e.Value, "")'>
+            @foreach (var folder in _listing.Folders)
+            {
+                <option value="@folder">@folder</option>
+            }
+        </select>
+        <span class="pf-path">@Where</span>
+        <span class="pf-sp"></span>
+        <button class="btn-outline btn-sm" disabled="@_busy" @onclick="DownloadFolderAsync">Download folder (.zip)</button>
+    </div>
+    <div class="pf-split">
+        <div class="pf-list">
+            @if (_listing.Path.Length > 0)
+            {
+                <button class="pf-row" @onclick="UpAsync"><span class="pf-name"><SovrantIcon Name="@IconNames.Folder" Size="14" /> ..</span><span class="pf-meta">Up</span></button>
+            }
+            @foreach (var entry in _listing.Entries)
+            {
+                <button class="pf-row @(_file?.Name == entry.Name ? "on" : "")" @key="entry.Name" @onclick="() => SelectAsync(entry)">
+                    <span class="pf-name">
+                        @if (entry.IsFolder)
+                        {
+                            <SovrantIcon Name="@IconNames.Folder" Size="14" />
+                        }
+                        @entry.Name
+                    </span>
+                    <span class="pf-meta">@Meta(entry)</span>
+                </button>
+            }
+            @if (_listing.Entries.Count == 0)
+            {
+                <p class="pf-note">This folder is empty.</p>
+            }
+            @if (_listing.Truncated)
+            {
+                <p class="pf-note">Only the first @_listing.Entries.Count are listed.</p>
+            }
+        </div>
+        <div class="pf-detail">
+            @if (_file is null)
+            {
+                <p class="pf-note">Choose a file to read or download it.</p>
+            }
+            else
+            {
+                <h3>@_file.Name</h3>
+                @if (_text is not null)
+                {
+                    <pre>@_text</pre>
+                }
+                else if (!_reading)
+                {
+                    <p class="pf-note">Too large or not text, so it isn't shown here.</p>
+                }
+                <button class="btn-primary btn-sm" disabled="@_busy" @onclick="DownloadFileAsync">Download</button>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string ProjectId { get; set; } = string.Empty;
+
+    private ProjectFileListing? _listing;
+    private ProjectFileEntry? _file;
+    private string? _text;
+    private string _problem = string.Empty;
+    private bool _loading;
+    private bool _reading;
+    private bool _busy;
+    private string _loadedFor = string.Empty;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == ProjectId)
+            return;
+        _loadedFor = ProjectId;
+        _listing = null;
+        await OpenAsync(null, "");
+    }
+
+    private string Where
+    {
+        get
+        {
+            var name = _listing!.Folder!.TrimEnd('/', '\\');
+            name = name[(name.LastIndexOfAny(['/', '\\']) + 1)..];
+            return string.Join(" / ", new[] { name }.Concat(_listing.Path.Split('/', StringSplitOptions.RemoveEmptyEntries)));
+        }
+    }
+
+    private string At(string name) => _listing!.Path.Length == 0 ? name : $"{_listing.Path}/{name}";
+
+    private static string Meta(ProjectFileEntry entry) => entry.IsFolder
+        ? entry.Items == 1 ? "1 item" : $"{entry.Items} items"
+        : $"{ChatFile.SizeText(entry.Size)} · {entry.Modified.ToLocalTime():MMM d}";
+
+    private async Task OpenAsync(string? folder, string path)
+    {
+        _problem = string.Empty;
+        _file = null;
+        _text = null;
+        _loading = true;
+        try
+        {
+            var listing = await Files.ListAsync(ProjectId, folder, path);
+            if (listing is null)
+                _problem = "That folder is no longer there.";
+            else
+                _listing = listing;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException)
+        {
+            _problem = $"Couldn't list the files: {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task UpAsync()
+    {
+        var cut = _listing!.Path.LastIndexOf('/');
+        return OpenAsync(_listing.Folder, cut < 0 ? "" : _listing.Path[..cut]);
+    }
+
+    private async Task SelectAsync(ProjectFileEntry entry)
+    {
+        if (entry.IsFolder)
+        {
+            await OpenAsync(_listing!.Folder, At(entry.Name));
+            return;
+        }
+
+        _file = entry;
+        _text = null;
+        _problem = string.Empty;
+        _reading = true;
+        try
+        {
+            var content = await Files.OpenAsync(ProjectId, _listing!.Folder!, At(entry.Name));
+            var text = content is null ? null : await ProjectFilePreview.ReadTextAsync(content);
+            // Another file may have been chosen while this one was read.
+            if (_file == entry)
+            {
+                _text = text;
+                if (content is null)
+                    _problem = $"'{entry.Name}' is no longer there.";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException)
+        {
+            _problem = $"Couldn't read '{entry.Name}': {ex.Message}";
+        }
+        finally
+        {
+            _reading = false;
+        }
+    }
+
+    private Task DownloadFileAsync()
+    {
+        var (folder, path, name) = (_listing!.Folder!, At(_file!.Name), _file.Name);
+        return SendAsync(name, () => Files.OpenAsync(ProjectId, folder, path));
+    }
+
+    private Task DownloadFolderAsync()
+    {
+        var (folder, path) = (_listing!.Folder!, _listing.Path);
+        var name = (path.Length == 0 ? folder : path).TrimEnd('/', '\\');
+        name = name[(name.LastIndexOfAny(['/', '\\']) + 1)..];
+        return SendAsync($"{(name.Length == 0 ? "folder" : name)}.zip", () => Files.ZipAsync(ProjectId, folder, path));
+    }
+
+    private async Task SendAsync(string name, Func<Task<Stream?>> open)
+    {
+        _problem = string.Empty;
+        _busy = true;
+        try
+        {
+            await using var content = await open();
+            if (content is null)
+            {
+                _problem = $"'{name}' is no longer there.";
+                return;
+            }
+
+            using var reference = new DotNetStreamReference(content);
+            await JS.InvokeVoidAsync("sovrantInterop.downloadStream", name, reference);
+        }
+        catch (ProjectFileException ex)
+        {
+            _problem = ex.Message;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or JSException)
+        {
+            _problem = $"Couldn't download '{name}': {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

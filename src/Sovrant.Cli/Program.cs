@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
+using Sovrant.Engine.Microsoft;
 using Sovrant.Api.Auth;
 using Sovrant.Api.Routing;
 using Sovrant.Client.Remote;
@@ -21,6 +23,7 @@ using Microsoft.Extensions.Hosting;
 using Spectre.Console;
 using System.CommandLine;
 using System.Text.Json;
+using static Sovrant.Cli.TurnRunner;
 
 // Phase 144: .env first, before anything reads an environment variable.
 BootstrapConfigLoader.EnsureDotEnvLoaded();
@@ -37,7 +40,7 @@ if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR")) ||
 
 // ── Global options ────────────────────────────────────────────────────────────
 var modelOpt = new Option<string?>("--model")
-    { Description = "Override the active LLM model." };
+    { Description = "Override the active LLM model.", Recursive = true };
 var providerOpt = new Option<string?>("--provider")
     { Description = "Pin to a specific provider by name." };
 var permModeOpt = new Option<string?>("--permission-mode")
@@ -72,6 +75,14 @@ statusCmd.Add(statusJsonOpt);
 statusCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
     await using var sp = BuildServices(pr);
+    if (ReportLocalOnly(sp, "'sovrant status'"))
+        return;
+    await InitAsync(sp, pr, ct).ConfigureAwait(false); // load the configured provider before pinging it
+    if (sp.GetRequiredService<SovrantConfig>().InactiveProviderReason is { } inactive)
+    {
+        Fail(inactive); // no provider to ping
+        return;
+    }
     var router = sp.GetRequiredService<ISmartRouter>();
     await router.InitializeAsync(ct).ConfigureAwait(false);
     var statuses = router.GetStatus();
@@ -81,92 +92,6 @@ statusCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         PrintStatus(statuses);
 });
 root.Add(statusCmd);
-
-// ── 'router' subcommand group ────────────────────────────────────────────────
-var routerCmd = new Command("router", "Intent-aware routing inspection and management.");
-
-var routerModelsCmd = new Command("models", "Show discovered models and their tier assignments.");
-routerModelsCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
-{
-    await using var sp = BuildServices(pr);
-    await sp.InitializeRuntimeAsync(ct).ConfigureAwait(false);
-    var router = sp.GetRequiredService<ISmartRouter>();
-    await router.InitializeAsync(ct).ConfigureAwait(false);
-
-    var tierResolver = sp.GetService<Sovrant.Api.Routing.IModelTierResolver>();
-    if (tierResolver is null)
-    {
-        AnsiConsole.MarkupLine("[yellow]No tier resolver configured.[/]");
-        return;
-    }
-
-    tierResolver.Rebuild();
-    var assignments = tierResolver.GetTierAssignments();
-    var routingConfig = sp.GetService<Sovrant.Api.Routing.RoutingConfig>();
-
-    AnsiConsole.MarkupLine($"[bold]Intent routing:[/] {(router.IntentRoutingEnabled ? "[green]enabled[/]" : "[grey]disabled[/]")}");
-    if (routingConfig is not null)
-        AnsiConsole.MarkupLine($"[bold]Default tier:[/]   {Markup.Escape(routingConfig.DefaultTier)}");
-    AnsiConsole.WriteLine();
-
-    string[] tierOrder = [Sovrant.Api.Routing.ModelTier.Fast, Sovrant.Api.Routing.ModelTier.Standard, Sovrant.Api.Routing.ModelTier.High];
-    foreach (var tier in tierOrder)
-    {
-        if (!assignments.TryGetValue(tier, out var candidates) || candidates.Count == 0)
-        {
-            AnsiConsole.MarkupLine($"[bold]{Markup.Escape(tier)}:[/] [grey](empty — will collapse to next available tier)[/]");
-            continue;
-        }
-
-        AnsiConsole.MarkupLine($"[bold]{Markup.Escape(tier)}:[/] {candidates.Count} model(s)");
-        var table = new Table().AddColumns("Model", "Score", "Default");
-        for (var i = 0; i < candidates.Count; i++)
-        {
-            var c = candidates[i];
-            table.AddRow(
-                Markup.Escape(c.ModelId),
-                c.Score.ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
-                i == 0 ? "[green]\u2713[/]" : "");
-        }
-        AnsiConsole.Write(table);
-    }
-});
-routerCmd.Add(routerModelsCmd);
-
-var routerStatusCmd = new Command("status", "Show intent routing configuration and tier defaults.");
-routerStatusCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
-{
-    await using var sp = BuildServices(pr);
-    var routingConfig = sp.GetService<Sovrant.Api.Routing.RoutingConfig>()
-        ?? new Sovrant.Api.Routing.RoutingConfig();
-
-    AnsiConsole.MarkupLine($"[bold]Intent routing:[/]      {(routingConfig.IntentRouting ? "[green]enabled[/]" : "[grey]disabled[/]")}");
-    AnsiConsole.MarkupLine($"[bold]Default tier:[/]        {Markup.Escape(routingConfig.DefaultTier)}");
-    AnsiConsole.MarkupLine($"[bold]Auto-tier assignment:[/] {(routingConfig.AutoTierAssignment ? "[green]yes[/]" : "[grey]no[/]")}");
-    AnsiConsole.MarkupLine($"[bold]Free models only:[/]    {(routingConfig.FreeModelsOnly ? "[green]yes[/]" : "[grey]no[/]")}");
-    AnsiConsole.MarkupLine($"[bold]Escalation:[/]          {(routingConfig.Escalation ? "[green]enabled[/]" : "[grey]disabled[/]")}");
-    AnsiConsole.MarkupLine($"[bold]Max escalations:[/]     {routingConfig.MaxEscalationsPerTurn}");
-
-    if (routingConfig.TierModels.Count > 0)
-    {
-        AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine("[bold]Tier → Model mappings:[/]");
-        foreach (var (tier, model) in routingConfig.TierModels)
-            AnsiConsole.MarkupLine($"  {Markup.Escape(tier)} → {Markup.Escape(model)}");
-    }
-
-    if (routingConfig.CustomRules.Count > 0)
-    {
-        AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine($"[bold]Custom rules:[/] {routingConfig.CustomRules.Count}");
-        foreach (var rule in routingConfig.CustomRules)
-            AnsiConsole.MarkupLine($"  /{Markup.Escape(rule.Pattern)}/ → {Markup.Escape(rule.Tier)}");
-    }
-
-    await Task.CompletedTask.ConfigureAwait(false);
-});
-routerCmd.Add(routerStatusCmd);
-root.Add(routerCmd);
 
 // ── 'auth' subcommand group ──────────────────────────────────────────────────
 // Bucket-C of the config audit: keys live in the encrypted credential store
@@ -206,6 +131,8 @@ authSetCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     }
     else
     {
+        if (!CliFailures.CanAsk("Pipe the value in with --stdin."))
+            return;
         value = AnsiConsole.Prompt(new TextPrompt<string>($"Enter value for [bold]{Markup.Escape(name)}[/]:")
             .PromptStyle("yellow")
             .Secret());
@@ -287,36 +214,33 @@ promptCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     var message = pr.GetValue(messageArg);
     var ciMode = pr.GetValue(ciOpt);
 
-    if (!ciMode && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SOVRANT_SERVER_URL")))
-    {
-        var config = ConfigLoader.Load();
-        var keyError = ApiKeyValidator.Validate(config);
-        if (keyError is not null)
-        {
-            AnsiConsole.MarkupLine("[red bold]Configuration Error[/]");
-            AnsiConsole.WriteLine();
-            AnsiConsole.WriteLine(keyError);
-            Environment.ExitCode = 1;
-            return;
-        }
-    }
+    if (!ciMode && !await CheckApiKeyAsync(ct).ConfigureAwait(false))
+        return;
 
     await using var sp = BuildServices(pr);
-    await InitAsync(sp, pr, ct).ConfigureAwait(false);
-    var runtime = sp.GetRequiredService<IConversationRuntime>();
     var sessionId = pr.GetValue(sessionOpt);
-    if (sessionId is not null)
-        await runtime.InitializeSessionAsync(sessionId, ownerUserId: null, ct).ConfigureAwait(false);
 
-    if (ciMode)
+    async Task RunAsync(IConversationRuntime runtime)
     {
-        var exitCode = await RunCiTurnAsync(runtime, message!, ct).ConfigureAwait(false);
-        Environment.ExitCode = exitCode;
+        var exitCode = ciMode
+            ? await RunCiTurnAsync(runtime, message!, ct).ConfigureAwait(false)
+            : await RunTurnAsync(runtime, message!, ct, pr.GetValue(noStreamOpt)).ConfigureAwait(false);
+        // Not overwritten on success: a tool nobody could be asked about has already failed the command.
+        if (exitCode != 0)
+            Environment.ExitCode = exitCode;
     }
-    else
+
+    if (sp.GetService<SovrantRemoteOptions>() is { } remote)
     {
-        await RunTurnAsync(runtime, message!, ct).ConfigureAwait(false);
+        await RunConnectedAsync(sp, pr, remote, RunAsync, ct).ConfigureAwait(false);
+        return;
     }
+
+    await InitAsync(sp, pr, ct).ConfigureAwait(false);
+    var local = sp.GetRequiredService<IConversationRuntime>();
+    if (sessionId is not null)
+        await local.InitializeSessionAsync(sessionId, ownerUserId: null, ct).ConfigureAwait(false);
+    await RunAsync(local).ConfigureAwait(false);
 });
 root.Add(promptCmd);
 
@@ -334,7 +258,7 @@ mcpCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     var tokenError = McpTokenValidator.Validate(pr.GetValue(mcpTokenOpt));
     if (tokenError is not null)
     {
-        await Console.Error.WriteLineAsync($"sovrant mcp-server: {tokenError}").ConfigureAwait(false);
+        await Console.Error.WriteLineAsync($"sovrant mcp-server: {tokenError}".AsMemory(), CancellationToken.None).ConfigureAwait(false);
         Environment.ExitCode = 1;
         return;
     }
@@ -363,15 +287,22 @@ mcpCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
                 logFileOverride: bootstrap.LogFile));
             services.AddSovrantRuntime(config, bootstrap);
             services.AddSovrantTools();
+            services.AddSingleton<Sovrant.Runtime.Folders.CommandLineWorkingDirectory>();
+            services.AddOrchestrationSystem(); // the team, swarm and agent tools need it
+            services.AddMicrosoftAgentEngine();
             services.AddSingleton<IPermissionPolicy>(new CiPermissionPolicy());
+            // Nobody can be asked, so changes stay in the folder the IDE started the server in.
+            services.AddSingleton(new Sovrant.Runtime.Folders.CommandLineWriteLimit(Directory.GetCurrentDirectory()));
             services.AddSingleton<IUserInputProvider, CiUserInputProvider>();
             services.AddSovrantMcpServer();
         })
         .Build();
 
     // Seed tools and initialize runtime (MCP clients, router) before accepting connections.
+    // Some tools read the database as they are built, so it has to exist first (as in the Server).
+    await host.Services.GetRequiredService<IStorageProvider>().InitializeAsync(ct).ConfigureAwait(false);
     host.Services.GetRequiredService<ToolRegistrar>().RegisterAll();
-    await host.Services.InitializeRuntimeAsync(ct).ConfigureAwait(false);
+    await CliProviderSettings.InitializeAsync(host.Services, ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false);
 
     // Pin to a specific provider if requested.
     var providerName = pr.GetValue(providerOpt);
@@ -408,12 +339,17 @@ swarmCmd.Add(swarmDryRunOpt);
 swarmCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
     await using var sp = BuildServices(pr);
+    if (ReportLocalOnly(sp, "'sovrant swarm'"))
+        return;
     await InitAsync(sp, pr, ct).ConfigureAwait(false);
 
-    var swarmConfig = sp.GetRequiredService<Sovrant.Agents.Swarm.SwarmConfig>();
+    // Read now: the registered SwarmConfig was built with the tools, before a .sovrant/swarm.json is imported.
+    var swarmConfig = await sp.GetRequiredService<Sovrant.Agents.Swarm.ISwarmConfigStore>().GetAsync(ct: ct).ConfigureAwait(false);
     if (!swarmConfig.Enabled)
     {
-        AnsiConsole.MarkupLine("[red]Swarm orchestration is disabled.[/] Enable in .sovrant/swarm.json.");
+        AnsiConsole.MarkupLine(
+            "[red]Swarm orchestration is turned off.[/] Turn on [bold]Swarm Enabled[/] under Orchestration in the Desktop app, "
+            + "or add .sovrant/swarm.json with {\"enabled\": true} in this folder.");
         Environment.ExitCode = 1;
         return;
     }
@@ -462,7 +398,17 @@ swarmCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     var stateTracker = sp.GetRequiredService<Sovrant.Agents.Swarm.ISwarmStateTracker>();
 
     AnsiConsole.MarkupLine("[bold]Decomposing task...[/]");
-    var plan = await decomposer.DecomposeAsync(task, swarmConfig, ct).ConfigureAwait(false);
+    Sovrant.Agents.Swarm.SwarmPlan plan;
+    try
+    {
+        plan = await decomposer.DecomposeAsync(task, swarmConfig, ct).ConfigureAwait(false);
+    }
+    catch (InvalidOperationException ex)
+    {
+        Fail($"Couldn't plan the task: {ex.Message}");
+        return;
+    }
+
     AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
         $"[green]Plan:[/] {plan.Tasks.Count} tasks across {plan.WaveCount} waves");
 
@@ -479,34 +425,40 @@ swarmCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     }
 
     AnsiConsole.MarkupLine("[bold]Executing swarm...[/]");
-    var result = await orchestrator.ExecuteAsync(plan, swarmConfig, onEvent: evt =>
+    Sovrant.Agents.Swarm.SwarmResult result;
+    try
     {
-        switch (evt)
+        result = await orchestrator.ExecuteAsync(plan, swarmConfig, onEvent: evt =>
         {
-            case Sovrant.Agents.Swarm.SwarmEvent.TaskStarted ts:
-                AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
-                    $"  [blue]\u25b6[/] {Markup.Escape(ts.TaskId)} \u2192 {Markup.Escape(ts.AgentName)}");
-                break;
-            case Sovrant.Agents.Swarm.SwarmEvent.TaskCompleted tc:
-                AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
-                    $"  [green]\u2713[/] {Markup.Escape(tc.TaskId)} ({tc.TokensUsed} tokens)");
-                break;
-            case Sovrant.Agents.Swarm.SwarmEvent.TaskFailed tf:
-                AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
-                    $"  [red]\u2717[/] {Markup.Escape(tf.TaskId)}: {Markup.Escape(tf.Error)}");
-                break;
-        }
-    }, ct: ct).ConfigureAwait(false);
-
-    AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
-        $"\n[bold]Status:[/] {Markup.Escape(result.Status.ToString())} | Tokens: {result.TotalTokensUsed} | Duration: {result.Duration.TotalSeconds:F1}s");
-
-    if (swarmConfig.QualityGateEnabled && result.Status == Sovrant.Agents.Swarm.SwarmStatus.Completed)
-    {
-        var verdict = await qualityGate.ReviewAsync(result.SwarmId, task, result.CombinedOutput, ct).ConfigureAwait(false);
-        AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
-            $"[bold]Quality Gate:[/] {Markup.Escape(verdict.Verdict)} (score {verdict.Score})");
+            switch (evt)
+            {
+                case Sovrant.Agents.Swarm.SwarmEvent.TaskStarted ts:
+                    AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
+                        $"  [blue]\u25b6[/] {Markup.Escape(ts.TaskId)} \u2192 {Markup.Escape(ts.AgentName)}");
+                    break;
+                case Sovrant.Agents.Swarm.SwarmEvent.TaskCompleted tc:
+                    AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
+                        $"  [green]\u2713[/] {Markup.Escape(tc.TaskId)} ({tc.TokensUsed} tokens)");
+                    break;
+                case Sovrant.Agents.Swarm.SwarmEvent.TaskFailed tf:
+                    AnsiConsole.MarkupLine(System.Globalization.CultureInfo.InvariantCulture,
+                        $"  [red]\u2717[/] {Markup.Escape(tf.TaskId)}: {Markup.Escape(tf.Error)}");
+                    break;
+            }
+        }, ct: ct).ConfigureAwait(false);
     }
+    catch (TimeoutException ex)
+    {
+        Fail(ex.Message);
+        return;
+    }
+
+    var verdict = swarmConfig.QualityGateEnabled && result.Status == Sovrant.Agents.Swarm.SwarmStatus.Completed
+        ? await qualityGate.ReviewAsync(result.SwarmId, task, result.CombinedOutput, ct).ConfigureAwait(false)
+        : null;
+    Console.Write(SwarmReport.Format(result, verdict));
+    if (SwarmReport.ExitCode(result) is var swarmExit and not 0)
+        Environment.ExitCode = swarmExit;
 });
 root.Add(swarmCmd);
 
@@ -854,6 +806,8 @@ dbResetCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     if (!pr.GetValue(resetConfirmOpt))
     {
         AnsiConsole.MarkupLine($"[yellow bold]WARNING:[/] This will permanently delete [bold]{Markup.Escape(dbPath)}[/] and all data in it.");
+        if (!CliFailures.CanAsk("Add --yes to reset without asking."))
+            return;
         if (!await AnsiConsole.ConfirmAsync("Are you sure you want to reset the database?", defaultValue: false, ct).ConfigureAwait(false))
         {
             AnsiConsole.MarkupLine("[grey]Cancelled.[/]");
@@ -922,6 +876,8 @@ uninstallCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 
     if (!pr.GetValue(uninstallYesOpt))
     {
+        if (!CliFailures.CanAsk("Add --yes to uninstall without asking."))
+            return;
         if (!await AnsiConsole.ConfirmAsync("Proceed?", defaultValue: false, ct).ConfigureAwait(false))
         {
             AnsiConsole.MarkupLine("[grey]Cancelled.[/]");
@@ -955,7 +911,7 @@ uninstallCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 root.Add(uninstallCmd);
 
 // ── 'document' subcommand group ──────────────────────────────────────────────
-root.Add(DocumentCommand.Build(BuildServices));
+root.Add(DocumentCommand.Build(BuildServices, sp => ReportLocalOnly(sp, "'sovrant document'")));
 
 // ── 'connect' subcommand ─────────────────────────────────────────────────────
 var connectUrlArg = new Argument<string>("url") { Description = "Base URL of the Sovrant server (e.g. https://my-server:5443 or http://localhost:5200)." };
@@ -969,12 +925,26 @@ connectCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     var token = pr.GetValue(connectTokenOpt);
     var bootstrap = BootstrapConfigLoader.Load(args);
 
+    using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
+    {
+        if (await ServerAddress.CheckAsync(url, http, ct).ConfigureAwait(false) is { } problem)
+        {
+            Fail(problem);
+            return;
+        }
+    }
+
     var minServices = new ServiceCollection();
     minServices.AddSovrantStorage(bootstrap);
     await using var minSp = minServices.BuildServiceProvider();
     var storage = minSp.GetRequiredService<IStorageProvider>();
     await storage.InitializeAsync(ct).ConfigureAwait(false);
     var store = minSp.GetRequiredService<ICredentialStore>();
+
+    // A saved token is only for the server it came from.
+    var previousUrl = await store.RetrieveAsync(CredentialKeys.RemoteServerUrl, ct).ConfigureAwait(false);
+    if (token is null && !string.Equals(previousUrl?.TrimEnd('/'), url.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+        await store.DeleteAsync(CredentialKeys.RemoteApiToken, ct).ConfigureAwait(false);
 
     await store.StoreAsync(CredentialKeys.RuntimeMode, "remote", ct).ConfigureAwait(false);
     await store.StoreAsync(CredentialKeys.RemoteServerUrl, url, ct).ConfigureAwait(false);
@@ -1007,7 +977,7 @@ disconnectCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 root.Add(disconnectCmd);
 
 // ── 'login' subcommand ────────────────────────────────────────────────────────
-const string CliTokenKey = "sovrant.cli.auth_token";
+const string CliTokenKey = ServerSignOut.SessionTokenKey;
 var loginEmailOpt = new Option<string?>("--email") { Description = "Account email address." };
 var loginPasswordOpt = new Option<string?>("--password") { Description = "Account password." };
 var loginCmd = new Command("login", "Authenticate with a Sovrant server and store a session token.");
@@ -1015,6 +985,12 @@ loginCmd.Add(loginEmailOpt);
 loginCmd.Add(loginPasswordOpt);
 loginCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
+    if ((pr.GetValue(loginEmailOpt) is null || pr.GetValue(loginPasswordOpt) is null)
+        && !CliFailures.CanAsk("Pass --email and --password."))
+    {
+        return;
+    }
+
     var email = pr.GetValue(loginEmailOpt)
         ?? AnsiConsole.Prompt(new TextPrompt<string>("Email:").PromptStyle("cyan"));
     var password = pr.GetValue(loginPasswordOpt)
@@ -1032,7 +1008,16 @@ loginCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         using var http = new HttpClient { BaseAddress = new Uri(remoteOpts.Url!.TrimEnd('/')) };
         var body = JsonSerializer.Serialize(new { email, password });
         using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
-        var resp = await http.PostAsync(new Uri("/v1/auth/login", UriKind.Relative), content, ct).ConfigureAwait(false);
+        HttpResponseMessage resp;
+        try
+        {
+            resp = await http.PostAsync(new Uri("/v1/auth/login", UriKind.Relative), content, ct).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            Fail(ConnectedMode.Explain(ex, remoteOpts.Url!)!);
+            return;
+        }
         if (!resp.IsSuccessStatusCode)
         {
             AnsiConsole.MarkupLine($"[red]Login failed ({(int)resp.StatusCode}). Check your credentials.[/]");
@@ -1081,6 +1066,23 @@ logoutCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     await storage.InitializeAsync(ct).ConfigureAwait(false);
 
     var store = sp.GetRequiredService<ICredentialStore>();
+
+    // Remote mode: end the session on the server and forget both stored tokens.
+    var remoteOpts = sp.GetService<SovrantRemoteOptions>();
+    if (remoteOpts is not null)
+    {
+        using var server = new HttpClient { BaseAddress = new Uri(remoteOpts.Url!.TrimEnd('/')) };
+        var message = await ServerSignOut.RunAsync(store, server, ct).ConfigureAwait(false) switch
+        {
+            SignOutResult.SignedOut => "[green]Logged out.[/]",
+            SignOutResult.ForgottenOnly => "[yellow]Logged out here, but the server did not confirm it. The session stays valid there until it expires.[/]",
+            SignOutResult.TokenRemoved => "[green]Removed the token from this computer.[/] It still works on the server until it is revoked there.",
+            _ => "[yellow]No stored session token — already logged out.[/]",
+        };
+        AnsiConsole.MarkupLine(message);
+        return;
+    }
+
     var plaintext = await store.RetrieveAsync(CliTokenKey, ct).ConfigureAwait(false);
     if (string.IsNullOrEmpty(plaintext))
     {
@@ -1088,18 +1090,13 @@ logoutCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
         return;
     }
 
-    // Remote mode: just delete the local token; server-side revocation is not required.
-    var remoteOpts = sp.GetService<SovrantRemoteOptions>();
-    if (remoteOpts is null)
+    // Local mode: revoke the token in the embedded database.
+    var tokens = sp.GetRequiredService<Sovrant.Runtime.Auth.ITokenService>();
+    var resolved = await tokens.ResolveAsync(plaintext, ct).ConfigureAwait(false);
+    if (resolved is not null)
     {
-        // Local mode: revoke the token in the embedded database.
-        var tokens = sp.GetRequiredService<Sovrant.Runtime.Auth.ITokenService>();
-        var resolved = await tokens.ResolveAsync(plaintext, ct).ConfigureAwait(false);
-        if (resolved is not null)
-        {
-            var identity = sp.GetRequiredService<Sovrant.Runtime.Auth.IIdentityService>();
-            await identity.LogoutAsync(resolved.Token.TokenId, ct).ConfigureAwait(false);
-        }
+        var identity = sp.GetRequiredService<Sovrant.Runtime.Auth.IIdentityService>();
+        await identity.LogoutAsync(resolved.Token.TokenId, ct).ConfigureAwait(false);
     }
 
     await store.DeleteAsync(CliTokenKey, ct).ConfigureAwait(false);
@@ -1180,36 +1177,39 @@ var wsListCmd = new Command("list", "List workspaces the current user belongs to
 wsListCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
     await using var sp = BuildServices(pr);
-    var storage = sp.GetRequiredService<IStorageProvider>();
-    await storage.InitializeAsync(ct).ConfigureAwait(false);
-
-    var wsSvc = sp.GetService<Sovrant.Runtime.Workspaces.IWorkspaceService>();
-    if (wsSvc is null)
+    await ExplainingAsync(sp.GetService<SovrantRemoteOptions>(), async () =>
     {
-        AnsiConsole.MarkupLine("[yellow]workspace commands are only available in embedded (local) mode.[/]");
-        Environment.ExitCode = 1;
-        return;
-    }
-    var userId = ResolveCliUserId(sp);
+        var storage = sp.GetRequiredService<IStorageProvider>();
+        await storage.InitializeAsync(ct).ConfigureAwait(false);
 
-    var list = await wsSvc.ListForUserAsync(userId, ct).ConfigureAwait(false);
-    if (list.Count == 0)
-    {
-        AnsiConsole.MarkupLine("[grey]No workspaces found.[/]");
-        return;
-    }
+        var wsSvc = sp.GetService<Sovrant.Runtime.Workspaces.IWorkspaceService>();
+        if (wsSvc is null)
+        {
+            AnsiConsole.MarkupLine("[yellow]workspace commands are only available in embedded (local) mode.[/]");
+            Environment.ExitCode = 1;
+            return;
+        }
+        var userId = ResolveCliUserId(sp);
 
-    var table = new Table().AddColumns("Name", "Slug", "Type", "ID", "Created");
-    foreach (var w in list)
-    {
-        table.AddRow(
-            Markup.Escape(w.Name),
-            Markup.Escape(w.Slug),
-            Markup.Escape(w.Type.ToString()),
-            Markup.Escape(w.WorkspaceId),
-            w.CreatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
-    }
-    AnsiConsole.Write(table);
+        var list = await wsSvc.ListForUserAsync(userId, ct).ConfigureAwait(false);
+        if (list.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[grey]No workspaces found.[/]");
+            return;
+        }
+
+        var table = new Table().AddColumns("Name", "Slug", "Type", "ID", "Created");
+        foreach (var w in list)
+        {
+            table.AddRow(
+                Markup.Escape(w.Name),
+                Markup.Escape(w.Slug),
+                Markup.Escape(w.Type.ToString()),
+                Markup.Escape(w.WorkspaceId),
+                w.CreatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        AnsiConsole.Write(table);
+    }).ConfigureAwait(false);
 });
 workspaceCmd.Add(wsListCmd);
 
@@ -1221,100 +1221,323 @@ wsMembersCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
     var workspaceId = pr.GetValue(wsMembersWorkspaceIdArg)!;
 
     await using var sp = BuildServices(pr);
-    var storage = sp.GetRequiredService<IStorageProvider>();
-    await storage.InitializeAsync(ct).ConfigureAwait(false);
-
-    var wsSvc = sp.GetService<Sovrant.Runtime.Workspaces.IWorkspaceService>();
-    if (wsSvc is null)
+    await ExplainingAsync(sp.GetService<SovrantRemoteOptions>(), async () =>
     {
-        AnsiConsole.MarkupLine("[yellow]workspace commands are only available in embedded (local) mode.[/]");
-        Environment.ExitCode = 1;
-        return;
-    }
+        var storage = sp.GetRequiredService<IStorageProvider>();
+        await storage.InitializeAsync(ct).ConfigureAwait(false);
 
-    var workspace = await wsSvc.GetAsync(workspaceId, ct).ConfigureAwait(false);
-    if (workspace is null)
-    {
-        var userId = ResolveCliUserId(sp);
-        var all = await wsSvc.ListForUserAsync(userId, ct).ConfigureAwait(false);
-        workspace = all.FirstOrDefault(w =>
-            string.Equals(w.Slug, workspaceId, StringComparison.OrdinalIgnoreCase));
-    }
+        var wsSvc = sp.GetService<Sovrant.Runtime.Workspaces.IWorkspaceService>();
+        if (wsSvc is null)
+        {
+            AnsiConsole.MarkupLine("[yellow]workspace commands are only available in embedded (local) mode.[/]");
+            Environment.ExitCode = 1;
+            return;
+        }
 
-    if (workspace is null)
-    {
-        AnsiConsole.MarkupLine($"[red]Workspace '{Markup.Escape(workspaceId)}' not found.[/]");
-        Environment.ExitCode = 1;
-        return;
-    }
+        var workspace = await wsSvc.GetAsync(workspaceId, ct).ConfigureAwait(false);
+        if (workspace is null)
+        {
+            var userId = ResolveCliUserId(sp);
+            var all = await wsSvc.ListForUserAsync(userId, ct).ConfigureAwait(false);
+            workspace = all.FirstOrDefault(w =>
+                string.Equals(w.Slug, workspaceId, StringComparison.OrdinalIgnoreCase));
+        }
 
-    var members = await wsSvc.ListMembersAsync(workspace.WorkspaceId, ct).ConfigureAwait(false);
-    if (members.Count == 0)
-    {
-        AnsiConsole.MarkupLine("[grey]No members found.[/]");
-        return;
-    }
+        if (workspace is null)
+        {
+            AnsiConsole.MarkupLine($"[red]Workspace '{Markup.Escape(workspaceId)}' not found.[/]");
+            Environment.ExitCode = 1;
+            return;
+        }
 
-    AnsiConsole.MarkupLine($"[bold]{Markup.Escape(workspace.Name)}[/] [grey]({Markup.Escape(workspace.WorkspaceId)})[/]");
-    var wsTable = new Table().AddColumns("User ID", "Role", "Joined");
-    foreach (var m in members)
-    {
-        wsTable.AddRow(
-            Markup.Escape(m.UserId),
-            Markup.Escape(m.Role.ToString()),
-            m.JoinedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
-    }
-    AnsiConsole.Write(wsTable);
+        var members = await wsSvc.ListMembersAsync(workspace.WorkspaceId, ct).ConfigureAwait(false);
+        if (members.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[grey]No members found.[/]");
+            return;
+        }
+
+        AnsiConsole.MarkupLine($"[bold]{Markup.Escape(workspace.Name)}[/] [grey]({Markup.Escape(workspace.WorkspaceId)})[/]");
+        var wsTable = new Table().AddColumns("User ID", "Role", "Joined");
+        foreach (var m in members)
+        {
+            wsTable.AddRow(
+                Markup.Escape(m.UserId),
+                Markup.Escape(m.Role.ToString()),
+                m.JoinedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        AnsiConsole.Write(wsTable);
+    }).ConfigureAwait(false);
 });
 workspaceCmd.Add(wsMembersCmd);
 root.Add(workspaceCmd);
 
+// ── 'init' subcommand ─────────────────────────────────────────────────────────
+var initCmd = new Command("init", "Set up your account, model provider and model.");
+initCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
+{
+    await using var sp = BuildServices(pr);
+    if (sp.GetService<SovrantRemoteOptions>() is not null)
+    {
+        Fail(ConnectedMode.LocalOnly("Setup"));
+        return;
+    }
+    if (!CliFailures.CanAsk("Setup needs a terminal. In a script, set LLM_BASE_URL, LLM_API_KEY and SOVRANT_MODEL."))
+        return;
+
+    if (!await RunSetupAsync(sp, ct).ConfigureAwait(false))
+        Environment.ExitCode = 1;
+});
+root.Add(initCmd);
+
+// ── 'doctor' subcommand ───────────────────────────────────────────────────────
+var doctorCmd = new Command("doctor", "Check that the account, database, provider, model and tools work.");
+doctorCmd.SetAction(async (ParseResult pr, CancellationToken ct) =>
+{
+    await using var sp = BuildServices(pr);
+    if (ReportLocalOnly(sp, "'sovrant doctor'"))
+        return;
+    var account = await CliProviderSettings.InitializeAsync(sp, ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false);
+    if (pr.GetValue(modelOpt) is { } chosen)
+        sp.GetRequiredService<SovrantConfig>().Model = chosen;
+    using var http = new HttpClient();
+    var doctor = new Doctor(sp, http, account, ServerSignOut.SessionTokenKey, Environment.GetEnvironmentVariable, Console.WriteLine);
+    if (!await doctor.RunAsync(ct).ConfigureAwait(false))
+        Environment.ExitCode = 1;
+});
+root.Add(doctorCmd);
+
+// ── 'provider' subcommands ────────────────────────────────────────────────────
+var providerCmd = new Command("provider", "List, add, switch or remove model providers.");
+var providerNameArg = new Argument<string>("name") { Description = "A provider's name, as 'sovrant provider list' shows it." };
+var providerKindArg = new Argument<string?>("kind")
+    { Description = "openrouter, openai, google, deepseek, groq, mistral, \"together ai\", \"azure openai\", ollama, \"lm studio\" or custom.", Arity = ArgumentArity.ZeroOrOne };
+var providerAddressOpt = new Option<string?>("--address") { Description = "The provider's address, for custom and Azure, or to override the usual one." };
+var providerKeyStdinOpt = new Option<bool>("--key-stdin") { Description = "Read the API key from stdin." };
+
+var providerListCmd = new Command("list", "Show the providers your account may use.");
+providerListCmd.SetAction((pr, ct) => WithProvidersAsync(pr, ct, (p, _) => p.ListAsync(ct)));
+providerCmd.Add(providerListCmd);
+
+var providerAddCmd = new Command("add", "Add a provider (admins). In a script, give the kind, --model and --key-stdin.");
+providerAddCmd.Add(providerKindArg);
+providerAddCmd.Add(providerAddressOpt);
+providerAddCmd.Add(providerKeyStdinOpt);
+providerAddCmd.SetAction((pr, ct) => WithProvidersAsync(pr, ct, async (p, _) =>
+    await p.AddAsync(pr.GetValue(providerKindArg), pr.GetValue(providerAddressOpt),
+        pr.GetValue(providerKeyStdinOpt) ? await Console.In.ReadToEndAsync(ct).ConfigureAwait(false) : null,
+        pr.GetValue(modelOpt), CanAskHere(), ct).ConfigureAwait(false)));
+providerCmd.Add(providerAddCmd);
+
+var providerUseCmd = new Command("use", "Switch to another provider.");
+providerUseCmd.Add(providerNameArg);
+providerUseCmd.SetAction((pr, ct) => WithProvidersAsync(pr, ct,
+    (p, _) => p.UseAsync(pr.GetValue(providerNameArg)!, pr.GetValue(modelOpt), CanAskHere(), ct)));
+providerCmd.Add(providerUseCmd);
+
+var providerRemoveCmd = new Command("remove", "Remove a provider and its key (admins).");
+providerRemoveCmd.Add(providerNameArg);
+providerRemoveCmd.SetAction((pr, ct) => WithProvidersAsync(pr, ct, async (p, _) =>
+    CliFailures.CanAsk("Removing a provider asks you to confirm.")
+    && await p.RemoveAsync(pr.GetValue(providerNameArg)!, ct).ConfigureAwait(false)));
+providerCmd.Add(providerRemoveCmd);
+root.Add(providerCmd);
+
 // ── REPL (default handler) ────────────────────────────────────────────────────
 root.SetAction(async (ParseResult pr, CancellationToken ct) =>
 {
-    var config = ConfigLoader.Load();
-    // Skip API-key check in remote mode — the server handles LLM credentials.
-    var remoteUrl = Environment.GetEnvironmentVariable("SOVRANT_SERVER_URL");
-    if (string.IsNullOrEmpty(remoteUrl))
-    {
-        var bootstrap = BootstrapConfigLoader.Load(args);
-        var minSvc = new ServiceCollection();
-        minSvc.AddSovrantStorage(bootstrap);
-        await using var minSp2 = minSvc.BuildServiceProvider();
-        var st = minSp2.GetRequiredService<IStorageProvider>();
-        await st.InitializeAsync(ct).ConfigureAwait(false);
-        var cr = minSp2.GetRequiredService<ICredentialStore>();
-        var storedMode = await cr.RetrieveAsync(CredentialKeys.RuntimeMode, ct).ConfigureAwait(false);
-        if (!string.Equals(storedMode, "remote", StringComparison.OrdinalIgnoreCase))
-        {
-            var keyError = ApiKeyValidator.Validate(config);
-            if (keyError is not null)
-            {
-                AnsiConsole.MarkupLine("[red bold]Configuration Error[/]");
-                AnsiConsole.WriteLine();
-                AnsiConsole.WriteLine(keyError);
-                Environment.ExitCode = 1;
-                return;
-            }
-        }
-    }
+    if (!await SetUpOnFirstRunAsync(pr, ct).ConfigureAwait(false))
+        return;
+
+    if (!await CheckApiKeyAsync(ct).ConfigureAwait(false))
+        return;
 
     await using var sp = BuildServices(pr);
-    await InitAsync(sp, pr, ct).ConfigureAwait(false);
-    var runtime = sp.GetRequiredService<IConversationRuntime>();
     var sessionId = pr.GetValue(sessionOpt);
+
+    if (sp.GetService<SovrantRemoteOptions>() is { } remote)
+    {
+        var pool = sp.GetRequiredService<IRuntimeSessionPool>();
+        Task<IConversationRuntime> NewChatAsync() => ConnectedMode.OpenAsync(pool, null, pr.GetValue(permModeOpt), ct);
+        await RunConnectedAsync(sp, pr, remote,
+            chat => RunReplAsync(chat, ConnectedMode.Commands(), null, ct, NewChatAsync, pr.GetValue(noStreamOpt)), ct).ConfigureAwait(false);
+        return;
+    }
+
+    await InitAsync(sp, pr, ct).ConfigureAwait(false);
+    var account = sp.GetRequiredService<CliAccount>();
+    if (CanAskHere()
+        && await CliSignIn.ForChatAsync(sp, new TerminalSetupPrompts(), ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false) is { } signedIn)
+    {
+        account.UserId = signedIn;
+        if (pr.GetValue(modelOpt) is { } chosen)
+            sp.GetRequiredService<SovrantConfig>().Model = chosen;
+        if (sp.GetRequiredService<SovrantConfig>().InactiveProviderReason is null)
+            await sp.GetRequiredService<ISmartRouter>().InitializeAsync(ct).ConfigureAwait(false);
+    }
+    var inUse = await CliSignIn.UsingAsync(sp, account.UserId, ct).ConfigureAwait(false);
+    var runtime = sp.GetRequiredService<IConversationRuntime>();
     if (sessionId is not null)
         await runtime.InitializeSessionAsync(sessionId, ownerUserId: null, ct).ConfigureAwait(false);
     var dispatcher = sp.GetRequiredService<SlashCommandDispatcher>();
     var cliUserId = ResolveCliUserId(sp);
-    await RunReplAsync(runtime, dispatcher, cliUserId, ct).ConfigureAwait(false);
+    var usage = sp.GetRequiredService<TokenUsageTracker>();
+    await RunReplAsync(runtime, dispatcher, cliUserId, ct, noStream: pr.GetValue(noStreamOpt), usage: usage, inUse: inUse).ConfigureAwait(false);
 });
 
 var parseResult = root.Parse(args);
-return await parseResult.InvokeAsync(parseResult.InvocationConfiguration, CancellationToken.None)
-    .ConfigureAwait(false);
+parseResult.InvocationConfiguration.EnableDefaultExceptionHandler = false;
+CliColor.Apply(parseResult.GetValue(noColorOpt), Environment.GetEnvironmentVariable);
+// Checked here, not on the option: its validators don't run when a subcommand follows it.
+if (CliPermissions.ModeError(parseResult.GetValue(permModeOpt)) is { } modeError)
+{
+    await Console.Error.WriteLineAsync(modeError.AsMemory(), CancellationToken.None).ConfigureAwait(false);
+    return 1;
+}
+int parsed;
+#pragma warning disable CA1031 // The last stop: whatever a command didn't handle is reported in words.
+try
+{
+    parsed = await parseResult.InvokeAsync(parseResult.InvocationConfiguration, CancellationToken.None)
+        .ConfigureAwait(false);
+}
+catch (Exception ex)
+{
+    var debug = string.Equals(Environment.GetEnvironmentVariable("SOVRANT_LOG_LEVEL"), "Debug", StringComparison.OrdinalIgnoreCase);
+    return CliFailures.Report(ex, Console.Error, debug);
+}
+#pragma warning restore CA1031
+// The actions report failure through Environment.ExitCode, which a returned 0 would override.
+return parsed != 0 ? parsed : Environment.ExitCode;
 
 // ── Local helpers ─────────────────────────────────────────────────────────────
+
+static bool CanAskHere() => !Console.IsInputRedirected && AnsiConsole.Profile.Capabilities.Interactive;
+
+// Runs a 'sovrant provider' command against this computer's saved settings.
+async Task WithProvidersAsync(ParseResult pr, CancellationToken ct, Func<CliProviders, ServiceProvider, Task<bool>> run)
+{
+    await using var sp = BuildServices(pr);
+    if (sp.GetService<SovrantRemoteOptions>() is not null)
+    {
+        Fail(ConnectedMode.LocalOnly("Managing providers"));
+        return;
+    }
+    var account = await CliProviderSettings.InitializeAsync(sp, ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false);
+    using var http = new HttpClient();
+    var providers = new CliProviders(sp, new TerminalSetupPrompts(), http, account, Environment.GetEnvironmentVariable);
+    if (!await run(providers, sp).ConfigureAwait(false))
+        Environment.ExitCode = 1;
+}
+
+async Task<bool> RunSetupAsync(ServiceProvider sp, CancellationToken ct)
+{
+    await sp.GetRequiredService<IStorageProvider>().InitializeAsync(ct).ConfigureAwait(false);
+    using var http = new HttpClient();
+    var setup = new FirstRunSetup(sp, new TerminalSetupPrompts(), http, ServerSignOut.SessionTokenKey, Environment.GetEnvironmentVariable);
+    return await setup.RunAsync(ct).ConfigureAwait(false);
+}
+
+// A bare 'sovrant' with no account and no model to talk to starts setup. False when setup was stopped.
+async Task<bool> SetUpOnFirstRunAsync(ParseResult pr, CancellationToken ct)
+{
+    if (Console.IsInputRedirected || !AnsiConsole.Profile.Capabilities.Interactive)
+        return true;
+
+    await using var sp = BuildServices(pr);
+    if (sp.GetService<SovrantRemoteOptions>() is not null)
+        return true;
+    await sp.GetRequiredService<IStorageProvider>().InitializeAsync(ct).ConfigureAwait(false);
+    var saved = await sp.GetRequiredService<ICredentialStore>().RetrieveAsync(CredentialKeys.LlmApiKey, ct).ConfigureAwait(false);
+    if (ApiKeyValidator.Validate(ConfigLoader.Load(), saved) is null
+        || await CliProviderSettings.HasSavedProviderAsync(sp, ct).ConfigureAwait(false)
+        || !await FirstRunSetup.IsNeededAsync(sp, ct).ConfigureAwait(false))
+        return true;
+
+    if (await RunSetupAsync(sp, ct).ConfigureAwait(false))
+        return true;
+    Environment.ExitCode = 1;
+    return false;
+}
+
+// A turn on this computer needs a model key. Connected to a server, the server has it.
+async Task<bool> CheckApiKeyAsync(CancellationToken ct)
+{
+    if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SOVRANT_SERVER_URL")))
+        return true;
+
+    var services = new ServiceCollection();
+    services.AddSovrantStorage(BootstrapConfigLoader.Load(args));
+    await using var provider = services.BuildServiceProvider();
+    await provider.GetRequiredService<IStorageProvider>().InitializeAsync(ct).ConfigureAwait(false);
+    var store = provider.GetRequiredService<ICredentialStore>();
+    var mode = await store.RetrieveAsync(CredentialKeys.RuntimeMode, ct).ConfigureAwait(false);
+    if (string.Equals(mode, "remote", StringComparison.OrdinalIgnoreCase))
+        return true;
+
+    var keyError = ApiKeyValidator.Validate(ConfigLoader.Load(), await store.RetrieveAsync(CredentialKeys.LlmApiKey, ct).ConfigureAwait(false));
+    if (keyError is null)
+        return true;
+
+    // A saved provider needs no key here: it has its own, or runs on this computer without one.
+    var runtimeServices = new ServiceCollection();
+    runtimeServices.AddSovrantRuntime(ConfigLoader.Load(), BootstrapConfigLoader.Load(args));
+    await using var runtime = runtimeServices.BuildServiceProvider();
+    if (await CliProviderSettings.HasSavedProviderAsync(runtime, ct).ConfigureAwait(false))
+        return true;
+
+    AnsiConsole.MarkupLine("[red bold]Configuration Error[/]");
+    AnsiConsole.WriteLine();
+    AnsiConsole.WriteLine(keyError);
+    Environment.ExitCode = 1;
+    return false;
+}
+
+// Connects, opens the chat and runs <paramref name="run"/> on it. A connection problem is reported in words.
+async Task RunConnectedAsync(ServiceProvider sp, ParseResult pr, SovrantRemoteOptions remote, Func<IConversationRuntime, Task> run, CancellationToken ct)
+{
+    // The server decides which model answers, so asking for another one must not be silently ignored.
+    if (pr.GetValue(modelOpt) is not null || pr.GetValue(providerOpt) is not null)
+    {
+        Fail(ConnectedMode.LocalOnly("Choosing a model or provider"));
+        return;
+    }
+
+    await ExplainingAsync(remote, async () =>
+    {
+        await InitAsync(sp, pr, ct).ConfigureAwait(false);
+        var pool = sp.GetRequiredService<IRuntimeSessionPool>();
+        await run(await ConnectedMode.OpenAsync(pool, pr.GetValue(sessionOpt), pr.GetValue(permModeOpt), ct).ConfigureAwait(false)).ConfigureAwait(false);
+    }).ConfigureAwait(false);
+}
+
+// Runs <paramref name="action"/>; when connected, a connection problem is reported in words.
+static async Task ExplainingAsync(SovrantRemoteOptions? remote, Func<Task> action)
+{
+    try
+    {
+        await action().ConfigureAwait(false);
+    }
+    catch (Exception ex) when (remote is not null && ConnectedMode.Explain(ex, remote.Url!) is not null)
+    {
+        Fail(ConnectedMode.Explain(ex, remote.Url!)!);
+    }
+}
+
+bool ReportLocalOnly(IServiceProvider sp, string what)
+{
+    if (sp.GetService<SovrantRemoteOptions>() is null)
+        return false;
+    Fail(ConnectedMode.LocalOnly(what));
+    return true;
+}
+
+static void Fail(string message)
+{
+    // stderr, so that --ci output stays JSON only.
+    Console.Error.WriteLine(message);
+    Environment.ExitCode = 1;
+}
 
 string ResolveCliUserId(IServiceProvider sp)
 {
@@ -1378,15 +1601,23 @@ ServiceProvider BuildServices(ParseResult pr)
         // Check credential store via minimal storage container.
         var minServices = new ServiceCollection();
         minServices.AddSovrantStorage(bootstrap);
-        using var minSp = minServices.BuildServiceProvider();
-        var storage = minSp.GetRequiredService<IStorageProvider>();
-        storage.InitializeAsync().GetAwaiter().GetResult();
-        var store = minSp.GetRequiredService<ICredentialStore>();
-        var mode = store.RetrieveAsync(CredentialKeys.RuntimeMode).GetAwaiter().GetResult();
-        if (string.Equals(mode, "remote", StringComparison.OrdinalIgnoreCase))
+        // The SQLite provider can only be disposed asynchronously.
+        var minSp = minServices.BuildServiceProvider();
+        try
         {
-            remoteServerUrl = store.RetrieveAsync(CredentialKeys.RemoteServerUrl).GetAwaiter().GetResult();
-            remoteApiToken = store.RetrieveAsync(CredentialKeys.RemoteApiToken).GetAwaiter().GetResult();
+            var storage = minSp.GetRequiredService<IStorageProvider>();
+            storage.InitializeAsync().GetAwaiter().GetResult();
+            var store = minSp.GetRequiredService<ICredentialStore>();
+            var mode = store.RetrieveAsync(CredentialKeys.RuntimeMode).GetAwaiter().GetResult();
+            if (string.Equals(mode, "remote", StringComparison.OrdinalIgnoreCase))
+            {
+                remoteServerUrl = store.RetrieveAsync(CredentialKeys.RemoteServerUrl).GetAwaiter().GetResult();
+                remoteApiToken = store.RetrieveAsync(CredentialKeys.RemoteApiToken).GetAwaiter().GetResult();
+            }
+        }
+        finally
+        {
+            minSp.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
     }
     else
@@ -1413,12 +1644,20 @@ ServiceProvider BuildServices(ParseResult pr)
         var explicitLevel = Environment.GetEnvironmentVariable("SOVRANT_LOG_LEVEL");
         services.AddLogging(b => b.AddSovrantLogging(
             consoleMinOverride: string.IsNullOrEmpty(explicitLevel) ? LogLevel.Warning : null,
-            logFileOverride: bootstrap.LogFile));
+            logFileOverride: bootstrap.LogFile)
+            // stdout is for the reply, so log lines go to stderr.
+            .Services.Configure<ConsoleLoggerOptions>(o => o.LogToStandardErrorThreshold = LogLevel.Trace));
     }
 
     if (isRemote)
     {
         var remoteOptions = new SovrantRemoteOptions { Url = remoteServerUrl, ApiToken = remoteApiToken };
+        // Questions from the server are put to the person here. In --ci nobody is there, so they are refused.
+        if (!ciMode)
+        {
+            services.AddSingleton<Sovrant.Tools.Shell.ShellEnvironment>();
+            services.AddSingleton<IToolConfirmationHandler, InteractiveConfirmationHandler>();
+        }
         services.AddSovrantClient(remoteOptions);
         // Also register storage so login/logout/whoami can access the credential store.
         services.AddSovrantStorage(bootstrap);
@@ -1427,13 +1666,24 @@ ServiceProvider BuildServices(ParseResult pr)
     {
         services.AddSovrantRuntime(config, bootstrap);
         services.AddSovrantTools();
+        services.AddSingleton<Sovrant.Runtime.Folders.CommandLineWorkingDirectory>();
+        services.AddMicrosoftAgentEngine();
         services.AddOrchestrationSystem();
         services.AddSovrantCommands();
+        // The command line's /model and /provider choose; the apps' versions of them only report.
+        services.AddSingleton<CliAccount>();
+        if (!ciMode)
+        {
+            services.AddSingleton<ISlashCommand, CliModelCommand>();
+            services.AddSingleton<ISlashCommand, CliProviderCommand>();
+        }
 
         if (ciMode)
         {
             // CI mode uses CiPermissionPolicy — auto-approves edits and shell, denies unknown destructive ops.
-            services.AddSingleton<IPermissionPolicy>(new CiPermissionPolicy());
+            if (CliPermissions.ForCi(config.PermissionMode) is { } ciPolicy)
+                services.AddSingleton(ciPolicy);
+            services.AddSingleton(new Sovrant.Runtime.Folders.CommandLineWriteLimit(Directory.GetCurrentDirectory()));
             // No interactive input in CI — use a no-op provider that returns empty strings.
             services.AddSingleton<IUserInputProvider, CiUserInputProvider>();
         }
@@ -1472,496 +1722,22 @@ async Task InitAsync(ServiceProvider sp, ParseResult pr, CancellationToken ct)
         return;
     }
 
-    // Local mode: ping all providers, populate health and latency data.
+    // Load the configured provider and connect MCP servers first, so the ping goes to that provider.
+    sp.GetRequiredService<CliAccount>().UserId =
+        await CliProviderSettings.InitializeAsync(sp, ServerSignOut.SessionTokenKey, ct).ConfigureAwait(false);
+
+    // --model wins over the saved and environment defaults that loading just applied.
+    if (pr.GetValue(modelOpt) is { } chosenModel)
+        sp.GetRequiredService<SovrantConfig>().Model = chosenModel;
+
+    // Local mode: ping all providers, populate health and latency data. Not with the provider
+    // switched off, when there is no address to ping.
     var router = sp.GetRequiredService<ISmartRouter>();
-    await router.InitializeAsync(ct).ConfigureAwait(false);
+    if (sp.GetRequiredService<SovrantConfig>().InactiveProviderReason is null)
+        await router.InitializeAsync(ct).ConfigureAwait(false);
 
     // Pin to a specific provider if requested.
     var providerName = pr.GetValue(providerOpt);
     if (providerName is not null)
         await router.PinProviderAsync(providerName, ct).ConfigureAwait(false);
-
-    // Connect to MCP servers and register their tools.
-    await sp.InitializeRuntimeAsync(ct).ConfigureAwait(false);
-}
-
-async Task RunReplAsync(IConversationRuntime runtime, SlashCommandDispatcher dispatcher, string? ownerUserId, CancellationToken ct)
-{
-    StartupBanner.Render(runtime.SessionId);
-    AnsiConsole.MarkupLine("  Type [grey]/help[/] for commands, [grey]/exit[/] to quit.");
-    AnsiConsole.WriteLine();
-
-    // Use a solid (non-blinking) block cursor for the entire session.
-    Console.Write("\x1b[2 q");
-
-    // Gather slash command names for autocomplete.
-    var commandNames = dispatcher.Commands.Select(c => c.Name).ToList();
-
-    while (!ct.IsCancellationRequested)
-    {
-        var input = SovrantInputReader.ReadLine(commandNames, ct);
-
-        if (input.WasCancelled)
-        {
-            if (ct.IsCancellationRequested)
-                break;
-            // Escape at the prompt — just redraw.
-            continue;
-        }
-
-        var line = input.Text.Trim();
-        if (string.IsNullOrEmpty(line)) continue;
-
-        // Echo the user's input with a blank line before the response.
-        AnsiConsole.MarkupLine($"[bold cyan]{Markup.Escape(Environment.UserName)}:[/] {Markup.Escape(line.Contains('\n', StringComparison.Ordinal) ? line[..line.IndexOf('\n', StringComparison.Ordinal)] + "..." : line)}");
-        AnsiConsole.WriteLine();
-
-        try
-        {
-            // Try to dispatch as a slash command first.
-            var cmdResult = await dispatcher.TryDispatchAsync(line, ownerUserId, ct).ConfigureAwait(false);
-            if (cmdResult is not null)
-            {
-                if (cmdResult.ShouldExit)
-                    break;
-                if (cmdResult.ShouldClearHistory)
-                {
-                    runtime.Reset();
-                    AnsiConsole.Clear();
-                }
-                if (cmdResult.Output is not null)
-                {
-                    AnsiConsole.WriteLine(cmdResult.Output);
-                    AnsiConsole.Write(new Rule().RuleStyle("grey dim"));
-                }
-                if (cmdResult.InjectAsUserMessage is not null)
-                    await RunTurnWithCancelAsync(runtime, cmdResult.InjectAsUserMessage, ct).ConfigureAwait(false);
-                continue;
-            }
-
-            // Otherwise send to the LLM.
-            await RunTurnWithCancelAsync(runtime, line, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
-        {
-            AnsiConsole.MarkupLine($"[red bold]Error:[/] [red]{Markup.Escape(ex.Message)}[/]");
-        }
-    }
-
-    // Ensure the cursor is on a clean line after the input box is cleared,
-    // then restore the default cursor shape so the shell prompt renders correctly.
-    Console.WriteLine();
-    Console.Write("\x1b[0 q");
-}
-
-async Task RunTurnWithCancelAsync(IConversationRuntime runtime, string message, CancellationToken outerCt)
-{
-    using var turnCts = CancellationTokenSource.CreateLinkedTokenSource(outerCt);
-    using var escMonitor = new EscapeKeyMonitor(turnCts);
-    using var spinner = new ThinkingSpinner();
-
-    // Show a read-only input box so the user knows they can press Escape.
-    // Render before the spinner so the cursor is positioned in the content
-    // area above the box — the spinner's \r writes stay above the box.
-    SovrantInputReader.RenderProcessingBox();
-
-    spinner.Start();
-    if (!Console.IsInputRedirected)
-        escMonitor.Start();
-
-    var firstToken = true;
-
-    try
-    {
-        await foreach (var ev in runtime.RunTurnAsync(message, turnCts.Token).ConfigureAwait(false))
-        {
-            switch (ev)
-            {
-                case RuntimeEvent.TextChunk { Text: var text }:
-                    if (firstToken)
-                    {
-                        SovrantInputReader.ClearProcessingBox();
-                        await spinner.StopAsync().ConfigureAwait(false);
-                        AnsiConsole.MarkupLine("[bold teal]Sovrant:[/]");
-                        firstToken = false;
-                    }
-                    AnsiConsole.Write(text);
-                    break;
-
-                case RuntimeEvent.ToolUseRequested { ToolName: var toolName, Input: var input }:
-                    if (firstToken)
-                    {
-                        SovrantInputReader.ClearProcessingBox();
-                        await spinner.StopAsync().ConfigureAwait(false);
-                        firstToken = false;
-                    }
-                    AnsiConsole.MarkupLine($"\n  [blue bold]\u2699 {Markup.Escape(toolName)}[/]");
-                    if (DiffRenderer.IsFileModifyTool(toolName))
-                        DiffRenderer.RenderToolInput(toolName, input);
-                    break;
-
-                case RuntimeEvent.ToolResult { ToolName: var toolName, Content: var content, IsError: var isErr }:
-                    if (isErr)
-                        AnsiConsole.MarkupLine($"  [red dim]\u2717 {Markup.Escape(toolName)}: {Markup.Escape(Truncate(content, 200))}[/]");
-                    else
-                        AnsiConsole.MarkupLine($"  [grey dim]\u2713 {Markup.Escape(toolName)}[/]");
-                    break;
-
-                case RuntimeEvent.PermissionDenied { ToolName: var toolName, Reason: var reason }:
-                    AnsiConsole.MarkupLine($"  [yellow]\u26a0 {Markup.Escape(toolName)}: {Markup.Escape(reason)}[/]");
-                    break;
-
-                case RuntimeEvent.TurnComplete { InputTokens: var inTok, OutputTokens: var outTok }:
-                    var elapsed = spinner.Elapsed;
-                    var elapsedStr = elapsed.TotalMinutes >= 1
-                        ? $"{(int)elapsed.TotalMinutes}m {elapsed.Seconds}s"
-                        : $"{elapsed.TotalSeconds:F1}s";
-                    AnsiConsole.MarkupLine($"\n[grey dim]({inTok}\u2191 {outTok}\u2193 tokens \u00b7 {elapsedStr})[/]");
-                    AnsiConsole.Write(new Rule().RuleStyle("grey dim"));
-                    break;
-
-                case RuntimeEvent.TurnCost { EstimatedUsd: var usd, Source: var source }:
-                    if (usd is not null)
-                        AnsiConsole.MarkupLine($"[grey dim]  \U0001F4B2 ~${usd:F4} ({Markup.Escape(source)})[/]");
-                    break;
-
-                case RuntimeEvent.RuntimeError { Message: var msg }:
-                    if (firstToken)
-                    {
-                        SovrantInputReader.ClearProcessingBox();
-                        await spinner.StopAsync().ConfigureAwait(false);
-                        firstToken = false;
-                    }
-                    AnsiConsole.MarkupLine($"[red bold]Error:[/] [red]{Markup.Escape(msg)}[/]");
-                    break;
-
-                // ── Phase 59 events ─────────────────────────────────────
-                case RuntimeEvent.ClarificationNeeded { Question: var question }:
-                    if (firstToken)
-                    {
-                        SovrantInputReader.ClearProcessingBox();
-                        await spinner.StopAsync().ConfigureAwait(false);
-                        firstToken = false;
-                    }
-                    AnsiConsole.MarkupLine($"\n[yellow bold]\u2753 Clarification needed:[/] [yellow]{Markup.Escape(question)}[/]");
-                    break;
-
-                case RuntimeEvent.PlanPresented { FormattedPlan: var plan, RequiresApproval: var needsApproval }:
-                    if (firstToken)
-                    {
-                        SovrantInputReader.ClearProcessingBox();
-                        await spinner.StopAsync().ConfigureAwait(false);
-                        firstToken = false;
-                    }
-                    AnsiConsole.MarkupLine("\n[bold teal]\U0001F4CB Plan:[/]");
-                    AnsiConsole.Write(new Panel(Markup.Escape(plan)).BorderColor(Color.Teal).Padding(1, 0));
-                    if (needsApproval)
-                        AnsiConsole.MarkupLine("[yellow]This plan requires approval before execution.[/]");
-                    break;
-
-                case RuntimeEvent.StepProgress { Current: var current, Total: var total, Intent: var intent, Status: var status }:
-                    var icon = status == "completed" ? "\u2713" : status == "failed" ? "\u2717" : "\u25B6";
-                    var color = status == "completed" ? "green" : status == "failed" ? "red" : "blue";
-                    AnsiConsole.MarkupLine($"  [{color}]{icon} Step {current}/{total}: {Markup.Escape(intent)} [{status}][/{color}]");
-                    break;
-            }
-        }
-    }
-    catch (OperationCanceledException) when (turnCts.IsCancellationRequested && !outerCt.IsCancellationRequested)
-    {
-        SovrantInputReader.ClearProcessingBox();
-        await spinner.StopAsync().ConfigureAwait(false);
-        AnsiConsole.MarkupLine("[yellow][[Cancelled]][/]");
-    }
-    finally
-    {
-        await escMonitor.StopAsync().ConfigureAwait(false);
-        if (firstToken)
-        {
-            SovrantInputReader.ClearProcessingBox();
-            await spinner.StopAsync().ConfigureAwait(false);
-        }
-    }
-}
-
-async Task RunTurnAsync(IConversationRuntime runtime, string message, CancellationToken ct)
-{
-    using var spinner = new ThinkingSpinner();
-    spinner.Start();
-    var firstToken = true;
-
-    await foreach (var ev in runtime.RunTurnAsync(message, ct).ConfigureAwait(false))
-    {
-        switch (ev)
-        {
-            case RuntimeEvent.TextChunk { Text: var text }:
-                if (firstToken)
-                {
-                    await spinner.StopAsync().ConfigureAwait(false);
-                    AnsiConsole.MarkupLine("[bold teal]Sovrant:[/]");
-                    firstToken = false;
-                }
-                AnsiConsole.Write(text);
-                break;
-
-            case RuntimeEvent.ToolUseRequested { ToolName: var toolName, Input: var input }:
-                if (firstToken)
-                {
-                    await spinner.StopAsync().ConfigureAwait(false);
-                    firstToken = false;
-                }
-                AnsiConsole.MarkupLine($"\n  [blue bold]\u2699 {Markup.Escape(toolName)}[/]");
-                if (DiffRenderer.IsFileModifyTool(toolName))
-                    DiffRenderer.RenderToolInput(toolName, input);
-                break;
-
-            case RuntimeEvent.ToolResult { ToolName: var toolName, Content: var content, IsError: var isErr }:
-                if (isErr)
-                    AnsiConsole.MarkupLine($"  [red dim]\u2717 {Markup.Escape(toolName)}: {Markup.Escape(Truncate(content, 200))}[/]");
-                else
-                    AnsiConsole.MarkupLine($"  [grey dim]\u2713 {Markup.Escape(toolName)}[/]");
-                break;
-
-            case RuntimeEvent.PermissionDenied { ToolName: var toolName, Reason: var reason }:
-                AnsiConsole.MarkupLine($"  [yellow]\u26a0 {Markup.Escape(toolName)}: {Markup.Escape(reason)}[/]");
-                break;
-
-            case RuntimeEvent.TurnComplete { InputTokens: var inTok, OutputTokens: var outTok }:
-                var el = spinner.Elapsed;
-                var elStr = el.TotalMinutes >= 1 ? $"{(int)el.TotalMinutes}m {el.Seconds}s" : $"{el.TotalSeconds:F1}s";
-                AnsiConsole.MarkupLine($"\n[grey dim]({inTok}\u2191 {outTok}\u2193 tokens \u00b7 {elStr})[/]");
-                break;
-
-            case RuntimeEvent.TurnCost { EstimatedUsd: var usd, Source: var source }:
-                if (usd is not null)
-                    AnsiConsole.MarkupLine($"[grey dim]  \U0001F4B2 ~${usd:F4} ({Markup.Escape(source)})[/]");
-                break;
-
-            case RuntimeEvent.RuntimeError { Message: var msg }:
-                if (firstToken)
-                {
-                    await spinner.StopAsync().ConfigureAwait(false);
-                    firstToken = false;
-                }
-                AnsiConsole.MarkupLine($"[red bold]Error:[/] [red]{Markup.Escape(msg)}[/]");
-                break;
-
-            // ── Phase 59 events ─────────────────────────────────────────
-            case RuntimeEvent.ClarificationNeeded { Question: var question }:
-                if (firstToken) { await spinner.StopAsync().ConfigureAwait(false); firstToken = false; }
-                AnsiConsole.MarkupLine($"\n[yellow bold]\u2753 Clarification needed:[/] [yellow]{Markup.Escape(question)}[/]");
-                break;
-
-            case RuntimeEvent.PlanPresented { FormattedPlan: var plan, RequiresApproval: var needsApproval }:
-                if (firstToken) { await spinner.StopAsync().ConfigureAwait(false); firstToken = false; }
-                AnsiConsole.MarkupLine("\n[bold teal]\U0001F4CB Plan:[/]");
-                AnsiConsole.Write(new Panel(Markup.Escape(plan)).BorderColor(Color.Teal).Padding(1, 0));
-                if (needsApproval)
-                    AnsiConsole.MarkupLine("[yellow]This plan requires approval before execution.[/]");
-                break;
-
-            case RuntimeEvent.StepProgress { Current: var current, Total: var total, Intent: var intent, Status: var status }:
-                var progressIcon = status == "completed" ? "\u2713" : status == "failed" ? "\u2717" : "\u25B6";
-                var progressColor = status == "completed" ? "green" : status == "failed" ? "red" : "blue";
-                AnsiConsole.MarkupLine($"  [{progressColor}]{progressIcon} Step {current}/{total}: {Markup.Escape(intent)} [{status}][/{progressColor}]");
-                break;
-        }
-    }
-}
-
-static string Truncate(string text, int maxLen) =>
-    text.Length > maxLen ? string.Concat(text.AsSpan(0, maxLen), "...") : text;
-
-async Task<int> RunCiTurnAsync(IConversationRuntime runtime, string message, CancellationToken ct)
-{
-    var textChunks = new System.Text.StringBuilder();
-    var toolCalls = new List<CiToolCallResult>();
-    var errors = new List<string>();
-    int inputTokens = 0;
-    int outputTokens = 0;
-    decimal? estimatedUsd = null;
-    string? costSource = null;
-    string? clarification = null;
-    CiPlanInfo? presentedPlan = null;
-    var stepProgress = new List<CiStepProgress>();
-
-    await foreach (var ev in runtime.RunTurnAsync(message, ct).ConfigureAwait(false))
-    {
-        switch (ev)
-        {
-            case RuntimeEvent.TextChunk { Text: var text }:
-                textChunks.Append(text);
-                break;
-
-            case RuntimeEvent.ToolUseRequested { ToolName: var toolName, ToolUseId: var id }:
-                toolCalls.Add(new CiToolCallResult(id, toolName, null, false));
-                break;
-
-            case RuntimeEvent.ToolResult { ToolUseId: var id, ToolName: var toolName, Content: var content, IsError: var isErr }:
-                toolCalls.Add(new CiToolCallResult(id, toolName, content, isErr));
-                if (isErr)
-                    errors.Add($"{toolName}: {content}");
-                break;
-
-            case RuntimeEvent.PermissionDenied { ToolName: var toolName, Reason: var reason }:
-                errors.Add($"permission_denied: {toolName}: {reason}");
-                break;
-
-            case RuntimeEvent.TurnComplete { InputTokens: var inTok, OutputTokens: var outTok }:
-                inputTokens = inTok;
-                outputTokens = outTok;
-                break;
-
-            case RuntimeEvent.TurnCost { EstimatedUsd: var usd, Source: var source }:
-                estimatedUsd = usd;
-                costSource = source;
-                break;
-
-            case RuntimeEvent.RuntimeError { Message: var msg }:
-                errors.Add(msg);
-                break;
-
-            // Phase 59 events — captured in CI output metadata.
-            case RuntimeEvent.ClarificationNeeded { Question: var question }:
-                clarification = question;
-                break;
-
-            case RuntimeEvent.PlanPresented { PlanId: var planId, FormattedPlan: var plan, RequiresApproval: var needsApproval }:
-                presentedPlan = new CiPlanInfo(planId, plan, needsApproval);
-                break;
-
-            case RuntimeEvent.StepProgress { Current: var current, Total: var total, Intent: var intent, Status: var status }:
-                stepProgress.Add(new CiStepProgress(current, total, intent, status));
-                break;
-        }
-    }
-
-    var result = new CiOutput(
-        success: errors.Count == 0,
-        text: textChunks.ToString(),
-        tool_calls: toolCalls,
-        errors: errors,
-        input_tokens: inputTokens,
-        output_tokens: outputTokens,
-        estimated_usd: estimatedUsd,
-        cost_source: costSource,
-        clarification: clarification,
-        plan: presentedPlan,
-        step_progress: stepProgress.Count > 0 ? stepProgress : null);
-
-    var json = JsonSerializer.Serialize(result, CiJsonOptions.Instance);
-    Console.WriteLine(json);
-
-    return errors.Count == 0 ? 0 : 1;
-}
-
-void PrintStatus(IReadOnlyList<ProviderStatus> statuses)
-{
-    if (statuses.Count == 0)
-    {
-        AnsiConsole.MarkupLine("[yellow]No providers configured.[/]");
-        return;
-    }
-
-    var table = new Table();
-    table.AddColumn("Provider");
-    table.AddColumn("Healthy");
-    table.AddColumn("Latency");
-    table.AddColumn("Requests");
-    table.AddColumn("Errors");
-    table.AddColumn("Score");
-
-    foreach (var s in statuses)
-    {
-        var healthy = s.Healthy ? "[green]yes[/]" : "[red]NO[/]";
-        var latency = s.RequestCount > 0
-            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{s.LatencyMs:F0}ms")
-            : "—";
-        table.AddRow(
-            Markup.Escape(s.Name),
-            healthy,
-            latency,
-            s.RequestCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            s.ErrorCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            Markup.Escape(s.Score));
-    }
-
-    AnsiConsole.Write(table);
-}
-
-void PrintStatusJson(IReadOnlyList<ProviderStatus> statuses)
-{
-    var rows = statuses.Select(s => new
-    {
-        name = s.Name,
-        healthy = s.Healthy,
-        latency_ms = s.RequestCount > 0 ? (double?)s.LatencyMs : null,
-        request_count = s.RequestCount,
-        error_count = s.ErrorCount,
-        score = s.Score,
-    }).ToArray();
-    Console.WriteLine(JsonSerializer.Serialize(rows, CiJsonOptions.Instance));
-}
-
-// ── CI output types ──────────────────────────────────────────────────────────
-
-sealed record CiOutput(
-    bool success,
-    string text,
-    List<CiToolCallResult> tool_calls,
-    List<string> errors,
-    int input_tokens,
-    int output_tokens,
-    decimal? estimated_usd = null,
-    string? cost_source = null,
-    string? clarification = null,
-    CiPlanInfo? plan = null,
-    List<CiStepProgress>? step_progress = null);
-
-sealed record CiToolCallResult(
-    string id,
-    string tool_name,
-    string? content,
-    bool is_error);
-
-sealed record CiPlanInfo(
-    string plan_id,
-    string formatted_plan,
-    bool requires_approval);
-
-sealed record CiStepProgress(
-    int current,
-    int total,
-    string intent,
-    string status);
-
-static class CiJsonOptions
-{
-    internal static readonly JsonSerializerOptions Instance = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-    };
-}
-
-// Logical name → credential-store key mapping for the `sovrant auth` subcommand group.
-// Keys live exclusively in the encrypted credential store — no env var aliases.
-static class AuthCommandRegistry
-{
-    public static readonly (string Name, string Key)[] Names =
-    [
-        ("llm",        Sovrant.Api.Auth.CredentialKeys.LlmApiKey),
-        ("provider",   Sovrant.Api.Auth.CredentialKeys.ProviderApiKey),
-        ("brave",      Sovrant.Api.Auth.CredentialKeys.BraveApiKey),
-        ("firecrawl",  Sovrant.Api.Auth.CredentialKeys.FirecrawlApiKey),
-        ("openrouter", Sovrant.Api.Auth.CredentialKeys.OpenRouterApiKey),
-    ];
-
-    public static string? ResolveKey(string name)
-    {
-        foreach (var (n, k) in Names)
-            if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase))
-                return k;
-        return null;
-    }
 }

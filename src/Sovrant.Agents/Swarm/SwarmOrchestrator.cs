@@ -135,7 +135,8 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
         LogSwarmStart(_logger, plan.Id, plan.Tasks.Count, plan.WaveCount);
         await EmitAsync(new SwarmEvent.PlanCreated(plan.Id, plan.Tasks.Count, plan.WaveCount), onEvent, swarmContext, ct, config, plan.Id).ConfigureAwait(false);
 
-        var semaphore = new SemaphoreSlim(config.MaxConcurrent, config.MaxConcurrent);
+        var maxConcurrent = Math.Max(1, config.MaxConcurrent);
+        var semaphore = new SemaphoreSlim(maxConcurrent, maxConcurrent);
         try
         {
 
@@ -154,7 +155,7 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
                     if (HasFailedDependency(node, plan.Tasks))
                     {
                         node.Status = SwarmTaskStatus.Cancelled;
-                        node.Error = "Cancelled — a dependency failed.";
+                        node.Error = "Cancelled — a task it depends on did not finish.";
                         continue;
                     }
 
@@ -165,9 +166,17 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
 
                 await Task.WhenAll(execTasks).ConfigureAwait(false);
 
+                // Tasks that wanted a file another one was changing: that one is done now, so they go one at a time.
+                foreach (var node in waveTasks.Where(t => t.Status == SwarmTaskStatus.Blocked).ToList())
+                {
+                    node.Status = SwarmTaskStatus.Pending;
+                    node.Error = null;
+                    await ExecuteTaskAsync(node, plan, config, semaphore, tokenCounter, artifactsDir, onEvent, swarmContext, ct).ConfigureAwait(false);
+                }
+
                 // Phase 57 — emit WaveCompleted event
                 var waveCompleted = waveTasks.Count(t => t.Status == SwarmTaskStatus.Completed);
-                var waveFailed = waveTasks.Count(t => t.Status == SwarmTaskStatus.Failed);
+                var waveFailed = waveTasks.Count(t => t.Status is SwarmTaskStatus.Failed or SwarmTaskStatus.Blocked);
                 await EmitAsync(
                     new SwarmEvent.WaveCompleted(plan.Id, wave, waveCompleted, waveFailed),
                     onEvent, swarmContext, ct, config, plan.Id).ConfigureAwait(false);
@@ -186,13 +195,13 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
 
             // Build combined output
             result.CombinedOutput = BuildCombinedOutput(plan.Tasks);
-            result.TotalTokensUsed = tokenCounter.Value;
+            tokenCounter.CopyTo(result);
             result.Duration = sw.Elapsed;
 
-            // Determine final status
-            result.Status = plan.Tasks.Any(t => t.Status == SwarmTaskStatus.Failed)
-                ? SwarmStatus.Failed
-                : SwarmStatus.Completed;
+            // Complete only when every task is: one that failed, or never ran, leaves the goal unfinished.
+            result.Status = plan.Tasks.All(t => t.Status == SwarmTaskStatus.Completed)
+                ? SwarmStatus.Completed
+                : SwarmStatus.Failed;
 
             _stateTracker.Update(plan.Id, result);
         }
@@ -201,24 +210,27 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
             // Mark any still-running tasks as cancelled so status is accurate.
             foreach (var task in plan.Tasks)
             {
-                if (task.Status == SwarmTaskStatus.Running)
+                if (task.Status is SwarmTaskStatus.Running or SwarmTaskStatus.Pending)
                     task.Status = SwarmTaskStatus.Cancelled;
             }
             result.Status = SwarmStatus.Cancelled;
-            result.TotalTokensUsed = tokenCounter.Value;
+            tokenCounter.CopyTo(result);
             result.Duration = sw.Elapsed;
             _stateTracker.Update(plan.Id, result);
+            throw; // The caller knows whether this was a time limit or someone pressing Stop.
         }
         finally
         {
-            _fileLockManager.Clear();
+            // Only this swarm's locks: others may be running.
+            foreach (var node in plan.Tasks)
+                _fileLockManager.ReleaseAll(LockOwner(plan, node));
             semaphore.Dispose();
 
             sw.Stop();
             LogSwarmComplete(_logger, plan.Id, result.Status, sw.ElapsedMilliseconds);
             await EmitAsync(
-                new SwarmEvent.SwarmCompleted(plan.Id, result.Status, tokenCounter.Value, sw.Elapsed.TotalSeconds),
-                onEvent, swarmContext, ct, config, plan.Id).ConfigureAwait(false);
+                new SwarmEvent.SwarmCompleted(plan.Id, result.Status, result.TotalTokensUsed, sw.Elapsed.TotalSeconds),
+                onEvent, swarmContext, CancellationToken.None, config, plan.Id).ConfigureAwait(false);
         }
 
         return result;
@@ -243,7 +255,7 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
         finally
         {
             semaphore.Release();
-            _fileLockManager.ReleaseAll(node.Id);
+            _fileLockManager.ReleaseAll(LockOwner(plan, node));
         }
     }
 
@@ -262,13 +274,15 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
         // Acquire file locks (skipped when disabled on this run's config).
         if (config.FileLocksEnabled)
         {
-            foreach (var file in node.FilesToModify)
+            var owner = LockOwner(plan, node);
+            foreach (var file in node.FilesToModify.SelectMany(f => LockPaths(f, artifactsDir)))
             {
-                if (_fileLockManager.IsLockedByOther(file, node.Id))
+                if (_fileLockManager.IsLockedByOther(file, owner) || !_fileLockManager.TryAcquire(file, owner))
                 {
-                    var holderTaskId = _fileLockManager.GetHolder(file) ?? "unknown";
-                    // Look up the holder's agent name from the plan.
-                    var holderNode = plan.Tasks.FirstOrDefault(t => t.Id == holderTaskId);
+                    var holder = _fileLockManager.GetHolder(file) ?? "unknown";
+                    // Look up the holder's agent name from the plan; another swarm's task isn't in it.
+                    var holderNode = plan.Tasks.FirstOrDefault(t => LockOwner(plan, t) == holder);
+                    var holderTaskId = holderNode?.Id ?? holder;
                     var holderAgentName = holderNode is not null ? ResolveAgentName(holderNode, config) : holderTaskId;
 
                     LogFileConflict(_logger, node.Id, file, holderTaskId);
@@ -278,7 +292,6 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
                     node.Error = $"File '{file}' locked by task '{holderTaskId}'.";
                     return;
                 }
-                _fileLockManager.TryAcquire(file, node.Id);
             }
         }
         node.Status = SwarmTaskStatus.Running;
@@ -299,17 +312,19 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
                 var agentTask = AgentTask.Create(prompt, agentName);
                 var result = await agent.HandleAsync(agentTask, taskCts.Token).ConfigureAwait(false);
 
+                // The budget counts what went in and came out once, as a rough estimate. What the agents report is higher,
+                // because each request of a turn sends the conversation again.
+                var estimatedTokens = (prompt.Length + result.Output.Length) / 4;
+                tokenCounter.Add(result, estimatedTokens);
+                node.TokensUsed += result.InputTokens + result.OutputTokens is > 0 and var reported ? reported : estimatedTokens;
+
                 if (result.Success)
                 {
                     node.Status = SwarmTaskStatus.Completed;
                     node.Output = result.Output;
-                    // Estimate tokens — actual tracking would require runtime event inspection
-                    var estimatedTokens = (prompt.Length + result.Output.Length) / 4;
-                    node.TokensUsed = estimatedTokens;
-                    tokenCounter.Add(estimatedTokens);
 
-                    LogTaskComplete(_logger, node.Id, estimatedTokens);
-                    await EmitAsync(new SwarmEvent.TaskCompleted(plan.Id, node.Id, agentName, node.Description, result.Output, estimatedTokens), onEvent, swarmContext, ct, config, plan.Id).ConfigureAwait(false);
+                    LogTaskComplete(_logger, node.Id, node.TokensUsed);
+                    await EmitAsync(new SwarmEvent.TaskCompleted(plan.Id, node.Id, agentName, node.Description, result.Output, node.TokensUsed), onEvent, swarmContext, ct, config, plan.Id).ConfigureAwait(false);
                     return;
                 }
 
@@ -335,7 +350,7 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
                 if (attempt > config.MaxRetries)
                 {
                     node.Status = SwarmTaskStatus.Failed;
-                    node.Error = "Task timed out.";
+                    node.Error = $"Task timed out after {config.TaskTimeoutSeconds} seconds.";
                     await EmitAsync(new SwarmEvent.TaskFailed(plan.Id, node.Id, agentName, node.Description, node.Error, attempt), onEvent, swarmContext, ct, config, plan.Id).ConfigureAwait(false);
                 }
             }
@@ -358,19 +373,19 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
         var effectiveRegistry = BuildMcpFilteredRegistry(config);
 
         var swarmExecutor = new SwarmToolExecutor(
-            innerExecutor, _fileLockManager, node.Id, bypass, bypass ? effectiveRegistry : null,
+            innerExecutor, _fileLockManager, LockOwner(plan, node), bypass, bypass ? effectiveRegistry : null,
             fileLocksEnabled: config.FileLocksEnabled);
 
-        // Priority 1: If the plan references a team, try to find a matching team member.
-        if (plan.TeamId is not null)
+        // Priority 1: the team member picked for this task, or one the plan's team has under that name.
+        var member = node.MemberId is not null ? _teamRegistry.GetMember(node.MemberId) : null;
+        if (member is null && plan.TeamId is not null)
         {
             var agentName = ResolveAgentName(node, config);
-            var teamMembers = _teamRegistry.GetAllMembers();
-            var member = teamMembers.FirstOrDefault(m =>
-                m.Name.Equals(agentName, StringComparison.OrdinalIgnoreCase));
-            if (member is not null)
-                return _factory.Create(member, swarmExecutor);
+            member = _teamRegistry.GetTeamMembers(plan.TeamId)
+                .FirstOrDefault(m => m.Name.Equals(agentName, StringComparison.OrdinalIgnoreCase));
         }
+        if (member is not null)
+            return _factory.Create(member, swarmExecutor, effectiveRegistry);
 
         // Priority 2: Resolve from agent templates (built-in or user-defined)
         var templateName = node.AgentTemplate;
@@ -381,14 +396,15 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
 
         var template = _templates.TryGet(templateName);
         if (template is not null)
-            return _factory.Create(template, executorOverride: swarmExecutor);
+            return _factory.Create(template, executorOverride: swarmExecutor, toolsOverride: effectiveRegistry);
 
         // Priority 3: Fallback to raw parameters
         return _factory.Create(
             name: $"swarm-worker-{node.Id}",
             role: AgentRole.Coder,
             allowedTools: node.AllowedTools?.ToList(),
-            executorOverride: swarmExecutor);
+            executorOverride: swarmExecutor,
+            toolsOverride: effectiveRegistry);
     }
 
     /// <summary>
@@ -406,8 +422,9 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
         if (toolToServer.Count == 0)
             return _toolRegistry; // No MCP tools registered at all.
 
+        // Started from a chat, the servers the person switched on there count too.
         var allowedServers = new HashSet<string>(
-            config.AllowedMcpServers,
+            config.AllowedMcpServers.Concat(SessionContext.Current?.AllowedMcpServers ?? []),
             StringComparer.OrdinalIgnoreCase);
 
         // Build the permitted set: all non-MCP tool names plus MCP tools from allowed servers.
@@ -419,6 +436,16 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
 
         return new FilteredToolRegistry(_toolRegistry, permitted);
     }
+
+    /// <summary>Task ids repeat between swarms ("task-01"), and the locks are shared by all of them.</summary>
+    private static string LockOwner(SwarmPlan plan, SwarmTaskNode node) => $"{plan.Id}/{node.Id}";
+
+    /// <summary>
+    /// A file named without a folder goes in the output directory, where the agent is told to write it. It is locked under
+    /// the name as given too, because a task can also mean an existing file.
+    /// </summary>
+    private static IEnumerable<string> LockPaths(string file, string artifactsDir) =>
+        Path.IsPathRooted(file) ? [file] : [file, Path.Combine(artifactsDir, file)];
 
     private static string BuildTaskPrompt(SwarmTaskNode node, SwarmPlan plan, string artifactsDir)
     {
@@ -452,6 +479,13 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
             sb.Append("### Files to modify: ").AppendLine(string.Join(", ", node.FilesToModify));
         }
 
+        if (plan.ReviewFeedback is { Length: > 0 } feedback)
+        {
+            sb.AppendLine();
+            sb.AppendLine("### A reviewer found the previous attempt not good enough. Fix this:");
+            sb.AppendLine(feedback);
+        }
+
         sb.AppendLine();
         sb.Append("Original goal: ").AppendLine(plan.OriginalPrompt);
 
@@ -471,7 +505,7 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
         return node.Dependencies.Any(depId =>
         {
             var dep = allTasks.FirstOrDefault(t => t.Id == depId);
-            return dep is not null && dep.Status is SwarmTaskStatus.Failed or SwarmTaskStatus.Cancelled;
+            return dep is not null && dep.Status != SwarmTaskStatus.Completed;
         });
     }
 
@@ -494,6 +528,12 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
         {
             sb.Append("## ").Append(task.Id).Append(": ").AppendLine(task.Description);
             sb.AppendLine(task.Output);
+            sb.AppendLine();
+        }
+        foreach (var task in tasks.Where(t => t.Status != SwarmTaskStatus.Completed))
+        {
+            sb.Append("## ").Append(task.Id).Append(": ").AppendLine(task.Description);
+            sb.Append("Not done: ").AppendLine(task.Error ?? "it never ran.");
             sb.AppendLine();
         }
         return sb.ToString();
@@ -531,8 +571,29 @@ public sealed partial class SwarmOrchestrator : ISwarmOrchestrator
     /// <summary>Thread-safe token counter for concurrent task execution.</summary>
     internal sealed class TokenCounter
     {
-        private int _value;
-        public int Value => _value;
-        public void Add(int tokens) => Interlocked.Add(ref _value, tokens);
+        private readonly Lock _lock = new();
+        private int _reported, _input, _output;
+        private decimal? _cost;
+
+        /// <summary>The estimate the budget is checked against.</summary>
+        public int Value { get; private set; }
+
+        public void Add(AgentResult result, int estimate)
+        {
+            lock (_lock)
+            {
+                Value += estimate;
+                _input += result.InputTokens;
+                _output += result.OutputTokens;
+                _reported += result.InputTokens + result.OutputTokens is > 0 and var reported ? reported : estimate;
+                if (result.CostUsd is { } cost) _cost = (_cost ?? 0) + cost;
+            }
+        }
+
+        public void CopyTo(SwarmResult result)
+        {
+            lock (_lock)
+                (result.TotalTokensUsed, result.InputTokens, result.OutputTokens, result.CostUsd) = (_reported, _input, _output, _cost);
+        }
     }
 }

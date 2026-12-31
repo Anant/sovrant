@@ -1,6 +1,6 @@
 # Sovrant — Persistence Layer
 
-**Phases 32–42.5, 51, 52, 55, 57, 78, 85, 87, 88, 90, 93, 98, 108–116, 123–126** | **Last updated:** 2026-10-02 | **Current schema:** V048
+**Phases 32–42.5, 51, 52, 55, 57, 78, 85, 87, 88, 90, 93, 98, 108–116, 123–126, 145** | **Last updated:** 2026-12-30 | **Current schema:** V060
 
 This document describes how Sovrant stores durable operational data. All persistent state (sessions, memory, audit, credentials, token usage, workspaces, projects, users, knowledge, hooks, MCP/LSP config) is managed by a relational database. Three deployment modes are supported:
 
@@ -103,7 +103,7 @@ Migrations are embedded SQL resources named `V{NNN}__{description}.sql` inside t
 | V036 | `V036__document_template_columns.sql` | Adds `fields_json` + `filename_template` to `knowledge_pages` for document-template kind |
 | V037 | `V037__seed_builtin_document_templates.sql` | Seed data only — inserts 42 built-in document templates as `tier='BuiltIn'` rows |
 | V038 | `V038__knowledge_attributions.sql` | `knowledge_attributions` — records which knowledge items (skills, agents, templates) were invoked per session turn for provenance |
-| V039 | `V039__keystore.sql` | `keystore` table — migrates AES-256-GCM master key from `~/.sovrant/credentials/.keystore` file into the DB. The file is read, inserted, and deleted on first boot; new installs never create the file. |
+| V039 | `V039__keystore.sql` | `keystore` table — held the AES-256-GCM master key for a while. The key now lives in `~/.sovrant/credentials/.keystore` again, and a key still in this table is moved to the file on first use |
 | V040 | `V040__mcp_server_id.sql` | Adds stable `id` column to `mcp_servers` (UUID surrogate that survives renames; `name` remains the routing key) |
 | V041 | `V041__workspace_memory_privacy.sql` | Adds `owner_user_id` + `is_private` to `workspace_memory` for per-user note privacy |
 | V042 | `V042__memory_owner_user_id.sql` | Adds `owner_user_id` to `session_summaries`, `learned_patterns`, `instincts` so auto-generated memories are scoped to their session owner |
@@ -113,8 +113,20 @@ Migrations are embedded SQL resources named `V{NNN}__{description}.sql` inside t
 | V046 | `V046__seed_code_validate_tool_guide.sql` | Seed data only — tool guide for `CodeValidateTool` (Phase 128E) |
 | V047 | `V047__rename_missions_to_workflows.sql` | Renames `missions` → `workflows`, `mission_events` → `workflow_events`, `mission_scratchpad` → `workflow_scratchpad` (plus indexes and the `mission_id` → `workflow_id` FK column) via `ALTER TABLE ... RENAME` — no data loss, one-way (Phase 129) |
 | V048 | `V048__session_folders.sql` | `session_folders` (per-user adjacency-list folder tree: `parent_folder_id` NULL = top level, no cascade; sibling names unique ignoring case via an expression index); adds `sessions.folder_id` (`ON DELETE SET NULL`) and `agent_runs.session_id` (the conversation a run was launched from) (Phase 133) |
+| V049 | `V049__web_sign_ins.sql` | `web_sign_ins` — one row per browser sign-in on Web (only a hash of the cookie token is stored); powers per-browser sign-in, idle/absolute/remember-me expiry and admin revoke. SQLite only for now; under the Postgres backend users and sign-ins stay on SQLite (Phase 145 Part A, Phase 134 Part B) |
+| V050 | `V050__project_visibility_and_folder_projects.sql` | `projects.visibility` (`team` or `private`, backfilled from explicit membership) and `session_folders.project_id` (NULL = the "No project" bucket); the sibling-name index becomes per project (Phase 149). Additive. |
+| V051 | `V051__session_kind_and_run_status.sql` | `sessions.kind` (`chat`, `agent`, `team`, `swarm`, `workflow`, `webhook`; the conversation's origin, so History can filter and page in SQL) and `sessions.run_status` (`running`, `waiting`, `done`, `failed`, `cancelled`; mirrored from the run behind a run conversation, NULL for chats), indexed on `(user_id, kind, updated_at)`. Backfills kind from `agent_runs`, `workflows`, `agent_name` and the `webhook:` id prefix. The Phase 133 sidebar labels are unchanged and still derived live (Phase 154). Additive. |
+| V052 | `V052__remembered_approvals.sql` | `remembered_approvals`: folders on disk and commands a person allowed for one conversation or until a time. Deleted with the conversation on SQLite. SQLite only (Phase 161). Additive. |
+| V053 | `V053__session_engine.sql` | `sessions.engine`: the agent engine a conversation runs on; NULL is Sovrant's own. Additive. |
+| V054 | `V054__message_versions.sql` | `session_entries.parent_uid` and `sessions.head_uid`, for regenerate and edit versions. Additive. |
+| V055 | `V055__token_usage_cached.sql` | `token_usage.cached_tokens`: input tokens read from the provider's cache. Additive. |
+| V056 | `V056__session_tool_groups.sql` | `sessions.tool_groups`: a chat's tool group choices and loaded groups. Additive. |
+| V057 | `V057__library.sql` | `library_items`, `library_chunks` and a full-text index: the Library. SQLite only. Additive. |
+| V058 | `V058__builtins_read_only.sql` | Data move: built-in material becomes read-only; a team's edits are kept as renamed skills or Library pages. |
+| V059 | `V059__team_skills.sql` | `team_skills`, `team_skill_files`, `session_skills`, `skill_settings`: the team's own skills. SQLite only. |
+| V060 | `V060__builtin_text_fixes.sql` | Data only: built-in skill text now names tools and agents that exist. |
 
-V008, V009, V022, V035, V037, V044–V046 ship no new tables — they are data backfills or seed inserts. V014–V016, V023–V025, V027–V031, V034, V036, V040–V043 add only columns to existing tables. V047 only renames existing tables and columns. V048 adds one table and two columns.
+V008, V009, V022, V035, V037, V044–V046 ship no new tables — they are data backfills or seed inserts. V014–V016, V023–V025, V027–V031, V034, V036, V040–V043 add only columns to existing tables. V047 only renames existing tables and columns. V048 adds one table and two columns. V049 adds one table.
 
 Migrations are idempotent — running `InitializeAsync` multiple times is safe. The runner skips already-applied versions and records the SHA-256 checksum of each script in `schema_version.checksum`. Checksum drift is enforced: if a previously-applied `V00X__*.sql` file has been edited in place, `InitializeAsync` throws `MigrationDriftException` on the next boot. Legacy rows with `checksum = NULL` are tolerated so pre-42.5 installs upgrade cleanly.
 
@@ -197,7 +209,7 @@ A failing probe flips `db.status` to `"error"` and overall `status` to `"degrade
 
 ## Database Inventory (authoritative)
 
-The current schema spans **43 migrations (V001–V043)**. The tables below reflect the schema as of V043.
+The current schema spans **60 migrations (V001–V060)**. The tables below reflect the schema as of V043; later migrations add no tables except `session_folders` (V048), `web_sign_ins` (V049), `remembered_approvals` (V052), the Library (V057) and team skills (V059) — see the migration table above.
 
 ### Tables by purpose
 
@@ -211,7 +223,7 @@ The current schema spans **43 migrations (V001–V043)**. The tables below refle
 | **Sessions** | `sessions`, `session_entries`, `session_entries_fts` (+ 5 FTS5 internals), `token_usage` | V002 | `sessions` has gained `title` (V014), `mcp_servers` (V024), `is_private` (V030), `agent_name` (V031). FTS via triggers. |
 | **Memory** | `session_summaries`, `learned_patterns`, `instincts` | V003 | All three tables gained `owner_user_id` (V042) so auto-generated memories are scoped to the session owner. Filter: `owner_user_id = '' OR owner_user_id = $uid`. |
 | **Credentials** | `credentials` | V004 | AES-256-GCM encrypted blobs (nonce + tag + ciphertext). |
-| **Keystore** | `keystore` | V039 | Master AES-256-GCM key stored in DB (migrated from `~/.sovrant/credentials/.keystore` file on first V039 boot; file deleted). |
+| **Keystore** | `keystore` | V039 | No longer used for new keys; the master key is in `~/.sovrant/credentials/.keystore`. |
 | **Swarm & evals** | `swarm_events`, `eval_runs`, `eval_results` | V005 | `swarm_events` extended with `kind`/`run_id` (V012), `user_id` (V025), `parent_swarm_id` (V029). |
 | **Audit** | `audit_governance`, `audit_bash` | V001 | No FK to sessions; workspace/project scoped via nullable TEXT columns. |
 | **Engine traces** | `runtime_traces`, `workflow_scratchpad` | V010 (renamed V047) | Append-only IExecutor state log; shared agent scratchpad. |
@@ -339,10 +351,10 @@ CLI and API callers authenticate with `svt_*` tokens in all deployment modes (SQ
 
 | Interface | `ICredentialStore` |
 |---|---|
-| Tables | `credentials`, `keystore` |
+| Tables | `credentials` (`keystore` is kept only to move an older key out) |
 | Encryption | AES-256-GCM per-credential, random nonces |
 
-As of V039, the master AES-256-GCM key is stored in the `keystore` table (scope = `'default'`). On the first boot of V039-aware code, any existing `~/.sovrant/credentials/.keystore` file is read, inserted into the table, and deleted. New installs never create the file.
+The master AES-256-GCM key is kept in `~/.sovrant/credentials/.keystore` (user-only permissions on POSIX; `SOVRANT_KEYSTORE_PATH` overrides the path), outside the database so a leaked database doesn't leak the key. Back it up with the database, and copy it to every server that shares one. A key that an earlier version stored in the `keystore` table is written to the file on first use.
 
 ### Audit Store (`SqliteAuditStore`)
 
@@ -544,7 +556,7 @@ Because the role is embedded in the JWT by Supabase (from `raw_app_meta_data`), 
 
 | Item | Status |
 |---|---|
-| `db/postgres/PostgresSchema.sql` base schema (V001–V043 parity + V040 backfill) | **Done** |
+| `db/postgres/PostgresSchema.sql` base schema (V001–V048 parity + V040 backfill; V049 `web_sign_ins` is SQLite-only; V050 projects is Phase 134; V051 `sessions.kind` / `run_status` columns are in, but runs on Postgres sessions don't mirror their status until Phase 134) | **Done** |
 | `db/supabase/migrations/` Supabase CLI migration with GoTrue mirror triggers + RLS stubs | **Done** |
 | RLS policies for memory privacy at DB layer | Skeleton commented out in Supabase migration — **Planned** to enable |
 | `PostgresTokenService` (mirrors `SqliteTokenService` for standalone Postgres) | **Planned** |
@@ -721,7 +733,7 @@ export SUPABASE_SERVICE_ROLE_KEY="your-service-key"   # secret — server-side o
 | MCP/LSP server config (`settings.json` entries) | V019 | `mcp_servers`, `lsp_servers` |
 | User preferences (`settings.json` per-user fields) | V020 | `user_preferences` |
 | Provider profiles (API key references) | V021 | `provider_profiles` |
-| Encryption master key (`.keystore` file) | V039 | `keystore` |
+| Encryption master key (`.keystore` file) | — | stays on disk (`keystore` table only holds a key from an older version until first use) |
 | Eval results | V005 (Phase 42.5) | `eval_results` |
 
 ---
@@ -756,7 +768,7 @@ export SUPABASE_SERVICE_ROLE_KEY="your-service-key"   # secret — server-side o
 
 ## Testing
 
-The persistence layer is exercised by the full solution test suite (**2,222 tests** across all projects as of 2026-06-18). Storage-focused suites include:
+The persistence layer is exercised by the full solution test suite (**2,627 tests** across 12 projects as of 2026-12-11). Storage-focused suites include:
 
 | Test Class | Validates |
 |---|---|
@@ -765,7 +777,7 @@ The persistence layer is exercised by the full solution test suite (**2,222 test
 | `SqliteMemoryStoreTests` | Summaries, patterns, instincts, reinforcement, correction, pruning, owner scoping |
 | `SqliteAuditStoreTests` | Governance events, bash commands, batch writes |
 | `SqliteTokenUsageStoreTests` | Record/aggregate, empty session, cost tracking |
-| `MigrationRunnerTests` | All V001–V043 migrations apply in order; idempotency; expected tables present; backfill behavior |
+| `MigrationRunnerTests` | All V001–V060 migrations apply in order; idempotency; expected tables present; backfill behavior |
 | `SqliteWorkspaceStoreTests` | Workspace CRUD, personal-workspace idempotency, members, invites, config, memory with privacy filtering |
 | `SqliteProjectStoreTests` | Project CRUD, archive/unarchive, open-by-default access, member roles, 3-tier config inheritance |
 | `SqliteUserStoreTests` | Server-generated IDs, validation, duplicate detection, soft-delete, FK preservation, usage aggregation |
@@ -781,7 +793,7 @@ After a fresh install and first run, `~/.sovrant/` contains:
 ```
 ~/.sovrant/
 ├── data/
-│   └── sovrant.db          ← SQLite database — all persistent state (V043 schema)
+│   └── sovrant.db          ← SQLite database — all persistent state (V060 schema)
 │                             sessions, memory, audit, credentials, keystore,
 │                             workspaces, projects, users, knowledge, hooks,
 │                             MCP/LSP config, teams, workflows, swarm, evals
@@ -793,10 +805,10 @@ After a fresh install and first run, `~/.sovrant/` contains:
 └── swarm/sessions/          ← (legacy, pre-Phase 37.5; import via `sovrant db import-swarm`)
 ```
 
-Note: `credentials/.keystore` no longer exists on fresh installs (V039 moved the master key into `sovrant.db`'s `keystore` table). Existing installs had the file migrated and deleted on first V039 boot.
+Note: `credentials/.keystore` holds the master encryption key. Back it up with `sovrant.db`; saved credentials can't be read without it.
 
 A fresh boot with no existing DB produces:
-- `data/sovrant.db` at schema version 43 (V001–V043 applied in order)
+- `data/sovrant.db` at schema version 60 (V001–V060 applied in order)
 - A `users` row for `SOVRANT_USER_ID` (or OS username) via `SeedDefaultUser`
 - A `workspaces` row `ws-personal-{userId}` via `SeedPersonalWorkspace`
 - A `workspace_members` row linking the seeded user as `owner`

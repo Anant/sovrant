@@ -178,6 +178,30 @@ await client.chat("hello", {
 
 ---
 
+## AG-UI
+
+Apps built on the open [AG-UI](https://github.com/ag-ui-protocol/ag-ui) standard can chat with Sovrant Server without the SDK. An admin turns it on first, under **Governance > Other apps**. While it is off the address answers 404.
+
+```ts
+import { HttpAgent } from "@ag-ui/client";
+
+const agent = new HttpAgent({
+  url: "http://localhost:5200/v1/ag-ui",
+  headers: { Authorization: `Bearer ${token}` },   // on your own backend, never in a public page
+  threadId: crypto.randomUUID(),                   // the conversation
+});
+```
+
+- Only the newest message is read. Sovrant keeps the conversation under the thread id.
+- Anything that would change something ends the run with an interrupt. Resume with `{ "approved": true }` or `false`. It waits ten minutes, and a yes is for that once.
+- A question back from the model ends with an interrupt too. Resume with `{ "answer": "…" }`.
+- Tools, state and context offered by your app are ignored.
+- What AG-UI has no event for arrives as `CUSTOM`, named `sovrant.*`.
+
+The token rule above applies: keep it on your backend and proxy the request.
+
+---
+
 ## SDK Reference
 
 ### Constructor Options
@@ -903,7 +927,7 @@ messages
 
 ## TypeScript Types
 
-The SDK exports all types for full type safety. 75+ interfaces covering every server endpoint:
+The SDK exports all types for full type safety. 120+ interfaces covering every server endpoint:
 
 ```ts
 import type {
@@ -972,7 +996,9 @@ SOVRANT_SERVER_URL=http://localhost:5200
 SOVRANT_API_TOKEN=your-token
 ```
 
-The web app connects to an external `Sovrant.Server` instance. All runtime operations are delegated over SignalR (streaming turns) and REST (sessions, tools, artifacts).
+The web app connects to an external `Sovrant.Server` instance. All runtime operations are delegated over SignalR (streaming turns, approvals) and REST (sessions, projects, folders on disk, tools, artifacts).
+
+Chat, Projects, Settings and Help work this way. The other pages still read the app's own database, so they say **Not available while connected** (Phase 146). The server picks the model and the tools. `Sovrant.Desktop` connects to a server with the same client: turn it on in Settings > Connection, or set `SOVRANT_SERVER_URL`.
 
 ### How it works
 
@@ -984,7 +1010,9 @@ All Blazor components depend on interfaces (`IRuntimeSessionPool`, `ISessionStor
 | `ISessionStore` | `SqliteSessionStore` | `RemoteSessionStore` (REST) |
 | `IToolRegistry` | `ToolRegistry` (local) | `RemoteToolRegistry` (REST) |
 | `IArtifactStore` | `FileArtifactStore` | `RemoteArtifactStore` (REST) |
-| `IToolConfirmationHandler` | `ToolConfirmationHandler` | `RemoteToolConfirmationHandler` (SignalR) |
+| `IProjectService`, `IWorkspaceService` | SQLite | `RemoteProjectService`, `RemoteWorkspaceService` (REST) |
+| `IFolderService`, `IRememberedApprovalService` | SQLite | `RemoteFolderService`, `RemoteRememberedApprovalService` (REST) |
+| `IToolConfirmationHandler` | the app's own | the app's own; `RemoteRuntimeSessionPool` passes it the server's questions |
 
 ### SignalR Streaming
 
@@ -992,7 +1020,7 @@ In remote mode, `SignalRStreamingClient` manages the hub connection to `/hubs/ch
 
 - **Automatic reconnection** with exponential backoff (configurable base interval and max attempts)
 - **Connection state tracking** via `RemoteConnectionState` (Connected/Reconnecting/Disconnected)
-- **Tool confirmation round-trips** — `ConfirmToolAsync()` and `DenyToolAsync()` resolve server-side `TaskCompletionSource<bool>` instances
+- **Questions** — commands and folders that need approval arrive during the turn, and `AnswerAsync()` sends the person's answer
 - **Authentication** — bearer token sent via `?access_token=` query string (standard SignalR WebSocket pattern)
 
 ### When to use each mode

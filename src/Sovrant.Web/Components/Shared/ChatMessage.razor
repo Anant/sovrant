@@ -1,4 +1,5 @@
-@using Markdig
+@using Sovrant.Runtime.Checks
+@using Sovrant.Runtime.Folders
 @inject IJSRuntime JS
 
 @* Phase 137 — user messages are right-aligned brand bubbles with the initials avatar;
@@ -6,7 +7,51 @@
 <div class="message @(Message.IsUser ? "msg-user" : "msg-assistant")">
     @if (Message.IsUser)
     {
-        <div class="user-bubble message-text">@Message.Text</div>
+        <div class="user-turn @(_editing ? "editing" : "")">
+            @if (_editing)
+            {
+                <div class="edit-box">
+                    <textarea @ref="_editRef" @bind="_draft" @bind:event="oninput" @onkeydown="EditKeyDown" aria-label="Your message" rows="3"></textarea>
+                    @if (Message.LaterChanged is { } later)
+                    {
+                        <p class="ver-warn"><SovrantIcon Name="@IconNames.Warning" Size="13" Class="icon-inline icon-lead" />@later Editing your message does not undo that.</p>
+                    }
+                    <div class="edit-actions">
+                        <span class="edit-note">Starts a new version from here. The first one is kept.</span>
+                        <button class="btn-sm" @onclick="() => _editing = false">Cancel</button>
+                        <button class="btn-primary btn-sm" disabled="@(string.IsNullOrWhiteSpace(_draft) || !CanAct)" @onclick="SendEditAsync">Send</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="user-bubble message-text">@Message.Text</div>
+                @if (Message.Files.Count > 0)
+                {
+                    <div class="msg-files">
+                        @foreach (var file in Message.Files)
+                        {
+                            <span class="attach-chip">
+                                <SovrantIcon Name="@IconNames.File" Size="13" />
+                                <span class="attach-name" title="@file.Name">@file.Name</span>
+                                <span class="attach-state">@Sovrant.Runtime.ChatFiles.ChatFile.SizeText(file.Size)</span>
+                                <button type="button" class="msg-meta-act" @onclick="() => OnDownloadFile.InvokeAsync(file)">Download</button>
+                            </span>
+                        }
+                    </div>
+                }
+                @if (Message.EntryId is not null)
+                {
+                    <div class="msg-meta user-acts">
+                        @if (Message.Version is { SameText: false } version)
+                        {
+                            <VersionSwitcher Version="version" Label="Versions of your message" Disabled="!CanAct" OnShow="OnShowVersion" />
+                        }
+                        <button class="msg-meta-act" disabled="@(!CanAct)" @onclick="StartEditAsync">Edit</button>
+                    </div>
+                }
+            }
+        </div>
         <div class="msg-avatar user-avatar-chat" title="@Message.SenderLabel">@AvatarText.Initials(Message.SenderLabel)</div>
     }
     else
@@ -36,17 +81,33 @@
             }
 
             @{
-                var pendingTools = Message.ToolUses.Where(t => t.IsPendingConfirmation).ToList();
+                var plans = Message.ToolUses.Where(t => t is { IsPendingConfirmation: true, PendingRequest.Plan: not null }).ToList();
+                var pendingTools = Message.ToolUses.Where(t => t.IsPendingConfirmation).Except(plans).ToList();
                 var stripTools = Message.ToolUses.Where(t => !t.IsPendingConfirmation).ToList();
                 var hasWork = pendingTools.Count > 0 || stripTools.Count > 0 || Message.IsExecutingTools;
             }
 
+            @if (Message.Plan.Count > 0)
+            {
+                <div class="msg-indent"><PlanCard Steps="Message.Plan" Live="!Message.IsComplete" /></div>
+            }
+
             @* Answer-first (Phase 126 #4): once the turn is complete, the answer renders
                above the work strip so it's readable without scrolling past tool blocks. *@
+            @if (FolderInUse() is { } busyFolder)
+            {
+                <div class="msg-indent">
+                    <div class="fold-state fold-warn" role="status">
+                        <SovrantIcon Name="@IconNames.Warning" />
+                        <div><b>Folder in use.</b> Another chat is changing files in <code>@busyFolder</code>. This reply can read it but not change it.</div>
+                    </div>
+                </div>
+            }
+
             @if (Message.IsComplete && !string.IsNullOrEmpty(Message.Text))
             {
                 <div class="msg-indent">
-                    <div class="message-markdown">@((MarkupString)RenderMarkdown(Message.Text))</div>
+                    <div class="message-markdown">@ReplyBlocks()</div>
                 </div>
                 @if (hasWork)
                 {
@@ -59,6 +120,16 @@
                 <div class="msg-indent">
                     @foreach (var tool in pendingTools)
                     {
+                        @if (tool.PendingRequest?.Folder is { } folder)
+                        {
+                            <FolderRequestCard @key="tool" Request="folder" OnAnswer="answer => OnFolderAnswer.InvokeAsync((tool, answer))" />
+                            continue;
+                        }
+                        @if (tool.PendingRequest?.Command is { } command)
+                        {
+                            <CommandRequestCard @key="tool" Options="command" OnAnswer="decision => OnCommandAnswer.InvokeAsync((tool, decision))" />
+                            continue;
+                        }
                         <div class="tool-use-block">
                             <div class="tool-header">
                                 <span class="tool-icon"><SovrantIcon Name="@IconNames.Tool" Size="13" /></span>
@@ -78,7 +149,7 @@
                 </div>
             }
 
-            @if (stripTools.Count > 0 || Message.IsExecutingTools)
+            @if (plans.Count == 0 && (stripTools.Count > 0 || Message.IsExecutingTools))
             {
                 <div class="msg-indent">
                     <WorkStrip ToolUses="stripTools"
@@ -86,6 +157,13 @@
                                ExecutionStatusText="@Message.ExecutionStatusText"
                                ActionSummary="@Message.ActionSummary"
                                ElapsedText="@Message.ElapsedText" />
+                </div>
+            }
+
+            @foreach (var offer in Message.Views)
+            {
+                <div class="msg-indent" @key="offer">
+                    <ViewCard Offer="offer" OnShow="OnShowView" OnCall="OnViewCall" />
                 </div>
             }
 
@@ -107,6 +185,7 @@
                                 </div>
                                 @if (!string.IsNullOrEmpty(art.AccessUrl))
                                 {
+                                    <AddToLibraryButton FileName="@System.IO.Path.GetFileName(art.Path)" Url="@art.AccessUrl" Class="doc-artifact-download lib-add" />
                                     <a class="doc-artifact-download" href="@art.AccessUrl" target="_blank" rel="noopener">Download</a>
                                 }
                             </div>
@@ -118,7 +197,50 @@
             @if (!Message.IsComplete && !string.IsNullOrEmpty(Message.Text))
             {
                 <div class="msg-indent">
-                    <div class="message-text streaming">@Message.Text<span class="stream-caret" aria-hidden="true"></span></div>
+                    <div class="message-markdown arriving">@ReplyBlocks()</div>
+                </div>
+            }
+
+            @* Below the text, which introduces the plan. *@
+            @foreach (var tool in plans)
+            {
+                <div class="msg-indent" @key="tool">
+                    <PlanRequestCard Request="tool.PendingRequest!.Plan!" OnAnswer="answer => OnPlanAnswer.InvokeAsync((tool, answer))" />
+                </div>
+            }
+
+            @if (Message.Checks is { } checks)
+            {
+                <div class="msg-indent">
+                    <ChecksCard Checks="checks" CanAsk="IsLatest && CanAct && Message.IsComplete" OnAsk="OnAsk" />
+                </div>
+            }
+
+            @if (Message.ToolGroupNeeded is { } needed && IsLatest && CanAct && Message.IsComplete)
+            {
+                <div class="msg-indent">
+                    <div class="tools-off-card" role="status">
+                        <b>Turn on @needed.Name for this chat?</b>
+                        <span>I'll carry on with your request.</span>
+                        <div>
+                            <button type="button" class="btn-primary btn-sm" @onclick="() => OnTurnOnTools.InvokeAsync(needed)">Turn on and continue</button>
+                            <button type="button" class="btn-secondary btn-sm" @onclick='() => OnAsk.InvokeAsync($"Answer without the {needed.Name} tools.")'>Answer without them</button>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (Message.LimitReached is { } limit)
+            {
+                <div class="msg-indent">
+                    <div class="fold-state fold-warn" role="status">
+                        <SovrantIcon Name="@IconNames.Warning" />
+                        <div><b>@CodeCheckText.LimitTitle</b> @CodeCheckText.LimitDetail(limit)</div>
+                        @if (IsLatest && CanAct)
+                        {
+                            <button type="button" class="btn-primary btn-sm" @onclick="() => OnAsk.InvokeAsync(CodeCheckRequests.Continue)">Continue</button>
+                        }
+                    </div>
                 </div>
             }
 
@@ -137,19 +259,70 @@
 
             @if (Message.HasError)
             {
-                <div class="message-error msg-indent">
+                <div class="message-error msg-indent" role="alert">
+                    <span class="error-icon"><SovrantIcon Name="@IconNames.Warning" Size="16" /></span>
                     <div class="error-content">
-                        <div class="error-title">Request failed</div>
+                        <div class="error-title">@Message.ErrorTitle</div>
                         <div class="error-detail">@Message.ErrorMessage</div>
+                        <button class="btn-retry" @onclick="() => OnRetry.InvokeAsync()">@ReplyErrorText.TryAgain</button>
                     </div>
-                    <button class="btn-retry" @onclick="() => OnRetry.InvokeAsync()">Retry</button>
                 </div>
             }
 
-            @if (Message.IsComplete)
+            @if (Message.EngineFailed)
+            {
+                <div class="engine-failed msg-indent" role="alert">
+                    <SovrantIcon Name="warning" Size="16" />
+                    <div>
+                        <b>The Microsoft engine could not start.</b>
+                        <p>Your message was not sent to the model. Sovrant's own engine can answer it, and this chat then stays on it.</p>
+                        <div class="engine-failed-acts">
+                            <button class="btn-primary btn-sm" @onclick="() => OnUseOwnEngine.InvokeAsync()">Use Sovrant's engine</button>
+                            <button class="btn-secondary btn-sm" @onclick="() => OnRetry.InvokeAsync()">Try again</button>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (IsLatest && CanAct && Message.IsComplete && !Message.HasError && !Message.EngineFailed && FollowUps() is { Count: > 0 } suggestions)
+            {
+                <div class="follow-ups msg-indent" aria-label="Suggested next messages">
+                    @foreach (var suggestion in suggestions)
+                    {
+                        <button type="button" @onclick="() => OnFollowUp.InvokeAsync(suggestion)">@suggestion</button>
+                    }
+                </div>
+            }
+
+            @if (Message.IsComplete && Message.Instructions is { } followed)
+            {
+                <div class="msg-indent">
+                    <div class="msg-meta ck-from">
+                        <SovrantIcon Name="@IconNames.Folder" Size="12" />
+                        <code>@followed.Folder</code>
+                        <span aria-hidden="true">·</span>
+                        <button type="button" class="msg-meta-act" aria-expanded="@(_showInstructions ? "true" : "false")" @onclick="() => _showInstructions = !_showInstructions">@CodeCheckText.Follows(followed.FileName, followed.Cut)</button>
+                    </div>
+                    @if (_showInstructions)
+                    {
+                        <div class="ck-card">
+                            <div class="ck-head"><b>@followed.FileName</b><button type="button" class="msg-meta-act" @onclick="() => _showInstructions = false">Close</button></div>
+                            <pre class="ck-out">@followed.Text</pre>
+                            <p class="ck-note">@CodeCheckText.GuidanceNote</p>
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (Message.IsComplete && !Message.EngineFailed)
             {
                 <div class="msg-meta">
                     <span>@Message.SenderLabel</span>
+                    @if (Message.EngineName is { } engine)
+                    {
+                        <span aria-hidden="true">·</span>
+                        <span>@engine</span>
+                    }
                     @if (!string.IsNullOrEmpty(Message.ElapsedText))
                     {
                         <span aria-hidden="true">·</span>
@@ -157,6 +330,43 @@
                     }
                     <span aria-hidden="true">·</span>
                     <button class="msg-meta-act" title="Copy reply" @onclick="CopyMessageAsync">@_copyLabel</button>
+                    @if (Question?.EntryId is not null)
+                    {
+                        <span aria-hidden="true">·</span>
+                        <span class="ver-menu-anchor">
+                            <button class="msg-meta-act" disabled="@(!CanAct)" aria-haspopup="menu" aria-expanded="@(_menuOpen ? "true" : "false")" @onclick="ToggleMenu">Regenerate</button>
+                            @if (_menuOpen)
+                            {
+                                <div class="ver-menu-backdrop" @onclick="ToggleMenu"></div>
+                                <div class="ver-menu" role="menu">
+                                    <button role="menuitem" @onclick="() => RegenerateAsync(null)">Try again<span>@CurrentModel</span></button>
+                                    <button role="menuitem" aria-expanded="@(_choices is not null ? "true" : "false")" @onclick="ShowModelsAsync">Try with another model ›</button>
+                                    @if (_choices is not null)
+                                    {
+                                        <div class="ver-models">
+                                            @foreach (var choice in _choices)
+                                            {
+                                                <button role="menuitem" @onclick="() => RegenerateAsync(choice)">@choice.Model</button>
+                                            }
+                                            @if (_choices.Count == 0)
+                                            {
+                                                <p>No other model is set up.</p>
+                                            }
+                                        </div>
+                                    }
+                                    <p class="ver-menu-note">
+                                        The first reply is kept.@(Question.ReplyChanged is { } changed ? $" {changed} Those changes stay, and Sovrant asks again before changing more." : "")
+                                    </p>
+                                </div>
+                            }
+                        </span>
+                    }
+                    <span aria-hidden="true">·</span>
+                    <button class="msg-meta-act" @onclick="() => OnExport.InvokeAsync()">Export</button>
+                    @if (Question?.Version is { SameText: true } again)
+                    {
+                        <VersionSwitcher Version="again" Label="Versions of this reply" Disabled="!CanAct" OnShow="OnShowVersion" />
+                    }
                 </div>
             }
         </div>
@@ -164,11 +374,102 @@
 </div>
 
 @code {
+    /// <summary>Downloads a file sent with the message.</summary>
+    [Parameter] public EventCallback<Sovrant.Runtime.ChatFiles.ChatFile> OnDownloadFile { get; set; }
+
     [Parameter, EditorRequired] public ChatMessageModel Message { get; set; } = default!;
     [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public EventCallback OnUseOwnEngine { get; set; }
+    [Parameter] public EventCallback<(string Id, string Name)> OnTurnOnTools { get; set; }
     [Parameter] public EventCallback<ToolUseModel> OnApprove { get; set; }
     [Parameter] public EventCallback<ToolUseModel> OnApproveForTurn { get; set; }
     [Parameter] public EventCallback<ToolUseModel> OnDeny { get; set; }
+    [Parameter] public EventCallback<(ToolUseModel Tool, Sovrant.Runtime.Permissions.ConfirmationDecision Decision)> OnCommandAnswer { get; set; }
+    [Parameter] public EventCallback<(ToolUseModel Tool, Sovrant.Runtime.Folders.FolderAnswer Answer)> OnFolderAnswer { get; set; }
+    [Parameter] public EventCallback<(ToolUseModel Tool, Sovrant.Runtime.Permissions.PlanAnswer Answer)> OnPlanAnswer { get; set; }
+
+    /// <summary>The message this reply answers.</summary>
+    [Parameter] public ChatMessageModel? Question { get; set; }
+
+    /// <summary>The next message the person sent after this reply: a form in it may have been answered there.</summary>
+    [Parameter] public ChatMessageModel? Answer { get; set; }
+
+    /// <summary>True for the last message of the chat: only it offers what to ask next.</summary>
+    [Parameter] public bool IsLatest { get; set; }
+
+    [Parameter] public EventCallback<string> OnFollowUp { get; set; }
+
+    [Parameter] public string Conversation { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> OnSendForm { get; set; }
+
+    /// <summary>Phase 165: sends what a button on the reply asks for, as the person's message.</summary>
+    [Parameter] public EventCallback<string> OnAsk { get; set; }
+
+    private bool _showInstructions;
+    [Parameter] public EventCallback OnAnswerInWords { get; set; }
+
+    /// <summary>False while a reply is being written.</summary>
+    [Parameter] public bool CanAct { get; set; } = true;
+
+    [Parameter] public string? CurrentModel { get; set; }
+    [Parameter] public Func<ChatMessageModel, Task<IReadOnlyList<Sovrant.Runtime.Providers.ModelPick>>>? ModelChoices { get; set; }
+    [Parameter] public EventCallback<(ChatMessageModel Question, Sovrant.Runtime.Providers.ModelPick? Model)> OnRegenerate { get; set; }
+    [Parameter] public EventCallback<(ChatMessageModel Question, string Text)> OnEdit { get; set; }
+    [Parameter] public EventCallback<string> OnShowVersion { get; set; }
+    [Parameter] public EventCallback OnExport { get; set; }
+    [Parameter] public EventCallback<(ViewOfferModel Offer, bool Always)> OnShowView { get; set; }
+    [Parameter] public Sovrant.Runtime.Mcp.Views.ViewCallHandler? OnViewCall { get; set; }
+
+    private bool _editing;
+    private bool _focusEdit;
+    private string _draft = string.Empty;
+    private ElementReference _editRef;
+    private bool _menuOpen;
+    private IReadOnlyList<Sovrant.Runtime.Providers.ModelPick>? _choices;
+
+    private void StartEditAsync()
+    {
+        _draft = Message.Text;
+        _editing = true;
+        _focusEdit = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusEdit) return;
+        _focusEdit = false;
+        await _editRef.FocusAsync();
+    }
+
+    private Task EditKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _editing = false;
+        return e.Key == "Enter" && (e.CtrlKey || e.MetaKey) ? SendEditAsync() : Task.CompletedTask;
+    }
+
+    private async Task SendEditAsync()
+    {
+        var text = _draft.Trim();
+        if (text.Length == 0 || !CanAct) return;
+        _editing = false;
+        await OnEdit.InvokeAsync((Message, text));
+    }
+
+    private void ToggleMenu()
+    {
+        _menuOpen = !_menuOpen;
+        _choices = null;
+    }
+
+    private async Task ShowModelsAsync() =>
+        _choices = _choices is null && ModelChoices is not null ? await ModelChoices(Message) : null;
+
+    private async Task RegenerateAsync(Sovrant.Runtime.Providers.ModelPick? model)
+    {
+        _menuOpen = false;
+        if (Question is not null && CanAct)
+            await OnRegenerate.InvokeAsync((Question, model));
+    }
 
     private string _copyLabel = "Copy";
 
@@ -176,7 +477,7 @@
     {
         try
         {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Message.Text);
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Sovrant.Rendering.FollowUps.FollowUpReader.Strip(Message.Text));
             _copyLabel = "Copied!";
             StateHasChanged();
             await Task.Delay(1500);
@@ -192,35 +493,50 @@
         "agents" => "Agent:",
         "document-templates" => "Template:",
         "tools" => "Guide:",
+        "library" => "Library:",
         _ => kind + ":",
     };
 
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions()
-        .Build();
+    private (string Text, IReadOnlyList<string> Suggestions)? _followUps;
 
-    private static string RenderMarkdown(string markdown)
+    private IReadOnlyList<string> FollowUps()
     {
-        try
+        if (_followUps?.Text != Message.ShownText)
+            _followUps = (Message.ShownText, Sovrant.Rendering.FollowUps.FollowUpReader.In(Message.ShownText));
+        return _followUps.Value.Suggestions;
+    }
+
+    private readonly ReplyHtml _replyHtml = new();
+    private (string Text, bool Arriving)? _drawn;
+    private IReadOnlyList<string> _blocks = [];
+
+    /// <summary>The folder a change was refused in because another chat is changing it (Phase 167), or null.</summary>
+    private string? FolderInUse()
+    {
+        var refused = Message.ToolUses.LastOrDefault(t => t.IsError && t.Result is not null && FolderWording.BusyFolder(t.Result) is not null);
+        return refused is null ? null : FolderWording.ShortName(FolderWording.BusyFolder(refused.Result!)!);
+    }
+
+    // The page redraws every message when anything changes; a reply is only read again when its text did.
+    private RenderFragment ReplyBlocks()
+    {
+        var now = (Text: Message.ShownText, Arriving: !Message.IsComplete);
+        if (_drawn != now)
         {
-            var html = Markdown.ToHtml(markdown, Pipeline);
-            // Wrap each <pre> in a container with a copy button
-            html = System.Text.RegularExpressions.Regex.Replace(html,
-                @"<pre><code(?:\s+class=""language-(\w+)"")?>([\s\S]*?)</code></pre>",
-                m =>
-                {
-                    var lang = m.Groups[1].Value;
-                    var code = m.Groups[2].Value;
-                    var langLabel = !string.IsNullOrEmpty(lang) ? $"<span class=\"code-lang\">{lang}</span>" : "";
-                    return $"<div class=\"code-block-wrapper\">" +
-                           $"<div class=\"code-block-header\">{langLabel}<button class=\"btn-copy\" onclick=\"sovrantInterop.copyCode(this)\">Copy</button></div>" +
-                           $"<pre><code>{code}</code></pre></div>";
-                });
-            return html;
+            _blocks = _replyHtml.Render(now.Text, now.Arriving);
+            _drawn = now;
         }
-        catch
+        return @<text>@foreach (var block in _blocks)
         {
-            return $"<pre>{System.Net.WebUtility.HtmlEncode(markdown)}</pre>";
-        }
+            if (block.Length > 0 && block[0] == ReplyHtml.FormMarker)
+            {
+                <ReplyFormCard Source="@block[1..].TrimEnd()" Conversation="@Conversation" Arriving="!Message.IsComplete"
+                               Answer="Answer" CanAct="CanAct" OnSend="OnSendForm" OnChange="OnEdit" OnAnswerInWords="OnAnswerInWords" OnShowVersion="OnShowVersion" />
+            }
+            else
+            {
+                @((MarkupString)block)
+            }
+        }</text>;
     }
 }

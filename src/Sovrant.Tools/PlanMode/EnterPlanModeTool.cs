@@ -15,7 +15,7 @@ public sealed class EnterPlanModeTool : ITool
         Description =
             "Switches to Plan mode. In this mode only read operations are allowed; " +
             "write, edit, and shell tools are blocked. " +
-            "Use ExitPlanMode to return to the previous permission mode.",
+            "Once you know what to do, call ExitPlanMode with the steps so the person can approve them.",
     };
 
     private readonly IPermissionModeAccessor _accessor;
@@ -30,14 +30,15 @@ public sealed class EnterPlanModeTool : ITool
         if (previous == PermissionMode.Plan)
             return Task.FromResult("Already in Plan mode.");
 
+        PlanModeMemory.Remember(_accessor, previous);
         _accessor.Mode = PermissionMode.Plan;
         return Task.FromResult($"Entered Plan mode (was: {previous}). Destructive tools are now blocked.");
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {}
         }
-        """).RootElement;
+        """);
 }

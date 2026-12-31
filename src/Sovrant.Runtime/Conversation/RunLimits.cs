@@ -58,9 +58,10 @@ public static class RunLimits
 public sealed class RunDeadline : IDisposable
 {
     private static readonly AsyncLocal<RunDeadline?> s_current = new();
+    private static readonly TimeSpan TimerSlack = TimeSpan.FromMilliseconds(50);
 
     private readonly CancellationTokenSource _cts;
-    private readonly TimeSpan _turnTimeout;
+    private TimeSpan _turnTimeout;
     private readonly TimeProvider _clock;
     private readonly DateTimeOffset _runEnds;
     private readonly RunDeadline? _previous;
@@ -98,6 +99,23 @@ public sealed class RunDeadline : IDisposable
         return d;
     }
 
+    /// <summary>The per-reply timeout now in force.</summary>
+    public TimeSpan TurnTimeout
+    {
+        get { lock (_gate) return _turnTimeout; }
+    }
+
+    /// <summary>Phase 165: gives a reply that works with files more time. Never shortens; the run limit still applies.</summary>
+    public void Extend(TimeSpan turnTimeout)
+    {
+        lock (_gate)
+        {
+            if (turnTimeout <= _turnTimeout) return;
+            _turnTimeout = turnTimeout;
+            Arm();
+        }
+    }
+
     /// <summary>While disposed-not-yet, the per-reply timeout is paused (only the run limit applies).</summary>
     public IDisposable PauseForApproval()
     {
@@ -125,7 +143,9 @@ public sealed class RunDeadline : IDisposable
         var now = _clock.GetUtcNow();
         var runLeft = _runEnds - now;
         var left = _pauses > 0 ? runLeft : Min(runLeft, _turnTimeout - _turnUsed - (now - _activeSince));
-        try { _cts.CancelAfter(left > TimeSpan.Zero ? left : TimeSpan.FromMilliseconds(1)); }
+        // A timer can fire a few milliseconds before the clock reaches its time, and RunLimitReached reads
+        // the clock. Firing slightly late keeps a run-limit stop from being reported as a reply timeout.
+        try { _cts.CancelAfter((left > TimeSpan.Zero ? left : TimeSpan.Zero) + TimerSlack); }
         catch (ObjectDisposedException) { /* the reply already finished */ }
     }
 

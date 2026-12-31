@@ -22,6 +22,9 @@ public sealed class SwarmPlan
     /// </summary>
     public string? TeamId { get; set; }
 
+    /// <summary>What the reviewer said about the previous attempt; given to every task when the plan is run again.</summary>
+    public string? ReviewFeedback { get; set; }
+
     /// <summary>When the plan was created.</summary>
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
 

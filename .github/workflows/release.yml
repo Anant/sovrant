@@ -1,0 +1,160 @@
+name: Release
+
+# Builds the four downloadable zips. On a v* tag it also publishes the GitHub Release.
+# On a pull request into main it only builds and checks them. See AGENTS.md.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # One build serves every system: the zips run on the installed .NET.
+  zips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Read the version
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $version in Directory.Build.props" >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Publish and zip
+        run: |
+          mkdir dist
+          for entry in Web:Sovrant.Web.dll Desktop:Sovrant.Desktop.dll Server:sovrant-server.dll Cli:sovrant.dll; do
+            app=${entry%%:*} dll=${entry#*:}
+            name=$(echo "$app" | tr '[:upper:]' '[:lower:]')
+            out="publish/$name"
+            dotnet publish "src/Sovrant.$app" -c Release -p:UseAppHost=false -o "$out" --nologo
+            # Keep native libraries for Windows, Linux and macOS only.
+            if [[ -d "$out/runtimes" ]]; then
+              find "$out/runtimes" -mindepth 1 -maxdepth 1 -type d \
+                ! -regex '.*/\(win\|win-x64\|win-x86\|win-arm64\|linux-x64\|linux-arm64\|linux-musl-x64\|linux-musl-arm64\|unix\|osx\|osx-x64\|osx-arm64\|macos-x64\|macos-arm64\)' \
+                -exec rm -rf {} +
+            fi
+            cp LICENSE LICENSING.md THIRD-PARTY-NOTICES.md "$out/"
+            printf 'Sovrant %s %s\n\nInstall .NET 11 (https://dotnet.microsoft.com/download/dotnet/11.0), then in this folder run:\n\n    dotnet %s\n' \
+              "$app" "$VERSION" "$dll" > "$out/README.txt"
+            if [[ "$app" == Web || "$app" == Server ]]; then
+              printf '\nIt needs the ASP.NET Core runtime.\n' >> "$out/README.txt"
+            fi
+            (cd "$out" && zip -qr "$GITHUB_WORKSPACE/dist/sovrant-$name-$VERSION.zip" .)
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zips
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  check:
+    needs: zips
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.x"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: zips
+          path: dist
+
+      - name: Check the zips start
+        run: |
+          check="$RUNNER_TEMP/check"
+          for name in web desktop server cli; do
+            mkdir -p "$check/$name"
+            # Git Bash on Windows has no unzip.
+            if [[ "$RUNNER_OS" == Windows ]]; then
+              7z x dist/sovrant-$name-*.zip -o"$check/$name" > /dev/null
+            else
+              unzip -q dist/sovrant-$name-*.zip -d "$check/$name"
+            fi
+          done
+          test -f "$check/desktop/Sovrant.Desktop.dll"
+
+          # Started from another folder, on purpose.
+          mkdir "$check/elsewhere" && cd "$check/elsewhere"
+          dotnet "$check/cli/sovrant.dll" --version
+
+          wait_for() {
+            for _ in $(seq 60); do
+              curl --fail --silent --output /dev/null "$1" && return 0
+              sleep 1
+            done
+            echo "No answer from $1" >&2
+            return 1
+          }
+          dotnet "$check/server/sovrant-server.dll" > server.log 2>&1 &
+          server=$!
+          wait_for http://localhost:5200/health || { cat server.log; exit 1; }
+          kill "$server"
+
+          dotnet "$check/web/Sovrant.Web.dll" > web.log 2>&1 &
+          web=$!
+          wait_for http://localhost:5100/css/sovrant.css || { cat web.log; exit 1; }
+          wait_for http://localhost:5100/_framework/blazor.web.js || { cat web.log; exit 1; }
+          kill "$web"
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # checkout leaves a plain tag behind; the release notes are the annotated tag's message.
+      - run: git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: zips
+          path: dist
+
+      - name: Publish the GitHub Release
+        run: |
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            # A tag message with a line reading "Pre-release." marks the release as one.
+            flags=()
+            if git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | grep -qx 'Pre-release\.'; then
+              flags+=(--prerelease)
+            fi
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --notes-from-tag \
+              --title "Sovrant ${GITHUB_REF_NAME#v}" "${flags[@]}"
+          fi

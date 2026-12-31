@@ -1,0 +1,27 @@
+@using Sovrant.Runtime.Folders
+@inject IFolderService Folders
+
+@* Phase 167 - the code folders of a project's chats, or of a person's chats outside one. An admin sets them. *@
+
+@if (_folders is not null)
+{
+    <p class="text-muted text-sm">@(Owner == FolderOwner.Project
+        ? "Where chats in this project work on the server."
+        : "Where your chats outside a project work on the server.")</p>
+    <CodeFolderList Folders="_folders" />
+}
+
+@code {
+    [Parameter, EditorRequired] public FolderOwner Owner { get; set; }
+    [Parameter, EditorRequired] public string OwnerId { get; set; } = string.Empty;
+
+    private ChatFolders? _folders;
+    private string? _loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == OwnerId) return;
+        _loadedFor = OwnerId;
+        _folders = await Folders.GetAsync(Owner, OwnerId);
+    }
+}

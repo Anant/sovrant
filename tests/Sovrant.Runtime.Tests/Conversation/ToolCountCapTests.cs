@@ -31,6 +31,7 @@ public sealed class ToolCountCapTests
         public string Name => "fake";
         public Uri BaseUrl => new("http://localhost");
         public IReadOnlyList<ToolDefinition>? LastTools { get; private set; }
+        public string? LastSystem { get; private set; }
 
         public Task<Result<MessageResponse>> SendAsync(MessagesRequest req, CancellationToken ct = default)
             => throw new NotSupportedException();
@@ -40,6 +41,7 @@ public sealed class ToolCountCapTests
             [EnumeratorCancellation] CancellationToken ct = default)
         {
             LastTools = req.Tools;
+            LastSystem = req.System;
             yield return new StreamEvent.MessageStart(new MessageResponse(
                 Id: "msg-test",
                 Type: "message",
@@ -61,7 +63,6 @@ public sealed class ToolCountCapTests
     internal sealed class FakeRouter : ISmartRouter
     {
         public CapturingProvider Provider { get; } = new();
-        public bool IntentRoutingEnabled { get; set; }
 
         public Task InitializeAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task<ILlmProvider> RouteAsync(MessagesRequest req, CancellationToken ct = default)
@@ -70,8 +71,6 @@ public sealed class ToolCountCapTests
             => Task.CompletedTask;
         public IReadOnlyList<ProviderStatus> GetStatus() => [];
         public Task PinProviderAsync(string? providerName, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<RoutingDecision> RouteWithIntentAsync(MessagesRequest req, CancellationToken ct = default)
-            => Task.FromResult(new RoutingDecision(Provider, null, null, null));
     }
 
     internal sealed class StubToolExecutor : IToolExecutor
@@ -80,11 +79,11 @@ public sealed class ToolCountCapTests
             => Task.FromResult(new ToolExecutionResult(true, "[]"));
     }
 
-    internal sealed class InMemorySessionStore : ISessionStore
+    internal class InMemorySessionStore : ISessionStore
     {
-        public Task AppendAsync(string sessionId, SessionEntry entry, string? ownerUserId = null, CancellationToken ct = default)
+        public virtual Task AppendAsync(string sessionId, SessionEntry entry, string? ownerUserId = null, CancellationToken ct = default)
             => Task.CompletedTask;
-        public Task<IReadOnlyList<SessionEntry>> LoadAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
+        public virtual Task<IReadOnlyList<SessionEntry>> LoadAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<SessionEntry>>([]);
         public Task<IReadOnlyList<string>> ListAsync(string? ownerUserId = null, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<string>>([]);
@@ -110,10 +109,14 @@ public sealed class ToolCountCapTests
             => Task.CompletedTask;
         public Task<bool?> GetIsPrivateAsync(string sessionId, CancellationToken ct = default)
             => Task.FromResult<bool?>(null);
+        private string? _agent;
         public Task SetAgentNameAsync(string sessionId, string agentName, string? ownerUserId = null, CancellationToken ct = default)
-            => Task.CompletedTask;
+        {
+            _agent = agentName;
+            return Task.CompletedTask;
+        }
         public Task<string?> GetAgentNameAsync(string sessionId, CancellationToken ct = default)
-            => Task.FromResult<string?>(null);
+            => Task.FromResult(_agent);
     }
 
     private static ToolDefinition MakeToolDef(string name) =>

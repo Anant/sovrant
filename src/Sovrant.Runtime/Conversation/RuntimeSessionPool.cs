@@ -20,7 +20,8 @@ internal sealed class RuntimeSessionPool : IRuntimeSessionPool
     private readonly IServiceProvider _services;
     private readonly ConcurrentDictionary<string, SessionEntry> _pool = new(StringComparer.Ordinal);
     // Keys of sessions with an active in-flight turn — excluded from eviction.
-    private readonly ConcurrentDictionary<string, byte> _activeTurns = new(StringComparer.Ordinal);
+    // How many turns each conversation has: a stopped one can still be winding down when the next starts.
+    private readonly ConcurrentDictionary<string, int> _activeTurns = new(StringComparer.Ordinal);
 
     public RuntimeSessionPool(IServiceProvider services)
     {
@@ -56,30 +57,20 @@ internal sealed class RuntimeSessionPool : IRuntimeSessionPool
 
         // Slow path — create, initialise, and race to insert.
         IConversationRuntime runtime;
+        var persistenceId = IRuntimeSessionPool.PersistenceId(sessionId); // without the composite key suffix
+        // Someone who doesn't name an agent, such as a server's client, gets the one saved with the conversation.
+        if (agentName is null && _services.GetService<ISessionStore>() is { } sessions)
+            agentName = await sessions.GetAgentNameAsync(persistenceId, ct).ConfigureAwait(false);
+        var agent = string.IsNullOrEmpty(agentName) ? null : _services.GetService<IAgentProfiles>()?.Find(agentName);
+        agentSystemPrompt ??= agent?.SystemPrompt; // a reopened chat may know only the name
         if (scopedRouterOverride is not null || agentSystemPrompt is not null)
         {
-            runtime = new ConversationRuntime(
-                scopedRouterOverride ?? _services.GetRequiredService<ISmartRouter>(),
-                _services.GetRequiredService<IToolExecutor>(),
-                _services.GetRequiredService<IToolRegistry>(),
-                _services.GetRequiredService<ISessionStore>(),
-                _services.GetRequiredService<SovrantConfig>(),
-                _services.GetRequiredService<ILogger<ConversationRuntime>>(),
-                _services.GetService<IHookRunner>(),
-                _services.GetService<MemoryInjector>(),
-                systemPromptOverride: agentSystemPrompt,
-                settings: _services.GetService<Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore>(),
-                mcpClients: _services.GetService<McpClientRegistry>());
+            runtime = ConversationRuntimeFactory.CreateChat(_services, agentSystemPrompt, scopedRouterOverride, agent?.AllowedTools);
         }
         else
         {
             runtime = _services.GetRequiredService<IConversationRuntime>();
         }
-
-        // Strip the composite key suffix for JSONL persistence.
-        var persistenceId = sessionId.Contains("::", StringComparison.Ordinal)
-            ? sessionId[..sessionId.IndexOf("::", StringComparison.Ordinal)]
-            : sessionId;
 
         await runtime.InitializeSessionAsync(persistenceId, ownerUserId, ct).ConfigureAwait(false);
 
@@ -140,6 +131,20 @@ internal sealed class RuntimeSessionPool : IRuntimeSessionPool
         }
     }
 
+    /// <inheritdoc/>
+    public async Task ReloadAsync(string sessionId, string? ownerUserId = null, CancellationToken ct = default)
+    {
+        var persistenceId = IRuntimeSessionPool.PersistenceId(sessionId);
+        foreach (var kvp in _pool)
+        {
+            // Desktop pools its runtimes without an owner; they are this person's too.
+            var mine = ownerUserId is null || !kvp.Key.Contains("##", StringComparison.Ordinal)
+                || kvp.Key.EndsWith($"##{ownerUserId}", StringComparison.Ordinal);
+            if (mine && PooledKeyMatchesSessionId(kvp.Key, persistenceId))
+                await kvp.Value.Runtime.ReloadHistoryAsync(ct).ConfigureAwait(false);
+        }
+    }
+
     private static bool PooledKeyMatchesSessionId(string pooledKey, string sessionId)
     {
         // Strip owner suffix ("##userId") and provider suffix ("::provider").
@@ -155,14 +160,18 @@ internal sealed class RuntimeSessionPool : IRuntimeSessionPool
     public void BeginTurn(string sessionId, string? ownerUserId)
     {
         var key = ownerUserId is null ? sessionId : $"{sessionId}##{ownerUserId}";
-        _activeTurns.TryAdd(key, 0);
+        _activeTurns.AddOrUpdate(key, 1, static (_, n) => n + 1);
     }
 
     /// <inheritdoc/>
     public void EndTurn(string sessionId, string? ownerUserId)
     {
         var key = ownerUserId is null ? sessionId : $"{sessionId}##{ownerUserId}";
-        _activeTurns.TryRemove(key, out _);
+        while (_activeTurns.TryGetValue(key, out var n))
+        {
+            if (n > 1 ? _activeTurns.TryUpdate(key, n - 1, n) : _activeTurns.TryRemove(new(key, n)))
+                return;
+        }
     }
 
     /// <inheritdoc/>

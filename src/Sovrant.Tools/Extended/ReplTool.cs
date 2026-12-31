@@ -35,6 +35,12 @@ public sealed class ReplTool : ITool
             "Returns combined stdout and stderr.",
     };
 
+    private readonly Worktree.WorktreeState _worktree;
+
+    public ReplTool() : this(new Worktree.WorktreeState()) { }
+
+    public ReplTool(Worktree.WorktreeState worktree) => _worktree = worktree;
+
     public ToolDefinition Definition => s_definition;
 
     public async Task<string> ExecuteAsync(JsonElement input, CancellationToken ct = default)
@@ -58,14 +64,15 @@ public sealed class ReplTool : ITool
         try
         {
             var result = await ProcessExecutor.RunWithTempFileAsync(
-                runtime.Exe, [], code, runtime.Extension, timeoutMs, ct: ct).ConfigureAwait(false);
+                runtime.Exe, [], code, runtime.Extension, timeoutMs,
+                workingDirectory: _worktree.CommandDirectory, ct: ct).ConfigureAwait(false);
             return result.Output;
         }
         catch (InvalidOperationException ex) { return $"Error starting {runtime.Exe}: {ex.Message}"; }
         catch (System.ComponentModel.Win32Exception ex) { return $"Error starting {runtime.Exe}: {ex.Message}"; }
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -75,5 +82,5 @@ public sealed class ReplTool : ITool
             },
             "required": ["language", "code"]
         }
-        """).RootElement;
+        """);
 }

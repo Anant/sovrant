@@ -20,6 +20,20 @@ public interface IWorkflowStore
         string? ownerUserId = null,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Phase 162 — like <see cref="CreateAsync"/>, for a workflow whose plan a person reviews before it
+    /// runs. It starts in <see cref="WorkflowStatus.AwaitingHuman"/>, never in
+    /// <see cref="WorkflowStatus.Planning"/>, so the background scheduler can't pick it up while its plan
+    /// is being written, or after planning failed or the process stopped halfway.
+    /// </summary>
+    Task<Workflow> CreateForReviewAsync(
+        string goal,
+        string? sessionId = null,
+        string? workspaceId = null,
+        string? projectId = null,
+        string? ownerUserId = null,
+        CancellationToken ct = default);
+
     /// <summary>Returns the workflow or <c>null</c> if no row matches.</summary>
     Task<Workflow?> GetAsync(string workflowId, CancellationToken ct = default);
 

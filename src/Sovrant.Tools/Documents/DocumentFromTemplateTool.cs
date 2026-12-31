@@ -172,7 +172,7 @@ public sealed class DocumentFromTemplateTool : ITool
         format = default; return false;
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -212,5 +212,5 @@ public sealed class DocumentFromTemplateTool : ITool
             },
             "required": ["template_id", "data", "run_id"]
         }
-        """).RootElement;
+        """);
 }

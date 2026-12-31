@@ -24,18 +24,18 @@ public sealed class HostedPromptTests
         var system = await SystemPromptWith("Artifact", "WebSearch");
 
         Assert.Contains("File and shell tools", system, StringComparison.Ordinal);
-        Assert.DoesNotContain("The Write tool is ONLY", system, StringComparison.Ordinal);
+        Assert.DoesNotContain("create them with Write", system, StringComparison.Ordinal);
         Assert.DoesNotContain("Recent commits", system, StringComparison.Ordinal);
         Assert.DoesNotContain("Project memory", system, StringComparison.Ordinal);
         Assert.DoesNotContain("The Bash tool on this system runs commands through", system, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task With_File_Tools_The_Prompt_Is_Unchanged()
+    public async Task With_File_Tools_The_Prompt_Describes_Them()
     {
         var system = await SystemPromptWith("Artifact", "Read", "Write", "Bash");
 
-        Assert.Contains("The Write tool is ONLY", system, StringComparison.Ordinal);
+        Assert.Contains("create them with Write", system, StringComparison.Ordinal);
         Assert.DoesNotContain("aren't available here", system, StringComparison.Ordinal);
         // Phase 43's shell hint (moved from the unused SystemPromptBuilder): which shell runs Bash here.
         Assert.Contains(OperatingSystem.IsWindows() ? "runs commands through PowerShell" : "runs commands through /bin/bash",
@@ -76,13 +76,10 @@ public sealed class HostedPromptTests
 
     private sealed class One(ILlmProvider provider) : ISmartRouter
     {
-        public bool IntentRoutingEnabled { get; set; }
         public Task InitializeAsync(CancellationToken ct = default) => Task.CompletedTask;
         public Task<ILlmProvider> RouteAsync(MessagesRequest req, CancellationToken ct = default) => Task.FromResult(provider);
         public Task RecordResultAsync(string providerName, bool success, double durationMs, CancellationToken ct = default) => Task.CompletedTask;
         public IReadOnlyList<ProviderStatus> GetStatus() => [];
         public Task PinProviderAsync(string? providerName, CancellationToken ct = default) => Task.CompletedTask;
-        public Task<RoutingDecision> RouteWithIntentAsync(MessagesRequest req, CancellationToken ct = default) =>
-            Task.FromResult(new RoutingDecision(provider, null, null, null));
     }
 }

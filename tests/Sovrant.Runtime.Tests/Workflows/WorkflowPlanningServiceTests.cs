@@ -100,6 +100,86 @@ public sealed class WorkflowPlanningServiceTests : IAsyncDisposable
         Assert.DoesNotContain(events, e => e.EventType == WorkflowEventTypes.RunStarted);
     }
 
+    private sealed class DelegatePlanner(Func<Workflow, CancellationToken, Task<RuntimePlan>> plan) : IWorkflowPlanner
+    {
+        public Task<RuntimePlan> PlanAsync(Workflow mission, CancellationToken ct = default) => plan(mission, ct);
+    }
+
+    private WorkflowPlanningService ServiceWith(Func<Workflow, CancellationToken, Task<RuntimePlan>> plan) =>
+        new(_store, new DelegatePlanner(plan), _notifier);
+
+    [Fact]
+    public async Task GenerateAsync_IsAwaitingHumanWhileThePlanIsBeingWritten()
+    {
+        WorkflowStatus? whilePlanning = null;
+        var service = ServiceWith(async (w, ct) =>
+        {
+            whilePlanning = (await _store.GetAsync(w.Id, ct))!.Status;
+            return await new TwoStepPlanner().PlanAsync(w, ct);
+        });
+
+        await service.GenerateAsync("build something");
+
+        Assert.Equal(WorkflowStatus.AwaitingHuman, whilePlanning);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_PlannerThrows_MarksFailedWithTheReasonAndRethrows()
+    {
+        var service = ServiceWith((_, _) => throw new InvalidOperationException("model offline"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.GenerateAsync("build something"));
+
+        var workflow = Assert.Single(await _store.ListAsync());
+        Assert.Equal(WorkflowStatus.Failed, workflow.Status);
+        Assert.NotNull(workflow.CompletedAt);
+        var failed = Assert.Single(await _store.GetEventsAsync(workflow.Id), e => e.EventType == WorkflowEventTypes.Failed);
+        Assert.Equal("Planning failed: model offline", WorkflowPlanReview.ReasonFor(failed));
+    }
+
+    [Fact]
+    public async Task GenerateAsync_ModelTimesOut_IsAFailureNotACancel()
+    {
+        // HttpClient reports its own timeout as a TaskCanceledException although nobody cancelled.
+        var service = ServiceWith((_, _) => throw new TaskCanceledException("The request was canceled"));
+
+        await Assert.ThrowsAsync<TimeoutException>(() => service.GenerateAsync("build something"));
+
+        Assert.Equal(WorkflowStatus.Failed, Assert.Single(await _store.ListAsync()).Status);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_CallerCancels_MarksCancelled()
+    {
+        using var caller = new CancellationTokenSource();
+        var service = ServiceWith(async (_, ct) =>
+        {
+            await caller.CancelAsync();
+            ct.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("unreachable");
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GenerateAsync("build something", ct: caller.Token));
+
+        Assert.Equal(WorkflowStatus.Cancelled, Assert.Single(await _store.ListAsync()).Status);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_StepsSavedByHandWhilePlanning_AreKept()
+    {
+        WorkflowPlanningService service = null!;
+        service = ServiceWith(async (w, ct) =>
+        {
+            await service.SavePlanAsync(w.Id, [new RuntimeStep(0, "my own step", "done", RuntimeModelTier.Standard)], ct);
+            return await new TwoStepPlanner().PlanAsync(w, ct);
+        });
+
+        var workflow = await service.GenerateAsync("build something");
+
+        var plan = WorkflowPlanJson.TryDeserialize(workflow.PlanJson, workflow.Goal);
+        Assert.Equal("my own step", Assert.Single(plan!.Steps).Intent);
+    }
+
     [Fact]
     public async Task GenerateAsync_SeedsLinkedSessionWithGoalImmediately()
     {

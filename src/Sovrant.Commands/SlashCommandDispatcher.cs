@@ -28,7 +28,7 @@ public sealed class SlashCommandDispatcher
     /// </summary>
     public async Task<SlashCommandResult?> TryDispatchAsync(string input, string? ownerUserId = null, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(input) || !input.StartsWith('/'))
+        if (string.IsNullOrWhiteSpace(input) || !input.StartsWith('/', StringComparison.Ordinal))
             return null;
 
         var withoutSlash = input[1..].TrimStart();

@@ -30,13 +30,13 @@ public sealed class GovernanceMonitorTests
     }
 
     [Fact]
-    public async Task Pre_DangerousCommand_Standard_Warns()
+    public async Task Pre_DangerousCommand_Standard_Blocks()
     {
         var monitor = CreateMonitor(GovernanceLevel.Standard);
         var ctx = new GovernanceContext(GovernancePhase.Pre, "Bash", ToolInput: "rm -rf /");
         var verdict = await monitor.EvaluateAsync(ctx);
 
-        Assert.Equal(GovernanceAction.Warn, verdict.Action);
+        Assert.Equal(GovernanceAction.Block, verdict.Action);
         Assert.Equal("DangerousCommand", verdict.Rule);
     }
 
@@ -48,6 +48,71 @@ public sealed class GovernanceMonitorTests
         var verdict = await monitor.EvaluateAsync(ctx);
 
         Assert.Equal(GovernanceAction.Allow, verdict.Action);
+    }
+
+    [Theory]
+    [InlineData("""{"command":"grep -rn shutdown src"}""")]
+    [InlineData("""{"command":"rm -rf ./build"}""")]
+    [InlineData("""{"command":"ls","description":"before the reboot"}""")]
+    public async Task Pre_DangerousTextThatIsNotRun_WarnsAtStandardAndBlocksAtStrict(string input)
+    {
+        var ctx = new GovernanceContext(GovernancePhase.Pre, "Bash", ToolInput: input);
+
+        Assert.Equal(GovernanceAction.Warn, (await CreateMonitor(GovernanceLevel.Standard).EvaluateAsync(ctx)).Action);
+        Assert.Equal(GovernanceAction.Block, (await CreateMonitor(GovernanceLevel.Strict).EvaluateAsync(ctx)).Action);
+    }
+
+    [Theory]
+    [InlineData(GovernanceLevel.Minimal, GovernanceAction.Allow, GovernanceAction.Allow)]
+    [InlineData(GovernanceLevel.Standard, GovernanceAction.Ask, GovernanceAction.Block)]
+    [InlineData(GovernanceLevel.Strict, GovernanceAction.Ask, GovernanceAction.Block)]
+    public async Task Pre_AdminRules_ApplyAboveMinimal_AndTellTheAgentWhy(GovernanceLevel level, GovernanceAction ask, GovernanceAction deny)
+    {
+        var config = new GovernanceConfig { GovernanceLevelName = level.ToString(), AuditLog = false };
+        config.CommandRules.Add(new CommandRule("npm", "publish", Action: CommandRuleAction.Ask));
+        config.CommandRules.Add(new CommandRule("terraform", "destroy", Message: "Ask the platform team."));
+        using var monitor = new GovernanceMonitor(LiveSettings.Static(config), NullAuditStore.Instance, NullLogger<GovernanceMonitor>.Instance);
+
+        var asked = await monitor.EvaluateAsync(new GovernanceContext(GovernancePhase.Pre, "Bash", ToolInput: """{"command":"npm publish"}"""));
+        var denied = await monitor.EvaluateAsync(new GovernanceContext(GovernancePhase.Pre, "Bash", ToolInput: """{"command":"terraform destroy"}"""));
+
+        Assert.Equal(ask, asked.Action);
+        Assert.Equal(deny, denied.Action);
+        if (level != GovernanceLevel.Minimal)
+            Assert.Contains("Ask the platform team.", denied.Reason, StringComparison.Ordinal);
+    }
+
+    // Tools hand over their arguments as JSON, so quotes arrive escaped.
+    [Theory]
+    [InlineData("Bash", """{"command":"rm  -rf /"}""")]
+    [InlineData("Bash", """{"command":"sh -c \"rm -fr /\""}""")]
+    [InlineData("Bash", """{"command":"ls\nrm -fr /"}""")]
+    [InlineData("Bash", """{"command":"\u0072m -fr /"}""")]
+    [InlineData("PowerShell", """{"command":"git push origin main --force"}""")]
+    [InlineData("REPL", """{"language":"bash","code":"rm -fr /"}""")]
+    [InlineData("REPL", """{"language":"bash","command":"ls","code":"rm -fr /"}""")]
+    [InlineData("TaskCreate", """{"command":"rm -rf /","description":"tidy"}""")]
+    [InlineData("Bash", "{ rm -fr /; }")]
+    [InlineData("PowerShell", """{"command":"Remove-Item -Recurse \"C:\\Windows\""}""")]
+    public async Task Pre_DangerousCommand_InToolArguments_Blocks(string tool, string input)
+    {
+        var monitor = CreateMonitor(GovernanceLevel.Strict);
+        var verdict = await monitor.EvaluateAsync(new GovernanceContext(GovernancePhase.Pre, tool, ToolInput: input));
+
+        Assert.Equal(GovernanceAction.Block, verdict.Action);
+        Assert.Equal("DangerousCommand", verdict.Rule);
+    }
+
+    [Theory]
+    [InlineData("Bash", """{"command":"git commit -m \"tidy (main)\" && dotnet test"}""")]
+    [InlineData("TaskCreate", """{"command":"dotnet build","description":"Build"}""")]
+    [InlineData("Bash", """{"command":42}""")]
+    public async Task Pre_SafeToolArguments_AreNotDangerous(string tool, string input)
+    {
+        var monitor = CreateMonitor(GovernanceLevel.Strict);
+        var verdict = await monitor.EvaluateAsync(new GovernanceContext(GovernancePhase.Pre, tool, ToolInput: input));
+
+        Assert.NotEqual("DangerousCommand", verdict.Rule);
     }
 
     [Fact]

@@ -6,17 +6,10 @@ using Sovrant.Web.Auth;
 namespace Sovrant.Web.Services;
 
 /// <summary>
-/// Who is signed in on this browser tab.
-/// <para>
-/// <b>Embedded mode (Phase 145):</b> one per Blazor circuit (scoped), read from the sign-in cookie's
-/// principal, so each browser is its own user. Sign-in and sign-out happen through
-/// <c>/auth/login</c> and <c>/auth/logout</c>, not through this class.
-/// </para>
-/// <para>
-/// <b>Remote mode (until Phase 145 Part C):</b> still one process-wide user, set by
-/// <see cref="SignIn"/> on the Login page.
-/// </para>
-/// Implements <see cref="IPrincipalAccessor"/> so components get the signed-in identity.
+/// Who is signed in on this browser tab: one per Blazor circuit (scoped), read from the sign-in cookie's
+/// principal, so each browser is its own user. Sign-in and sign-out happen through <c>/auth/login</c> and
+/// <c>/auth/logout</c>, not through this class. Implements <see cref="IPrincipalAccessor"/> so components
+/// get the signed-in identity.
 /// </summary>
 public sealed class WebSessionService : IPrincipalAccessor
 {
@@ -25,10 +18,7 @@ public sealed class WebSessionService : IPrincipalAccessor
     private volatile string? _email;
     private volatile string? _workspaceId;
 
-    /// <summary>Remote mode: a process-wide holder filled in by <see cref="SignIn"/>.</summary>
-    public WebSessionService() { }
-
-    /// <summary>Embedded mode: this circuit's (or request's) signed-in user from the sign-in cookie.</summary>
+    /// <summary>This circuit's (or request's) signed-in user from the sign-in cookie.</summary>
     public WebSessionService(AuthenticationStateProvider? authState, IHttpContextAccessor? http)
     {
         var user = ReadUser(authState) ?? http?.HttpContext?.User;
@@ -62,25 +52,6 @@ public sealed class WebSessionService : IPrincipalAccessor
     /// <summary>"timedout" or "revoked" when this request arrived with a cookie that was refused.</summary>
     public string? SignedOutReason { get; }
 
-    /// <summary>Remote mode only (process-wide). Embedded mode signs in through <c>/auth/login</c>.</summary>
-    public void SignIn(string userId, string role, string? email = null)
-    {
-        // Reset all state first so no previous user's context leaks into the new session.
-        _workspaceId = null;
-        _userId = userId;
-        _role = role;
-        _email = email;
-    }
-
-    /// <summary>Remote mode only. Embedded mode signs out through <c>/auth/logout</c>.</summary>
-    public void SignOut()
-    {
-        _userId = null;
-        _role = null;
-        _email = null;
-        _workspaceId = null;
-    }
-
     public void SetWorkspace(string? workspaceId) => _workspaceId = workspaceId;
 
     /// <summary>
@@ -89,7 +60,10 @@ public sealed class WebSessionService : IPrincipalAccessor
     /// </summary>
     public void MarkSignedOut(string? reason)
     {
-        SignOut();
+        _userId = null;
+        _role = null;
+        _email = null;
+        _workspaceId = null;
         EndedReason = reason;
     }
 

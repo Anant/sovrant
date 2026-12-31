@@ -58,12 +58,14 @@ public static class McpServerSetup
     public static void ConfigureMcpServerOptions(ModelContextProtocol.Server.McpServerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        options.ServerInfo = new Implementation { Name = "sovrant", Version = "1.0.0" };
+        options.ServerInfo = new Implementation { Name = "sovrant", Version = typeof(McpServerSetup).Assembly.GetName().Version?.ToString(3) ?? "unknown" };
         options.Capabilities = new ServerCapabilities
         {
             Prompts = new PromptsCapability(),
             Resources = new ResourcesCapability { Subscribe = true },
+#pragma warning disable MCP9005 // Logging is deprecated in the 2026-07-28 spec; older clients still use it.
             Logging = new LoggingCapability(),
+#pragma warning restore MCP9005
         };
     }
 
@@ -71,6 +73,7 @@ public static class McpServerSetup
     /// Registers all Sovrant MCP protocol handlers on a builder. Shared between
     /// stdio and HTTP transport paths.
     /// </summary>
+#pragma warning disable MCP9005 // Logging is deprecated in the 2026-07-28 spec; older clients still use it.
     public static IMcpServerBuilder AddSovrantMcpHandlers(this IMcpServerBuilder builder)
     {
         return builder
@@ -92,6 +95,7 @@ public static class McpServerSetup
             .WithSubscribeToResourcesHandler((context, _) => new ValueTask<EmptyResult>(SubscribeToResource(context.Params!)))
             .WithUnsubscribeFromResourcesHandler((context, _) => new ValueTask<EmptyResult>(UnsubscribeFromResource(context.Params!)));
     }
+#pragma warning restore MCP9005
 
     // ── Tools ────────────────────────────────────────────────────────────────
 
@@ -155,6 +159,17 @@ public static class McpServerSetup
         {
             if (logger is not null) s_logToolCall(logger, toolName, null);
             var input = ConvertArguments(arguments);
+
+            // Nobody can be asked over MCP, but the command rules and folder limits still hold.
+            if (services.GetService<IToolExecutor>() is IToolGuard guard)
+            {
+                var check = await guard.CheckAsync(toolName, input, ct).ConfigureAwait(false);
+                var refusal = check.Block?.Output
+                    ?? (check.MustAsk ? $"'{toolName}' needs a person's approval for this call, and nobody can be asked over MCP." : null);
+                if (refusal is not null)
+                    return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = refusal }] };
+            }
+
             var result = await handler(input, ct).ConfigureAwait(false);
             if (logger is not null) s_logToolCompleted(logger, toolName, null);
             return new CallToolResult
@@ -504,9 +519,11 @@ public static class McpServerSetup
 
     // ── Logging ──────────────────────────────────────────────────────────────
 
+#pragma warning disable MCP9005 // Logging is deprecated in the 2026-07-28 spec; older clients still use it.
     private static EmptyResult SetLoggingLevel(
         IServiceProvider services,
         SetLevelRequestParams requestParams)
+#pragma warning restore MCP9005
     {
         var level = requestParams.Level;
         var logger = services.GetService<ILoggerFactory>()?.CreateLogger("Sovrant.Mcp");
@@ -543,10 +560,10 @@ public static class McpServerSetup
     internal static JsonElement ConvertArguments(IDictionary<string, JsonElement>? arguments)
     {
         if (arguments is null || arguments.Count == 0)
-            return JsonDocument.Parse("{}").RootElement.Clone();
+            return JsonElement.Parse("{}");
 
         var json = JsonSerializer.Serialize(arguments, s_jsonOptions);
-        return JsonDocument.Parse(json).RootElement.Clone();
+        return JsonElement.Parse(json);
     }
 
     private static CallToolResult ErrorResult(Exception ex)

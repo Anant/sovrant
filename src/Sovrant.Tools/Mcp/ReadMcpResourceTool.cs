@@ -40,9 +40,9 @@ public sealed class ReadMcpResourceTool : ITool
 
         // Find the right client: use server filter if given, else try all clients
         var candidates = string.IsNullOrWhiteSpace(serverFilter)
-            ? _registry.Clients.Values.ToList()
+            ? _registry.Clients.Where(kv => McpChatSelection.Allows(kv.Key)).Select(kv => kv.Value).ToList()
             : _registry.Clients
-                .Where(kv => kv.Key.Equals(serverFilter, StringComparison.OrdinalIgnoreCase))
+                .Where(kv => kv.Key.Equals(serverFilter, StringComparison.OrdinalIgnoreCase) && McpChatSelection.Allows(kv.Key))
                 .Select(kv => kv.Value)
                 .ToList();
 
@@ -95,7 +95,7 @@ public sealed class ReadMcpResourceTool : ITool
     }
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -104,5 +104,5 @@ public sealed class ReadMcpResourceTool : ITool
             },
             "required": ["uri"]
         }
-        """).RootElement;
+        """);
 }

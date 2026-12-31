@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:shared="using:Sovrant.Desktop.Views.Shared"
+             xmlns:ui="using:Sovrant.Api.Ui"
+             x:Class="Sovrant.Desktop.Views.Shared.FolderEntryView"
+             x:DataType="vm:FolderEntryViewModel">
+    <!-- Phase 161: type a folder on disk, or browse for one. -->
+    <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBox Text="{Binding Folder}" PlaceholderText="{Binding Placeholder}" AutomationProperties.Name="{Binding Placeholder}"
+                     FontSize="12" Height="34" Padding="10,0" VerticalContentAlignment="Center" CornerRadius="8">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
+            <Button x:Name="Browse" Grid.Column="1" Classes="gsec" Content="Browse…" Click="OnBrowse" />
+            <Button Grid.Column="2" Classes="gpri" Content="{Binding ButtonText}" Command="{Binding AddCommand}" />
+        </Grid>
+        <Border IsVisible="{Binding HasProblem}" Padding="12,10" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource StatusWarnText}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Warning}" Size="15" Foreground="{DynamicResource StatusWarnText}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding ProblemText}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                <Button Grid.Column="2" Classes="gsec" Content="Use this folder" FontSize="12" IsVisible="{Binding HasSuggestion}" Command="{Binding UseSuggestionCommand}" />
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>

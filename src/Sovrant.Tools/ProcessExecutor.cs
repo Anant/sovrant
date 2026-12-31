@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using Sovrant.Tools.Processes;
 
 namespace Sovrant.Tools;
 
@@ -10,16 +11,20 @@ namespace Sovrant.Tools;
 /// </summary>
 internal static class ProcessExecutor
 {
+    // How long output is still waited for once a command has ended. Only a program left running holds it open.
+    private static readonly TimeSpan s_drain = TimeSpan.FromMilliseconds(500);
+
     /// <summary>Result of a process execution.</summary>
     internal readonly record struct Result(string Output, int ExitCode);
 
     /// <summary>
-    /// Runs a process to completion, capturing stdout and stderr.
+    /// Runs a process to completion, capturing stdout and stderr. A timeout or a cancel stops the process and
+    /// everything it started.
     /// </summary>
     /// <param name="fileName">The executable to run.</param>
     /// <param name="arguments">Arguments to pass (added via <see cref="ProcessStartInfo.ArgumentList"/>).</param>
     /// <param name="timeoutMs">Maximum runtime in milliseconds.</param>
-    /// <param name="outputCapChars">Maximum characters to capture per stream (0 = unlimited).</param>
+    /// <param name="outputCapChars">Maximum characters to keep per stream, from its start and end.</param>
     /// <param name="workingDirectory">
     /// Optional cwd for the spawned process. When null, the child inherits the
     /// current process's cwd (default .NET behavior). Phase 43 — shell tools
@@ -30,81 +35,59 @@ internal static class ProcessExecutor
         string fileName,
         IReadOnlyList<string> arguments,
         int timeoutMs,
-        int outputCapChars = 0,
+        int outputCapChars = BoundedOutput.DefaultCapChars,
         string? workingDirectory = null,
         CancellationToken ct = default)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(timeoutMs);
 
-        var stdoutSb = new StringBuilder();
-        var stderrSb = new StringBuilder();
-        var stdoutTruncated = false;
-        var stderrTruncated = false;
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = fileName,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        if (!string.IsNullOrEmpty(workingDirectory))
-            psi.WorkingDirectory = workingDirectory;
-        foreach (var arg in arguments)
-            psi.ArgumentList.Add(arg);
-
-        using var process = new Process { StartInfo = psi };
-
-        process.OutputDataReceived += (_, e) =>
-        {
-            if (e.Data is null || timeoutCts.IsCancellationRequested) return;
-            if (outputCapChars > 0 && stdoutSb.Length >= outputCapChars)
-                stdoutTruncated = true;
-            else
-                stdoutSb.AppendLine(e.Data);
-        };
-        process.ErrorDataReceived += (_, e) =>
-        {
-            if (e.Data is null || timeoutCts.IsCancellationRequested) return;
-            if (outputCapChars > 0 && stderrSb.Length >= outputCapChars)
-                stderrTruncated = true;
-            else
-                stderrSb.AppendLine(e.Data);
-        };
-
+        using var process = new Process { StartInfo = ChildProcess.StartInfo(fileName, arguments, workingDirectory) };
         try
         {
-            process.Start();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-            await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return new Result($"Error: command timed out after {timeoutMs} ms.", -1);
+            ChildProcess.Start(process);
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
             return new Result($"Error: failed to start '{fileName}': {ex.Message}", -1);
         }
 
-        var stdout = stdoutSb.ToString();
-        if (stdoutTruncated) stdout += $"\n[stdout truncated at {outputCapChars / 1024} KB]";
-        var stderr = stderrSb.ToString();
-        if (stderrTruncated) stderr += $"\n[stderr truncated at {outputCapChars / 1024} KB]";
+        var stdout = new BoundedOutput(outputCapChars);
+        var stderr = new BoundedOutput(outputCapChars);
+        var reading = Task.WhenAll(
+            ChildProcess.ReadAsync(process.StandardOutput, text => stdout.Append(text.Span)),
+            ChildProcess.ReadAsync(process.StandardError, text => stderr.Append(text.Span)));
 
-        var result = new StringBuilder();
-        if (!string.IsNullOrEmpty(stdout)) result.Append(stdout);
-        if (!string.IsNullOrEmpty(stderr)) result.Append(CultureInfo.InvariantCulture, $"[stderr]\n{stderr}");
-        if (process.ExitCode != 0) result.Append(CultureInfo.InvariantCulture, $"\n[exit code: {process.ExitCode}]");
+        var timedOut = false;
+        try
+        {
+            await process.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            ChildProcess.Kill(process);
+            ct.ThrowIfCancellationRequested();
+            timedOut = true;
+        }
 
-        var output = result.Length > 0
-            ? result.ToString()
-            : string.Create(CultureInfo.InvariantCulture, $"[exit code: {process.ExitCode}]");
+        await Task.WhenAny(reading, Task.Delay(s_drain, CancellationToken.None)).ConfigureAwait(false);
 
-        return new Result(output, process.ExitCode);
+        var exitCode = timedOut ? -1 : process.ExitCode;
+        var result = new StringBuilder(stdout.ToString());
+        var errors = stderr.ToString();
+        if (errors.Length > 0) result.Append(CultureInfo.InvariantCulture, $"[stderr]\n{errors}");
+
+        if (timedOut)
+        {
+            result.Insert(0, string.Create(CultureInfo.InvariantCulture,
+                $"Error: command timed out after {timeoutMs} ms and was stopped.\n"));
+        }
+        else if (exitCode != 0 || result.Length == 0)
+        {
+            result.Append(CultureInfo.InvariantCulture, $"{(result.Length > 0 ? "\n" : string.Empty)}[exit code: {exitCode}]");
+        }
+
+        return new Result(result.ToString(), exitCode);
     }
 
     /// <summary>
@@ -117,31 +100,19 @@ internal static class ProcessExecutor
         string content,
         string tempFileExtension,
         int timeoutMs,
-        int outputCapChars = 0,
+        int outputCapChars = BoundedOutput.DefaultCapChars,
         string? workingDirectory = null,
         CancellationToken ct = default)
     {
-        var scriptFile = Path.Combine(Path.GetTempPath(), $"sovrant_{Guid.NewGuid():N}{tempFileExtension}");
+        var scriptFile = await ChildProcess.WriteScriptAsync("sovrant_", tempFileExtension, content, ct).ConfigureAwait(false);
         try
         {
-            await File.WriteAllTextAsync(scriptFile, content, ct).ConfigureAwait(false);
             var args = new List<string>(prefixArgs) { scriptFile };
             return await RunAsync(fileName, args, timeoutMs, outputCapChars, workingDirectory, ct).ConfigureAwait(false);
         }
         finally
         {
-            try { File.Delete(scriptFile); } catch (IOException ex) { Trace.TraceWarning("Failed to clean up temp script {0}: {1}", scriptFile, ex.Message); }
+            ChildProcess.DeleteScript(scriptFile);
         }
-    }
-
-    /// <summary>
-    /// Removes dangerous environment variables that could be used for library injection.
-    /// </summary>
-    internal static void RemoveDangerousEnvVars(ProcessStartInfo psi)
-    {
-        string[] dangerous = ["LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH",
-            "LD_LIBRARY_PATH", "LD_AUDIT", "LD_DEBUG"];
-        foreach (var envVar in dangerous)
-            psi.EnvironmentVariables.Remove(envVar);
     }
 }

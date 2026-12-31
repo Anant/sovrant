@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -17,6 +18,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Adapters.ThemePreference.ShowMotion(this);
 
         // Phase 133 — coming back to the window (e.g. after editing folders on Web)
         // reloads the conversation tree so both surfaces show the same state.
@@ -38,8 +40,8 @@ public partial class MainWindow : Window
         var visible = RailScroll.Bounds.Height;
         if (visible <= 0)
             return;
-        // nav rows + their margin (12) + divider (1) + "CONVERSATIONS" label (~24)
-        var needed = NavRows.Bounds.Height + 12 + 1 + 24 + MinConversationsHeight;
+        // nav rows + their margin (12) + divider (1)
+        var needed = ModeToggle.Bounds.Height + 18 + NavRows.Bounds.Height + 12 + 1 + MinConversationsHeight;
         RailGrid.Height = Math.Max(visible, needed);
     }
 
@@ -54,6 +56,13 @@ public partial class MainWindow : Window
             }
         }
 
+        // Phase 149: Ctrl N starts a new chat (a new agent in Agents mode).
+        if (e.Key == Key.N && e.KeyModifiers == KeyModifiers.Control && DataContext is MainViewModel main)
+        {
+            main.SelectGroupCommand.Execute(main.IsAgentsMode ? "agents" : "chat");
+            e.Handled = true;
+        }
+
         base.OnKeyDown(e);
     }
 
@@ -64,8 +73,12 @@ public partial class MainWindow : Window
 
     private void OnRailIconPointerEntered(object? sender, PointerEventArgs e)
     {
-        if (sender is Control c && c.DataContext is AppNavRowViewModel { HasFlyout: true })
+        if (sender is not Control c || c.DataContext is not AppNavRowViewModel row)
+            return;
+        if (row.HasFlyout)
             ShowFlyout(c);
+        else
+            HideFlyout(); // hovering Home / New chat / the mode switch closes the open flyout
     }
 
     private void OnRailIconClick(object? sender, RoutedEventArgs e)
@@ -85,6 +98,10 @@ public partial class MainWindow : Window
         HideFlyout();
         if (owner.DataContext is AppNavRowViewModel { IsChatGroup: true } && DataContext is MainViewModel vm)
             _ = vm.Sidebar.RefreshFromOtherSurfacesAsync(); // fresh "recent conversations"
+        // Let pointer input reach the other rail icons while a flyout is open, so hovering moves between flyouts
+        // instead of needing a click to dismiss the overlay first.
+        if (FlyoutBase.GetAttachedFlyout(owner) is Flyout attached)
+            attached.OverlayInputPassThroughElement = owner.FindAncestorOfType<ItemsControl>();
         FlyoutBase.ShowAttachedFlyout(owner);
         _openFlyoutOwner = owner;
         if (FlyoutBase.GetAttachedFlyout(owner) is { } flyout)
@@ -98,11 +115,28 @@ public partial class MainWindow : Window
         _openFlyoutOwner = null;
     }
 
-    private void OnFlyoutItemClick(object? sender, RoutedEventArgs e) => HideFlyout();
+    /// <summary>Closes the open flyout after the click has finished, so the row's command still gets its parameter (see <see cref="FlyoutHiding"/>).</summary>
+    private void HideFlyoutAfterClick()
+    {
+        if (_openFlyoutOwner is not null)
+            FlyoutHiding.HideAfterClick(FlyoutBase.GetAttachedFlyout(_openFlyoutOwner));
+        _openFlyoutOwner = null;
+    }
+
+    private void OnFlyoutItemClick(object? sender, RoutedEventArgs e) => HideFlyoutAfterClick();
+
+    private void OnFlyoutProjectClick(object? sender, RoutedEventArgs e)
+    {
+        // Read the id first: the row is detached when the flyout closes.
+        var id = (sender as Control)?.Tag as string;
+        HideFlyoutAfterClick();
+        if (id is not null && DataContext is MainViewModel vm)
+            vm.Sidebar.OpenProject(id);
+    }
 
     private void OnShowAllConversationsClick(object? sender, RoutedEventArgs e)
     {
-        HideFlyout();
+        HideFlyoutAfterClick();
         if (DataContext is MainViewModel vm && vm.IsNavCollapsed)
             vm.ToggleNavCommand.Execute(null);
     }

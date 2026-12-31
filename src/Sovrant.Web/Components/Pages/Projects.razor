@@ -1,29 +1,25 @@
 @page "/projects"
 @using Sovrant.Runtime.Projects
+@using Sovrant.Runtime.Session
 @using Sovrant.Runtime.Workspaces
 @using Sovrant.Web.Services
 @implements IDisposable
 
-<div class="settings-page">
-    <div class="diag-header">
-        <h1>Projects</h1>
-        <span class="item-count">@_filtered.Count</span>
-    </div>
-
-    <div class="card">
-        <div class="form-field">
-            <label>New Project</label>
-            <div class="input-group">
-                <input type="text" @bind="_newName" placeholder="Project name..." />
-                <button class="btn-primary btn-sm btn-inline-add" @onclick="CreateAsync">Create</button>
-            </div>
+@*
+    Phase 149 — every project you can open in this workspace, with a way back to archived ones. Projects themselves live in the
+    sidebar and on their own page (/projects/{id}); this list is where you land from a flyout or the search, and where Archived
+    projects can be restored.
+*@
+<div class="settings-page pj-page">
+    <div class="pj-head">
+        <div class="pj-title">
+            <h1>Projects</h1>
+            <div class="pj-sub">@_projects.Count(p => p.ArchivedAt is null) in @(string.IsNullOrEmpty(ActiveContext.WorkspaceName) ? "this workspace" : ActiveContext.WorkspaceName)</div>
+        </div>
+        <div class="pj-actions">
+            <button class="btn-primary btn-sm" @onclick="NewProject"><SovrantIcon Name="@IconNames.Add" Size="13" StrokeWidth="2.4" /> New project</button>
         </div>
     </div>
-
-    @if (!string.IsNullOrEmpty(_status))
-    {
-        <div class="status-message">@_status</div>
-    }
 
     @if (!string.IsNullOrEmpty(_loadError))
     {
@@ -34,96 +30,88 @@
         </div>
     }
 
-    <div class="master-search" style="padding:0;">
-        <input type="text" placeholder="Search projects..." @bind="_search" @bind:event="oninput" @bind:after="ApplyFilter" />
+    <div class="pj-toolbar">
+        <input type="text" class="pj-search" placeholder="Search projects…" @bind="_search" @bind:event="oninput" />
+        <div class="pj-chips">
+            <button class="pj-chip @(!_archived ? "on" : "")" @onclick="() => _archived = false">Active</button>
+            <button class="pj-chip @(_archived ? "on" : "")" @onclick="() => _archived = true">Archived</button>
+        </div>
     </div>
 
     @if (_isLoading)
     {
         <p class="loading-row">Loading projects…</p>
     }
+    else if (Shown.Count == 0)
+    {
+        <div class="pj-empty">@(_projects.Count == 0 ? "No projects yet. Create your first project to keep a piece of work's conversations, files and notes together." : _archived ? "No archived projects." : "No projects match.")</div>
+    }
     else
     {
-    <div class="memory-list">
-        @if (_filtered.Count == 0)
-        {
-            <p class="text-secondary">No projects found.</p>
-        }
-        @foreach (var p in _filtered)
-        {
-            <div class="memory-card">
-                <div class="memory-content">
-                    <div class="memory-text">
-                        <strong>@p.Name</strong>
-                        @if (p.IsArchived)
-                        {
-                            <span class="outcome-badge unknown">Archived</span>
-                        }
-                    </div>
-                    <div class="memory-meta">
-                        <span class="text-muted text-sm">@p.Slug</span>
-                        <span class="text-muted text-sm">@p.CreatedAt.LocalDateTime.ToString("d")</span>
-                        @if (!string.IsNullOrEmpty(p.Description))
-                        {
-                            <span class="text-secondary text-sm">@p.Description</span>
-                        }
-                    </div>
-                </div>
-                <div class="provider-actions">
-                    @if (p.IsArchived)
-                    {
-                        <button class="btn-sm btn-primary" @onclick="() => UnarchiveAsync(p)">Restore</button>
-                    }
-                    else
-                    {
-                        <button class="btn-sm btn-danger" @onclick="() => ArchiveAsync(p)">Archive</button>
-                    }
-                    <button class="btn-sm btn-danger" @onclick="() => RequestDelete(p)">Delete</button>
-                </div>
-            </div>
-        }
-    </div>
+        <table class="pj-table">
+            <thead><tr><th>Project</th><th>Who can open it</th><th>Created</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var p in Shown)
+                {
+                    <tr>
+                        <td class="pj-main">
+                            <a href="/projects/@p.ProjectId" @onclick="() => Select(p)">@p.Name</a>
+                            @if (!string.IsNullOrEmpty(p.Description))
+                            {
+                                <span class="pj-sub2">@p.Description</span>
+                            }
+                        </td>
+                        <td>
+                            <span class="pj-badge @(p.Visibility == ProjectVisibility.Private ? "priv" : "team")">
+                                <SovrantIcon Name="@(p.Visibility == ProjectVisibility.Private ? IconNames.Private : IconNames.Team)" Size="11" StrokeWidth="2.6" />
+                                @(p.Visibility == ProjectVisibility.Private ? "Private" : "Team")
+                            </span>
+                        </td>
+                        <td class="pj-muted">@p.CreatedAt.LocalDateTime.ToString("d")</td>
+                        <td class="pj-right">
+                            <a class="btn-outline btn-sm" href="/projects/@p.ProjectId" @onclick="() => Select(p)">Open</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     }
 </div>
 
-<DeleteConfirmModal @ref="_deleteModal" />
+<ProjectCreateDialog @ref="_createDialog" OnCreated="OnCreated" />
 
 @code {
     [Inject] private IProjectService ProjectService { get; set; } = default!;
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
+    [Inject] private WebSessionService Session { get; set; } = default!;
+    [Inject] private NavigationManager Nav { get; set; } = default!;
 
-    private string WorkspaceId => string.IsNullOrEmpty(ActiveContext.WorkspaceId) ? WorkspaceIdentity.DefaultPersonal() : ActiveContext.WorkspaceId;
-    private DeleteConfirmModal _deleteModal = default!;
-    private string _newName = string.Empty;
+    private ProjectCreateDialog? _createDialog;
     private string _search = string.Empty;
-    private string _status = string.Empty;
+    private bool _archived;
     private bool _isLoading = true;
     private string _loadError = string.Empty;
-    private List<ProjectItem> _all = [];
-    private List<ProjectItem> _filtered = [];
+    private List<Project> _projects = [];
+
+    private string WorkspaceId => string.IsNullOrEmpty(ActiveContext.WorkspaceId) ? WorkspaceIdentity.DefaultPersonal() : ActiveContext.WorkspaceId;
+    private string Me => Session.UserId ?? string.Empty;
+
+    private List<Project> Shown => _projects
+        .Where(p => (p.ArchivedAt is not null) == _archived)
+        .Where(p => string.IsNullOrWhiteSpace(_search) || p.Name.Contains(_search, StringComparison.OrdinalIgnoreCase))
+        .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+    protected override void OnInitialized() => ActiveContext.OnChanged += OnContextChanged;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        ActiveContext.OnChanged += OnContextChanged;
         await Sovrant.Web.Program.RuntimeReady.Task;
         await LoadAsync();
         StateHasChanged();
     }
 
-    private void OnContextChanged()
-    {
-        InvokeAsync(async () =>
-        {
-            await LoadAsync();
-            StateHasChanged();
-        });
-    }
-
-    public void Dispose()
-    {
-        ActiveContext.OnChanged -= OnContextChanged;
-    }
+    private void OnContextChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
 
     private async Task LoadAsync()
     {
@@ -131,16 +119,11 @@
         _loadError = string.Empty;
         try
         {
-            var list = await ProjectService.ListAsync(WorkspaceId, includeArchived: true);
-            _all = list.Select(p => new ProjectItem
-            {
-                Id = p.ProjectId, Name = p.Name, Slug = p.Slug,
-                Description = p.Description, CreatedAt = p.CreatedAt,
-                IsArchived = p.ArchivedAt.HasValue,
-            }).OrderByDescending(p => p.CreatedAt).ToList();
-            ApplyFilter();
+            _projects = (Session.IsAdmin
+                ? await ProjectService.ListAsync(WorkspaceId, includeArchived: true)
+                : await ProjectService.ListVisibleAsync(WorkspaceId, Me, includeArchived: true)).ToList();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _loadError = $"Failed to load projects: {ex.Message}";
         }
@@ -150,71 +133,15 @@
         }
     }
 
-    private async Task CreateAsync()
+    private async Task NewProject()
     {
-        if (string.IsNullOrWhiteSpace(_newName)) { _status = "Enter a name."; return; }
-        var name = _newName.Trim();
-        var slug = name.ToLowerInvariant().Replace(' ', '-');
-        if (_all.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
-                       || p.Slug.Equals(slug, StringComparison.OrdinalIgnoreCase)))
-        {
-            _status = $"A project named '{name}' already exists.";
-            return;
-        }
-        try
-        {
-            await ProjectService.CreateAsync(WorkspaceId, name, slug);
-            _newName = string.Empty;
-            _status = "Project created.";
-            await LoadAsync();
-            ActiveContext.NotifyDataChanged();
-        }
-        catch (Exception ex) { _status = $"Failed: {ex.Message}"; }
+        if (_createDialog is not null)
+            await _createDialog.OpenAsync();
     }
 
-    private async Task ArchiveAsync(ProjectItem p)
-    {
-        await ProjectService.ArchiveAsync(p.Id);
-        _status = $"'{p.Name}' archived.";
-        await LoadAsync();
-    }
+    private void OnCreated(string projectId) => Nav.NavigateTo($"/projects/{projectId}");
 
-    private async Task UnarchiveAsync(ProjectItem p)
-    {
-        await ProjectService.UnarchiveAsync(p.Id);
-        _status = $"'{p.Name}' restored.";
-        await LoadAsync();
-    }
+    private void Select(Project p) => ActiveContext.SetScope(SidebarScope.Of(p.ProjectId), p.Name);
 
-    private void RequestDelete(ProjectItem p) =>
-        _deleteModal.Show("Project", p.Name, () => DeleteAsync(p));
-
-    private async Task DeleteAsync(ProjectItem p)
-    {
-        await ProjectService.DeleteAsync(p.Id);
-        _status = $"'{p.Name}' deleted.";
-        await LoadAsync();
-        ActiveContext.NotifyDataChanged();
-        StateHasChanged();
-    }
-
-    private void ApplyFilter()
-    {
-        _filtered = string.IsNullOrWhiteSpace(_search)
-            ? _all
-            : _all.Where(p =>
-                p.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
-                p.Slug.Contains(_search, StringComparison.OrdinalIgnoreCase)
-            ).ToList();
-    }
-
-    private sealed class ProjectItem
-    {
-        public string Id { get; init; } = string.Empty;
-        public string Name { get; init; } = string.Empty;
-        public string Slug { get; init; } = string.Empty;
-        public string? Description { get; init; }
-        public DateTimeOffset CreatedAt { get; init; }
-        public bool IsArchived { get; init; }
-    }
+    public void Dispose() => ActiveContext.OnChanged -= OnContextChanged;
 }

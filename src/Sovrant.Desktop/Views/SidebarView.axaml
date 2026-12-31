@@ -44,7 +44,7 @@
             <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
         </Style>
         <Style Selector="TextBlock.sfmeta.active">
-            <Setter Property="Foreground" Value="{DynamicResource StatusPass}" />
+            <Setter Property="Foreground" Value="{DynamicResource StatusPassText}" />
         </Style>
         <Style Selector="Button.sfmore">
             <Setter Property="Opacity" Value="0" />
@@ -67,26 +67,38 @@
                     Classes.dragging="{Binding IsDragging}"
                     Classes.drop="{Binding IsValidDrop}"
                     Classes.nodrop="{Binding IsRefusedDrop}"
-                    DragDrop.AllowDrop="{Binding IsFolder}"
+                    DragDrop.AllowDrop="{Binding AcceptsDrop}"
                     ToolTip.Tip="{Binding Text}">
                 <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="{Binding Indent}">
-                    <!-- Chevron (folders) -->
+                    <!-- Chevron (projects and folders) -->
                     <ctrl:SovrantIcon Grid.Column="0" IconName="{x:Static ui:IconNames.Expand}"
                           Size="12" Margin="0,0,7,0"
                           Foreground="{DynamicResource TextMuted}" StrokeWidth="2.4" VerticalAlignment="Center"
-                          IsVisible="{Binding IsFolder}">
+                          IsVisible="{Binding HasChevron}">
                         <ctrl:SovrantIcon.RenderTransform>
                             <RotateTransform Angle="{Binding ChevronAngle}" />
                         </ctrl:SovrantIcon.RenderTransform>
                     </ctrl:SovrantIcon>
                     <Border Grid.Column="0" Width="19" IsVisible="{Binding IsSession}" />
 
-                    <!-- Folder icon, or the conversation dot (green while a turn is running) -->
+                    <!-- Project icon (with a lock when private), folder icon, or the conversation dot (green while a turn is running) -->
+                    <Panel Grid.Column="1" IsVisible="{Binding IsProject}" Margin="0,0,7,0" VerticalAlignment="Center">
+                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Projects}" Size="15"
+                              Foreground="{DynamicResource TextMuted}" />
+                    </Panel>
                     <ctrl:SovrantIcon Grid.Column="1" IconName="{x:Static ui:IconNames.Folder}"
                           Size="15" Margin="0,0,7,0"
                           Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"
                           IsVisible="{Binding IsFolder}" />
-                    <Panel Grid.Column="1" IsVisible="{Binding IsSession}" Margin="4,0,10,0" VerticalAlignment="Center">
+                    <!-- Phase 154: a run shows its kind icon with a status dot (green running, amber needs you, red failed, grey done) -->
+                    <Panel Grid.Column="1" IsVisible="{Binding IsRunSession}" Margin="0,0,7,0" VerticalAlignment="Center">
+                        <ctrl:SovrantIcon IconName="{Binding KindIcon}" Size="14" Foreground="{DynamicResource TextMuted}" Margin="1,1,3,3" />
+                        <Ellipse Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource StatusPass}" IsVisible="{Binding IsLive}" />
+                        <Ellipse Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource StatusWarn}" IsVisible="{Binding IsWaiting}" />
+                        <Ellipse Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource StatusFail}" IsVisible="{Binding IsFailed}" />
+                        <Ellipse Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource TextMuted}" IsVisible="{Binding IsDone}" />
+                    </Panel>
+                    <Panel Grid.Column="1" IsVisible="{Binding IsChatSession}" Margin="4,0,10,0" VerticalAlignment="Center">
                         <Ellipse Width="6" Height="6" Fill="{DynamicResource TextMuted}" IsVisible="{Binding !IsRunning}" />
                         <Ellipse Width="6" Height="6" Fill="{DynamicResource StatusPass}" IsVisible="{Binding IsRunning}" />
                     </Panel>
@@ -99,10 +111,13 @@
                                    TextTrimming="CharacterEllipsis"
                                    Classes.active="{Binding MetaActive}" />
                         <TextBlock Text="{Binding DropRefusal}" IsVisible="{Binding HasDropRefusal}" FontSize="11"
-                                   Foreground="{DynamicResource StatusFail}" TextWrapping="Wrap" />
+                                   Foreground="{DynamicResource StatusFailText}" TextWrapping="Wrap" />
                     </StackPanel>
 
-                    <TextBlock Grid.Column="3" Text="{Binding Count}" IsVisible="{Binding IsFolder}"
+                    <ctrl:SovrantIcon Grid.Column="3" IconName="{x:Static ui:IconNames.Private}" Size="11"
+                          Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="0,0,2,0"
+                          IsVisible="{Binding IsPrivateProject}" ToolTip.Tip="Private project" />
+                    <TextBlock Grid.Column="3" Text="{Binding Count}" IsVisible="{Binding HasChevron}"
                                FontSize="11" Foreground="{DynamicResource TextMuted}"
                                VerticalAlignment="Center" Margin="4,0" />
 
@@ -114,10 +129,16 @@
                               Foreground="{DynamicResource TextMuted}" StrokeWidth="2.4" />
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Open project page" IsVisible="{Binding IsProject}"
+                                          Command="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).OpenProjectRowCommand}"
+                                          CommandParameter="{Binding}" />
+                                <MenuItem Header="{Binding PinText}" IsVisible="{Binding IsProject}"
+                                          Command="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).TogglePinRowCommand}"
+                                          CommandParameter="{Binding}" />
                                 <MenuItem Header="New subfolder" IsVisible="{Binding IsFolder}" IsEnabled="{Binding CanAddSubfolder}"
                                           Command="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).NewSubfolderCommand}"
                                           CommandParameter="{Binding}" />
-                                <MenuItem Header="Rename"
+                                <MenuItem Header="Rename" IsVisible="{Binding !IsProject}"
                                           Command="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).RenameRowCommand}"
                                           CommandParameter="{Binding}" />
                                 <MenuItem Header="Move to…" IsVisible="{Binding IsFolder}"
@@ -127,7 +148,7 @@
                                           Command="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).MoveRowCommand}"
                                           CommandParameter="{Binding}" />
                                 <Separator />
-                                <MenuItem Header="Delete folder" IsVisible="{Binding IsFolder}" Foreground="{DynamicResource StatusFail}"
+                                <MenuItem Header="Delete folder" IsVisible="{Binding IsFolder}" Foreground="{DynamicResource StatusFailText}"
                                           Command="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).DeleteFolderCommand}"
                                           CommandParameter="{Binding}" />
                                 <MenuItem IsVisible="{Binding IsFolder}" IsEnabled="False">
@@ -135,7 +156,7 @@
                                         <TextBlock Text="{Binding DeleteHint}" TextWrapping="Wrap" MaxWidth="220" FontSize="11" />
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem Header="Delete conversation" IsVisible="{Binding IsSession}" Foreground="{DynamicResource StatusFail}"
+                                <MenuItem Header="Delete conversation" IsVisible="{Binding IsSession}" Foreground="{DynamicResource StatusFailText}"
                                           Command="{Binding $parent[UserControl].((vm:SidebarViewModel)DataContext).DeleteRowSessionCommand}"
                                           CommandParameter="{Binding}" />
                             </MenuFlyout>
@@ -151,71 +172,102 @@
         <ScrollViewer x:Name="TreeScroller">
             <StackPanel Margin="12,8,12,4">
 
-                <!-- Search + New folder -->
-                <DockPanel Margin="0,0,0,10">
-                    <Button DockPanel.Dock="Right" Width="30" Height="30" Padding="0" Margin="6,0,0,0"
-                            Background="Transparent" CornerRadius="8" ToolTip.Tip="New folder"
-                            Command="{Binding NewFolderCommand}">
-                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.NewFolder}" Size="16"
-                              Foreground="{DynamicResource TextSecondary}" />
-                    </Button>
-                    <TextBox PlaceholderText="Search conversations..."
-                             Text="{Binding SearchText}"
-                             CornerRadius="9"
-                             Padding="10,7"
-                             FontSize="13.5" />
-                </DockPanel>
+                <!-- No sidebar search or folder button (Phase 149 mock): search is the top bar's; folders are made from a project's menu. -->
 
                 <!-- Inline error (a refused folder change) -->
                 <Border IsVisible="{Binding HasFolderError}" CornerRadius="8" Padding="8,6" Margin="0,0,0,8"
                         Background="{DynamicResource SurfaceHover}">
                     <DockPanel>
                         <Button AutomationProperties.Name="Dismiss" ToolTip.Tip="Dismiss" DockPanel.Dock="Right" Padding="4,0" Background="Transparent"
-                                Foreground="{DynamicResource StatusFail}" Command="{Binding DismissFolderErrorCommand}">
+                                Foreground="{DynamicResource StatusFailText}" Command="{Binding DismissFolderErrorCommand}">
                             <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Close}" Size="12" />
                         </Button>
                         <TextBlock Text="{Binding FolderError}" TextWrapping="Wrap" FontSize="12"
-                                   Foreground="{DynamicResource StatusFail}" />
+                                   Foreground="{DynamicResource StatusFailText}" />
                     </DockPanel>
                 </Border>
 
-                <!-- Search results (across every folder) -->
-                <StackPanel IsVisible="{Binding IsSearching}">
-                    <TextBlock Text="RESULTS" FontSize="10.5" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextSecondary}" Margin="2,4,0,4" />
-                    <ItemsControl ItemsSource="{Binding SearchRows}" ItemTemplate="{StaticResource SfRowTemplate}" />
-                    <TextBlock Text="No matching conversations" FontSize="12" Margin="2,0"
-                               Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding !HasSearchRows}" />
-                </StackPanel>
-
                 <StackPanel IsVisible="{Binding IsBrowsing}">
-                    <!-- FOLDERS (drop a folder on the heading to move it to the top level) -->
+                    <!-- PROJECTS (drop a folder on the heading to move it to its project's top level) -->
                     <Border x:Name="TopHead" Classes="sfhead"
                             Classes.drop="{Binding IsTopValidDrop}" Classes.nodrop="{Binding IsTopRefusedDrop}"
-                            DragDrop.AllowDrop="True" IsVisible="{Binding HasFolders}">
-                        <StackPanel>
-                            <TextBlock Text="FOLDERS" FontSize="10.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextSecondary}" />
-                            <TextBlock Text="{Binding HeadDropRefusal}" IsVisible="{Binding HasTopDropRefusal}"
-                                       FontSize="11" Foreground="{DynamicResource StatusFail}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-                    <ItemsControl ItemsSource="{Binding FolderRows}" ItemTemplate="{StaticResource SfRowTemplate}" />
-
-                    <!-- UNFILED (drop a conversation on the heading to unfile it) -->
-                    <Border x:Name="UnfiledHead" Classes="sfhead"
-                            Classes.drop="{Binding IsUnfiledValidDrop}" Classes.nodrop="{Binding IsUnfiledRefusedDrop}"
                             DragDrop.AllowDrop="True">
                         <StackPanel>
-                            <TextBlock Text="{Binding UnfiledHeader}" FontSize="10.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextSecondary}" />
-                            <TextBlock Text="{Binding HeadDropRefusal}" IsVisible="{Binding HasUnfiledDropRefusal}"
-                                       FontSize="11" Foreground="{DynamicResource StatusFail}" TextWrapping="Wrap" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Padding="6,2" Background="Transparent" CornerRadius="6"
+                                        ToolTip.Tip="New project" AutomationProperties.Name="New project"
+                                        Command="{Binding NewProjectCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Add}" Size="11"
+                                                          Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                                        <TextBlock Text="NEW" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Text="PROJECTS" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextSecondary}" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding HeadDropRefusal}" IsVisible="{Binding HasTopDropRefusal}"
+                                       FontSize="11" Foreground="{DynamicResource StatusFailText}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
-                    <ItemsControl ItemsSource="{Binding UnfiledRows}" ItemTemplate="{StaticResource SfRowTemplate}" />
-                    <TextBlock Text="{Binding UnfiledEmptyText}" FontSize="12" Margin="2,0"
-                               Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding !HasUnfiled}" />
+                    <!-- All conversations: the first row under the heading; there is no project switcher -->
+                    <Border Classes="sfrow" Classes.on="{Binding IsAllScope}" Margin="0,0,0,2">
+                        <Button Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                Padding="8,0" Command="{Binding SelectAllConversationsCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Chat}" Size="15"
+                                      Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                <TextBlock Classes="sfname" Text="All conversations" FontSize="13"
+                                           Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding FolderRows}" ItemTemplate="{StaticResource SfRowTemplate}" />
+                    <!-- A "New project" row closes the list; with no projects the onboarding card replaces it. -->
+                    <Button IsVisible="{Binding HasProjects}" Background="Transparent" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left" Padding="8,6" Margin="0,2,0,0" Command="{Binding NewProjectCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Add}" Size="13"
+                                              Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                            <TextBlock Text="New project" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Border IsVisible="{Binding !HasProjects}" CornerRadius="10" Padding="12,10" Margin="0,4,0,0"
+                            BorderThickness="1" BorderBrush="{DynamicResource SurfaceBorder}">
+                        <StackPanel Spacing="8">
+                            <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextSecondary}">
+                                <Run Text="No projects yet." FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
+                                <Run Text="A project keeps one piece of work's conversations, files and notes together." />
+                            </TextBlock>
+                            <Button Content="Create your first project" Command="{Binding NewProjectCommand}"
+                                    HorizontalAlignment="Left" Padding="10,5" FontSize="12" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- RECENT, in date groups (UnfiledHead is kept as a non-droppable heading for the code-behind) -->
+                    <Border x:Name="UnfiledHead" Classes="sfhead">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="gghost" Content="All activity →" FontSize="11" Padding="6,2"
+                                    Command="{Binding NavigateCommand}" CommandParameter="History" />
+                            <TextBlock Text="{Binding RecentHeader}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextSecondary}" />
+                        </DockPanel>
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding RecentGroups}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RecentGroupViewModel">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontSize="11" Margin="2,4,0,2"
+                                               Foreground="{DynamicResource TextMuted}" />
+                                    <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource SfRowTemplate}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding RecentEmptyText}" FontSize="12" Margin="2,0"
+                               Foreground="{DynamicResource TextSecondary}" IsVisible="{Binding !HasRecent}" />
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

@@ -25,6 +25,24 @@ import type {
   RegisterRequest,
   RegisterResponse,
   RegistrationStatus,
+  SessionFile,
+  SessionFileList,
+  ProjectFileListing,
+  CodeFolderGrantRequest,
+  CodeFolderSettings,
+  CodeFolderUse,
+  GovernanceSettings,
+  GovernanceChanges,
+  CommandTestResult,
+  FolderPathResult,
+  Provider,
+  ProviderModels,
+  MyModel,
+  MyPreferences,
+  PreferenceChanges,
+  NewProvider,
+  ProviderChange,
+  SignInOptions,
   UseResetTokenRequest,
   ChatCallOptions,
   ChatCompletionChunk,
@@ -61,6 +79,11 @@ import type {
   SessionFolder,
   CreateSessionFolderRequest,
   UpdateSessionFolderRequest,
+  MoveSessionToProjectRequest,
+  MoveImpact,
+  SetProjectVisibilityRequest,
+  ProjectVisibilityPreview,
+  ProjectDeleteImpact,
   SkillDetail,
   SkillSummary,
   SovrantClientOptions,
@@ -100,6 +123,22 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 const BASE_RETRY_DELAYS = [1000, 2000, 4000];
 const ALLOWED_PROTOCOLS = ["http:", "https:"];
 const ALLOWED_EXPORT_FORMATS = ["markdown", "json"];
+
+function workspaceQuery(workspaceId?: string): string {
+  return workspaceId ? `?workspace_id=${encodeURIComponent(workspaceId)}` : "";
+}
+
+function allowedProvidersUrl(workspaceId?: string): string {
+  return workspaceId ? `/v1/workspaces/${encodeURIComponent(workspaceId)}/providers` : "/v1/providers/default-set";
+}
+
+function projectFilesUrl(projectId: string, route: string, folder?: string, path?: string): string {
+  const query = new URLSearchParams();
+  if (folder) query.set("folder", folder);
+  if (path) query.set("path", path);
+  const text = query.toString();
+  return `/v1/projects/${encodeURIComponent(projectId)}/files${route}${text ? `?${text}` : ""}`;
+}
 
 /**
  * Typed client for the Sovrant server API.
@@ -273,6 +312,236 @@ export class SovrantClient {
     yield* parseSSEStream(res);
   }
 
+  // ── Files attached to a chat ──────────────────────────────────────────
+
+  /**
+   * Add a file to a chat (POST /v1/sessions/{id}/files). Send it with a message
+   * by naming its id in `files`. Up to 10 files a message, 25 MB each.
+   */
+  async addSessionFile(sessionId: string, name: string, content: Blob): Promise<SessionFile> {
+    const form = new FormData();
+    form.append("file", content, name);
+    const res = await this.fetchWithRetry(`/v1/sessions/${encodeURIComponent(sessionId)}/files`, {
+      method: "POST",
+      body: form,
+    });
+    return (await res.json()) as SessionFile;
+  }
+
+  /** A chat's files, oldest first (GET /v1/sessions/{id}/files). */
+  async listSessionFiles(sessionId: string): Promise<SessionFileList> {
+    const res = await this.fetchWithRetry(`/v1/sessions/${encodeURIComponent(sessionId)}/files`);
+    return (await res.json()) as SessionFileList;
+  }
+
+  /** Download a chat's file. Read the content with `res.blob()` or `res.arrayBuffer()`. */
+  async downloadSessionFile(sessionId: string, fileId: string): Promise<Response> {
+    return this.fetchWithRetry(
+      `/v1/sessions/${encodeURIComponent(sessionId)}/files/${encodeURIComponent(fileId)}`
+    );
+  }
+
+  /** Remove a file that has not been sent. A sent file stays with its chat. */
+  async removeSessionFile(sessionId: string, fileId: string): Promise<void> {
+    await this.fetchWithRetry(
+      `/v1/sessions/${encodeURIComponent(sessionId)}/files/${encodeURIComponent(fileId)}`,
+      { method: "DELETE" }
+    );
+  }
+
+  // ── Project code folders ──────────────────────────────────────────────
+
+  /**
+   * What is at a path of a project's code folder (GET /v1/projects/{id}/files).
+   * Without `folder`, the first code folder. Read only.
+   */
+  async listProjectFiles(projectId: string, folder?: string, path?: string): Promise<ProjectFileListing> {
+    const res = await this.fetchWithRetry(projectFilesUrl(projectId, "", folder, path));
+    return (await res.json()) as ProjectFileListing;
+  }
+
+  /** Download one file of a code folder. Read the content with `res.blob()` or `res.arrayBuffer()`. */
+  async downloadProjectFile(projectId: string, folder: string, path: string): Promise<Response> {
+    return this.fetchWithRetry(projectFilesUrl(projectId, "/content", folder, path));
+  }
+
+  /** Download a folder of a code folder as a .zip. */
+  async downloadProjectFolder(projectId: string, folder: string, path?: string): Promise<Response> {
+    return this.fetchWithRetry(projectFilesUrl(projectId, "/zip", folder, path));
+  }
+
+  // ── Code folders (admin) ──────────────────────────────────────────────
+
+  /** Everything on the Governance page, apart from code folders (admin). */
+  async getGovernance(): Promise<GovernanceSettings> {
+    const res = await this.fetchWithRetry("/v1/governance");
+    return (await res.json()) as GovernanceSettings;
+  }
+
+  /** Change the named settings; the rest stay as they are (admin). */
+  async updateGovernance(changes: GovernanceChanges): Promise<GovernanceSettings> {
+    const res = await this.fetchWithRetry("/v1/governance", {
+      method: "PATCH",
+      body: JSON.stringify(changes),
+    });
+    return (await res.json()) as GovernanceSettings;
+  }
+
+  /** What the command rules would do with a command. Nothing is run (admin). */
+  async testCommand(command: string): Promise<CommandTestResult> {
+    const res = await this.fetchWithRetry("/v1/governance/test-command", {
+      method: "POST",
+      body: JSON.stringify({ command }),
+    });
+    return (await res.json()) as CommandTestResult;
+  }
+
+  /** What the folder rules say about a path on the server (admin). */
+  async testPath(path: string): Promise<FolderPathResult> {
+    const res = await this.fetchWithRetry("/v1/governance/test-path", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    });
+    return (await res.json()) as FolderPathResult;
+  }
+
+  /** The server's code folders, who works in them, and every project (GET /v1/governance/code-folders). */
+  async getCodeFolders(): Promise<CodeFolderSettings> {
+    const res = await this.fetchWithRetry("/v1/governance/code-folders");
+    return (await res.json()) as CodeFolderSettings;
+  }
+
+  /** Replace the code folders and who works in them. */
+  async setCodeFolders(folders: string[], use: CodeFolderUse): Promise<CodeFolderSettings> {
+    const res = await this.fetchWithRetry("/v1/governance/code-folders", {
+      method: "PUT",
+      body: JSON.stringify({ folders, use }),
+    });
+    return (await res.json()) as CodeFolderSettings;
+  }
+
+  /** The code folders given to one person, for their chats outside a project. */
+  async getPersonCodeFolders(userId: string): Promise<CodeFolderGrantRequest> {
+    const res = await this.fetchWithRetry(`/v1/users/${encodeURIComponent(userId)}/disk-folders`);
+    return (await res.json()) as CodeFolderGrantRequest;
+  }
+
+  /** Give a person these folders (inside the code folders). An empty list takes them away. */
+  async setPersonCodeFolders(userId: string, grant: CodeFolderGrantRequest): Promise<void> {
+    await this.fetchWithRetry(`/v1/users/${encodeURIComponent(userId)}/disk-folders`, {
+      method: "PUT",
+      body: JSON.stringify(grant),
+    });
+  }
+
+  /** Give a project these folders (inside the code folders). An empty list takes them away. */
+  async setProjectCodeFolders(projectId: string, grant: CodeFolderGrantRequest): Promise<void> {
+    await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/disk-folders`, {
+      method: "PUT",
+      body: JSON.stringify(grant),
+    });
+  }
+
+  // ── Providers (admin) ─────────────────────────────────────────────────
+
+  /** Every provider on the server (GET /v1/providers). A key is never returned. */
+  async listProviders(): Promise<Provider[]> {
+    const res = await this.fetchWithRetry("/v1/providers");
+    return ((await res.json()) as { providers: Provider[] }).providers;
+  }
+
+  async getProvider(id: string): Promise<Provider> {
+    const res = await this.fetchWithRetry(`/v1/providers/${encodeURIComponent(id)}`);
+    return (await res.json()) as Provider;
+  }
+
+  async addProvider(provider: NewProvider): Promise<Provider> {
+    const res = await this.fetchWithRetry("/v1/providers", { method: "POST", body: JSON.stringify(provider) });
+    return (await res.json()) as Provider;
+  }
+
+  /** Leave `api_key` out to keep the stored key. */
+  async updateProvider(id: string, change: ProviderChange): Promise<Provider> {
+    const res = await this.fetchWithRetry(`/v1/providers/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(change),
+    });
+    return (await res.json()) as Provider;
+  }
+
+  async deleteProvider(id: string): Promise<void> {
+    await this.fetchWithRetry(`/v1/providers/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  /** Ask the provider, from the server, whether it answers. */
+  async testProvider(id: string, options?: { base_url?: string; api_key?: string }): Promise<{ ok: boolean; message: string }> {
+    const res = await this.fetchWithRetry(`/v1/providers/${encodeURIComponent(id)}/test`, {
+      method: "POST",
+      body: JSON.stringify(options ?? {}),
+    });
+    return (await res.json()) as { ok: boolean; message: string };
+  }
+
+  async listProviderModels(id: string): Promise<string[]> {
+    const res = await this.fetchWithRetry(`/v1/providers/${encodeURIComponent(id)}/models`);
+    return ((await res.json()) as { models: string[] }).models;
+  }
+
+  /** The providers a team workspace may use. Without an id, those of every personal workspace. */
+  async getAllowedProviders(workspaceId?: string): Promise<string[]> {
+    const res = await this.fetchWithRetry(allowedProvidersUrl(workspaceId));
+    return ((await res.json()) as { provider_ids: string[] }).provider_ids;
+  }
+
+  async setAllowedProviders(providerIds: string[], workspaceId?: string): Promise<void> {
+    await this.fetchWithRetry(allowedProvidersUrl(workspaceId), {
+      method: "PUT",
+      body: JSON.stringify({ provider_ids: providerIds }),
+    });
+  }
+
+  /** Every workspace on the server (admin). */
+  async listAllWorkspaces(): Promise<Workspace[]> {
+    const res = await this.fetchWithRetry("/v1/workspaces?all=true");
+    return ((await res.json()) as { workspaces: Workspace[] }).workspaces;
+  }
+
+  // ── Your model and settings ───────────────────────────────────────────
+
+  /** The providers and models you may use. Without a workspace id, your personal one. */
+  async listMyModels(workspaceId?: string): Promise<ProviderModels[]> {
+    const res = await this.fetchWithRetry(`/v1/users/me/models${workspaceQuery(workspaceId)}`);
+    return ((await res.json()) as { providers: ProviderModels[] }).providers;
+  }
+
+  /** Your pick. Both fields are null when you have none, or the workspace doesn't allow it. */
+  async getMyModel(workspaceId?: string): Promise<MyModel> {
+    const res = await this.fetchWithRetry(`/v1/users/me/model${workspaceQuery(workspaceId)}`);
+    return (await res.json()) as MyModel;
+  }
+
+  /** Pick the model your chats run on. Nothing is picked for you. */
+  async setMyModel(providerId: string, model: string, workspaceId?: string): Promise<void> {
+    await this.fetchWithRetry(`/v1/users/me/model${workspaceQuery(workspaceId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ provider_id: providerId, model }),
+    });
+  }
+
+  async getMyPreferences(): Promise<MyPreferences> {
+    const res = await this.fetchWithRetry("/v1/users/me/preferences");
+    return (await res.json()) as MyPreferences;
+  }
+
+  /** Change the named preferences. A null value goes back to the default. */
+  async updateMyPreferences(changes: PreferenceChanges): Promise<MyPreferences> {
+    const res = await this.fetchWithRetry("/v1/users/me/preferences", {
+      method: "PATCH",
+      body: JSON.stringify(changes),
+    });
+    return (await res.json()) as MyPreferences;
+  }
+
   // ── Webhook ───────────────────────────────────────────────────────────
 
   /** Send a message via the webhook endpoint. */
@@ -376,6 +645,25 @@ export class SovrantClient {
       method: "PUT",
       body: JSON.stringify({ folder_id: folderId }),
     });
+  }
+
+  /**
+   * Phase 149 — move one of your conversations into a project (and optionally one of your folders in it).
+   * A move that lets more people read the conversation rejects with a 409 (`code: "confirmation_required"`, with `impact`)
+   * unless `confirm_widening` is true; `make_private` sets it Private in the same call. Never changes its Private flag otherwise.
+   */
+  async moveSessionToProject(sessionId: string, request: MoveSessionToProjectRequest): Promise<void> {
+    await this.fetchWithRetry(`/v1/sessions/${encodeURIComponent(sessionId)}/project`, {
+      method: "PUT",
+      body: JSON.stringify(request),
+    });
+  }
+
+  /** Phase 149 — what moving the conversation into `projectId` (omit for "No project") would change. Changes nothing. */
+  async getSessionMoveImpact(sessionId: string, projectId?: string | null): Promise<MoveImpact> {
+    const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
+    const res = await this.fetchWithRetry(`/v1/sessions/${encodeURIComponent(sessionId)}/move-impact${qs}`);
+    return (await res.json()) as MoveImpact;
   }
 
   /** Get session-level config overrides (model, permission mode). */
@@ -540,6 +828,12 @@ export class SovrantClient {
     return (await res.json()) as RegistrationStatus;
   }
 
+  /** What a sign-in page needs before anyone is signed in (GET /v1/auth/sign-in-options). */
+  async getSignInOptions(): Promise<SignInOptions> {
+    const res = await this.fetchWithRetry("/v1/auth/sign-in-options");
+    return (await res.json()) as SignInOptions;
+  }
+
   /** Admin: open registration (POST /v1/auth/registration/open). */
   async openRegistration(): Promise<RegistrationStatus> {
     const res = await this.fetchWithRetry("/v1/auth/registration/open", {
@@ -651,6 +945,13 @@ export class SovrantClient {
   /** Deactivate a user (admin only). Soft-delete — sets status to inactive. */
   async deactivateUser(userId: string): Promise<void> {
     await this.fetchWithRetry(`/v1/users/${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+    });
+  }
+
+  /** Delete a user for good (admin only). Not your own account. */
+  async deleteUser(userId: string): Promise<void> {
+    await this.fetchWithRetry(`/v1/users/${encodeURIComponent(userId)}?permanent=true`, {
       method: "DELETE",
     });
   }
@@ -903,7 +1204,45 @@ export class SovrantClient {
     return (await res.json()) as Project;
   }
 
-  /** Delete a project (admin only). */
+  /**
+   * Phase 149 — switch a project between Team and Private. Only the project's Lead can (403 `not_lead`; 409 `no_lead`
+   * when a workspace admin still has to appoint one). Going Private keeps exactly `keep_user_ids` plus the Leads.
+   */
+  async setProjectVisibility(projectId: string, request: SetProjectVisibilityRequest): Promise<Project> {
+    const res = await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/visibility`, {
+      method: "PUT",
+      body: JSON.stringify(request),
+    });
+    return (await res.json()) as Project;
+  }
+
+  /** Phase 149 — who would lose access if the project went Private keeping only `keep_user_ids`. Changes nothing. */
+  async previewProjectVisibility(projectId: string, request: SetProjectVisibilityRequest): Promise<ProjectVisibilityPreview> {
+    const res = await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/visibility/preview`, {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+    return (await res.json()) as ProjectVisibilityPreview;
+  }
+
+  /** Phase 149 — appoint a Lead (a workspace admin, or an existing Lead). The person must be in the project's workspace. */
+  async appointProjectLead(projectId: string, userId: string): Promise<void> {
+    await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/lead`, {
+      method: "POST",
+      body: JSON.stringify({ user_id: userId }),
+    });
+  }
+
+  /** Phase 149 — what deleting the project removes or moves, so a confirm step can say exactly what will happen. */
+  async getProjectDeleteImpact(projectId: string): Promise<ProjectDeleteImpact> {
+    const res = await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/delete-impact`);
+    return (await res.json()) as ProjectDeleteImpact;
+  }
+
+  /**
+   * Delete a project (its Lead or a workspace admin). Its conversations move to "No project"; its folders, members,
+   * project memory, artifacts and documents are deleted. Call `getProjectDeleteImpact` first to show what that is.
+   */
   async deleteProject(projectId: string): Promise<void> {
     await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}`, {
       method: "DELETE",
@@ -930,7 +1269,7 @@ export class SovrantClient {
     return (await res.json()) as { members: ProjectMember[] };
   }
 
-  /** Add a member to a project (admin only). */
+  /** Add a member to a project (a workspace admin or the project's Lead). */
   async addProjectMember(projectId: string, request: AddProjectMemberRequest): Promise<void> {
     await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/members`, {
       method: "POST",
@@ -938,7 +1277,7 @@ export class SovrantClient {
     });
   }
 
-  /** Remove a member from a project (admin only). */
+  /** Remove a member from a project (a workspace admin or the project's Lead). */
   async removeProjectMember(projectId: string, userId: string): Promise<void> {
     await this.fetchWithRetry(
       `/v1/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`,
@@ -1331,6 +1670,15 @@ export class SovrantClient {
     );
   }
 
+  /** Download a run's artifacts as a .zip. */
+  async downloadArtifactsZip(runId: string, scope?: { workspace_id?: string; project_id?: string }): Promise<Response> {
+    const params = new URLSearchParams();
+    if (scope?.workspace_id) params.set("workspace_id", scope.workspace_id);
+    if (scope?.project_id) params.set("project_id", scope.project_id);
+    const qs = params.toString();
+    return this.fetchWithRetry(`/v1/artifacts/${encodeURIComponent(runId)}.zip${qs ? `?${qs}` : ""}`);
+  }
+
   /** Delete all artifacts for a run. */
   async deleteArtifacts(runId: string, scope?: ArtifactScope): Promise<void> {
     const params = new URLSearchParams();
@@ -1492,6 +1840,7 @@ export class SovrantClient {
       messages,
       stream,
       session_id: options?.sessionId ?? this.sessionId,
+      files: options?.files,
     };
   }
 
@@ -1519,7 +1868,9 @@ export class SovrantClient {
     };
     // Set Content-Type to JSON when there is a body, unless the caller already
     // specified a content type (e.g. text/markdown for knowledge saves).
-    if (init?.body !== undefined && !headers["Content-Type"]) {
+    // A form sets its own type, with the boundary between its parts.
+    const isForm = typeof FormData !== "undefined" && init?.body instanceof FormData;
+    if (init?.body !== undefined && !isForm && !headers["Content-Type"]) {
       headers["Content-Type"] = "application/json";
     }
 

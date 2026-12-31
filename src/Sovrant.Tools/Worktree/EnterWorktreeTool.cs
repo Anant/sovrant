@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Text;
 using System.Text.Json;
 using Sovrant.Api.Types;
 
@@ -14,14 +12,19 @@ public sealed class EnterWorktreeTool : ITool
     private static readonly ToolDefinition s_definition = new("EnterWorktree", CreateSchema())
     {
         Description =
-            "Creates a git worktree at a given path and branch, then switches the session " +
-            "to that worktree. Subsequent file/shell operations should target the worktree path. " +
+            "Creates a git worktree at a given path and branch. Shell commands then run in that worktree; " +
+            "file tools need full paths under it. " +
             "Use ExitWorktree to clean up and return to the main working tree.",
     };
 
     private readonly WorktreeState _state;
+    private readonly ShellSessionState _shell;
 
-    public EnterWorktreeTool(WorktreeState state) => _state = state;
+    public EnterWorktreeTool(WorktreeState state, ShellSessionState shell)
+    {
+        _state = state;
+        _shell = shell;
+    }
 
     public ToolDefinition Definition => s_definition;
 
@@ -35,8 +38,8 @@ public sealed class EnterWorktreeTool : ITool
         if (string.IsNullOrWhiteSpace(branch))
             return "Error: branch is required.";
 
-        if (_state.IsActive)
-            return $"Error: already in worktree '{_state.Path}'. Call ExitWorktree first.";
+        if (_state.Current is { } active)
+            return $"Error: already in worktree '{active.Path}'. Call ExitWorktree first.";
 
         // Run: git worktree add <path> <branch>
         // If branch does not exist, add -b to create it.
@@ -45,39 +48,19 @@ public sealed class EnterWorktreeTool : ITool
             ? new[] { "worktree", "add", "-b", branch, path }
             : new[] { "worktree", "add", path, branch };
 
-        var (output, exitCode) = await RunGitAsync(gitArgs, ct).ConfigureAwait(false);
+        var from = _shell.CurrentDirectory;
+        var (output, exitCode) = await Git.RunAsync(gitArgs, from, ct).ConfigureAwait(false);
         if (exitCode != 0)
             return $"Error: git worktree add\n{output}";
 
-        _state.Path = System.IO.Path.GetFullPath(path);
-        return $"Worktree created at '{_state.Path}' on branch '{branch}'.\n{output}".TrimEnd();
+        var worktree = System.IO.Path.GetFullPath(path, from);
+        _state.Current = new WorktreeState.Active(worktree, from);
+        _shell.CurrentDirectory = worktree;
+        return ($"Worktree created at '{worktree}' on branch '{branch}'. Commands now run there. "
+            + $"For file tools, use full paths under it.\n{output}").TrimEnd();
     }
 
-    private static async Task<(string Output, int ExitCode)> RunGitAsync(string[] args, CancellationToken ct)
-    {
-        var sb = new StringBuilder();
-        var psi = new ProcessStartInfo
-        {
-            FileName = "git",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var arg in args)
-            psi.ArgumentList.Add(arg);
-
-        using var proc = new Process { StartInfo = psi };
-        proc.OutputDataReceived += (_, e) => { if (e.Data is not null) sb.AppendLine(e.Data); };
-        proc.ErrorDataReceived  += (_, e) => { if (e.Data is not null) sb.AppendLine(e.Data); };
-        proc.Start();
-        proc.BeginOutputReadLine();
-        proc.BeginErrorReadLine();
-        await proc.WaitForExitAsync(ct).ConfigureAwait(false);
-        return (sb.ToString().Trim(), proc.ExitCode);
-    }
-
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -87,5 +70,5 @@ public sealed class EnterWorktreeTool : ITool
             },
             "required": ["path", "branch"]
         }
-        """).RootElement;
+        """);
 }

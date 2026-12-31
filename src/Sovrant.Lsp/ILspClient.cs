@@ -32,6 +32,9 @@ public interface ILspClient : IAsyncDisposable
     /// <summary>Returns the most recently published diagnostics for the given file.</summary>
     IReadOnlyList<Diagnostic> GetDiagnostics(string filePath);
 
+    /// <summary>Whether the server has published diagnostics for the file's current text.</summary>
+    bool HasDiagnostics(string filePath);
+
     /// <summary>Sends <c>textDocument/rename</c> and returns the proposed workspace edit.</summary>
     Task<WorkspaceEdit?> RenameAsync(string filePath, int line, int character, string newName, CancellationToken ct = default);
 

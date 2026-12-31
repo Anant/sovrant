@@ -107,7 +107,7 @@ public sealed class CodeValidateTool : ITool
     private static Func<IReadOnlySet<string>, bool> HasFile(string fileName) =>
         files => files.Any(p =>
         {
-            var slash = p.LastIndexOf('/');
+            var slash = p.LastIndexOf('/', StringComparison.Ordinal);
             return p.AsSpan(slash + 1).Equals(fileName.AsSpan(), StringComparison.OrdinalIgnoreCase);
         });
 
@@ -211,7 +211,7 @@ public sealed class CodeValidateTool : ITool
         });
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -230,5 +230,5 @@ public sealed class CodeValidateTool : ITool
             },
             "required": ["run_id"]
         }
-        """).RootElement;
+        """);
 }

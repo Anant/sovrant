@@ -78,15 +78,13 @@ public enum IntentClass
 /// <summary>The result of classifying a user message.</summary>
 /// <param name="Intent">The primary intent class.</param>
 /// <param name="Complexity">Estimated complexity score (0.0–1.0).</param>
-/// <param name="RecommendedTier">The model tier recommended for this classification.</param>
 public sealed record IntentClassification(
     IntentClass Intent,
-    float Complexity,
-    string RecommendedTier);
+    float Complexity);
 
 /// <summary>
 /// Rule-based intent classifier. Analyses the last user message in a request
-/// to determine the intent class, complexity, and recommended model tier.
+/// to determine the intent class and complexity.
 /// No LLM call — purely structural and keyword-based analysis.
 /// </summary>
 public static partial class IntentClassifier
@@ -175,7 +173,7 @@ public static partial class IntentClassifier
     public static IntentClassification Classify(string? userMessage, int conversationDepth = 0)
     {
         if (string.IsNullOrWhiteSpace(userMessage))
-            return new IntentClassification(IntentClass.Conversation, 0.1f, ModelTier.Fast);
+            return new IntentClassification(IntentClass.Conversation, 0.1f);
 
         var text = userMessage;
 
@@ -250,10 +248,7 @@ public static partial class IntentClassifier
         // ── Complexity scoring ──────────────────────────────────────────
         var complexity = EstimateComplexity(text, conversationDepth);
 
-        // ── Tier mapping ────────────────────────────────────────────────
-        var tier = MapTier(intent, complexity, conversationDepth);
-
-        return new IntentClassification(intent, complexity, tier);
+        return new IntentClassification(intent, complexity);
     }
 
     /// <summary>
@@ -285,69 +280,4 @@ public static partial class IntentClassifier
 
         return Math.Min(score, 1.0f);
     }
-
-    /// <summary>
-    /// Maps intent + complexity to a model tier string.
-    /// </summary>
-    internal static string MapTier(IntentClass intent, float complexity, int conversationDepth)
-    {
-        return intent switch
-        {
-            // Code tasks
-            IntentClass.Refactor => ModelTier.High,
-            IntentClass.Debugging => complexity > 0.5f ? ModelTier.High : ModelTier.Standard,
-            IntentClass.CodeGeneration => complexity > 0.7f ? ModelTier.High : ModelTier.Standard,
-            IntentClass.CodeEdit => complexity > 0.5f ? ModelTier.High : ModelTier.Standard,
-            IntentClass.CodeReview => complexity > 0.6f ? ModelTier.High : ModelTier.Standard,
-            IntentClass.TestGeneration => complexity > 0.6f ? ModelTier.High : ModelTier.Standard,
-
-            // Document tasks
-            IntentClass.SpecDrafting => ModelTier.High,
-            IntentClass.DocGeneration => ModelTier.Standard,
-            IntentClass.ReportGeneration => complexity > 0.5f ? ModelTier.High : ModelTier.Standard,
-
-            // File operations — fast, low complexity
-            IntentClass.FileRead => ModelTier.Fast,
-            IntentClass.FileSearch => ModelTier.Fast,
-            IntentClass.FileManage => ModelTier.Fast,
-
-            // System operations
-            IntentClass.ShellExec => ModelTier.Fast,
-            IntentClass.EnvConfig => ModelTier.Standard,
-            IntentClass.GitOps => ModelTier.Fast,
-
-            // Research / learning
-            IntentClass.Explain => ModelTier.Standard,
-            IntentClass.Compare => ModelTier.Standard,
-            IntentClass.Planning => ModelTier.High,
-            IntentClass.Research => complexity > 0.5f ? ModelTier.High : ModelTier.Standard,
-
-            // Conversation
-            IntentClass.Conversation => conversationDepth > 5 ? ModelTier.Standard : ModelTier.Fast,
-
-            // Legacy intents (backward compatibility)
-#pragma warning disable CS0618 // Obsolete
-            IntentClass.SimpleQa => ModelTier.Fast,
-            IntentClass.Creative => complexity > 0.5f ? ModelTier.High : ModelTier.Standard,
-            IntentClass.Analysis => complexity > 0.6f ? ModelTier.High : ModelTier.Standard,
-            IntentClass.ToolHeavy => ModelTier.Standard,
-#pragma warning restore CS0618
-
-            _ => ModelTier.Standard,
-        };
-    }
-}
-
-/// <summary>Well-known model tier names used by the intent router.</summary>
-public static class ModelTier
-{
-    /// <summary>Cheapest/fastest models — simple Q&amp;A, conversation.</summary>
-    public const string Fast = "fast";
-    /// <summary>Mid-range models — code generation, review, analysis.</summary>
-    public const string Standard = "standard";
-    /// <summary>Most capable models — planning, refactoring, complex reasoning.</summary>
-    public const string High = "high";
-
-    /// <summary>All recognised tier names in ascending capability order.</summary>
-    public static readonly IReadOnlyList<string> All = [Fast, Standard, High];
 }

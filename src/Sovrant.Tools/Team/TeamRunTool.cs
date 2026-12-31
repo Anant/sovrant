@@ -3,6 +3,9 @@ using Sovrant.Agents.Orchestration;
 using Sovrant.Agents.Swarm;
 using Sovrant.Agents.Teams;
 using Sovrant.Api.Types;
+using Sovrant.Runtime.Conversation;
+using Sovrant.Runtime.Session;
+using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Tools.Team;
 
@@ -22,11 +25,15 @@ public sealed class TeamRunTool : ITool
 
     private readonly IAgentOrchestrator _orchestrator;
     private readonly ITeamRegistry _teamRegistry;
+    private readonly ISessionStore? _sessions;
+    private readonly IWorkspaceService? _workspaces;
 
-    public TeamRunTool(IAgentOrchestrator orchestrator, ITeamRegistry teamRegistry)
+    public TeamRunTool(IAgentOrchestrator orchestrator, ITeamRegistry teamRegistry, ISessionStore? sessions = null, IWorkspaceService? workspaces = null)
     {
         _orchestrator = orchestrator;
         _teamRegistry = teamRegistry;
+        _sessions = sessions;
+        _workspaces = workspaces;
     }
 
     public ToolDefinition Definition => s_definition;
@@ -42,7 +49,7 @@ public sealed class TeamRunTool : ITool
             return "Error: 'task' is required.";
 
         var team = _teamRegistry.GetTeam(teamId);
-        if (team is null)
+        if (team is null || !await TeamAccess.CanUseAsync(team, _workspaces, _sessions, ct).ConfigureAwait(false))
             return $"Error: team '{teamId}' not found.";
 
         // All tool-level flags are nullable overrides. When omitted, the team's
@@ -65,7 +72,7 @@ public sealed class TeamRunTool : ITool
             TeamId = teamId,
             WorkspaceId = team.WorkspaceId,
             ProjectId = team.ProjectId,
-            UserId = team.CreatedBy,
+            UserId = await ChatOwner.GetAsync(_sessions, ct).ConfigureAwait(false) ?? team.CreatedBy,
             Decompose = decompose,
             LockFiles = lockFiles,
             QualityGate = qualityGate,
@@ -83,7 +90,7 @@ public sealed class TeamRunTool : ITool
         });
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -96,5 +103,5 @@ public sealed class TeamRunTool : ITool
             },
             "required": ["team_id", "task"]
         }
-        """).RootElement;
+        """);
 }

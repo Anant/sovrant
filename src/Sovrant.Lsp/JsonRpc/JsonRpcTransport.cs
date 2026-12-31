@@ -170,7 +170,12 @@ internal sealed class JsonRpcTransport : IAsyncDisposable
             using var doc = JsonDocument.Parse(body);
             var root = doc.RootElement;
 
-            if (root.TryGetProperty("id", out var idProp))
+            if (root.TryGetProperty("id", out var idProp) && root.TryGetProperty("method", out var requestMethod))
+            {
+                // Request from the server. Its ids are its own, so it must not be taken for a response.
+                _ = AnswerServerRequestAsync(idProp.Clone(), requestMethod.GetString(), root);
+            }
+            else if (root.TryGetProperty("id", out idProp))
             {
                 // Response — match to pending request.
                 var response = JsonSerializer.Deserialize<JsonRpcResponse>(body, JsonOptions.Default);
@@ -188,6 +193,28 @@ internal sealed class JsonRpcTransport : IAsyncDisposable
         catch (JsonException ex)
         {
             _logger.LogWarning(ex, "Failed to parse JSON-RPC message");
+        }
+    }
+
+    // Sovrant offers no settings or client features, so every server request gets an empty answer.
+    private async Task AnswerServerRequestAsync(JsonElement id, string? method, JsonElement root)
+    {
+        object?[]? result = null;
+        if (method == "workspace/configuration"
+            && root.TryGetProperty("params", out var p) && p.TryGetProperty("items", out var items))
+        {
+            result = new object?[items.GetArrayLength()];
+        }
+
+        var reply = JsonSerializer.SerializeToUtf8Bytes(
+            new Dictionary<string, object?> { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = result });
+        try
+        {
+            await WriteMessageAsync(reply, _cts.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException)
+        {
+            _logger.LogDebug(ex, "Could not answer the server request {Method}", method);
         }
     }
 

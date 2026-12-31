@@ -30,6 +30,9 @@ public partial class App : Application
 {
     private ServiceProvider? _serviceProvider;
 
+    /// <summary>Whether this app uses a Sovrant server instead of its own runtime and database.</summary>
+    internal static bool IsConnectedToServer { get; private set; }
+
     /// <summary>
     /// The authenticated user's ID after login.
     /// Falls back to the OS identity for embedded/dev runs without a login flow.
@@ -125,6 +128,7 @@ public partial class App : Application
         }
 
         isRemote = !string.IsNullOrEmpty(remoteServerUrl);
+        IsConnectedToServer = isRemote;
 
         // ── Phase 2: build full DI container ─────────────────────────────────
         var services = new ServiceCollection();
@@ -149,31 +153,25 @@ public partial class App : Application
         services.AddSingleton(confirmationHandler);
         services.AddSingleton<IUserInputProvider, DesktopUserInputProvider>();
 
+        services.AddEmbeddedRuntime(config, bootstrap, confirmationHandler);
+        services.AddHttpClient("ProviderProbe", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
+
         if (isRemote)
         {
-            var remoteOptions = new SovrantRemoteOptions { Url = remoteServerUrl, ApiToken = remoteApiToken };
-            services.AddSovrantClient(remoteOptions);
-            // Also register the credential store (via storage) for token persistence across restarts.
-            services.AddSovrantStorage(bootstrap);
+            services.ConnectToServer(new SovrantRemoteOptions { Url = remoteServerUrl, ApiToken = remoteApiToken });
         }
         else
         {
-            services.AddSovrantRuntime(config, bootstrap);
-            services.AddSovrantTools();
-            services.AddOrchestrationSystem();
-            services.AddSovrantCommands();
-            services.AddHttpClient("ProviderProbe", client =>
-            {
-                client.Timeout = TimeSpan.FromSeconds(10);
-            });
-
             // Switch to Postgres if configured (Phase 40C).
             // Registered AFTER AddSovrantRuntime so it overrides ISessionStore and ICredentialStore.
             if (string.Equals(dbBackend, "supabase", StringComparison.OrdinalIgnoreCase)
                 && !string.IsNullOrEmpty(supabaseUrl) && !string.IsNullOrEmpty(supabaseKey))
             {
                 var connStr = Sovrant.Storage.Postgres.ServiceCollectionExtensions.BuildSupabaseConnectionString(supabaseUrl, supabaseKey);
-                services.AddSovrantPostgresStorage(connStr, bootstrap.LegacyKeystorePath);
+                services.AddSovrantPostgresStorage(connStr, bootstrap.KeystorePath);
             }
         }
 
@@ -189,16 +187,18 @@ public partial class App : Application
         services.AddSingleton<ActiveSessionsViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<SidebarViewModel>();
+        services.AddSingleton<Sovrant.Rendering.Forms.FormDrafts>();
+        services.AddSingleton<Sovrant.Voice.VoiceInput>();
+        services.AddSingleton<Sovrant.Desktop.Voice.IMicrophone, Sovrant.Desktop.Voice.SdlMicrophone>();
         services.AddTransient<ChatViewModel>();
         services.AddTransient<SettingsViewModel>();
         services.AddTransient<DiagnosticsViewModel>();
         services.AddTransient<IntegrationsViewModel>();
         services.AddTransient<ArtifactsViewModel>();
-        services.AddTransient<DocumentsViewModel>();
-        services.AddTransient<ToolsViewModel>();
+        services.AddTransient<HistoryViewModel>();
         services.AddTransient<SkillsViewModel>();
-        services.AddTransient<GuidelinesViewModel>();
         services.AddTransient<MemoryViewModel>();
+        services.AddTransient<LibraryViewModel>();
         services.AddTransient<GovernanceViewModel>();
         services.AddTransient<TrustBoundaryViewModel>();
         services.AddTransient<ProjectsViewModel>();
@@ -231,25 +231,9 @@ public partial class App : Application
         }
         else
         {
-            // Remote mode: initialize local credential store (for token storage),
-            // then connect SignalR and refresh the remote tool registry.
+            // Remote mode: initialize the local store, which keeps the token.
             var remoteStorage = _serviceProvider.GetRequiredService<IStorageProvider>();
             await remoteStorage.InitializeAsync().ConfigureAwait(true);
-
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    var signalR = _serviceProvider.GetRequiredService<SignalRStreamingClient>();
-                    await signalR.EnsureConnectedAsync().ConfigureAwait(false);
-                    var toolRegistry = _serviceProvider.GetRequiredService<RemoteToolRegistry>();
-                    await toolRegistry.RefreshAsync().ConfigureAwait(false);
-                }
-                finally
-                {
-                    RuntimeReady.TrySetResult();
-                }
-            });
         }
 
         // ── Login / token validation ─────────────────────────────────────
@@ -269,11 +253,9 @@ public partial class App : Application
             authenticatedUserId = await RunLoginWindowAsync(desktop, _serviceProvider, principalAccessor).ConfigureAwait(true);
         }
         SovrantUserId = authenticatedUserId;
+        await Sovrant.Desktop.Adapters.ThemePreference.ApplySavedAsync(_serviceProvider, authenticatedUserId).ConfigureAwait(true); // the saved light or dark choice
 
-        // Update sidebar user chip and chat display name with the authenticated email.
-        var emailOrId = principalAccessor.Email ?? authenticatedUserId;
-        _serviceProvider.GetRequiredService<SidebarViewModel>().SetCurrentUser(emailOrId);
-        _serviceProvider.GetRequiredService<ActiveContextViewModel>().SetCurrentUser(emailOrId);
+        await ShowCurrentUserAsync().ConfigureAwait(true);
 
         // Re-apply preferences for the authenticated user. InitializeRuntimeAsync ran
         // earlier using the OS identity (SOVRANT_USER_ID env var), which may differ from
@@ -312,17 +294,29 @@ public partial class App : Application
         // ── 401 monitoring in remote mode ─────────────────────────────────────
         if (isRemote)
         {
+            // Pages ask the server from events nobody waits for, so without this one missed answer would close the app.
+            Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                if (e.Exception is not (System.Net.Http.HttpRequestException or TaskCanceledException)) return;
+                e.Handled = true;
+                _serviceProvider.GetRequiredService<ILogger<App>>().LogWarning(e.Exception, "The server did not answer");
+                _serviceProvider.GetRequiredService<MainViewModel>().ShowServerUnreachable();
+            };
+
             var connectionState = _serviceProvider.GetRequiredService<RemoteConnectionState>();
             connectionState.StatusChanged += async (_, status) =>
             {
-                if (status != ConnectionStatus.Disconnected) return;
+                // A server that is only out of reach comes back by itself; signing in is for a token it refuses.
+                if (status != ConnectionStatus.Disconnected || _signingIn || !await IsTokenRefusedAsync(_serviceProvider).ConfigureAwait(true)) return;
                 await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
+                    if (_signingIn) return;
                     var principal = _serviceProvider.GetRequiredService<DesktopPrincipalAccessor>();
                     var previousUser = principal.UserId;
                     MainWindow?.Hide();
                     var userId = await RunLoginWindowAsync(desktop, _serviceProvider, principal).ConfigureAwait(true);
                     SovrantUserId = userId;
+                    await Sovrant.Desktop.Adapters.ThemePreference.ApplySavedAsync(_serviceProvider, userId).ConfigureAwait(true);
                     // Phase 141: a different user starts on Home; the same user re-authenticating keeps their place.
                     if (!string.Equals(previousUser, userId, StringComparison.Ordinal))
                         _serviceProvider.GetRequiredService<MainViewModel>().GoHome();
@@ -349,9 +343,29 @@ public partial class App : Application
         mainVm.GoHome();
         _ = _serviceProvider.GetRequiredService<UserDashboardViewModel>().RefreshCommand.ExecuteAsync(null);
 
-        // Background user/workspace seeding (local mode only — server handles this in remote mode).
-        if (!isRemote)
+        if (isRemote)
         {
+            // Connect now that someone is signed in; before that the server refuses the token.
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await _serviceProvider.GetRequiredService<SignalRStreamingClient>().EnsureConnectedAsync().ConfigureAwait(false);
+                    await _serviceProvider.GetRequiredService<RemoteToolRegistry>().RefreshAsync().ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    _serviceProvider.GetRequiredService<ILogger<App>>().LogError(ex, "Could not connect to the server");
+                }
+                finally
+                {
+                    RuntimeReady.TrySetResult();
+                }
+            });
+        }
+        else
+        {
+            // Background user/workspace seeding (local mode only — server handles this in remote mode).
             _ = Task.Run(async () =>
             {
                 try
@@ -402,11 +416,26 @@ public partial class App : Application
         Environment.Exit(0);
     }
 
+    /// <summary>Phase 158: puts the signed-in person's chosen name, else their email's, on the sidebar chip and their messages.</summary>
+    internal static async Task ShowCurrentUserAsync()
+    {
+        if (Services is null) return;
+        var emailOrId = Services.GetRequiredService<DesktopPrincipalAccessor>().Email ?? SovrantUserId;
+        // Connected to a server, this app's own preferences are not the person's.
+        var name = IsConnectedToServer
+            ? null
+            : await Sovrant.Runtime.Preferences.PersonName.GetChosenAsync(
+                Services.GetRequiredService<Sovrant.Runtime.Preferences.IUserPreferenceStore>(), SovrantUserId).ConfigureAwait(true);
+        Services.GetRequiredService<SidebarViewModel>().SetCurrentUser(emailOrId, name);
+        Services.GetRequiredService<ActiveContextViewModel>().SetCurrentUser(emailOrId, name);
+    }
+
     /// <summary>
     /// Clears the stored session, hides the main window, re-runs the login flow,
-    /// and shows the main window again. Called from Settings → Log out.
+    /// and shows the main window again. Called from Settings → Sign out, and after a password change with
+    /// a <paramref name="notice"/> for the sign-in window.
     /// </summary>
-    internal static async Task LogoutAsync()
+    internal static async Task LogoutAsync(string? notice = null)
     {
         if (Services is null) return;
 
@@ -418,23 +447,23 @@ public partial class App : Application
         principal.Role = null;
         principal.Email = null;
 
-        var desktop = (IClassicDesktopStyleApplicationLifetime)Current!.ApplicationLifetime!;
+        if (Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
 
         MainWindow?.Hide();
 
-        var authenticatedUserId = await RunLoginWindowAsync(desktop, Services, principal).ConfigureAwait(true);
+        var authenticatedUserId = await RunLoginWindowAsync(desktop, Services, principal, notice).ConfigureAwait(true);
         SovrantUserId = authenticatedUserId;
+        await Sovrant.Desktop.Adapters.ThemePreference.ApplySavedAsync(Services, authenticatedUserId).ConfigureAwait(true);
 
-        var emailOrId2 = principal.Email ?? authenticatedUserId;
-        Services.GetRequiredService<SidebarViewModel>().SetCurrentUser(emailOrId2);
-        Services.GetRequiredService<ActiveContextViewModel>().SetCurrentUser(emailOrId2);
+        await ShowCurrentUserAsync().ConfigureAwait(true);
 
         // Flush all stale per-user state in the singleton MainViewModel so the new
         // user's role and nav state are applied before the window becomes visible.
         Services.GetRequiredService<MainViewModel>().ResetForUser();
 
-        // Re-apply preferences so the new user's model/provider is loaded.
-        await Services.ApplyUserPreferencesForUserAsync(authenticatedUserId).ConfigureAwait(true);
+        // Re-apply preferences so the new user's model/provider is loaded. A server uses its own.
+        if (!IsConnectedToServer)
+            await Services.ApplyUserPreferencesForUserAsync(authenticatedUserId).ConfigureAwait(true);
 
         // Reload provider profiles in every singleton that caches them so the
         // new user never sees the previous user's providers.
@@ -494,6 +523,21 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Whether the server answers and says the stored sign-in no longer works.</summary>
+    private static async Task<bool> IsTokenRefusedAsync(IServiceProvider services)
+    {
+        try
+        {
+            using var http = services.GetRequiredService<System.Net.Http.IHttpClientFactory>().CreateClient("SovrantApi");
+            using var response = await http.GetAsync(new Uri("/v1/auth/me", UriKind.Relative)).ConfigureAwait(true);
+            return response.StatusCode == System.Net.HttpStatusCode.Unauthorized;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>
     /// Checks the credential store for a valid session token.
     /// Returns the user ID if the token resolves successfully, otherwise null.
@@ -525,10 +569,21 @@ public partial class App : Application
     /// </summary>
     private static async Task<string> RunLoginWindowAsync(
         IClassicDesktopStyleApplicationLifetime desktop, IServiceProvider services,
-        DesktopPrincipalAccessor principal)
+        DesktopPrincipalAccessor principal, string? notice = null)
+    {
+        _signingIn = true;
+        try { return await SignInAsync(services, principal, notice).ConfigureAwait(true); }
+        finally { _signingIn = false; }
+    }
+
+    // True while the sign-in window is open, so a server that refuses the old token doesn't open a second one.
+    private static bool _signingIn;
+
+    private static async Task<string> SignInAsync(IServiceProvider services, DesktopPrincipalAccessor principal, string? notice)
     {
         var loginVm = services.GetRequiredService<LoginViewModel>();
         await loginVm.InitializeAsync().ConfigureAwait(true);
+        loginVm.InfoMessage = notice ?? string.Empty;
 
         var tcs = new TaskCompletionSource<(string userId, string role, string email)>(
             TaskCreationOptions.RunContinuationsAsynchronously);

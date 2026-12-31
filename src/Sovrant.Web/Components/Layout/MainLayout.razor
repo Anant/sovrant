@@ -21,13 +21,12 @@
             <div class="rail-body">
                 <AppNav />
                 <div class="rail-conversations">
-                    <div class="rail-section-label">Conversations</div>
-                    <Sidebar OnNavigate="Navigate" />
+                    <RailLists OnNavigate="Navigate" />
                 </div>
             </div>
         }
 
-        @if (_acctOpen && !Program.IsRemoteMode)
+        @if (_acctOpen)
         {
             @* Phase 145 — account menu: who you are, how long this browser stays signed in, sign out here or everywhere. *@
             <div class="acct-scrim" @onclick="() => _acctOpen = false"></div>
@@ -51,8 +50,8 @@
             </div>
         }
         <div class="rail-footer">
-            <button class="rail-footer-user @(_acctOpen ? "open" : "")" title="@(Program.IsRemoteMode ? "Settings" : "Account")"
-                    aria-haspopup="@(Program.IsRemoteMode ? "false" : "menu")" aria-expanded="@_acctOpen"
+            <button class="rail-footer-user @(_acctOpen ? "open" : "")" title="Account"
+                    aria-haspopup="menu" aria-expanded="@_acctOpen"
                     @onclick="OnFooterClick">
                 <div class="rail-footer-avatar">@_userInitial</div>
                 <div class="rail-footer-info">
@@ -65,15 +64,11 @@
                     }
                 </div>
             </button>
-            @if (Program.IsRemoteMode)
-            {
-                <button class="rail-footer-settings" title="Sign out" @onclick="LogoutAsync">&#x21AA;</button>
-            }
         </div>
     </aside>
 
     <main class="content-area">
-        <TopContextBar />
+        <TopBar />
         @if (WaitingApproval is { } waiting)
         {
             @* Phase 145 A8.2: a run of yours is waiting for an approval somewhere you aren't looking. *@
@@ -83,14 +78,28 @@
                 <a class="btn btn-sm btn-primary" href="@($"/chat?session={Uri.EscapeDataString(waiting.SessionId ?? string.Empty)}")">Open</a>
             </div>
         }
-        @Body
+        @if (!Program.IsRemoteMode || ConnectedPages.Works("/" + Nav.ToBaseRelativePath(Nav.Uri)))
+        {
+            @Body
+        }
+        else
+        {
+            @* This page would show this app's own data, not the server's. *@
+            <div class="page-container" style="max-width: 520px; margin: 18vh auto; text-align: center">
+                <h1>Not available while connected</h1>
+                <p style="margin: 12px 0 24px; line-height: 1.5">Sovrant is connected to a server, and this page doesn't work there yet. Chat, Projects, Settings and Help do. For everything else, open Sovrant on the server itself.</p>
+                <a class="btn btn-primary" style="text-decoration: none" href="/">Go to Chat</a>
+            </div>
+        }
     </main>
 
     <CommandPalette @ref="_palette" OnCommandOutput="OnCommandOutput" OnInjectMessage="OnInjectMessage" />
+    <ShortcutsSheet @ref="_shortcuts" />
 </div>
 
 @code {
     [Inject] private NavigationManager Nav { get; set; } = default!;
+    [Inject] private Sovrant.Runtime.Preferences.IUserPreferenceStore Prefs { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
     [Inject] private Sovrant.Web.Services.ActiveContextService ActiveContext { get; set; } = default!;
@@ -99,9 +108,10 @@
 
     private bool _collapsed;
     private CommandPalette? _palette;
+    private ShortcutsSheet? _shortcuts;
     private DotNetObjectReference<MainLayout>? _dotNetRef;
 
-    private string _userName => LocalPart(Session.Email) ?? Session.UserId ?? "user";
+    private string _userName => ActiveContext.PersonName ?? LocalPart(Session.Email) ?? Session.UserId ?? "user";
     private string _userInitial => (_userName.Length > 0 ? _userName[..1] : "U").ToUpperInvariant();
 
     private static string? LocalPart(string? email)
@@ -110,6 +120,16 @@
         var idx = email.IndexOf('@', StringComparison.Ordinal);
         return idx > 0 ? email[..idx] : email;
     }
+
+    // Phase 158: the chosen name, in the rail from the first paint and again as soon as it is changed in Settings.
+    protected override async Task OnInitializedAsync()
+    {
+        ActiveContext.OnPersonNameChanged += OnPersonNameChanged;
+        if (!Program.IsRemoteMode && !string.IsNullOrEmpty(Session.UserId))
+            ActiveContext.SetPersonName(await Sovrant.Runtime.Preferences.PersonName.GetChosenAsync(Prefs, Session.UserId));
+    }
+
+    private void OnPersonNameChanged() => _ = InvokeAsync(StateHasChanged);
 
     protected override void OnInitialized()
     {
@@ -174,6 +194,15 @@
         {
             _dotNetRef = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("sovrantInterop.registerCtrlK", _dotNetRef);
+            await JS.InvokeVoidAsync("sovrantInterop.registerSlashSearch");
+            await JS.InvokeVoidAsync("sovrantInterop.registerShortcutHelp", _dotNetRef);
+            await JS.InvokeVoidAsync("sovrantInterop.registerGoSequences", _dotNetRef);
+            // Connected to a server: this tab's list of tools comes with this person's token.
+            if (Session.IsAuthenticated && Services.GetService<Sovrant.Client.Remote.RemoteToolRegistry>() is { } remoteTools)
+            {
+                try { await remoteTools.RefreshAsync(); }
+                catch (HttpRequestException) { /* the pages say when the server can't be reached */ }
+            }
             if (Session.IsCookieSignIn)
             {
                 await JS.InvokeVoidAsync("sovrantSignIn.start");
@@ -213,6 +242,40 @@
         catch (OperationCanceledException) { /* tab closed */ }
     }
 
+    /// <summary>Phase 149 — "?" (when not typing) opens the keyboard shortcuts sheet.</summary>
+    [JSInvokable]
+    public Task OnShowShortcuts()
+    {
+        _shortcuts?.Toggle();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Phase 149 - "G" then P / M / A / H when you aren't typing.</summary>
+    [JSInvokable]
+    public async Task OnGoSequence(string key)
+    {
+        switch (key)
+        {
+            case "p": // switch project: the palette lists them
+                if (_palette is not null) await _palette.ToggleAsync();
+                break;
+            case "m": // move the open conversation
+                ActiveContext.RequestMoveCurrent();
+                break;
+            case "a": // Chat <-> Agents sidebar
+                // The mode follows the page you're on, so switching has to navigate, as the Chat | Agents toggle does.
+                var current = AppNavModel.ModeFor("/" + Nav.ToBaseRelativePath(Nav.Uri), ActiveContext.Mode);
+                var next = current == SidebarMode.Agents ? SidebarMode.Chat : SidebarMode.Agents;
+                ActiveContext.SetMode(next);
+                Nav.NavigateTo(next == SidebarMode.Agents ? "/agents" : "/");
+                break;
+            case "h":
+                Nav.NavigateTo("/");
+                break;
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
     [JSInvokable]
     public async Task OnCtrlK()
     {
@@ -223,16 +286,10 @@
     private void OnCommandOutput(string output) { /* could show toast */ }
     private void OnInjectMessage(string msg) => Nav.NavigateTo($"/?inject={Uri.EscapeDataString(msg)}");
 
-    /// <summary>Remote mode only (process-wide sign-in until Phase 145 Part C).</summary>
-    private void LogoutAsync()
-    {
-        Session.SignOut();
-        Nav.NavigateTo("/login", forceLoad: false);
-    }
-
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
+        ActiveContext.OnPersonNameChanged -= OnPersonNameChanged;
         if (_approvals is { } approvals)
         {
             approvals.PendingChanged -= OnPendingApprovalsChanged;
@@ -252,7 +309,6 @@
 
     private async Task OnFooterClick()
     {
-        if (Program.IsRemoteMode) { Nav.NavigateTo("/settings"); return; }
         _acctOpen = !_acctOpen;
         if (_acctOpen) await LoadAccountAsync();
     }

@@ -40,26 +40,26 @@ public sealed class WordDocumentGenerator : DocumentGeneratorBase
             foreach (var block in MarkdownModel.Parse(request.Body))
             {
                 ct.ThrowIfCancellationRequested();
-                AppendBlock(body, block);
+                AppendBlock(mainPart, body, block);
             }
         }
 
         return Task.FromResult(ms.ToArray());
     }
 
-    private static void AppendBlock(Body body, MarkdownBlock block)
+    private static void AppendBlock(MainDocumentPart main, Body body, MarkdownBlock block)
     {
         switch (block.Kind)
         {
             case MarkdownBlockKind.Heading:
                 var heading = new Paragraph(new ParagraphProperties(new ParagraphStyleId { Val = $"Heading{block.Level}" }));
-                AppendRuns(heading, block.Inlines);
+                AppendRuns(main, heading, block.Inlines);
                 body.AppendChild(heading);
                 break;
 
             case MarkdownBlockKind.Paragraph:
                 var para = new Paragraph();
-                AppendRuns(para, block.Inlines);
+                AppendRuns(main, para, block.Inlines);
                 body.AppendChild(para);
                 break;
 
@@ -77,24 +77,30 @@ public sealed class WordDocumentGenerator : DocumentGeneratorBase
 
             case MarkdownBlockKind.List:
                 if (block.ListItems is null) break;
-                var numId = block.Ordered ? 2 : 1;
-                foreach (var itemRuns in block.ListItems)
+                foreach (var item in block.ListItems)
                 {
                     var listPara = new Paragraph(
                         new ParagraphProperties(
                             new ParagraphStyleId { Val = "ListParagraph" },
                             new NumberingProperties(
-                                new NumberingLevelReference { Val = 0 },
-                                new NumberingId { Val = numId })));
-                    AppendRuns(listPara, itemRuns);
+                                new NumberingLevelReference { Val = Math.Min(item.Depth, ListLevels - 1) },
+                                new NumberingId { Val = item.Ordered ? 2 : 1 })));
+                    AppendRuns(main, listPara, item.Runs);
                     body.AppendChild(listPara);
                 }
                 break;
 
             case MarkdownBlockKind.Quote:
                 var quote = new Paragraph(new ParagraphProperties(new ParagraphStyleId { Val = "IntenseQuote" }));
-                AppendRuns(quote, block.Inlines);
+                AppendRuns(main, quote, block.Inlines);
                 body.AppendChild(quote);
+                break;
+
+            case MarkdownBlockKind.Table:
+                if (block.Rows is not { Count: > 0 } rows) break;
+                body.AppendChild(BuildTable(main, rows));
+                // Word joins two tables with nothing between them into one.
+                body.AppendChild(new Paragraph());
                 break;
 
             case MarkdownBlockKind.ThematicBreak:
@@ -110,7 +116,47 @@ public sealed class WordDocumentGenerator : DocumentGeneratorBase
         return paragraph;
     }
 
-    private static void AppendRuns(Paragraph paragraph, IReadOnlyList<MarkdownRun> runs)
+    private static Table BuildTable(MainDocumentPart main, IReadOnlyList<MarkdownTableRow> rows)
+    {
+        var columns = Math.Max(1, rows.Max(r => r.Cells.Count));
+        var table = new Table(
+            new TableProperties(
+                new TableWidth { Width = "5000", Type = TableWidthUnitValues.Pct },
+                new TableBorders(
+                    new TopBorder { Val = BorderValues.Single, Size = 4U },
+                    new LeftBorder { Val = BorderValues.Single, Size = 4U },
+                    new BottomBorder { Val = BorderValues.Single, Size = 4U },
+                    new RightBorder { Val = BorderValues.Single, Size = 4U },
+                    new InsideHorizontalBorder { Val = BorderValues.Single, Size = 4U },
+                    new InsideVerticalBorder { Val = BorderValues.Single, Size = 4U })),
+            new TableGrid(Enumerable.Range(0, columns).Select(_ => new GridColumn())));
+
+        foreach (var row in rows)
+        {
+            var tableRow = new TableRow();
+            if (row.IsHeader)
+                tableRow.AppendChild(new TableRowProperties(new TableHeader()));
+
+            for (var c = 0; c < columns; c++)
+            {
+                var paragraph = new Paragraph();
+                if (c < row.Cells.Count)
+                    AppendRuns(main, paragraph, row.Cells[c], bold: row.IsHeader);
+
+                var cell = new TableCell();
+                if (row.IsHeader)
+                    cell.AppendChild(new TableCellProperties(new Shading { Val = ShadingPatternValues.Clear, Fill = "D9D9D9" }));
+                cell.AppendChild(paragraph);
+                tableRow.AppendChild(cell);
+            }
+
+            table.AppendChild(tableRow);
+        }
+
+        return table;
+    }
+
+    private static void AppendRuns(MainDocumentPart main, Paragraph paragraph, IReadOnlyList<MarkdownRun> runs, bool bold = false)
     {
         foreach (var run in runs)
         {
@@ -120,17 +166,35 @@ public sealed class WordDocumentGenerator : DocumentGeneratorBase
                 continue;
             }
 
+            var target = MarkdownModel.LinkTarget(run.Url);
+
+            // The order of these properties is fixed by the file format.
             var runProps = new RunProperties();
-            if (run.Bold) runProps.AppendChild(new Bold());
-            if (run.Italic) runProps.AppendChild(new Italic());
             if (run.Code)
                 runProps.AppendChild(new RunFonts { Ascii = CodeFontFamily, HighAnsi = CodeFontFamily });
+            if (run.Bold || bold) runProps.AppendChild(new Bold());
+            if (run.Italic) runProps.AppendChild(new Italic());
+            if (target is not null)
+            {
+                runProps.AppendChild(new Color { Val = "0563C1" });
+                runProps.AppendChild(new Underline { Val = UnderlineValues.Single });
+            }
 
             var runElement = new Run();
             if (runProps.HasChildren)
                 runElement.AppendChild(runProps);
-            runElement.AppendChild(new Text(run.Text) { Space = SpaceProcessingModeValues.Preserve });
-            paragraph.AppendChild(runElement);
+
+            var lines = run.Text.Split('\n');
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (i > 0) runElement.AppendChild(new Break());
+                runElement.AppendChild(new Text(lines[i]) { Space = SpaceProcessingModeValues.Preserve });
+            }
+
+            if (target is null)
+                paragraph.AppendChild(runElement);
+            else
+                paragraph.AppendChild(new Hyperlink(runElement) { Id = main.AddHyperlinkRelationship(target, true).Id });
         }
     }
 
@@ -173,25 +237,34 @@ public sealed class WordDocumentGenerator : DocumentGeneratorBase
         StyleId = $"Heading{level}",
     };
 
+    private const int ListLevels = 9;
+
+    private static AbstractNum BuildList(int id, NumberFormatValues format, Func<int, string> text)
+    {
+        var list = new AbstractNum { AbstractNumberId = id };
+        for (var level = 0; level < ListLevels; level++)
+        {
+            list.AppendChild(new Level(
+                new StartNumberingValue { Val = 1 },
+                new NumberingFormat { Val = format },
+                new LevelText { Val = text(level) },
+                new PreviousParagraphProperties(new Indentation
+                {
+                    Left = (720 * (level + 1)).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Hanging = "360",
+                }))
+            { LevelIndex = level });
+        }
+        return list;
+    }
+
     private static void EnsureNumbering(MainDocumentPart mainPart)
     {
         var numberingPart = mainPart.AddNewPart<NumberingDefinitionsPart>();
         var numbering = new Numbering();
 
-        numbering.AppendChild(new AbstractNum(
-            new Level(
-                new NumberingFormat { Val = NumberFormatValues.Bullet },
-                new LevelText { Val = "•" },
-                new RunProperties(new RunFonts { Ascii = "Symbol", HighAnsi = "Symbol" }))
-            { LevelIndex = 0 })
-        { AbstractNumberId = 1 });
-
-        numbering.AppendChild(new AbstractNum(
-            new Level(
-                new NumberingFormat { Val = NumberFormatValues.Decimal },
-                new LevelText { Val = "%1." })
-            { LevelIndex = 0 })
-        { AbstractNumberId = 2 });
+        numbering.AppendChild(BuildList(1, NumberFormatValues.Bullet, _ => "•"));
+        numbering.AppendChild(BuildList(2, NumberFormatValues.Decimal, level => $"%{level + 1}."));
 
         numbering.AppendChild(new NumberingInstance(new AbstractNumId { Val = 1 }) { NumberID = 1 });
         numbering.AppendChild(new NumberingInstance(new AbstractNumId { Val = 2 }) { NumberID = 2 });

@@ -36,7 +36,8 @@ public sealed class WriteFileTool : ITool
 
         // Prevent writes into the artifact store — those must go through the Artifact tool.
         var fullPath = Path.GetFullPath(filePath);
-        if (fullPath.StartsWith(s_artifactsRoot, StringComparison.OrdinalIgnoreCase))
+        var linked = new FileInfo(fullPath) is { LinkTarget: not null } link ? link.ResolveLinkTarget(returnFinalTarget: true)!.FullName : fullPath;
+        if (Sovrant.Runtime.Config.PathGuard.IsUnder(s_artifactsRoot, fullPath) || Sovrant.Runtime.Config.PathGuard.IsUnder(s_artifactsRoot, linked))
             return $"Error: cannot write directly to the artifact store at '{s_artifactsRoot}'. " +
                    "Use the Artifact tool (action='write') instead.";
 
@@ -51,9 +52,14 @@ public sealed class WriteFileTool : ITool
             if (!string.IsNullOrEmpty(dir))
                 Directory.CreateDirectory(dir);
 
-            var tmpPath = filePath + ".tmp";
-            await File.WriteAllTextAsync(tmpPath, content, ct).ConfigureAwait(false);
-            File.Move(tmpPath, filePath, overwrite: true);
+            if (File.Exists(filePath) && FileKind.IsStream(new FileInfo(filePath)))
+                return $"Error: {filePath} is a pipe or a device, not a file.";
+
+            // Overwriting keeps the file's byte-order mark, encoding and permissions.
+            var existing = File.Exists(filePath)
+                ? await TextFile.ReadAsync(filePath, ct).ConfigureAwait(false)
+                : null;
+            await (existing ?? TextFile.New(filePath)).ReplaceAsync(content, ct).ConfigureAwait(false);
             var lineCount = content.Split('\n').Length;
             return $"File written: {filePath} ({lineCount} lines)";
         }
@@ -67,7 +73,7 @@ public sealed class WriteFileTool : ITool
     }
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -76,5 +82,5 @@ public sealed class WriteFileTool : ITool
             },
             "required": ["file_path", "content"]
         }
-        """).RootElement;
+        """);
 }

@@ -24,7 +24,7 @@ public sealed class SleepTool : ITool
         return $"Slept for {seconds:F1} seconds.";
     }
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -32,5 +32,5 @@ public sealed class SleepTool : ITool
             },
             "required": ["duration_seconds"]
         }
-        """).RootElement;
+        """);
 }

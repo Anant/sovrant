@@ -14,7 +14,7 @@ public sealed class LspHoverTool : ITool
     {
         Description =
             "Returns type information and documentation for a symbol at a given position in a file. " +
-            "Requires a language server to be configured and running for the file's language.",
+            "Requires a language server to be configured for the file's language; it is started on first use.",
     };
 
     private readonly ILspClientManager _manager;
@@ -36,8 +36,9 @@ public sealed class LspHoverTool : ITool
         if (client is null)
             return $"Error: no language server configured for {Path.GetExtension(filePath)} files.";
 
-        if (!client.IsRunning)
-            return $"Error: language server for {client.Language} is not running.";
+        var error = await _manager.PrepareAsync(client, filePath, ct).ConfigureAwait(false);
+        if (error is not null)
+            return error;
 
         var result = await client.HoverAsync(filePath, line, character, ct).ConfigureAwait(false);
         if (result?.Contents is null)
@@ -48,7 +49,7 @@ public sealed class LspHoverTool : ITool
 
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -67,5 +68,5 @@ public sealed class LspHoverTool : ITool
             },
             "required": ["file_path", "line", "character"]
         }
-        """).RootElement;
+        """);
 }

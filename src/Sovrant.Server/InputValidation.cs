@@ -44,6 +44,17 @@ internal static partial class InputValidation
     public static bool IsValidResourceId(string? id) =>
         id is not null && ResourceIdPattern().IsMatch(id);
 
+    // User IDs are email addresses since V043, so unlike other resource IDs they may contain '@' (and '+').
+    [GeneratedRegex(@"^[a-zA-Z0-9._:@+\-]{1,256}$")]
+    private static partial Regex UserIdPattern();
+
+    /// <summary>
+    /// Returns <see langword="true"/> if <paramref name="userId"/> is a safe user identifier: an email-style id of letters,
+    /// digits and <c>. _ : @ + -</c>, at most 256 characters. Rejects path traversal, whitespace, and oversized values.
+    /// </summary>
+    public static bool IsValidUserId(string? userId) =>
+        userId is not null && UserIdPattern().IsMatch(userId);
+
     /// <summary>
     /// Returns <see langword="true"/> if <paramref name="slug"/> is safe for use as a workspace
     /// or project slug: letters, digits, hyphens, and underscores only, max 80 chars.

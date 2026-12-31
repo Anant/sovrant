@@ -65,7 +65,6 @@ public sealed class LegacyConfigMigratorTests : IAsyncDisposable
             "BaseUrl": "https://api.openai.com/v1",
             "MaxTokens": 8192,
             "PermissionMode": "BypassPermissions",
-            "IntentRouting": false,
             "WebSearch": "Auto",
             "ApiKey": "sk-proj-secret-abc"
         }
@@ -79,7 +78,6 @@ public sealed class LegacyConfigMigratorTests : IAsyncDisposable
         Assert.Equal("https://api.openai.com/v1", await _prefs.GetAsync("alice", UserPreferenceKeys.BaseUrl));
         Assert.Equal("8192", await _prefs.GetAsync("alice", UserPreferenceKeys.MaxTokens));
         Assert.Equal("BypassPermissions", await _prefs.GetAsync("alice", UserPreferenceKeys.PermissionMode));
-        Assert.Equal("false", await _prefs.GetAsync("alice", UserPreferenceKeys.IntentRouting));
         Assert.Equal("Auto", await _prefs.GetAsync("alice", UserPreferenceKeys.WebSearch));
 
         Assert.Equal("sk-proj-secret-abc",

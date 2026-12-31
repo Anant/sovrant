@@ -80,6 +80,10 @@ public class LlmSwarmDecomposerTests
     }
 
     [Fact]
+    public void ParseTaskArray_ProseWithBrackets_SaysWhatIsWrong() =>
+        Assert.Throws<InvalidOperationException>(() => LlmSwarmDecomposer.ParseTaskArray("Hello [bold] markup."));
+
+    [Fact]
     public void ParseTaskArray_FencedJson_ParsesSuccessfully()
     {
         var output = "```json\n[{\"id\": \"t1\", \"description\": \"do stuff\"}]\n```";

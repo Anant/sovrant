@@ -44,6 +44,14 @@ internal static class KnowledgeAuthoringRoutes
                 return Results.Json(new { error = "Admin role required to modify knowledge." }, statusCode: StatusCodes.Status403Forbidden);
             if (!IsValidSlug(slug)) return Results.BadRequest(new { error = "Invalid slug." });
 
+            // Phase 169 - what Sovrant ships is read only, for admins too.
+            if (await IsBuiltInAsync(kind, slug, knowledgeStore).ConfigureAwait(false))
+                return Results.Json(new { error = "This is built into Sovrant and can't be changed." }, statusCode: StatusCodes.Status403Forbidden);
+
+            // Phase 169 - a team's skills belong to a workspace, with their own rules.
+            if (string.Equals(kind, "skills", StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { error = "Add skills with POST /v1/team-skills." });
+
             using var reader = new StreamReader(request.Body);
             var markdown = await reader.ReadToEndAsync().ConfigureAwait(false);
 
@@ -312,6 +320,14 @@ internal static class KnowledgeAuthoringRoutes
             Category:     category);
     }
 
+    private static async Task<bool> IsBuiltInAsync(string kind, string slug, IKnowledgeStore store)
+    {
+        if (kind.Equals("guidelines", StringComparison.OrdinalIgnoreCase)) return LanguageGuidelines.Get(slug) is not null;
+        if (kind.Equals("agents", StringComparison.OrdinalIgnoreCase)) return false; // agents are not part of this change
+        var shipped = await store.GetAsync(kind.ToLowerInvariant(), slug, KnowledgeScope.Base).ConfigureAwait(false);
+        return shipped is { Tier: "BuiltIn" };
+    }
+
     private static KnowledgePage ParseGuidelinePage(string slug, string markdown)
     {
         var now = DateTimeOffset.UtcNow;
@@ -443,7 +459,7 @@ internal static class KnowledgeAuthoringRoutes
     private static IReadOnlyList<string> ParseList(string value)
     {
         var v = value.Trim();
-        if (v.StartsWith('[') && v.EndsWith(']')) v = v[1..^1];
+        if (v.StartsWith('[', StringComparison.Ordinal) && v.EndsWith(']', StringComparison.Ordinal)) v = v[1..^1];
         return [.. v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
     }
 

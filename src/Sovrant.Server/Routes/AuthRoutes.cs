@@ -11,15 +11,16 @@ internal static class AuthRoutes
 {
     public static void Map(WebApplication app)
     {
-        app.MapPost("/v1/auth/register", RegisterAsync);
-        app.MapPost("/v1/auth/login", LoginAsync);
+        app.MapPost("/v1/auth/register", RegisterAsync).RequireRateLimiting("auth");
+        app.MapPost("/v1/auth/login", LoginAsync).RequireRateLimiting("auth");
         app.MapPost("/v1/auth/logout", LogoutAsync);
         app.MapGet("/v1/auth/me", MeAsync);
-        app.MapPost("/v1/auth/change-password", ChangePasswordAsync);
-        app.MapPost("/v1/auth/use-reset-token", UseResetTokenAsync);
+        app.MapPost("/v1/auth/change-password", ChangePasswordAsync).RequireRateLimiting("auth");
+        app.MapPost("/v1/auth/use-reset-token", UseResetTokenAsync).RequireRateLimiting("auth");
         app.MapPost("/v1/auth/registration/open", OpenRegistrationAsync);
         app.MapPost("/v1/auth/registration/close", CloseRegistrationAsync);
         app.MapGet("/v1/auth/registration/status", GetRegistrationStatusAsync);
+        app.MapGet("/v1/auth/sign-in-options", GetSignInOptionsAsync);
         // Admin: approval gate control
         app.MapGet("/v1/auth/approval/status", GetApprovalStatusAsync);
         app.MapPost("/v1/auth/approval/enable", EnableApprovalAsync);
@@ -47,6 +48,12 @@ internal static class AuthRoutes
 
         if (!result.Success)
             return Results.Json(new { error = result.Error }, statusCode: 403);
+
+        // The first admin now exists: offer the environment's provider to members without waiting for
+        // a restart, as Web does at sign-up.
+        if (string.Equals(result.Role, "admin", StringComparison.OrdinalIgnoreCase))
+            await Sovrant.Runtime.Config.EnvCredentialSeeder.EnsureSharedProfileAsync(
+                ctx.RequestServices, Environment.GetEnvironmentVariable, ctx.RequestAborted).ConfigureAwait(false);
 
         if (result.IsPendingApproval)
             return Results.Accepted(value: new
@@ -146,6 +153,15 @@ internal static class AuthRoutes
     {
         var open = await identity.IsRegistrationOpenAsync(ctx.RequestAborted).ConfigureAwait(false);
         return Results.Ok(new { registration_open = open });
+    }
+
+    // What a sign-in page needs before anyone is signed in.
+    private static async Task<IResult> GetSignInOptionsAsync(HttpContext ctx, IIdentityService identity)
+    {
+        var firstRun = await identity.IsFirstRunAsync(ctx.RequestAborted).ConfigureAwait(false);
+        var open = await identity.IsRegistrationOpenAsync(ctx.RequestAborted).ConfigureAwait(false);
+        var approval = !firstRun && open && await identity.IsApprovalRequiredAsync(ctx.RequestAborted).ConfigureAwait(false);
+        return Results.Ok(new { first_run = firstRun, registration_open = open, approval_required = approval });
     }
 
     private static async Task<IResult> GetApprovalStatusAsync(HttpContext ctx, IIdentityService identity)

@@ -64,6 +64,17 @@ internal static class FormatConverter
         };
     }
 
+    /// <summary>
+    /// OpenAI counts cached tokens inside <c>prompt_tokens</c>; <see cref="Usage"/> counts them apart from
+    /// <see cref="Usage.InputTokens"/>, as Anthropic does.
+    /// </summary>
+    internal static Usage ToUsage(OpenAiUsage? usage) =>
+        Usage.FromPrompt(
+            usage?.PromptTokens ?? 0,
+            usage?.PromptTokensDetails?.CachedTokens ?? 0,
+            usage?.PromptTokensDetails?.CacheWriteTokens ?? 0,
+            usage?.CompletionTokens ?? 0);
+
     /// <summary>Converts an <see cref="OpenAiChatResponse"/> to a <see cref="MessageResponse"/>.</summary>
     public static MessageResponse FromOpenAi(OpenAiChatResponse resp)
     {
@@ -79,9 +90,9 @@ internal static class FormatConverter
         {
             foreach (var call in calls)
             {
-                var input = JsonDocument.Parse(
+                var input = JsonElement.Parse(
                     string.IsNullOrEmpty(call.Function.Arguments) ? "{}" : call.Function.Arguments
-                ).RootElement;
+                );
                 content.Add(new OutputContentBlock.ToolUseBlock(call.Id, call.Function.Name, input));
             }
         }
@@ -94,9 +105,7 @@ internal static class FormatConverter
             var r => r
         };
 
-        var usage = new Usage(
-            InputTokens: resp.Usage?.PromptTokens ?? 0,
-            OutputTokens: resp.Usage?.CompletionTokens ?? 0);
+        var usage = ToUsage(resp.Usage);
 
         return new MessageResponse(resp.Id, "message", "assistant", content, resp.Model, usage)
         {
@@ -167,7 +176,7 @@ internal static class FormatConverter
     {
         // Normalize: strip provider prefix (e.g. "openai/o3-mini" → "o3-mini")
         var name = model;
-        var slash = model.LastIndexOf('/');
+        var slash = model.LastIndexOf('/', StringComparison.Ordinal);
         if (slash >= 0) name = model[(slash + 1)..];
 
         return name.StartsWith("o1", StringComparison.OrdinalIgnoreCase)

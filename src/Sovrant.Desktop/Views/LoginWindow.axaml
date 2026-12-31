@@ -34,9 +34,9 @@
               CornerRadius="9" Padding="12,10" BorderThickness="1"
               BorderBrush="{DynamicResource StatusPass}">
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Done}" Size="15" Foreground="{DynamicResource StatusPass}" VerticalAlignment="Top"/>
+          <ctrl:SovrantIcon IconName="{x:Static ui:IconNames.Done}" Size="15" Foreground="{DynamicResource StatusPassText}" VerticalAlignment="Top"/>
           <TextBlock Text="{Binding InfoMessage}" TextWrapping="Wrap" MaxWidth="320" FontSize="12.5"
-                     Foreground="{DynamicResource StatusPass}"/>
+                     Foreground="{DynamicResource StatusPassText}"/>
         </StackPanel>
       </Border>
 
@@ -59,7 +59,7 @@
 
       <!-- Error message -->
       <TextBlock Text="{Binding ErrorMessage}"
-                 Foreground="{DynamicResource StatusFail}"
+                 Foreground="{DynamicResource StatusFailText}"
                  TextWrapping="Wrap"
                  IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 

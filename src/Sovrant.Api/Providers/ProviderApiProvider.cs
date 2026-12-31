@@ -115,20 +115,33 @@ public sealed class ProviderApiProvider : ILlmProvider
         ArgumentNullException.ThrowIfNull(req);
         using var httpReq = await BuildRequestAsync(req with { Stream = true }, ct).ConfigureAwait(false);
         using var response = await _http.SendAsync(httpReq, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            var err = await ParseErrorAsync(response, ct).ConfigureAwait(false);
+            throw new InvalidOperationException(err.Message);
+        }
 
         var responseStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         await using (responseStream.ConfigureAwait(false))
         {
+            var started = false;
             await foreach (var item in SseParser.Create(responseStream).EnumerateAsync(ct).ConfigureAwait(false))
             {
                 if (item.EventType is "message_stop") { yield break; }
                 if (item.EventType is "ping" or "") { continue; }
+                // Sent after HTTP 200 when the provider fails part-way, e.g. "overloaded_error".
+                if (item.EventType is "error")
+                    throw new InvalidOperationException(OpenAiCompatProvider.TryReadStreamError(item.Data) ?? "Provider returned error: " + item.Data);
                 StreamEvent? evt = null;
                 try { evt = JsonSerializer.Deserialize(item.Data, SovrantJsonContext.Default.StreamEventInfo); }
                 catch (JsonException ex) { _logSseWarning(_logger, item.EventType, ex); }
                 if (evt is not null) { yield return evt; }
+                started = true;
             }
+
+            // A finished reply ends with message_stop, so the connection dropped.
+            if (started)
+                throw new IOException(OpenAiCompatProvider.StreamEndedEarly);
         }
     }
 
@@ -146,7 +159,7 @@ public sealed class ProviderApiProvider : ILlmProvider
         }
         if (string.IsNullOrEmpty(apiKey))
             apiKey = await _auth.GetAuthHeaderAsync(ct).ConfigureAwait(false);
-        var plan = ResolvePlan(req.Model);
+        var plan = ResolvePlan(req);
 
         // When the plan suppresses the WebSearch function tool, drop it from the
         // outgoing tools list before serialisation so the model can't reach for it.
@@ -165,6 +178,10 @@ public sealed class ProviderApiProvider : ILlmProvider
         if (plan?.InjectNative == true)
             json = AddAnthropicWebSearchServerTool(json);
 
+        // Only Anthropic itself: another server speaking this format may refuse fields it doesn't know.
+        if (_http.BaseAddress?.Host.Equals("api.anthropic.com", StringComparison.OrdinalIgnoreCase) == true)
+            json = PromptCacheMarker.ForAnthropic(json);
+
         var httpReq = new HttpRequestMessage(HttpMethod.Post, "/v1/messages")
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json")
@@ -179,10 +196,10 @@ public sealed class ProviderApiProvider : ILlmProvider
     /// the optional dependencies aren't wired so the legacy behaviour of
     /// not injecting any server tools is preserved.
     /// </summary>
-    private NativeWebSearchPlan? ResolvePlan(string model)
+    private NativeWebSearchPlan? ResolvePlan(MessagesRequest req)
     {
         if (_webSearch is null) return null;
-        return NativeWebSearchInjector.Plan(model, _webSearch, _capabilities, _hasBraveKey, _hasFirecrawlKey);
+        return NativeWebSearchInjector.Plan(req.Model, _webSearch, _capabilities, _hasBraveKey, _hasFirecrawlKey, req.WebSearch);
     }
 
     /// <summary>

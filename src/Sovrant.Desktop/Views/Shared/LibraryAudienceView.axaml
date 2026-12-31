@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:projects="using:Sovrant.Runtime.Projects"
+             x:Class="Sovrant.Desktop.Views.Shared.LibraryAudienceView"
+             x:DataType="vm:LibraryAudienceViewModel">
+    <StackPanel Spacing="4">
+        <RadioButton IsChecked="{Binding IsMe, Mode=TwoWay}" IsEnabled="{Binding CanChange}">
+            <StackPanel>
+                <TextBlock Text="Just me" FontWeight="SemiBold" />
+                <TextBlock Text="Only your chats and runs." FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+            </StackPanel>
+        </RadioButton>
+        <RadioButton IsChecked="{Binding IsProject, Mode=TwoWay}" IsEnabled="{Binding CanPickProject}">
+            <StackPanel>
+                <TextBlock Text="This project" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Project.Name, StringFormat='People in {0}.', FallbackValue=No project you can add to.}" FontSize="12"
+                           Foreground="{DynamicResource TextSecondary}" />
+            </StackPanel>
+        </RadioButton>
+        <ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding Project, Mode=TwoWay}" IsVisible="{Binding ShowsProjects}"
+                  Margin="28,0,0,0" MinWidth="220">
+            <ComboBox.ItemTemplate>
+                <DataTemplate DataType="projects:Project">
+                    <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+        <RadioButton IsChecked="{Binding IsTeam, Mode=TwoWay}" IsEnabled="{Binding CanPickTeam}">
+            <StackPanel>
+                <TextBlock Text="Team" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding TeamHint}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+            </StackPanel>
+        </RadioButton>
+    </StackPanel>
+</UserControl>

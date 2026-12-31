@@ -11,7 +11,7 @@ Sovrant is source-available under the **Business Source License 1.1 (BSL 1.1)**.
 By submitting a pull request you confirm that:
 
 1. You authored the contribution or have the right to submit it.
-2. You grant Anant Corporation the right to use, modify, and distribute your contribution under the BSL 1.1 and any future license (including the Apache 2.0 conversion on 2029-05-15).
+2. You grant Anant Corporation the right to use, modify, and distribute your contribution under the BSL 1.1 and any future license (including the Apache 2.0 conversion on the Change Date in `LICENSE`).
 3. Your contribution does not incorporate third-party code that is incompatible with BSL 1.1.
 
 > **Important:** Do not submit code derived from Anthropic's Claude Code, OpenClaude, or any other source under a contested or proprietary licence. Sovrant is a clean-room implementation and must remain so.
@@ -21,7 +21,7 @@ By submitting a pull request you confirm that:
 ## Getting Started
 
 **Prerequisites:**
-- .NET 10 SDK (`dotnet --version` should show `10.x`)
+- .NET 11 SDK, 11.0.101 or later (`global.json` enforces it)
 - Node.js 20+ (for TypeScript SDK work only)
 - Git
 
@@ -51,7 +51,7 @@ npm test
 | `development` | Active development — target for all PRs |
 | `feature/*` | Feature branches — branch from `development`, PR back to `development` |
 
-All pull requests must target **`development`**, not `main`. Merges to `main` are done by maintainers as versioned releases.
+All pull requests must target **`development`**, not `main`. Merges to `main` are done by maintainers as versioned releases. [AGENTS.md](AGENTS.md#releasing) has the steps.
 
 ---
 
@@ -74,7 +74,7 @@ All pull requests must target **`development`**, not `main`. Merges to `main` ar
 
 ## Coding Standards
 
-- **Language:** C# 14 / .NET 10. Use the latest language features where they improve clarity.
+- **Language:** C# 15 / .NET 11. Use the latest language features where they improve clarity.
 - **Nullable:** All projects run with `<Nullable>enable</Nullable>`. Suppress warnings with `!` only where you are certain the value cannot be null and can explain why.
 - **Warnings as errors:** `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` is set globally. Fix the warning, do not suppress it without a documented reason.
 - **Analysis:** `<AnalysisMode>All</AnalysisMode>` is enabled. New analyzers may flag existing code — fix rather than suppress.

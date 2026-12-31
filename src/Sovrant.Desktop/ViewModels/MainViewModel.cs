@@ -1,6 +1,8 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Sovrant.Agents.Swarm;
+using Sovrant.Api.Ui;
 using Sovrant.Commands;
 using Sovrant.Runtime.Auth;
 
@@ -20,6 +22,17 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Phase 69 — currently selected rail group: chat, knowledge, agents, workspace, connect, governance. Command Center is reached via the Agents panel.</summary>
     [ObservableProperty]
     private string _selectedGroup = "dashboard";
+
+    /// <summary>Phase 149 - the sidebar's Chat | Agents toggle: "chat" lists conversations, "agents" lists the agent pages.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsChatMode), nameof(IsAgentsMode))]
+    private string _navMode = "chat";
+
+    public bool IsChatMode => NavMode == "chat";
+    public bool IsAgentsMode => NavMode == "agents";
+
+    [RelayCommand]
+    private void SetNavMode(string mode) => NavMode = mode == "agents" ? "agents" : "chat";
 
     public bool IsChatGroup => SelectedGroup == "chat";
     public bool IsKnowledgeGroup => SelectedGroup == "knowledge";
@@ -43,6 +56,10 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsAdminGroup));
         OnPropertyChanged(nameof(IsSettingsGroup));
 
+        // Phase 149 - landing in Chat or Agents puts the toggle on that side.
+        if (value == "chat") NavMode = "chat";
+        else if (value == "agents") NavMode = "agents";
+
         // Phase 133 — pick up folder/conversation changes made on Web (same database).
         if (value == "chat")
             _ = Sidebar.RefreshFromOtherSurfacesAsync();
@@ -54,7 +71,6 @@ public partial class MainViewModel : ViewModelBase
     // Parked ChatViewModels whose turns are still running in background.
     private readonly Dictionary<string, ChatViewModel> _backgroundChats = [];
     private AgentsViewModel? _agentsViewModel;
-    private DocumentsViewModel? _documentsViewModel;
 
     public bool IsAdmin => _principal.IsAdmin;
 
@@ -89,9 +105,14 @@ public partial class MainViewModel : ViewModelBase
 
         var dashboard = services.GetRequiredService<UserDashboardViewModel>();
         _currentPage = dashboard;
-        dashboard.RowSelected += OnDashboardRowSelected;
+        WireActivity(dashboard.Activity, sidebar);
 
+        sidebar.CanManageProviders = principal.IsAdmin;
         sidebar.NavigationRequested += OnNavigationRequested;
+        // The chat may have been filed in another project, which has its own folders on disk.
+        sidebar.CurrentHeaderChanged += (_, _) => (CurrentPage as ChatViewModel)?.Folders?.LoadCommand.Execute(null);
+        commandPalette.TargetProvider = sidebar.PaletteTargets;
+        commandPalette.TargetChosen += OnPaletteTargetChosen;
         sidebar.SessionResumeRequested += OnSessionResumeRequested;
         commandPalette.CommandExecuted += OnCommandExecuted;
 
@@ -136,30 +157,6 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    private async void OnDashboardRowSelected(object? sender, CommandCenterRowSelectedEventArgs e)
-    {
-        switch (e.Kind)
-        {
-            case "session":
-                SelectedGroup = "chat";
-                OnSelectedGroupChanged("chat");
-                OnSessionResumeRequested(this, e.Id); // re-attaches a conversation still running in the background
-                break;
-            case "agent-run":
-                var cockpit = _services.GetRequiredService<CommandCenterViewModel>();
-                CurrentPage = cockpit;
-                SelectedGroup = "dashboard"; // stay on dashboard group visually but show cockpit content
-                await cockpit.OpenRunAsync(e.Id);
-                break;
-            case "team-run":
-                CurrentPage = _services.GetRequiredService<OrchestrationViewModel>();
-                break;
-            // workflow/claw — no dedicated detail view yet
-            default:
-                break;
-        }
-    }
-
     [RelayCommand]
     private void SelectGroup(string group)
     {
@@ -174,6 +171,10 @@ public partial class MainViewModel : ViewModelBase
                 Sidebar.SelectedNavItem = "Chat";
                 break;
             case "knowledge":
+                Sidebar.SelectedNavItem = "Library";
+                OnNavigationRequested(this, "Library");
+                break;
+            case "artifacts":
                 Sidebar.SelectedNavItem = "Artifacts";
                 OnNavigationRequested(this, "Artifacts");
                 break;
@@ -186,7 +187,11 @@ public partial class MainViewModel : ViewModelBase
                 OnNavigationRequested(this, "Projects");
                 break;
             case "dashboard":
-                CurrentPage = OpenHome();
+                OnNavigationRequested(this, "Dashboard");
+                break;
+            case "help":
+                Sidebar.SelectedNavItem = "Help";
+                OnNavigationRequested(this, "Help");
                 break;
             case "settings":
                 Sidebar.SelectedNavItem = "Settings";
@@ -194,7 +199,7 @@ public partial class MainViewModel : ViewModelBase
                 break;
             case "admin" when _principal.IsAdmin:
                 Sidebar.SelectedNavItem = "CommandCenter";
-                CurrentPage = ResetCockpitToGrid();
+                OnNavigationRequested(this, "CommandCenter");
                 break;
         }
     }
@@ -209,16 +214,23 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     internal void ResetForUser()
     {
+        Sidebar.CanManageProviders = _principal.IsAdmin;
         GoHome();
         OnPropertyChanged(nameof(IsAdmin));
     }
 
     /// <summary>
     /// Phase 141 — every launch and sign-in starts on Home, with the rail showing Home (it used to
-    /// land on Agents after a sign-in, and the rail started out highlighting Chat).
+    /// land on Agents after a sign-in, and the rail started out highlighting Chat). Home isn't available
+    /// while connected to a server, so that starts on Chat.
     /// </summary>
     public void GoHome()
     {
+        if (App.IsConnectedToServer)
+        {
+            SelectGroup("chat");
+            return;
+        }
         SelectedGroup = "dashboard";
         Sidebar.SelectedNavItem = "Dashboard";
         OnNavigationRequested(this, "Dashboard");
@@ -281,16 +293,66 @@ public partial class MainViewModel : ViewModelBase
         OnNavigationRequested(this, page);
     }
 
+    private HelpViewModel? _help;
+
+    /// <summary>Phase 160 - Help always opens on its home; its buttons move the rail highlight like Home's guide links.</summary>
+    private HelpViewModel OpenHelp()
+    {
+        if (_help is null)
+        {
+            _help = new HelpViewModel(() => _principal.IsAdmin,
+                _services.GetService<Sovrant.Tools.Help.BuiltInCatalog>(), LaunchDocumentChat);
+            _help.NavigateRequested += NavigateFromLink;
+        }
+        _help.Reset();
+        return _help;
+    }
+
+    /// <summary>Phase 169 - "Ask about it" opens a new chat with the item named in the message box.</summary>
+    private LibraryViewModel OpenLibrary()
+    {
+        var library = _services.GetRequiredService<LibraryViewModel>();
+        library.AskRequested += text =>
+        {
+            SelectGroup("chat");
+            if (CurrentPage is ChatViewModel chat)
+                chat.InputText = text;
+        };
+        return library;
+    }
+
     /// <summary>Phase 142 — Home always opens on its Overview tab.</summary>
     private UserDashboardViewModel OpenHome()
     {
         var home = _services.GetRequiredService<UserDashboardViewModel>();
+        home.IsUsage = false;
         home.IsOverview = true;
         return home;
     }
 
     /// <summary>True for pages only admins may open (also used by tests).</summary>
-    public static bool IsAdminOnlyPage(string pageName) => AdminOnlyPages.Contains(pageName);
+    public static bool IsAdminOnlyPage(string pageName) =>
+        AdminOnlyPages.Contains(pageName) || pageName.StartsWith("Settings:Providers", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The pages that work while this app is connected to a server. The rest still read this app's own database,
+    /// which would look like the server's data, so they are not shown (Phase 146 brings them over). Mirrors Web's ConnectedPages.
+    /// </summary>
+    public static bool WorksWhileConnected(string pageName)
+    {
+        ArgumentNullException.ThrowIfNull(pageName);
+        return pageName is "Chat" or "Projects" or "Settings" or "Help" or "Workspaces" or "AdminWorkspaces" or "AdminProviders" or "Governance"
+            or "Artifacts" or "Admin"
+            || pageName.StartsWith("Project:", StringComparison.Ordinal)
+            || pageName.StartsWith("Settings:", StringComparison.Ordinal);
+    }
+
+    /// <summary>Says that the server doesn't answer, unless that would take away a conversation being read or written.</summary>
+    internal void ShowServerUnreachable()
+    {
+        if (CurrentPage is ChatViewModel chat && (chat.HasMessages || !string.IsNullOrEmpty(chat.InputText))) return;
+        CurrentPage = PlaceholderViewModel.ServerUnreachable();
+    }
 
     private void OnNavigationRequested(object? sender, string pageName)
     {
@@ -299,27 +361,33 @@ public partial class MainViewModel : ViewModelBase
         if (IsAdminOnlyPage(pageName) && !_principal.IsAdmin)
             return;
         ParkCurrentChatIfRunning();
+        if (App.IsConnectedToServer && !WorksWhileConnected(pageName))
+        {
+            CurrentPage = PlaceholderViewModel.NotWhileConnected();
+            return;
+        }
         // Phase 140 — opening any Knowledge page ticks "Explore Knowledge" on the member checklist.
-        if (pageName is "Skills" or "Guidelines" or "Memory" or "Documents" or "Tools" && _principal.UserId is { Length: > 0 } uid)
+        if (pageName is "Library" or "Skills" or "Memory" && _principal.UserId is { Length: > 0 } uid)
             _ = _services.GetService<Sovrant.Runtime.Onboarding.OnboardingService>()?.MarkKnowledgeVisitedAsync(uid);
         CurrentPage = pageName switch
         {
             "Chat" => CreateChatViewModel(),
             "Dashboard" => OpenHome(),
+            "Help" => OpenHelp(),
             "Settings" => _services.GetRequiredService<SettingsViewModel>(),
             var s when s.StartsWith("Settings:", StringComparison.Ordinal) => ResolveSettings(s),
             "Diagnostics" => _services.GetRequiredService<DiagnosticsViewModel>(),
             "Integrations" => _services.GetRequiredService<IntegrationsViewModel>(),
             "Artifacts" => _services.GetRequiredService<ArtifactsViewModel>(),
-            "Documents" => GetOrCreateDocumentsViewModel(),
+            "Library" => OpenLibrary(),
+            "History" => OpenActivity(),
 
-            "Tools" => _services.GetRequiredService<ToolsViewModel>(),
-            "Skills" => _services.GetRequiredService<SkillsViewModel>(),
-            "Guidelines" => _services.GetRequiredService<GuidelinesViewModel>(),
+            "Skills" => GetOrCreateSkillsViewModel(),
             "Memory" => _services.GetRequiredService<MemoryViewModel>(),
             "Governance" => _services.GetRequiredService<GovernanceViewModel>(),
             "TrustBoundary" => _services.GetRequiredService<TrustBoundaryViewModel>(),
             "Projects" => _services.GetRequiredService<ProjectsViewModel>(),
+            var s when s.StartsWith("Project:", StringComparison.Ordinal) => CreateProjectPage(s["Project:".Length..]),
             "Workspaces" => _services.GetRequiredService<WorkspacesViewModel>(),
             "Agents" => GetOrCreateAgentsViewModel(),
             "Automations" => _services.GetRequiredService<AutomationsViewModel>(),
@@ -333,6 +401,49 @@ public partial class MainViewModel : ViewModelBase
             "AdminProviders" => ResolveSettings("Settings:Providers"),
             _ => CurrentPage,
         };
+    }
+
+    /// <summary>Phase 154 - Home's Activity tab (the old History page): opening a session switches to Chat and loads it; Move uses the rail's dialog.</summary>
+    private void WireActivity(HistoryViewModel activity, SidebarViewModel sidebar)
+    {
+        activity.OpenSessionRequested += id => { SelectedGroup = "chat"; OnSessionResumeRequested(this, id); };
+        activity.MoveRequested += r => sidebar.MoveSession(r.SessionId, r.Title, r.ProjectId, r.FolderId);
+        sidebar.SessionMoved += activity.Reload;
+        activity.ConfirmDelete = (heading, message, go) => sidebar.FolderDialog.OpenConfirm(heading, message, "Delete", go);
+    }
+
+    /// <summary>
+    /// "All activity →" (and the old History page name): Home, opened on its Activity tab. From the Agents-mode rail it opens
+    /// narrowed to agent runs; from Chat mode it shows everything.
+    /// </summary>
+    private UserDashboardViewModel OpenActivity()
+    {
+        var home = _services.GetRequiredService<UserDashboardViewModel>();
+        home.IsUsage = false;
+        home.IsOverview = false;
+        home.Activity.ShowKind(IsAgentsMode ? Sovrant.Runtime.Session.SessionKind.Agent : string.Empty);
+        home.Activity.Reload();
+        return home;
+    }
+
+    /// <summary>Phase 149 - a project's own page. A fresh view model per visit so it always shows current data.</summary>
+    private ProjectPageViewModel CreateProjectPage(string projectId)
+    {
+        var page = ActivatorUtilities.CreateInstance<ProjectPageViewModel>(_services, projectId);
+        page.OpenConversationRequested += id => { SelectedGroup = "chat"; OnSessionResumeRequested(this, id); };
+        page.NewConversationRequested += () =>
+        {
+            // The project is already the current scope, so a new chat is filed in it.
+            SelectGroup("chat");
+        };
+        page.Deleted += () =>
+        {
+            Sidebar.ActiveContext.SetScope(Sovrant.Runtime.Session.SidebarScope.All);
+            _ = Sidebar.RefreshSessionsCommand.ExecuteAsync(null);
+            Sidebar.NavigateCommand.Execute("Projects");
+        };
+        page.Changed += () => _ = Sidebar.RefreshSessionsCommand.ExecuteAsync(null);
+        return page;
     }
 
     private SettingsViewModel ResolveSettings(string route)
@@ -401,7 +512,7 @@ public partial class MainViewModel : ViewModelBase
         var chat = _services.GetRequiredService<ChatViewModel>();
         chat.TurnCompleted += () => _ = Sidebar.RefreshSessionsCommand.ExecuteAsync(null);
         // Phase 140 — the chat welcome's capability strip (role-aware) links into each area.
-        chat.SetAdmin(_principal.IsAdmin);
+        chat.SetAdmin(_principal.IsAdmin, StarterPrompts.Enabled && _services.GetRequiredService<ISwarmConfigStore>().GetAsync().GetAwaiter().GetResult().Enabled);
         chat.AreaRequested += page =>
         {
             NavigateFromLink(page);
@@ -430,13 +541,17 @@ public partial class MainViewModel : ViewModelBase
         return _agentsViewModel;
     }
 
-    private DocumentsViewModel GetOrCreateDocumentsViewModel()
+    private SkillsViewModel? _skillsViewModel;
+
+    private SkillsViewModel GetOrCreateSkillsViewModel()
     {
-        if (_documentsViewModel is not null) return _documentsViewModel;
-        _documentsViewModel = ActivatorUtilities.CreateInstance<DocumentsViewModel>(
-            _services,
-            (Action<string>)LaunchDocumentChat);
-        return _documentsViewModel;
+        if (_skillsViewModel is not null)
+        {
+            _ = _skillsViewModel.LoadCommand.ExecuteAsync(null);
+            return _skillsViewModel;
+        }
+        _skillsViewModel = ActivatorUtilities.CreateInstance<SkillsViewModel>(_services, (Action<string>)LaunchSkillChat);
+        return _skillsViewModel;
     }
 
     private void LaunchAgentChat(string agentName, string? systemPrompt)
@@ -444,6 +559,18 @@ public partial class MainViewModel : ViewModelBase
         ParkCurrentChatIfRunning();
         var chat = CreateChatViewModel();
         chat.SetAgentScope(agentName, systemPrompt);
+        CurrentPage = chat;
+        SelectedGroup = "chat";
+        OnSelectedGroupChanged("chat");
+        Sidebar.SelectedNavItem = "Chat";
+    }
+
+    /// <summary>Phase 169 - "Use in chat" opens a new chat that carries the skill.</summary>
+    private void LaunchSkillChat(string skillId)
+    {
+        ParkCurrentChatIfRunning();
+        var chat = CreateChatViewModel();
+        _ = chat.Skills?.AddAsync(skillId);
         CurrentPage = chat;
         SelectedGroup = "chat";
         OnSelectedGroupChanged("chat");
@@ -459,6 +586,26 @@ public partial class MainViewModel : ViewModelBase
         SelectedGroup = "chat";
         OnSelectedGroupChanged("chat");
         Sidebar.SelectedNavItem = "Chat";
+    }
+
+    private void OnPaletteTargetChosen(object? sender, PaletteTarget target)
+    {
+        switch (target.Kind)
+        {
+            case "Project":
+                Sidebar.OpenProject(target.Id);
+                break;
+            case "Conversation":
+                SelectedGroup = "chat";
+                OnSessionResumeRequested(this, target.Id);
+                break;
+            default:
+                if (target.Id == "new-project") Sidebar.NewProjectCommand.Execute(null);
+                else if (target.Id == "new-chat") SelectGroup("chat");
+                else if (target.Id == "all-projects") { SelectedGroup = "chat"; Sidebar.NavigateCommand.Execute("Projects"); }
+                else if (target.Id == "shortcuts") Sidebar.FolderDialog.OpenShortcuts();
+                break;
+        }
     }
 
     [RelayCommand]

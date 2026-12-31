@@ -116,6 +116,17 @@ public sealed class ParallelWorkflowExecutorTests : IAsyncDisposable
     // ── Tests ────────────────────────────────────────────────────────────
 
     [Fact]
+    public async Task RunAsync_CreatedForReviewWithoutAPlan_RefusesInsteadOfPlanningForItself()
+    {
+        var workflow = await _store.CreateForReviewAsync("parallel test");
+        var runner = new FakeStepRunner();
+
+        await Assert.ThrowsAsync<WorkflowPlanNotReadyException>(() => MakeExecutor(runner).RunAsync(workflow.Id));
+
+        Assert.Equal(0, runner.Calls);
+    }
+
+    [Fact]
     public async Task RunAsync_MultipleSteps_RunsAllAndCompletes()
     {
         var workflow = await _store.CreateAsync("parallel test");

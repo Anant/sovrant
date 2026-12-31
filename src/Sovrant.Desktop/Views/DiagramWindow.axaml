@@ -1,0 +1,11 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="using:Sovrant.Desktop.Controls"
+        xmlns:draw="using:Sovrant.Rendering"
+        x:Class="Sovrant.Desktop.Views.DiagramWindow"
+        Title="{x:Static draw:DiagramCardText.Title}" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource SurfaceCard}">
+    <ScrollViewer x:Name="Room" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+        <ctrl:DiagramImage x:Name="Drawing" Margin="20" StretchDirection="Both" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </ScrollViewer>
+</Window>

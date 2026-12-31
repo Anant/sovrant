@@ -29,7 +29,6 @@ public sealed class GraduatedToolTiersTests
     [InlineData("WriteFile", ToolTier.Moderate)]
     [InlineData("Edit", ToolTier.Moderate)]
     [InlineData("NotebookEdit", ToolTier.Moderate)]
-    [InlineData("TaskCreate", ToolTier.Moderate)]
     [InlineData("Artifact", ToolTier.Moderate)]
     [InlineData("LspRename", ToolTier.Moderate)]
     [InlineData("MCPTool", ToolTier.Moderate)]
@@ -47,6 +46,7 @@ public sealed class GraduatedToolTiersTests
     [InlineData("Bash", ToolTier.Dangerous)]
     [InlineData("PowerShell", ToolTier.Dangerous)]
     [InlineData("REPL", ToolTier.Dangerous)]
+    [InlineData("TaskCreate", ToolTier.Dangerous)]
     public void DangerousTools_ReturnDangerousTier(string toolName, ToolTier expected)
     {
         Assert.Equal(expected, GraduatedToolTiers.GetTier(toolName));

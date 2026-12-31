@@ -45,7 +45,7 @@ public sealed class SovrantAgentTests
     }
 
     [Fact]
-    public async Task HandleAsync_Returns_Fail_On_Cancellation()
+    public async Task HandleAsync_Passes_Cancellation_On()
     {
         var cts = new CancellationTokenSource();
         cts.Cancel();
@@ -55,10 +55,7 @@ public sealed class SovrantAgentTests
         var agent = new SovrantAgent("test-agent", AgentRole.General, runtime, NullLogger.Instance);
         var task = AgentTask.Create("cancelled");
 
-        var result = await agent.HandleAsync(task, cts.Token);
-
-        Assert.False(result.Success);
-        Assert.Contains("cancelled", result.Error, StringComparison.OrdinalIgnoreCase);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => agent.HandleAsync(task, cts.Token));
     }
 
     [Fact]

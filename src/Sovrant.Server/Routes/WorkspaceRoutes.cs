@@ -42,10 +42,15 @@ internal static class WorkspaceRoutes
     // ── Workspace CRUD ─────────────────────────────────────────────────────
 
     private static async Task<IResult> ListWorkspaces(
-        HttpContext ctx, IWorkspaceService svc, CancellationToken ct)
+        HttpContext ctx, IWorkspaceService svc, CancellationToken ct, bool all = false)
     {
+        // Every workspace on the server, for an admin's screens (Phase 146 step 3).
+        if (all && !ctx.IsAdmin())
+            return Results.Json(new { error = "Only an admin can list every workspace." }, statusCode: StatusCodes.Status403Forbidden);
         var userId = HttpContextAuthExtensions.GetUserId(ctx) ?? string.Empty;
-        var workspaces = await svc.ListForUserAsync(userId, ct).ConfigureAwait(false);
+        var workspaces = all
+            ? await svc.ListAllAsync(ct).ConfigureAwait(false)
+            : await svc.ListForUserAsync(userId, ct).ConfigureAwait(false);
         return Results.Ok(new { workspaces });
     }
 
@@ -87,7 +92,7 @@ internal static class WorkspaceRoutes
         string id, UpdateWorkspaceRequest req, HttpContext ctx, IWorkspaceService svc, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(req);
-        var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, id, svc, ct).ConfigureAwait(false);
+        var deny = await WorkspaceAuthGuards.RequireWorkspaceManageAsync(ctx, id, svc, ct).ConfigureAwait(false);
         if (deny is not null) return deny;
         var updated = await svc.UpdateAsync(id, req.Name, req.Slug, ct).ConfigureAwait(false);
         return updated is null
@@ -137,7 +142,7 @@ internal static class WorkspaceRoutes
     private static async Task<IResult> RemoveMember(
         string id, string userId, HttpContext ctx, IWorkspaceService svc, CancellationToken ct)
     {
-        if (!InputValidation.IsValidResourceId(userId))
+        if (!InputValidation.IsValidUserId(userId))
             return Results.BadRequest(new { error = "Invalid user ID format." });
         var deny = await WorkspaceAuthGuards.RequireWorkspaceManageAsync(ctx, id, svc, ct).ConfigureAwait(false);
         if (deny is not null) return deny;
@@ -171,7 +176,9 @@ internal static class WorkspaceRoutes
     {
         var deny = await WorkspaceAuthGuards.RequireWorkspaceManageAsync(ctx, id, svc, ct).ConfigureAwait(false);
         if (deny is not null) return deny;
-        var deleted = await svc.DeleteInviteAsync(inviteId, ct).ConfigureAwait(false);
+        var invites = await svc.ListInvitesAsync(id, ct).ConfigureAwait(false);
+        var deleted = invites.Any(i => string.Equals(i.InviteId, inviteId, StringComparison.Ordinal))
+            && await svc.DeleteInviteAsync(inviteId, ct).ConfigureAwait(false);
         return deleted
             ? Results.Ok(new { deleted = inviteId })
             : Results.NotFound(new { error = "Invite not found." });
@@ -257,7 +264,14 @@ internal static class WorkspaceRoutes
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow,
         };
-        await svc.SaveMemoryAsync(entry, ct).ConfigureAwait(false);
+        try
+        {
+            await svc.SaveMemoryAsync(entry, ct).ConfigureAwait(false);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Results.NotFound(new { error = "Memory entry not found." });
+        }
         return Results.Created($"/v1/workspaces/{id}/memory/{entry.MemoryId}", entry);
     }
 
@@ -266,7 +280,10 @@ internal static class WorkspaceRoutes
     {
         var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, id, svc, ct).ConfigureAwait(false);
         if (deny is not null) return deny;
-        var deleted = await svc.DeleteMemoryAsync(memoryId, ct).ConfigureAwait(false);
+        // Only an entry of this workspace that the caller can see.
+        var visible = await svc.ListMemoryAsync(id, viewerUserId: ctx.GetUserId(), ct: ct).ConfigureAwait(false);
+        var deleted = visible.Any(m => string.Equals(m.MemoryId, memoryId, StringComparison.Ordinal))
+            && await svc.DeleteMemoryAsync(memoryId, ct).ConfigureAwait(false);
         return deleted
             ? Results.Ok(new { deleted = memoryId })
             : Results.NotFound(new { error = "Memory entry not found." });

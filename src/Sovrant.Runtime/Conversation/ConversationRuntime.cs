@@ -10,8 +10,10 @@ using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Hooks;
 using Sovrant.Runtime.Memory;
 using Sovrant.Runtime.Session;
+using Sovrant.Runtime.Storage;
 using Sovrant.Api.Capabilities;
 using Sovrant.Runtime.Mcp;
+using Sovrant.Runtime.Metrics;
 using Sovrant.Runtime.Tools;
 using Sovrant.Runtime.Workspaces;
 
@@ -21,6 +23,8 @@ namespace Sovrant.Runtime.Conversation;
 /// Drives an agentic loop: sends messages to the LLM, handles tool use, persists the session,
 /// and streams <see cref="RuntimeEvent"/>s to the caller.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "_turnGate only holds a handle once AvailableWaitHandle is used, which it never is.")]
 public sealed partial class ConversationRuntime : IConversationRuntime
 {
     private const int MaxToolRounds = 20;
@@ -38,14 +42,30 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     /// session by the host — Phase 145: each member's pick on a shared Web server; Server's per-session
     /// model) or else the install default. Never read the global <c>_config.Model</c> directly.
     /// </summary>
-    private string Model => SessionContext.Current?.Model is { Length: > 0 } m ? m : _config.Model;
+    private string Model => AgentModel is { Length: > 0 } own ? own
+        : SessionContext.Current?.Model is { Length: > 0 } m ? m : _config.Model;
+
+    /// <summary>Shown when a turn starts and no model has been chosen.</summary>
+    internal const string NoModelReason =
+        "No model is set. Pick one in the model menu. On the command line, use --model or set SOVRANT_MODEL.";
+
+    /// <summary>The model an agent was given; it wins over the model of the conversation that started the agent.</summary>
+    internal string? AgentModel { get; init; }
+
+    /// <summary>Offer tools whatever the message says: set for agents, whose message is always work to do.</summary>
+    internal bool AlwaysOfferTools { get; init; }
+
+    /// <summary>Who the work is for. An agent started from a chat has no owner of its own and works for that chat's.</summary>
+    private string? OwnerUserId => _ownerUserId ?? SessionContext.Current?.OwnerUserId;
     private readonly ILogger<ConversationRuntime> _logger;
     private readonly IHookRunner _hookRunner;
     private readonly MemoryInjector? _memoryInjector;
     private readonly Workspaces.IWorkspaceService? _workspaceService;
+    private readonly Projects.IProjectService? _projectService;
     private readonly IModelCapabilityRegistry? _capabilityRegistry;
     private readonly Governance.IIntentGate? _intentGate;
     private readonly Metrics.CostModelLoggerFacade? _costFacade;
+    private readonly ITokenUsageStore? _usageStore;
     private readonly ILiveSettings<CompactionSettings> _compaction;
     private readonly Permissions.IPerTurnApprovalCache? _approvalCache;
     private readonly McpClientRegistry? _mcpClients;
@@ -58,6 +78,8 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     // Phase 148: items kept word for word across compactions (restored from the saved summary).
     private CompactionPins _compactionPins = CompactionPins.None;
     private string _systemPrompt;
+    private readonly Folders.IFolderService? _folders;
+    private readonly ChatFiles.LocalChatFileStore? _chatFiles;
     /// <summary>Once true, all subsequent turns expose tools (session used tools at least once).</summary>
     private bool _sessionHasUsedTools;
     /// <summary>1 once the MCP hint has been baked into _systemPrompt; 0 until then. Int for Interlocked.</summary>
@@ -75,6 +97,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     [LoggerMessage(Level = LogLevel.Warning, Message = "Maximum tool rounds ({Max}) reached for session '{SessionId}'")]
     private static partial void LogMaxRoundsReached(ILogger logger, int max, string sessionId);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save what a turn used")]
+    private static partial void LogUsageNotSaved(ILogger logger, Exception ex);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to build MCP hint; continuing without it")]
     private static partial void LogMcpHintFailed(ILogger logger, Exception ex);
 
@@ -89,6 +114,12 @@ public sealed partial class ConversationRuntime : IConversationRuntime
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Tool dispatched: tool={ToolName}")]
     private static partial void LogToolDispatched(ILogger logger, string toolName);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Artifact scope override: caller '{UserId}' is not a member of requested workspace '{WorkspaceId}'; using their own workspace instead")]
+    private static partial void LogScopeOverride(ILogger logger, string workspaceId, string userId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Artifact scope override: caller '{UserId}' can't open requested project '{ProjectId}'; using the default project instead")]
+    private static partial void LogProjectOverride(ILogger logger, string projectId, string userId);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Tool complete: tool={ToolName}, duration_ms={DurationMs}, is_error={IsError}")]
     private static partial void LogToolResult(ILogger logger, string toolName, long durationMs, bool isError);
@@ -142,8 +173,24 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         TrustBoundary.IPromptSanitizer? sanitizer = null,
         Prompt.IKnowledgeRouter? knowledgeRouter = null,
         Knowledge.IKnowledgeAttributionStore? attributionStore = null,
-        Workspaces.IWorkspaceService? workspaceService = null)
+        Workspaces.IWorkspaceService? workspaceService = null,
+        Folders.IFolderService? folders = null,
+        Engines.IAgentEngineSelector? engines = null,
+        Checks.ICheckPlanner? checkPlanner = null,
+        ITokenUsageStore? usageStore = null,
+        ChatFiles.LocalChatFileStore? chatFiles = null,
+        Library.ILibraryService? library = null,
+        Skills.ISkillService? skills = null,
+        Projects.IProjectService? projects = null)
     {
+        _projectService = projects;
+        _chatFiles = chatFiles;
+        _library = library;
+        _skills = skills;
+        _usageStore = usageStore;
+        _engines = engines;
+        _checkPlanner = checkPlanner;
+        _folders = folders;
         _workspaceService = workspaceService;
         _router = router;
         _toolExecutor = toolExecutor;
@@ -185,35 +232,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         if (sessionId is null) return;
 
         _sessionId = sessionId;
-        _history.Clear();
-
-        var entries = await _sessionStore.LoadAsync(sessionId, ownerUserId, ct).ConfigureAwait(false);
-        foreach (var entry in entries)
-        {
-            switch (entry.Role)
-            {
-                case "user" when !string.IsNullOrEmpty(entry.Content):
-                    // A user message followed by another one never got a reply (its turn failed):
-                    // only answered messages go to the model.
-                    DropUnansweredTail();
-                    _history.Add(InputMessage.UserText(entry.Content));
-                    break;
-                case "assistant" when !string.IsNullOrEmpty(entry.Content):
-                    _history.Add(InputMessage.AssistantText(entry.Content));
-                    break;
-                case ConversationCompaction.EntryRole when ConversationCompaction.Parse(entry.Content) is { } compaction:
-                    // Phase 148: send the saved summary plus the messages it kept, not the full history.
-                    var kept = _history.GetRange(Math.Max(0, _history.Count - compaction.Kept), Math.Min(compaction.Kept, _history.Count));
-                    var rebuilt = ConversationCompaction.Rebuild(compaction.Summary, kept);
-                    _history.Clear();
-                    _history.AddRange(rebuilt);
-                    _compactionPins = compaction.Pins ?? CompactionPins.None;
-                    break;
-            }
-        }
-
-        // The last message may be unanswered too (the previous turn failed).
-        DropUnansweredTail();
+        await LoadHistoryAsync(ct).ConfigureAwait(false);
 
         // Inject multi-layered memory (session summaries, learned patterns, instincts)
         // plus user-saved workspace_memory entries scoped to the active workspace/project (Phase 81).
@@ -247,9 +266,109 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     }
 
     /// <inheritdoc/>
+    public async Task ReloadHistoryAsync(CancellationToken ct = default)
+    {
+        await _turnGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await LoadHistoryAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _turnGate.Release();
+        }
+    }
+
+    /// <summary>Replaces what the model is sent with the saved conversation: the version on screen.</summary>
+    private async Task LoadHistoryAsync(CancellationToken ct)
+    {
+        _history.Clear();
+        _compactionPins = CompactionPins.None;
+        _sessionHasUsedTools = false;
+        await ReadToolGroupsAsync(ct).ConfigureAwait(false);
+
+        var entries = await _sessionStore.LoadAsync(_sessionId, _ownerUserId, ct).ConfigureAwait(false);
+        foreach (var entry in entries)
+        {
+            switch (entry.Role)
+            {
+                case "user" when !string.IsNullOrEmpty(entry.Content):
+                    // A user message followed by another one never got a reply (its turn failed):
+                    // only answered messages go to the model.
+                    DropUnansweredTail();
+                    _history.Add(InputMessage.UserText(entry.Content));
+                    break;
+                case "assistant" when !string.IsNullOrEmpty(entry.Content):
+                    _history.Add(InputMessage.AssistantText(entry.Content));
+                    break;
+                case "tool_result":
+                    // This conversation works with tools, so its next message is offered them too.
+                    _sessionHasUsedTools = true;
+                    break;
+                case ConversationCompaction.EntryRole when ConversationCompaction.Parse(entry.Content) is { } compaction:
+                    // Phase 148: send the saved summary plus the messages it kept, not the full history.
+                    var kept = _history.GetRange(Math.Max(0, _history.Count - compaction.Kept), Math.Min(compaction.Kept, _history.Count));
+                    var rebuilt = ConversationCompaction.Rebuild(compaction.Summary, kept);
+                    _history.Clear();
+                    _history.AddRange(rebuilt);
+                    _compactionPins = compaction.Pins ?? CompactionPins.None;
+                    break;
+            }
+        }
+
+        // The last message may be unanswered too (the previous turn failed).
+        DropUnansweredTail();
+    }
+
+    /// <summary>Starts <paramref name="work"/> with the async-local state of <paramref name="flow"/>.</summary>
+    private static Task<T> RunInFlow<T>(ExecutionContext? flow, Func<Task<T>> work)
+    {
+        if (flow is null)
+            return work();
+        Task<T>? started = null;
+        ExecutionContext.Run(flow, _ => started = work(), null);
+        return started!;
+    }
+
+    /// <summary>Held while a turn runs.</summary>
+    private readonly SemaphoreSlim _turnGate = new(1, 1);
+
+    /// <inheritdoc/>
     public async IAsyncEnumerable<RuntimeEvent> RunTurnAsync(
         string userMessage,
         [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        // A stopped turn may still be winding down when the next message arrives. They share the history, so one at a time.
+        await _turnGate.WaitAsync(ct).ConfigureAwait(false);
+        var usage = new TurnUsage();
+        try
+        {
+            await foreach (var ev in RunTurnCoreAsync(userMessage, usage, ct).ConfigureAwait(false))
+                yield return ev;
+
+            if (await RecordUsageAsync(usage).ConfigureAwait(false) is { } cost)
+                yield return cost;
+        }
+        finally
+        {
+            // However the turn ended (error, timeout, Stop), what it used is recorded and finished work is kept.
+            try
+            {
+                _ = await RecordUsageAsync(usage).ConfigureAwait(false);
+                if (!usage.Answered)
+                    await KeepFinishedWorkAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                _turnGate.Release();
+            }
+        }
+    }
+
+    private async IAsyncEnumerable<RuntimeEvent> RunTurnCoreAsync(
+        string userMessage,
+        TurnUsage usage,
+        [EnumeratorCancellation] CancellationToken ct)
     {
         var turnSw = Stopwatch.StartNew();
         LogTurnStart(_logger, SessionId, Model);
@@ -262,11 +381,26 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         // each turn. Disposed when the turn ends (including early returns).
         using var approvalScope = _approvalCache?.BeginTurn();
 
+        // Before anything is saved or sent, so a message the engine can't take is not half-sent.
+        if (await ChooseEngineAsync(ct).ConfigureAwait(false) is { } unavailable)
+        {
+            yield return new RuntimeEvent.EngineUnavailable(unavailable);
+            yield break;
+        }
+
         // A previous turn in this conversation that failed leaves its request at the end; drop it so
         // this message isn't read as a reminder to finish it.
         DropUnansweredTail();
-        _history.Add(InputMessage.UserText(userMessage));
-        await AppendSessionEntryAsync("user", userMessage, ct).ConfigureAwait(false);
+        var firstTurn = _history.Count == 0;
+        var requestMessage = InputMessage.UserText(userMessage);
+        _history.Add(requestMessage);
+        var messageId = await AppendSessionEntryAsync("user", userMessage, ct).ConfigureAwait(false);
+        var (fileNote, attached) = await AttachFilesAsync(messageId, ct).ConfigureAwait(false);
+        using var fileAccess = attached.Count > 0 ? ChatFiles.AttachedFiles.Begin(attached, _chatFiles!.Extractors) : null;
+        ApplyToolGroupChoices();
+        await SaveToolGroupsAsync(ct).ConfigureAwait(false);
+        if (firstTurn && _engine is not null)
+            await _engines!.KeepAsync(_sessionId, _engine.Id, _ownerUserId, ct).ConfigureAwait(false);
 
         // Phase 116 F — set ambient attribution scope for this turn so tools can record
         // provenance without needing a store reference. Turn index = completed turn pairs.
@@ -290,474 +424,635 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         using var running = Auth.RunningWork.Track(
             SessionContext.Current?.OwnerUserId ?? _ownerUserId ?? Auth.AmbientPrincipal.Current?.UserId, turnCts);
         ct = turnCts.Token;
+        // Read for every message: the person can change the folders between two of them.
+        var chat = _folders is not null && HostToolsAvailable()
+            ? await _folders.GetForChatAsync(SessionContext.Current?.OwnerUserId ?? _ownerUserId,
+                SessionContext.Current?.SessionId ?? _sessionId, ct).ConfigureAwait(false)
+            : null;
+        var folderNote = (chat is null ? string.Empty : Folders.FolderNote.For(chat, _folders!.ServerManaged)) + fileNote;
 
-        var round = 0;
-        var timedOut = false;
-        IReadOnlySet<string>? mcpToolFilter = null; // Phase 116 G: set on round 0, reused per turn
-        var consecutiveToolCalls = new Dictionary<string, int>(StringComparer.Ordinal);
-        // Tracks (toolName|inputHash) → count for error results. If the same tool
-        // is invoked with identical inputs and errors twice, we abort — it's a
-        // deterministic failure the LLM cannot fix by retrying.
-        var repeatedErrorCalls = new Dictionary<string, int>(StringComparer.Ordinal);
-        var deterministicFailureDetected = false;
-        string? deterministicFailureTool = null;
-        string? deterministicFailureMessage = null;
-        while (round < MaxToolRounds)
+        // Phase 165: the chat works in its folder. An agent it starts works in the same one.
+        var outer = Folders.WorkingFolder.Current;
+        var own = outer is null && UsesChatFolder && chat is not null && WorkingPath(chat) is { } path
+            ? new Folders.WorkingFolder(path, SessionContext.Current?.SessionId ?? SessionId)
+            : null;
+        using var workingScope = own?.Begin();
+        var working = own ?? outer;
+        var instructions = working is not null && SessionContext.Current?.FollowFolderInstructions != false
+            ? Folders.FolderInstructions.Read(working.Path)
+            : null;
+        // Checks are for chats: not for an agent on a task, which answers to whoever started it.
+        var checks = own is not null && !AlwaysOfferTools && _checkPlanner is not null
+            && SessionContext.Current?.CheckCodeChanges != false
+            && _toolRegistry.GetDefinitions().Any(t => t.Name == "Bash");
+        // Phase 169: what this reply reads from the Library. An agent started by a chat reads as that chat.
+        var libraryChat = Library.LibraryReply.Current ?? await LibraryChatAsync(ct).ConfigureAwait(false);
+        using var libraryScope = Library.LibraryReply.Begin(libraryChat);
+        _replyLibraryChat = libraryChat;
+        var libraryNote = await LibraryNoteAsync(libraryChat, ct).ConfigureAwait(false);
+        libraryNote += await SkillNoteAsync(libraryChat, userMessage, ct).ConfigureAwait(false);
+        var turnFlowWithFolder = ExecutionContext.Capture();
+
+        var turn = new TurnState(userMessage, requestMessage, folderNote, usage, turnSw, turnFlowWithFolder, originalCt)
         {
-            if (turnCts.IsCancellationRequested && !originalCt.IsCancellationRequested)
-            {
-                timedOut = true;
-                break;
-            }
-            using var turnScope = _logger.BeginScope(
-                new Dictionary<string, object?> { ["turn"] = round });
+            Deadline = deadline,
+            MaxRounds = MaxToolRounds,
+            Working = working,
+            Instructions = instructions,
+            WorkNote = HostToolsAvailable() ? WorkNote(working, instructions, checks) : string.Empty,
+            LibraryNote = libraryNote,
+            CheckChanges = checks,
+            ForceChecks = checks && userMessage == Checks.CodeCheckRequests.CheckAgain,
+            HasFiles = attached.Count > 0,
+        };
+        using var planMode = PlanModeForReply.Begin(SessionContext.Current);
+        using var folderHold = _folders?.BeginReply(SessionContext.Current?.SessionId ?? _sessionId);
+        var loop = _engine is null ? RunOwnLoopAsync(turn, ct) : RunOnEngineAsync(_engine, turn, ct);
+        await foreach (var ev in loop.ConfigureAwait(false))
+            yield return ev;
 
-            if (round > 0)
-                LogToolRound(_logger, round, MaxToolRounds, SessionId);
-
-            var allTools = _toolRegistry.GetDefinitions();
-
-            // Phase 116 G — on the first round, score MCP tools for this turn's intent
-            // and build a per-turn allow-set. Subsequent tool rounds reuse the same filter.
-            if (round == 0 && _knowledgeRouter is not null && _mcpClients is not null
-                && _mcpClients.ToolToServer.Count > 0)
-            {
-                var mcpDefs = allTools
-                    .Where(t => _mcpClients.ToolToServer.ContainsKey(t.Name))
-                    .ToList();
-                if (mcpDefs.Count > 0)
-                {
-                    var selected = _knowledgeRouter.SelectMcpTools(userMessage, mcpDefs);
-                    // Only apply the filter if it actually reduces the MCP tool set.
-                    if (selected.Count < mcpDefs.Count)
-                        mcpToolFilter = selected
-                            .Select(t => t.Name)
-                            .ToHashSet(StringComparer.Ordinal);
-                }
-            }
-
-            // Phase 59a — On the first round, use the semantic intent gate (if
-            // available) to decide whether tools should be exposed. Falls back
-            // to the legacy keyword matcher when no gate is registered.
-            // Once a session has used tools, always expose them on subsequent turns
-            // so the LLM can continue multi-step work.
-            // If the user explicitly enabled MCP servers for this session, bypass
-            // the intent gate entirely — the user opted in via the Connections UI.
-            IReadOnlyList<ToolDefinition> tools;
-            if (round > 0 || _sessionHasUsedTools || HasActiveMcpServers())
-            {
-                // Tool-use rounds, sessions that already used tools, and sessions
-                // with MCP servers enabled always get the full tool list.
-                tools = FilterToolsForModel(allTools, mcpToolFilter);
-            }
-            else if (round == 0)
-            {
-                if (_intentGate is not null)
-                {
-                    var gateResult = await _intentGate.ClassifyAsync(
-                        userMessage, _history.Count / 2, ct).ConfigureAwait(false);
-
-                    if (gateResult.NeedsClarification)
-                        yield return new RuntimeEvent.ClarificationNeeded(
-                            gateResult.SuggestedClarification ?? "Could you clarify what you'd like me to do?");
-
-                    if (!gateResult.NeedsClarification && gateResult.Narration is not null)
-                        yield return new RuntimeEvent.IntentNarrated(gateResult.Narration);
-
-                    tools = gateResult.RequiresTools
-                        ? FilterToolsForModel(allTools, mcpToolFilter)
-                        : [];
-                }
-                else
-                {
-                    // Legacy fallback — will be removed once IIntentGate is fully validated.
-                    tools = LooksLikeToolRequest(userMessage)
-                        ? FilterToolsForModel(allTools, mcpToolFilter)
-                        : [];
-                }
-            }
-            else
-            {
-                tools = FilterToolsForModel(allTools, mcpToolFilter);
-            }
-            // Inject the MCP hint into _systemPrompt exactly once per session the
-            // first time MCP servers are active. Baking it in (rather than
-            // appending per-turn) keeps the system prompt stable so the provider
-            // can cache it on all subsequent turns.
-            if (Interlocked.CompareExchange(ref _mcpHintInjected, 1, 0) == 0)
-            {
-                string? hint = null;
-#pragma warning disable CA1031 // BuildMcpHint can throw anything; hint injection is best-effort
-                try { hint = BuildMcpHint(); }
-                catch (Exception ex) { LogMcpHintFailed(_logger, ex); }
-#pragma warning restore CA1031
-                if (hint is not null)
-                    _systemPrompt += hint;
-            }
-
-            // Phase 116 D+E — per-turn knowledge addendum.
-            // Routed items are injected as an extra text block prepended to the
-            // current user message. _history is NOT mutated; the addendum only
-            // travels to the LLM for this turn and is never stored in session_entries.
-            // Phase 148: compact before sending when the request is already past the threshold
-            // (a long tool result can put it there between replies).
-            if (await MaybeCompactHistoryAsync(ConversationCompaction.EstimateTokens(_history, _systemPrompt), ct).ConfigureAwait(false) is { } preSend)
-                yield return preSend;
-
-            IReadOnlyList<InputMessage> messagesForRequest = _history;
-            if (round == 0 && _knowledgeRouter is not null)
-            {
-                Prompt.KnowledgeSelection? selection = null;
-#pragma warning disable CA1031
-                try
-                {
-                    selection = await _knowledgeRouter.SelectAsync(userMessage, ct: ct)
-                        .ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    LogKnowledgeRoutingFailed(_logger, ex);
-                }
-#pragma warning restore CA1031
-                if (selection is { IsEmpty: false })
-                {
-                    var addendum = BuildKnowledgeAddendum(selection);
-                    if (addendum.Length > 0)
-                    {
-                        var withAddendum = new List<InputMessage>(_history);
-                        var lastMsg = withAddendum[^1];
-                        var blocks = new List<InputContentBlock>(lastMsg.Content.Count + 1)
-                        {
-                            new InputContentBlock.TextBlock(addendum),
-                        };
-                        blocks.AddRange(lastMsg.Content);
-                        withAddendum[^1] = new InputMessage(lastMsg.Role, blocks);
-                        messagesForRequest = withAddendum;
-                    }
-                }
-            }
-
-            var request = new MessagesRequest(
-                Model,
-                CapMaxTokens(Model, _config.MaxTokens),
-                messagesForRequest)
-            {
-                System = _systemPrompt,
-                Tools = tools.Count > 0 ? tools : null,
-                Stream = true,   // runtime always uses streaming internally
-            };
-
-            // Phase 138: no provider is active (e.g. the saved one isn't enabled for this
-            // workspace). Say so instead of sending the request to any endpoint.
-            if (_config.InactiveProviderReason is { } inactiveReason)
-            {
-                yield return new RuntimeEvent.RuntimeError(inactiveReason);
-                yield break;
-            }
-
-            // RouteAsync can throw if all providers are unhealthy.
-            // Catch outside yield (yield-in-try/catch is not permitted in iterators).
-            Sovrant.Api.Providers.ILlmProvider? provider = null;
-            string? routingError = null;
-            try
-            {
-                if (_router.IntentRoutingEnabled)
-                {
-                    var decision = await _router.RouteWithIntentAsync(request, ct).ConfigureAwait(false);
-                    provider = decision.Provider;
-                    if (decision.ResolvedModel is not null)
-                        request = request with { Model = decision.ResolvedModel };
-                }
-                else
-                {
-                    provider = await _router.RouteAsync(request, ct).ConfigureAwait(false);
-                }
-            }
-            catch (OperationCanceledException) { throw; }
-            catch (InvalidOperationException ex) { routingError = ex.Message; }
-
-            if (routingError is not null)
-            {
-                yield return new RuntimeEvent.RuntimeError(routingError);
-                yield break;
-            }
-
-            if (provider is null)
-            {
-                yield return new RuntimeEvent.RuntimeError("No provider available after routing.");
-                yield break;
-            }
-            var resolvedProvider = provider;
-            LogProviderSelected(_logger, resolvedProvider.Name);
-
-            // Emit model/provider info immediately so UIs can show it before text streams.
-            // Use Model (the user's selected model) rather than request.Model
-            // which may have been overridden by intent routing to a different tier.
-            if (round == 0)
-                yield return new RuntimeEvent.ModelSelected(Model, FriendlyProviderName(resolvedProvider));
-
-            var llmSw = Stopwatch.StartNew();
-
-            // Collect all streamed events (buffered to avoid yield-in-try/catch restriction)
-            (List<RuntimeEvent> streamEvents, StreamAccumulation accumulated) collectResult = default;
-            try
-            {
-                collectResult = await CollectStreamEventsAsync(resolvedProvider, request, ct)
-                    .ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (!originalCt.IsCancellationRequested)
-            {
-                timedOut = true;
-                break;
-            }
-            var (streamEvents, accumulated) = collectResult;
-
-            llmSw.Stop();
-
-            // Yield the collected text/error events to the caller
-            foreach (var ev in streamEvents)
-                yield return ev;
-
-            await _router.RecordResultAsync(
-                resolvedProvider.Name, accumulated.Success, llmSw.Elapsed.TotalMilliseconds, ct).ConfigureAwait(false);
-
-            if (!accumulated.Success)
-                yield break;
-
-            // Collect text content for session logging
-            var assistantText = string.Join(string.Empty,
-                accumulated.Blocks.OfType<OutputContentBlock.TextBlock>().Select(b => b.Text));
-
-            if (!string.IsNullOrEmpty(assistantText))
-            {
-                await AppendSessionEntryAsync("assistant", assistantText,
-                    ct, model: Model,
-                    provider: FriendlyProviderName(resolvedProvider),
-                    inputTokens: accumulated.InputTokens,
-                    outputTokens: accumulated.OutputTokens)
-                    .ConfigureAwait(false);
-
-                // Phase 87 Track A — detect and auto-save long fenced code blocks
-                // that the model dumped in chat instead of calling Artifact.write.
-                if (ArtifactToolRegistered())
-                {
-                    var fenceLines = LongestFencedBlockLines(assistantText);
-                    if (fenceLines >= ContentDisciplineFenceThreshold)
-                    {
-                        LogContentDisciplineMiss(_logger, fenceLines, _sessionId);
-                        if (_artifactStore != null)
-                        {
-                            await foreach (var autoEv in AutoSaveFencedBlocksAsync(assistantText, ct).ConfigureAwait(false))
-                                yield return autoEv;
-                        }
-                    }
-                }
-            }
-
-            // Build the assistant turn message (convert OutputContentBlock → InputContentBlock)
-            var inputBlocks = ConvertToInputBlocks(accumulated.Blocks);
-            _history.Add(new InputMessage("assistant", inputBlocks.Count > 0
-                ? inputBlocks
-                : [new InputContentBlock.TextBlock(string.Empty)]));
-
-            // Compact history if approaching token limit
-            if (accumulated.InputTokens > 0
-                && await MaybeCompactHistoryAsync(accumulated.InputTokens, ct).ConfigureAwait(false) is { } compacted)
-                yield return compacted;
-
-            // Process tool use blocks
-            var toolUseBlocks = accumulated.Blocks.OfType<OutputContentBlock.ToolUseBlock>().ToList();
-
-            // Detect tool-call hallucination loops: if the model keeps calling the same tool
-            // repeatedly (common with some models like Gemma 4), break the loop.
-            if (toolUseBlocks.Count > 0 && accumulated.StopReason == "tool_use")
-            {
-                _sessionHasUsedTools = true;
-                var currentTools = new HashSet<string>(toolUseBlocks.Select(t => t.Name), StringComparer.Ordinal);
-                bool loopDetected = false;
-                foreach (var name in currentTools)
-                {
-                    consecutiveToolCalls.TryGetValue(name, out var count);
-                    consecutiveToolCalls[name] = count + 1;
-                    if (count + 1 >= MaxRepeatedToolCalls)
-                    {
-                        LogToolCallLoop(_logger, name, count + 1, SessionId);
-                        loopDetected = true;
-                    }
-                }
-                // Clear counters for tools NOT called this round.
-                foreach (var key in consecutiveToolCalls.Keys.Except(currentTools).ToList())
-                    consecutiveToolCalls.Remove(key);
-
-                if (loopDetected)
-                {
-                    // Break the loop — treat as end_turn with accumulated text.
-                    turnSw.Stop();
-                    LogTurnComplete(_logger, turnSw.ElapsedMilliseconds, accumulated.InputTokens, accumulated.OutputTokens);
-                    yield return new RuntimeEvent.TurnComplete(
-                        "end_turn", accumulated.InputTokens, accumulated.OutputTokens,
-                        Model: Model, ProviderName: FriendlyProviderName(resolvedProvider));
-                    var costEvt1 = RecordCostIfEnabled(accumulated.InputTokens, accumulated.OutputTokens);
-                    if (costEvt1 is not null) yield return costEvt1;
-                    yield break;
-                }
-            }
-            else
-            {
-                consecutiveToolCalls.Clear();
-            }
-
-            if (toolUseBlocks.Count == 0 || accumulated.StopReason != "tool_use")
-            {
-                turnSw.Stop();
-                LogTurnComplete(_logger, turnSw.ElapsedMilliseconds, accumulated.InputTokens, accumulated.OutputTokens);
-                yield return new RuntimeEvent.TurnComplete(
-                    accumulated.StopReason,
-                    accumulated.InputTokens,
-                    accumulated.OutputTokens,
-                    Model: Model,
-                    ProviderName: FriendlyProviderName(resolvedProvider));
-                var costEvt2 = RecordCostIfEnabled(accumulated.InputTokens, accumulated.OutputTokens);
-                if (costEvt2 is not null) yield return costEvt2;
-                // Stop hook is fire-and-forget — agent does not wait for it.
-                _ = _hookRunner.RunAsync(
-                    HookEvent.Stop,
-                    new HookContext(HookEvent.Stop, SessionId, StopReason: accumulated.StopReason),
-                    CancellationToken.None)
-                    .ContinueWith(static t => { if (t.IsFaulted) _ = t.Exception; }, TaskScheduler.Default);
-                yield break;
-            }
-
-            // Execute all tool calls and collect results
-            // Each tool call needs its own separate tool-result entry (required by OpenAI and Anthropic).
-            var toolResultPairs = new List<(ToolResultContentBlock Content, bool IsError)>(toolUseBlocks.Count);
-            foreach (var tu in toolUseBlocks)
-            {
-                // PreToolUse: blocking in strict profile — abort tool if any hook exits non-zero.
-                var preCtx = new HookContext(HookEvent.PreToolUse, SessionId,
-                    ToolName: tu.Name, ToolInput: tu.Input.ToString());
-                var allowed = await _hookRunner.RunAsync(HookEvent.PreToolUse, preCtx, ct).ConfigureAwait(false);
-                if (!allowed)
-                {
-                    const string blockedMsg = "Blocked by PreToolUse hook.";
-                    yield return new RuntimeEvent.PermissionDenied(tu.Name, blockedMsg);
-                    toolResultPairs.Add((new ToolResultContentBlock.TextBlock(blockedMsg), true));
-                    await AppendSessionEntryAsync("tool_result", blockedMsg, ct,
-                        toolName: tu.Name, toolUseId: tu.Id, isError: true).ConfigureAwait(false);
-                    continue;
-                }
-
-                // Phase 87 Track D — for scope-aware tools (Artifact + Document*),
-                // inject workspace_id, project_id, and run_id from the runtime if
-                // the LLM omitted them. Without this the tool falls back to its
-                // own default and an artifact can land outside the user's
-                // personal workspace.
-                var toolInput = AugmentScopeIfNeeded(tu.Name, tu.Input);
-
-                yield return new RuntimeEvent.ToolUseRequested(tu.Id, tu.Name, toolInput);
-
-                LogToolDispatched(_logger, tu.Name);
-                var toolSw = Stopwatch.StartNew();
-
-                ToolExecutionResult execResult;
-                try
-                {
-                    execResult = await _toolExecutor.ExecuteAsync(tu.Name, toolInput, ct).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (!originalCt.IsCancellationRequested)
-                {
-                    timedOut = true;
-                    break;
-                }
-
-                toolSw.Stop();
-                LogToolResult(_logger, tu.Name, toolSw.ElapsedMilliseconds, execResult.IsError);
-
-                // Step C: sanitize the tool output once before it reaches the UI, history,
-                // session_entries, or hooks. PII in file content, web responses, and shell
-                // output is replaced with deterministic placeholders here so it never
-                // appears in storage or in subsequent LLM context.
-                var toolOutput = _sanitizer?.SanitizeRawText(execResult.Output) ?? execResult.Output;
-
-                yield return new RuntimeEvent.ToolResult(tu.Id, tu.Name, toolOutput, execResult.IsError);
-
-                if (!execResult.Success && toolOutput.Contains("denied", StringComparison.OrdinalIgnoreCase))
-                    yield return new RuntimeEvent.PermissionDenied(tu.Name, toolOutput);
-
-                // PostToolUse / PostToolUseFailure: fire-and-forget.
-                var postEvent = execResult.IsError ? HookEvent.PostToolUseFailure : HookEvent.PostToolUse;
-                var postCtx = new HookContext(postEvent, SessionId,
-                    ToolName: tu.Name,
-                    ToolOutput: toolOutput,
-                    FilePath: TryExtractFilePath(tu.Input),
-                    IsError: execResult.IsError);
-                _ = _hookRunner.RunAsync(postEvent, postCtx, CancellationToken.None)
-                    .ContinueWith(static t => { if (t.IsFaulted) _ = t.Exception; }, TaskScheduler.Default);
-
-                toolResultPairs.Add((new ToolResultContentBlock.TextBlock(toolOutput), execResult.IsError));
-
-                await AppendSessionEntryAsync("tool_result", toolOutput, ct,
-                    toolName: tu.Name, toolUseId: tu.Id, isError: execResult.IsError)
-                    .ConfigureAwait(false);
-
-                // Deterministic-failure detector: same tool + same input + error twice in a turn.
-                // Covers infra bugs (NOT NULL constraint, etc.) the LLM cannot retry its way out of.
-                if (execResult.IsError)
-                {
-                    var inputHash = tu.Input.ToString().GetHashCode(StringComparison.Ordinal);
-                    var key = $"{tu.Name}|{inputHash:X8}";
-                    repeatedErrorCalls.TryGetValue(key, out var failCount);
-                    repeatedErrorCalls[key] = failCount + 1;
-
-                    var isInternal = execResult.Output.StartsWith("[INTERNAL_ERROR]", StringComparison.Ordinal);
-                    if (failCount + 1 >= 2 || isInternal && failCount + 1 >= 1)
-                    {
-                        LogInternalErrorRepeat(_logger, tu.Name, SessionId);
-                        deterministicFailureDetected = true;
-                        deterministicFailureTool = tu.Name;
-                        deterministicFailureMessage = toolOutput;
-                    }
-                }
-            }
-
-            if (timedOut) break;
-
-            if (deterministicFailureDetected)
-            {
-                var raw = deterministicFailureMessage ?? string.Empty;
-                var summary = raw.Length > 400 ? raw[..399] + "…" : raw;
-                yield return new RuntimeEvent.RuntimeError(
-                    $"Aborted: tool '{deterministicFailureTool}' failed deterministically. {summary}");
-                yield break;
-            }
-
-            // Append ONE tool-result InputContentBlock per tool call so the LLM receives correctly
-            // paired tool_call_id → tool_result associations (OpenAI requires 1:1 pairing).
-            var toolResultInputBlocks = new List<InputContentBlock>(toolUseBlocks.Count);
-            for (var i = 0; i < toolUseBlocks.Count; i++)
-            {
-                toolResultInputBlocks.Add(new InputContentBlock.ToolResultBlock(
-                    toolUseBlocks[i].Id,
-                    [toolResultPairs[i].Content],
-                    toolResultPairs[i].IsError));
-            }
-            _history.Add(new InputMessage("user", toolResultInputBlocks));
-
-            round++;
-        }
-
-        if (timedOut)
-        {
-            turnSw.Stop();
+        // Every other ending has reported itself.
+        if (turn.TimedOut && !running.StoppedBySignOut && !deadline.RunLimitReached)
+            yield return new RuntimeEvent.ReplyLimitReached($"{deadline.TurnTimeout.TotalMinutes:0.#} minutes");
+        if (turn.TimedOut)
             yield return new RuntimeEvent.RuntimeError(running.StoppedBySignOut ? Auth.RunningWork.StoppedMessage
                 : deadline.RunLimitReached ? RunLimits.StoppedMessage(deadline.RunLimit)
-                : $"Turn timed out after {turnTimeoutSeconds} seconds.");
+                : $"Turn timed out after {deadline.TurnTimeout.TotalSeconds:0} seconds.");
+    }
+
+    /// <summary>Sovrant's own engine: ask the model, run the tools it calls, and again until it answers.</summary>
+    private async IAsyncEnumerable<RuntimeEvent> RunOwnLoopAsync(TurnState turn, [EnumeratorCancellation] CancellationToken ct)
+    {
+        while (true)
+        {
+            await foreach (var ev in NextReplyAsync(turn, ct).ConfigureAwait(false))
+                yield return ev;
+            if (turn.Ended) yield break;
+
+            foreach (var call in turn.ToolCalls)
+            {
+                await foreach (var ev in RunToolAsync(turn, call, ct).ConfigureAwait(false))
+                    yield return ev;
+                if (turn.Ended) yield break;
+            }
+
+            if (FinishRound(turn) is { } failure)
+            {
+                yield return new RuntimeEvent.RuntimeError(failure);
+                yield break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Asks the model for its next reply and passes it on. Afterwards <see cref="TurnState.ToolCalls"/> holds the tools it
+    /// wants run, or <see cref="TurnState.Ended"/> is set because it answered or the turn can't go on.
+    /// </summary>
+    private async IAsyncEnumerable<RuntimeEvent> ModelReplyAsync(TurnState turn, [EnumeratorCancellation] CancellationToken ct)
+    {
+        turn.ToolCalls = [];
+        turn.Results.Clear();
+        if (ct.IsCancellationRequested && !turn.OriginalCt.IsCancellationRequested)
+        {
+            turn.TimedOut = turn.Ended = true;
+            yield break;
+        }
+        if (turn.FinishNow is null && turn.Round >= turn.MaxRounds)
+        {
+            LogMaxRoundsReached(_logger, turn.MaxRounds, SessionId);
+            turn.FinishNow = $"You have used all {turn.MaxRounds} rounds of tool calls for this message.";
+            yield return new RuntimeEvent.ReplyLimitReached($"{turn.MaxRounds} rounds of actions");
+        }
+
+        using var turnScope = _logger.BeginScope(
+            new Dictionary<string, object?> { ["turn"] = turn.Round });
+
+        if (turn.Round > 0)
+            LogToolRound(_logger, turn.Round, turn.MaxRounds, SessionId);
+
+        var allTools = _toolRegistry.GetDefinitions();
+
+        // Phase 116 G — on the first round, score MCP tools for this turn's intent
+        // and build a per-turn allow-set. Subsequent tool rounds reuse the same filter.
+        if (turn.Round == 0 && _knowledgeRouter is not null && _mcpClients is not null
+            && _mcpClients.ToolToServer.Count > 0)
+        {
+            var mcpDefs = allTools
+                .Where(t => _mcpClients.ToolToServer.ContainsKey(t.Name))
+                .ToList();
+            if (mcpDefs.Count > 0)
+            {
+                var selected = _knowledgeRouter.SelectMcpTools(turn.UserMessage, mcpDefs);
+                // Only apply the filter if it actually reduces the MCP tool set.
+                if (selected.Count < mcpDefs.Count)
+                    turn.McpToolFilter = selected
+                        .Select(t => t.Name)
+                        .ToHashSet(StringComparer.Ordinal);
+            }
+        }
+
+        // Phase 59a — On the first round, use the semantic intent gate (if
+        // available) to decide whether tools should be exposed. Falls back
+        // to the legacy keyword matcher when no gate is registered.
+        // Once a session has used tools, always expose them on subsequent turns
+        // so the LLM can continue multi-step work.
+        // If the user explicitly enabled MCP servers for this session, bypass
+        // the intent gate entirely — the user opted in via the Connections UI.
+        IReadOnlyList<ToolDefinition> tools;
+        if (turn.Round > 0 || turn.ForceChecks || AlwaysOfferTools || _sessionHasUsedTools || HasActiveMcpServers())
+        {
+            // Tool-use rounds, sessions that already used tools, and sessions
+            // with MCP servers enabled always get the full tool list.
+            tools = FilterToolsForModel(allTools, turn.McpToolFilter);
+        }
+        else if (turn.Round == 0)
+        {
+            if (_intentGate is not null)
+            {
+                var gateResult = await _intentGate.ClassifyAsync(
+                    turn.UserMessage, _history.Count / 2, ct).ConfigureAwait(false);
+
+                // Phase 158: people can turn the question off; the message then goes to the model with the tools on offer.
+                var unclear = gateResult.NeedsClarification;
+                // Only for a conversation's first message: later, "yes" or "run" answers what came before.
+                var askFirst = unclear && _history.Count == 1 && SessionContext.Current?.IntentCheck != false;
+                if (askFirst)
+                {
+                    // The question is the whole reply; the model is called once they have answered.
+                    var question = gateResult.SuggestedClarification ?? "Could you clarify what you'd like me to do?";
+                    yield return new RuntimeEvent.ClarificationNeeded(question);
+                    _history.Add(InputMessage.AssistantText(question));
+                    await AppendSessionEntryAsync("assistant", question, ct).ConfigureAwait(false);
+                    turn.Usage.Answered = true;
+                    turn.Ended = true;
+                    yield return new RuntimeEvent.TurnComplete("end_turn", 0, 0, Model);
+                    yield break;
+                }
+
+                if (!unclear && gateResult.Narration is not null)
+                    yield return new RuntimeEvent.IntentNarrated(gateResult.Narration);
+
+                tools = gateResult.RequiresTools || unclear
+                    ? FilterToolsForModel(allTools, turn.McpToolFilter)
+                    : [];
+            }
+            else
+            {
+                // Legacy fallback — will be removed once IIntentGate is fully validated.
+                tools = LooksLikeToolRequest(turn.UserMessage)
+                    ? FilterToolsForModel(allTools, turn.McpToolFilter)
+                    : [];
+            }
+        }
+        else
+        {
+            tools = FilterToolsForModel(allTools, turn.McpToolFilter);
+        }
+        tools = WithAttachmentTool(tools, turn.HasFiles);
+        // Inject the MCP hint into _systemPrompt exactly once per session the
+        // first time MCP servers are active. Baking it in (rather than
+        // appending per-turn) keeps the system prompt stable so the provider
+        // can cache it on all subsequent turns.
+        if (Interlocked.CompareExchange(ref _mcpHintInjected, 1, 0) == 0)
+        {
+            string? hint = null;
+#pragma warning disable CA1031 // BuildMcpHint can throw anything; hint injection is best-effort
+            try { hint = BuildMcpHint(); }
+            catch (Exception ex) { LogMcpHintFailed(_logger, ex); }
+#pragma warning restore CA1031
+            if (hint is not null)
+                _systemPrompt += hint;
+        }
+
+        // Phase 116 D+E — per-turn knowledge addendum.
+        // Routed items are injected as an extra text block prepended to the
+        // current user message. _history is NOT mutated; the addendum only
+        // travels to the LLM for this turn and is never stored in session_entries.
+        // Phase 148: compact before sending when the request is already past the threshold
+        // (a long tool result can put it there between replies).
+        if (await MaybeCompactHistoryAsync(ConversationCompaction.EstimateTokens(_history, _systemPrompt), turn.Usage, ct).ConfigureAwait(false) is { } preSend)
+            yield return preSend;
+
+        if (turn.Round == 0 && _knowledgeRouter is not null)
+        {
+            Prompt.KnowledgeSelection? selection = null;
+#pragma warning disable CA1031
+            try
+            {
+                selection = await _knowledgeRouter.SelectAsync(turn.UserMessage, ct: ct)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                LogKnowledgeRoutingFailed(_logger, ex);
+            }
+#pragma warning restore CA1031
+            if (selection is { IsEmpty: false })
+                turn.KnowledgeAddendum = BuildKnowledgeAddendum(selection);
+        }
+
+        var request = new MessagesRequest(
+            Model,
+            CapMaxTokens(Model, SessionContext.Current?.MaxTokens ?? _config.MaxTokens),
+            MessagesForRequest(turn.RequestMessage, turn.KnowledgeAddendum, turn.FinishNow))
+        {
+            System = _systemPrompt + turn.WorkNote + turn.FolderNote + turn.LibraryNote + (SessionContext.Current?.ReplyCharts == true ? ChartPrompt.Text + FormPrompt.Text + FollowUpPrompt.Text : string.Empty),
+            Tools = tools.Count > 0 ? tools : null,
+            Stream = true,   // runtime always uses streaming internally
+            WebSearch = SessionContext.Current?.WebSearch ?? _config.WebSearchOverride,
+        };
+
+        // Phase 138: no provider is active (e.g. the saved one isn't enabled for this
+        // workspace). Say so instead of sending the request to any endpoint.
+        if (_config.InactiveProviderReason is { } inactiveReason)
+        {
+            yield return new RuntimeEvent.RuntimeError(inactiveReason);
+            turn.Ended = true;
             yield break;
         }
 
-        turnSw.Stop();
-        LogMaxRoundsReached(_logger, MaxToolRounds, SessionId);
-        yield return new RuntimeEvent.RuntimeError($"Maximum tool rounds ({MaxToolRounds}) reached.");
+        // Sovrant never picks a model for anyone: with none chosen, say so and send nothing.
+        if (string.IsNullOrWhiteSpace(request.Model))
+        {
+            yield return new RuntimeEvent.RuntimeError(NoModelReason);
+            turn.Ended = true;
+            yield break;
+        }
+
+        // RouteAsync can throw if all providers are unhealthy.
+        // Catch outside yield (yield-in-try/catch is not permitted in iterators).
+        Sovrant.Api.Providers.ILlmProvider? provider = null;
+        string? routingError = null;
+        try
+        {
+            provider = await _router.RouteAsync(request, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (InvalidOperationException ex) { routingError = ex.Message; }
+
+        if (routingError is not null)
+        {
+            yield return new RuntimeEvent.RuntimeError(routingError);
+            turn.Ended = true;
+            yield break;
+        }
+
+        if (provider is null)
+        {
+            yield return new RuntimeEvent.RuntimeError("No provider available after routing.");
+            turn.Ended = true;
+            yield break;
+        }
+        var resolvedProvider = provider;
+        LogProviderSelected(_logger, resolvedProvider.Name);
+
+        // Emit model/provider info immediately so UIs can show it before text streams.
+        if (turn.Round == 0)
+            yield return new RuntimeEvent.ModelSelected(Model, FriendlyProviderName(resolvedProvider), _engine?.Name);
+
+        var llmSw = Stopwatch.StartNew();
+
+        var reply = new ModelReply();
+        await foreach (var ev in StreamReplyAsync(resolvedProvider, request, reply, ct).ConfigureAwait(false))
+        {
+            // Text before and after tool calls is separate paragraphs, not one run-on sentence.
+            if (ev is RuntimeEvent.TextChunk && turn.SeparateText)
+                yield return new RuntimeEvent.TextChunk("\n\n");
+            turn.SeparateText = false;
+            yield return ev;
+        }
+
+        llmSw.Stop();
+        turn.Usage.Add(reply);
+        turn.TextShown |= reply.HasText;
+        turn.SeparateText = turn.TextShown;
+
+        if (reply.Cancelled || !reply.Success)
+        {
+            // The person saw this text, so it stays in the conversation.
+            await SaveReplyTextAsync(reply.Text, turn.Usage, resolvedProvider, CancellationToken.None).ConfigureAwait(false);
+            if (reply.Text.Length > 0)
+                _history.Add(InputMessage.AssistantText(reply.Text));
+        }
+
+        if (reply.Cancelled)
+        {
+            turn.OriginalCt.ThrowIfCancellationRequested();
+            turn.TimedOut = turn.Ended = true;
+            yield break;
+        }
+
+        await _router.RecordResultAsync(
+            resolvedProvider.Name, reply.Success, llmSw.Elapsed.TotalMilliseconds, ct).ConfigureAwait(false);
+
+        if (!reply.Success)
+        {
+            turn.Ended = true;
+            yield break;
+        }
+
+        var assistantText = reply.Text;
+
+        if (!string.IsNullOrEmpty(assistantText))
+        {
+            await SaveReplyTextAsync(assistantText, turn.Usage, resolvedProvider, ct).ConfigureAwait(false);
+
+            // Phase 87 Track A — detect and auto-save long fenced code blocks
+            // that the model dumped in chat instead of calling Artifact.write.
+            if (ArtifactToolRegistered())
+            {
+                var fenceLines = LongestFencedBlockLines(assistantText);
+                if (fenceLines >= ContentDisciplineFenceThreshold)
+                {
+                    LogContentDisciplineMiss(_logger, fenceLines, _sessionId);
+                    if (_artifactStore != null)
+                    {
+                        await foreach (var autoEv in AutoSaveFencedBlocksAsync(assistantText, ct).ConfigureAwait(false))
+                            yield return autoEv;
+                    }
+                }
+            }
+        }
+
+        // Any tool call is run, whatever the reply's stop reason: not every provider reports "tool_use". The
+        // exceptions are a reply the provider refused, and calls made after being told to finish without tools.
+        turn.ToolCalls = turn.FinishNow is null && reply.StopReason is not ("refusal" or "content_filter") ? reply.ToolCalls() : [];
+        var replyBlocks = new List<InputContentBlock>(turn.ToolCalls.Count + 1);
+        if (assistantText.Length > 0 || turn.ToolCalls.Count == 0)
+            replyBlocks.Add(new InputContentBlock.TextBlock(assistantText));
+        replyBlocks.AddRange(turn.ToolCalls.Select(t => new InputContentBlock.ToolUseBlock(t.Id, t.Name, t.Input)));
+        _history.Add(new InputMessage("assistant", replyBlocks));
+
+        // Compact history if approaching token limit
+        if (reply.InputTokens > 0
+            && await MaybeCompactHistoryAsync(reply.InputTokens, turn.Usage, ct).ConfigureAwait(false) is { } compacted)
+            yield return compacted;
+
+        if (turn.ToolCalls.Count == 0 && reply.StopReason is not ("refusal" or "content_filter") && MustCheck(turn))
+        {
+            await foreach (var ev in RunChecksAsync(turn, ct).ConfigureAwait(false))
+                yield return ev;
+            if (turn.Ended) yield break;
+            if (turn.CheckFailure is { } failed)
+            {
+                // Another round: the model reads what failed and fixes it.
+                _history.Add(InputMessage.UserText(failed));
+                turn.Round++;
+                yield return new RuntimeEvent.TextChunk(turn.TextShown ? "\n\n" + turn.CheckNote : turn.CheckNote!);
+                turn.TextShown = turn.SeparateText = true;
+                yield break;
+            }
+        }
+
+        if (turn.ToolCalls.Count == 0)
+        {
+            turn.Usage.Answered = true;
+            if (turn.FinishNow is not null && assistantText.Length == 0)
+            {
+                yield return new RuntimeEvent.RuntimeError(turn.Round >= turn.MaxRounds
+                    ? $"Maximum tool rounds ({turn.MaxRounds}) reached."
+                    : "The model kept making the same tool call and gave no answer. Try rephrasing the request, or another model.");
+                turn.Ended = true;
+                yield break;
+            }
+
+            if (reply.StopReason == "max_tokens" && assistantText.Length > 0)
+                yield return new RuntimeEvent.TextChunk(CutOffNote);
+
+            if (turn.Instructions is { } followed && !AlwaysOfferTools)
+                yield return new RuntimeEvent.InstructionsFollowed(turn.Working!.Path, followed.FileName, followed.Text, followed.Cut);
+
+            turn.Stopwatch.Stop();
+            LogTurnComplete(_logger, turn.Stopwatch.ElapsedMilliseconds, turn.Usage.InputTokens, turn.Usage.OutputTokens);
+            yield return new RuntimeEvent.TurnComplete(
+                turn.FinishNow is null ? reply.StopReason : "end_turn",
+                turn.Usage.InputTokens,
+                turn.Usage.OutputTokens,
+                Model: Model,
+                ProviderName: FriendlyProviderName(resolvedProvider));
+            // Stop hook is fire-and-forget — agent does not wait for it.
+            _ = _hookRunner.RunAsync(
+                HookEvent.Stop,
+                new HookContext(HookEvent.Stop, SessionId, StopReason: reply.StopReason),
+                CancellationToken.None)
+                .ContinueWith(static t => { if (t.IsFaulted) _ = t.Exception; }, TaskScheduler.Default);
+            turn.Ended = true;
+            yield break;
+        }
+
+        _sessionHasUsedTools = true;
+    }
+
+    /// <summary>Runs one tool the model asked for, with every check, and adds its result to <see cref="TurnState.Results"/>.</summary>
+    private async IAsyncEnumerable<RuntimeEvent> RunToolAsync(TurnState turn, ToolCall tu, [EnumeratorCancellation] CancellationToken ct)
+    {
+        if (tu.Problem is { } problem)
+        {
+            yield return new RuntimeEvent.ToolUseRequested(tu.Id, tu.Name, tu.Input);
+            yield return new RuntimeEvent.ToolResult(tu.Id, tu.Name, problem, IsError: true);
+            turn.Results.Add((problem, true));
+            await AppendSessionEntryAsync("tool_result", problem, ct,
+                toolName: tu.Name, toolUseId: tu.Id, isError: true).ConfigureAwait(false);
+            yield break;
+        }
+
+        if (tu.Name == Tools.ToolGroups.LoaderName || OffGroupOf(tu.Name) is not null)
+        {
+            var (output, isError, needed) = OffGroupOf(tu.Name) is { } off ? (OffMessage(off), true, off) : LoadToolGroup(tu);
+            yield return new RuntimeEvent.ToolUseRequested(tu.Id, tu.Name, tu.Input);
+            yield return new RuntimeEvent.ToolResult(tu.Id, tu.Name, output, isError);
+            if (needed is not null)
+                yield return new RuntimeEvent.ToolGroupNeeded(needed.Id, needed.Name);
+            turn.Results.Add((output, isError));
+            await SaveToolGroupsAsync(ct).ConfigureAwait(false);
+            await AppendSessionEntryAsync("tool_result", output, ct,
+                toolName: tu.Name, toolUseId: tu.Id, isError: isError).ConfigureAwait(false);
+            yield break;
+        }
+
+        // PreToolUse: blocking in strict profile — abort tool if any hook exits non-zero.
+        var preCtx = new HookContext(HookEvent.PreToolUse, SessionId,
+            ToolName: tu.Name, ToolInput: tu.Input.ToString());
+        var allowed = await _hookRunner.RunAsync(HookEvent.PreToolUse, preCtx, ct).ConfigureAwait(false);
+        if (!allowed)
+        {
+            const string blockedMsg = "Blocked by PreToolUse hook.";
+            yield return new RuntimeEvent.PermissionDenied(tu.Name, blockedMsg);
+            turn.Results.Add((blockedMsg, true));
+            await AppendSessionEntryAsync("tool_result", blockedMsg, ct,
+                toolName: tu.Name, toolUseId: tu.Id, isError: true).ConfigureAwait(false);
+            yield break;
+        }
+
+        // Phase 87 Track D — for scope-aware tools (Artifact + Document*),
+        // inject workspace_id, project_id, and run_id from the runtime if
+        // the LLM omitted them. Without this the tool falls back to its
+        // own default and an artifact can land outside the user's
+        // personal workspace.
+        var toolInput = await AugmentScopeIfNeededAsync(tu.Name, tu.Input, ct).ConfigureAwait(false);
+
+        yield return new RuntimeEvent.ToolUseRequested(tu.Id, tu.Name, toolInput);
+
+        GiveRoomForFileWork(turn, tu.Name);
+        LogToolDispatched(_logger, tu.Name);
+        var toolSw = Stopwatch.StartNew();
+
+        ToolExecutionResult? execResult = null;
+        Mcp.Views.IntegrationViews.Capture? offered = null;
+        try
+        {
+            execResult = await RunInFlow(turn.Flow, () =>
+            {
+                Checks.CommandRun.Current = turn.CheckRun;
+                if (SessionContext.Current?.ReplyViews == true) offered = Mcp.Views.IntegrationViews.Listen();
+                return _toolExecutor.ExecuteAsync(tu.Name, toolInput, ct);
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!turn.OriginalCt.IsCancellationRequested)
+        {
+            turn.TimedOut = turn.Ended = true;
+        }
+
+        if (execResult is null)
+            yield break;
+
+        toolSw.Stop();
+        LogToolResult(_logger, tu.Name, toolSw.ElapsedMilliseconds, execResult.IsError);
+
+        // Step C: sanitize the tool output once before it reaches the UI, history,
+        // session_entries, or hooks. PII in file content, web responses, and shell
+        // output is replaced with deterministic placeholders here so it never
+        // appears in storage or in subsequent LLM context.
+        var toolOutput = _sanitizer?.SanitizeRawText(execResult.Output) ?? execResult.Output;
+
+        yield return new RuntimeEvent.ToolResult(tu.Id, tu.Name, toolOutput, execResult.IsError);
+
+        if (!execResult.IsError && offered?.View is { } view)
+            yield return new RuntimeEvent.ViewOffered(tu.Id, view);
+
+        if (!execResult.IsError && PlanSteps.After(tu.Name, tu.Input, toolOutput) is { } plan)
+            yield return new RuntimeEvent.PlanUpdated(plan);
+
+        // Stop also ends an approval that was waiting; the person didn't refuse it.
+        if (!execResult.Success && !ct.IsCancellationRequested
+            && toolOutput.Contains("denied", StringComparison.OrdinalIgnoreCase))
+            yield return new RuntimeEvent.PermissionDenied(tu.Name, toolOutput);
+
+        // PostToolUse / PostToolUseFailure: fire-and-forget.
+        var postEvent = execResult.IsError ? HookEvent.PostToolUseFailure : HookEvent.PostToolUse;
+        var postCtx = new HookContext(postEvent, SessionId,
+            ToolName: tu.Name,
+            ToolOutput: toolOutput,
+            FilePath: TryExtractFilePath(tu.Input),
+            IsError: execResult.IsError);
+        _ = _hookRunner.RunAsync(postEvent, postCtx, CancellationToken.None)
+            .ContinueWith(static t => { if (t.IsFaulted) _ = t.Exception; }, TaskScheduler.Default);
+
+        turn.Results.Add((toolOutput, execResult.IsError));
+
+        await AppendSessionEntryAsync("tool_result", toolOutput, ct,
+            toolName: tu.Name, toolUseId: tu.Id, isError: execResult.IsError)
+            .ConfigureAwait(false);
+
+        // The same call failing the same way two rounds running, or an internal failure (a database error,
+        // for example), is nothing the model can fix by trying again. A call that fails again after other
+        // work, such as a build after an edit, is normal.
+        if (execResult.IsError
+            && (execResult.Output.StartsWith("[INTERNAL_ERROR]", StringComparison.Ordinal)
+                || (turn.LastErrors.TryGetValue(tu.Key, out var before) && before == toolOutput)))
+        {
+            LogInternalErrorRepeat(_logger, tu.Name, SessionId);
+            turn.RepeatedFailure ??= $"Aborted: tool '{tu.Name}' failed deterministically. "
+                + (toolOutput.Length > 400 ? toolOutput[..399] + "…" : toolOutput);
+        }
+    }
+
+    /// <summary>After all tools of a round ran: hands the results to the model. Returns an error when the turn has to stop.</summary>
+    private string? FinishRound(TurnState turn)
+    {
+        // Append ONE tool-result InputContentBlock per tool call so the LLM receives correctly
+        // paired tool_call_id → tool_result associations (OpenAI requires 1:1 pairing).
+        _history.Add(new InputMessage("user", turn.ToolCalls
+            .Select((t, i) => (InputContentBlock)new InputContentBlock.ToolResultBlock(
+                t.Id, [new ToolResultContentBlock.TextBlock(turn.Results[i].Output)], turn.Results[i].IsError))
+            .ToList()));
+
+        if (turn.RepeatedFailure is not null)
+        {
+            turn.Ended = true;
+            return turn.RepeatedFailure;
+        }
+
+        turn.LastErrors.Clear();
+        for (var i = 0; i < turn.ToolCalls.Count; i++)
+        {
+            if (turn.Results[i].IsError)
+                turn.LastErrors[turn.ToolCalls[i].Key] = turn.Results[i].Output;
+        }
+
+        // Some models get stuck asking for the same thing. Only the same calls giving the same results
+        // count: reading three files in a row is work, reading one file three times is not.
+        var thisRound = string.Join('\n', turn.ToolCalls.Select((t, i) => $"{t.Key}|{turn.Results[i].Output}"));
+        turn.SameRounds = thisRound == turn.LastRound ? turn.SameRounds + 1 : 1;
+        turn.LastRound = thisRound;
+        if (turn.SameRounds >= MaxRepeatedToolCalls)
+        {
+            LogToolCallLoop(_logger, turn.ToolCalls[0].Name, turn.SameRounds, SessionId);
+            turn.FinishNow = "You have made the same tool call several times and got the same result each time.";
+        }
+
+        turn.Round++;
+        return null;
+    }
+
+    /// <summary>Shown after a reply that reached the model's output limit.</summary>
+    internal const string CutOffNote = "\n\n*This reply was cut off at the length limit. Say \"continue\" for the rest.*";
+
+    /// <summary>Saved after work that was stopped, so the model knows about it and the person can say "continue".</summary>
+    internal const string StoppedNote = "*(This reply was stopped before it was finished.)*";
+
+    /// <summary>
+    /// The history as sent for one request: the turn's knowledge goes in front of the person's message, and the reason
+    /// to finish now after the last tool results. Neither is kept in the history.
+    /// </summary>
+    private List<InputMessage> MessagesForRequest(InputMessage requestMessage, string? knowledge, string? finishNow)
+    {
+        var messages = new List<InputMessage>(_history);
+        if (!string.IsNullOrEmpty(knowledge))
+        {
+            // Not there any more when the history was summarised during this turn.
+            var at = messages.FindLastIndex(m => ReferenceEquals(m, requestMessage));
+            if (at >= 0)
+                messages[at] = new InputMessage(requestMessage.Role, [new InputContentBlock.TextBlock(knowledge), .. requestMessage.Content]);
+        }
+        if (finishNow is not null)
+        {
+            messages[^1] = new InputMessage(messages[^1].Role, [.. messages[^1].Content, new InputContentBlock.TextBlock(
+                finishNow + " Don't call any more tools. Answer now with what you have, and say what is left to do.")]);
+        }
+        return messages;
+    }
+
+    private async Task SaveReplyTextAsync(string text, TurnUsage usage, Sovrant.Api.Providers.ILlmProvider provider, CancellationToken ct)
+    {
+        if (text.Length == 0) return;
+        var (input, output) = usage.TakeUnsaved();
+        await AppendSessionEntryAsync("assistant", text, ct, model: Model, provider: FriendlyProviderName(provider),
+            inputTokens: input, outputTokens: output).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// After a turn that ended early, keeps the tool work it had finished. Without a reply behind it the next message
+    /// would drop it with the request (see <see cref="DropUnansweredTail"/>), and "continue" would start from nothing.
+    /// </summary>
+    private async Task KeepFinishedWorkAsync()
+    {
+        if (_history.Count > 0 && _history[^1].Content.Any(b => b is InputContentBlock.ToolUseBlock))
+            _history.RemoveAt(_history.Count - 1); // tool calls that never got results
+        if (_history.Count == 0 || !_history[^1].Content.Any(b => b is InputContentBlock.ToolResultBlock))
+            return;
+        _history.Add(InputMessage.AssistantText(StoppedNote));
+        await AppendSessionEntryAsync("assistant", StoppedNote, CancellationToken.None, model: Model).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -783,196 +1078,6 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         }
     }
 
-    private static readonly int[] s_retryDelaysMs = [1000, 2000, 4000];
-
-    /// <summary>
-    /// Reads all SSE stream events from the provider, retrying on transient errors (up to 3 attempts).
-    /// </summary>
-    private async Task<(List<RuntimeEvent> Events, StreamAccumulation Accumulated)> CollectStreamEventsAsync(
-        Sovrant.Api.Providers.ILlmProvider provider,
-        MessagesRequest request,
-        CancellationToken ct)
-    {
-        const int MaxAttempts = 3;
-
-        (List<RuntimeEvent> Events, StreamAccumulation Accumulated) last = default;
-
-        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
-        {
-            last = await AttemptCollectAsync(provider, request, ct).ConfigureAwait(false);
-
-            if (last.Accumulated.Success) return last;
-
-            var errEvent = last.Events.OfType<RuntimeEvent.RuntimeError>().FirstOrDefault();
-            if (errEvent is null || !IsRetryableError(errEvent.Message) || attempt == MaxAttempts)
-                return last;
-
-            var delayMs = s_retryDelaysMs[attempt - 1];
-            LogRetry(_logger, attempt, MaxAttempts, errEvent.Message, delayMs);
-            await Task.Delay(delayMs, ct).ConfigureAwait(false);
-        }
-
-        return last;
-    }
-
-    /// <summary>The model's reply had no content at all (no text, no tool calls, no output tokens).</summary>
-    internal const string EmptyResponseError =
-        "The model returned an empty response. This often happens when a free model is busy; please try again.";
-
-    private static bool IsRetryableError(string message) =>
-        message.Contains(EmptyResponseError, StringComparison.Ordinal) ||
-        message.Contains("429", StringComparison.Ordinal) ||
-        message.Contains("500", StringComparison.Ordinal) ||
-        message.Contains("502", StringComparison.Ordinal) ||
-        message.Contains("503", StringComparison.Ordinal) ||
-        message.Contains("504", StringComparison.Ordinal) ||
-        message.Contains("Provider returned error", StringComparison.OrdinalIgnoreCase) ||
-        message.Contains("rate limit", StringComparison.OrdinalIgnoreCase) ||
-        message.Contains("too many requests", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Single attempt: reads all SSE stream events from the provider and accumulates them into structured result data.
-    /// </summary>
-    private async Task<(List<RuntimeEvent> Events, StreamAccumulation Accumulated)> AttemptCollectAsync(
-        Sovrant.Api.Providers.ILlmProvider provider,
-        MessagesRequest request,
-        CancellationToken ct)
-    {
-        var events = new List<RuntimeEvent>();
-        var textBuilders = new Dictionary<int, StringBuilder>();
-        var toolUseBuilders = new Dictionary<int, (string Id, string Name, StringBuilder InputJson)>();
-        var stopReason = "end_turn";
-        var inputTokens = 0;
-        var outputTokens = 0;
-        var success = true;
-
-        try
-        {
-            await foreach (var ev in provider.StreamAsync(request, ct).ConfigureAwait(false))
-            {
-                switch (ev)
-                {
-                    case StreamEvent.MessageStart { Message.Usage.InputTokens: var it }:
-                        inputTokens = it;
-                        break;
-
-                    case StreamEvent.ContentBlockStart { Index: var idx, ContentBlock: OutputContentBlock.TextBlock }:
-                        textBuilders[idx] = new StringBuilder();
-                        break;
-
-                    case StreamEvent.ContentBlockStart
-                    {
-                        Index: var idx,
-                        ContentBlock: OutputContentBlock.ToolUseBlock tu
-                    }:
-                        toolUseBuilders[idx] = (tu.Id, tu.Name, new StringBuilder());
-                        break;
-
-                    case StreamEvent.ContentBlockDelta { Index: var idx, Delta: ContentBlockDelta.TextDelta td }:
-                        if (textBuilders.TryGetValue(idx, out var tsb))
-                            tsb.Append(td.Text);
-                        events.Add(new RuntimeEvent.TextChunk(td.Text));
-                        break;
-
-                    case StreamEvent.ContentBlockDelta { Index: var idx, Delta: ContentBlockDelta.InputJsonDelta ij }:
-                        if (toolUseBuilders.TryGetValue(idx, out var tbEntry))
-                            tbEntry.InputJson.Append(ij.PartialJson);
-                        break;
-
-                    case StreamEvent.MessageDelta { Delta.StopReason: var sr, Usage.InputTokens: var it, Usage.OutputTokens: var ot }:
-                        if (sr is not null) stopReason = sr;
-                        if (it > 0) inputTokens = it;   // OpenAI sends input tokens here (not in MessageStart)
-                        outputTokens = ot;
-                        break;
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (InvalidOperationException ex)
-        {
-            LogRequestFailed(_logger, ex.Message);
-            success = false;
-            events.Add(new RuntimeEvent.RuntimeError(
-                FormatProviderError(ex.Message, provider.Name, request.Model)));
-        }
-        catch (HttpRequestException ex)
-        {
-            LogRequestFailed(_logger, ex.Message);
-            success = false;
-            events.Add(new RuntimeEvent.RuntimeError(
-                FormatProviderError(ex.Message, provider.Name, request.Model)));
-        }
-
-        // Build the collected content blocks
-        var blocks = new List<OutputContentBlock>();
-
-        foreach (var (_, sb) in textBuilders.OrderBy(kv => kv.Key))
-        {
-            var text = sb.ToString();
-            if (!string.IsNullOrEmpty(text))
-                blocks.Add(new OutputContentBlock.TextBlock(text));
-        }
-
-        foreach (var (_, (id, name, inputJson)) in toolUseBuilders.OrderBy(kv => kv.Key))
-        {
-            var inputElement = ParseToolInput(inputJson.ToString());
-            blocks.Add(new OutputContentBlock.ToolUseBlock(id, name, inputElement));
-        }
-
-        // A call that "succeeds" with no text, no tool calls and no output tokens is a failed
-        // reply (seen with busy :free models), not an answer. Surface it as a retryable error
-        // instead of ending the turn silently, which looked like the prompt was ignored.
-        if (success && blocks.Count == 0 && outputTokens == 0)
-        {
-            success = false;
-            LogRequestFailed(_logger, EmptyResponseError);
-            events.Add(new RuntimeEvent.RuntimeError(FormatProviderError(EmptyResponseError, provider.Name, request.Model)));
-        }
-
-        var accumulated = new StreamAccumulation(success, stopReason, inputTokens, outputTokens, blocks);
-        return (events, accumulated);
-    }
-
-    private static JsonElement ParseToolInput(string json)
-    {
-        // Use Clone() so the returned JsonElement owns its memory independently of the
-        // JsonDocument (which is otherwise eligible for GC and ArrayPool reclamation).
-        if (string.IsNullOrWhiteSpace(json))
-            return JsonDocument.Parse("{}").RootElement.Clone();
-
-        try
-        {
-            return JsonDocument.Parse(json).RootElement.Clone();
-        }
-        catch (JsonException)
-        {
-            return JsonDocument.Parse("{}").RootElement.Clone();
-        }
-    }
-
-    private static List<InputContentBlock> ConvertToInputBlocks(List<OutputContentBlock> blocks)
-    {
-        var result = new List<InputContentBlock>(blocks.Count);
-        foreach (var block in blocks)
-        {
-            switch (block)
-            {
-                case OutputContentBlock.TextBlock t:
-                    result.Add(new InputContentBlock.TextBlock(t.Text));
-                    break;
-                case OutputContentBlock.ToolUseBlock tu:
-                    result.Add(new InputContentBlock.ToolUseBlock(tu.Id, tu.Name, tu.Input));
-                    break;
-                // Thinking blocks are not sent back to the API as input
-            }
-        }
-
-        return result;
-    }
-
     /// <summary>
     /// Phase 148 — summarises the older part of <see cref="_history"/> once a request reaches
     /// 75% of the model's context window (or the configured threshold; see
@@ -984,7 +1089,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     /// allowed to use, or cost money they didn't choose to spend.
     /// Returns the event to show in the chat, or null when nothing was compacted.
     /// </summary>
-    private async Task<RuntimeEvent.HistoryCompacted?> MaybeCompactHistoryAsync(int inputTokens, CancellationToken ct)
+    private async Task<RuntimeEvent.HistoryCompacted?> MaybeCompactHistoryAsync(int inputTokens, TurnUsage usage, CancellationToken ct)
     {
         var threshold = ConversationCompaction.Threshold(
             _compaction.Current.Threshold,
@@ -1019,12 +1124,13 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         try
         {
             var provider = await _router.RouteAsync(summaryRequest, ct).ConfigureAwait(false);
-            var (_, accumulated) = await AttemptCollectAsync(provider, summaryRequest, ct).ConfigureAwait(false);
+            var reply = new ModelReply();
+            await foreach (var _ in ReadReplyAsync(provider, summaryRequest, reply, ct).ConfigureAwait(false)) { }
+            usage.Add(reply);
+            ct.ThrowIfCancellationRequested();
 
-            var summaryText = string.Join(string.Empty,
-                accumulated.Blocks.OfType<OutputContentBlock.TextBlock>().Select(b => b.Text)).Trim();
-
-            if (!accumulated.Success || string.IsNullOrEmpty(summaryText)) return null;
+            var summaryText = reply.Text.Trim();
+            if (!reply.Success || summaryText.Length == 0) return null;
 
             var pins = ConversationCompaction.Pin(summarised, toKeep, _compactionPins);
             var summaryMessage = ConversationCompaction.SummaryMessage(summaryText, pins);
@@ -1055,6 +1161,9 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         "DocumentGenerate",
         "DocumentFromTemplate",
         "DocumentPackage",
+        "CodeCreate",
+        "CodeCreateMulti",
+        "CodeValidate",
     };
 
     /// <summary>
@@ -1063,7 +1172,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     /// <see cref="JsonElement"/> when augmentation is needed; otherwise
     /// returns the original.
     /// </summary>
-    private JsonElement AugmentScopeIfNeeded(string toolName, JsonElement input)
+    internal async Task<JsonElement> AugmentScopeIfNeededAsync(string toolName, JsonElement input, CancellationToken ct)
     {
         if (!s_scopeAwareTools.Contains(toolName))
             return input;
@@ -1075,25 +1184,81 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         var hasProject = input.TryGetProperty("project_id", out var projProp) && projProp.ValueKind == JsonValueKind.String;
         var hasRun = input.TryGetProperty("run_id", out var runProp) && runProp.ValueKind == JsonValueKind.String;
 
-        if (hasWorkspace && hasProject && hasRun)
-            return input;
-
-        var resolvedUserId = _ownerUserId is { Length: > 0 } u ? u : WorkspaceIdentity.CurrentUserId;
-        var defaultWorkspace = Environment.GetEnvironmentVariable("SOVRANT_WORKSPACE_ID")
+        var resolvedUserId = OwnerUserId is { Length: > 0 } u ? u : WorkspaceIdentity.CurrentUserId;
+        // Read from the reply's field: an async stream doesn't carry LibraryReply past a yield.
+        var filed = _replyLibraryChat?.ProjectId is null ? null : _replyLibraryChat;
+        var defaultWorkspace = filed?.WorkspaceId
+            ?? Environment.GetEnvironmentVariable("SOVRANT_WORKSPACE_ID")
             ?? WorkspaceIdentity.DefaultPersonalFor(resolvedUserId);
-        var defaultProject = Environment.GetEnvironmentVariable("SOVRANT_PROJECT_ID")
+        var defaultProject = filed?.ProjectId
+            ?? Environment.GetEnvironmentVariable("SOVRANT_PROJECT_ID")
             ?? Artifacts.ArtifactScope.DefaultProjectId;
+
+        // Security: the model must not be able to target another user's artifacts by
+        // supplying someone else's workspace_id. When a workspace service is available
+        // (shared servers), verify the caller is a member of the requested workspace;
+        // if not, ignore the supplied workspace/project and fall back to the caller's
+        // own default. Single-user Desktop has no service and is unaffected.
+        var overrideWorkspace = false;
+        if (hasWorkspace && _workspaceService is not null)
+        {
+            var requested = wsProp.GetString();
+            if (!string.IsNullOrEmpty(requested) && !string.Equals(requested, defaultWorkspace, StringComparison.Ordinal))
+            {
+                var isMember = await _workspaceService.IsMemberAsync(requested, resolvedUserId, ct).ConfigureAwait(false);
+                if (!isMember)
+                {
+                    overrideWorkspace = true;
+                    LogScopeOverride(_logger, requested, resolvedUserId);
+                }
+            }
+        }
+
+        // Being in the workspace isn't enough: a named project has to be in it and open to the caller.
+        var overrideProject = false;
+        if (hasProject && filed is null && !overrideWorkspace && _projectService is not null)
+        {
+            var requested = projProp.GetString();
+            if (!string.IsNullOrEmpty(requested)
+                && !string.Equals(requested, defaultProject, StringComparison.Ordinal)
+                && !string.Equals(requested, Artifacts.ArtifactScope.DefaultProjectId, StringComparison.Ordinal))
+            {
+                var workspace = hasWorkspace ? wsProp.GetString() : defaultWorkspace;
+                var project = await _projectService.GetAsync(requested, ct).ConfigureAwait(false);
+                if (project?.WorkspaceId != workspace
+                    || !await _projectService.HasAccessAsync(requested, resolvedUserId, ct).ConfigureAwait(false))
+                {
+                    overrideProject = true;
+                    LogProjectOverride(_logger, requested, resolvedUserId);
+                }
+            }
+        }
+
+        // A conversation filed in a project keeps its files there, whatever the model was told when it started.
+        if (hasWorkspace && hasProject && hasRun && !overrideWorkspace && !overrideProject && filed is null)
+            return input;
 
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
+            // Re-write the scope keys ourselves, so a model-supplied value can't survive
+            // as a duplicate; copy every other property through unchanged.
             foreach (var prop in input.EnumerateObject())
+            {
+                if (prop.NameEquals("workspace_id") || prop.NameEquals("project_id") || prop.NameEquals("run_id"))
+                    continue;
                 prop.WriteTo(writer);
+            }
 
-            if (!hasWorkspace) writer.WriteString("workspace_id", defaultWorkspace);
-            if (!hasProject) writer.WriteString("project_id", defaultProject);
-            if (!hasRun) writer.WriteString("run_id", _sessionId);
+            var finalWorkspace = (!hasWorkspace || overrideWorkspace || filed is not null) ? defaultWorkspace : wsProp.GetString()!;
+            // A foreign workspace drags its project id with it, so reset the project too.
+            var finalProject = (!hasProject || overrideWorkspace || overrideProject || filed is not null) ? defaultProject : projProp.GetString()!;
+            var finalRun = hasRun ? runProp.GetString() : _sessionId;
+
+            writer.WriteString("workspace_id", finalWorkspace);
+            writer.WriteString("project_id", finalProject);
+            if (!string.IsNullOrEmpty(finalRun)) writer.WriteString("run_id", finalRun);
             writer.WriteEndObject();
         }
 
@@ -1107,207 +1272,7 @@ public sealed partial class ConversationRuntime : IConversationRuntime
     // the Artifact tool.
     private const int ContentDisciplineFenceThreshold = 30;
 
-    private static int LongestFencedBlockLines(string text)
-    {
-        if (string.IsNullOrEmpty(text)) return 0;
-        var longest = 0;
-        var inFence = false;
-        var current = 0;
-        foreach (var rawLine in text.Split('\n'))
-        {
-            var line = rawLine.TrimStart();
-            if (line.StartsWith("```", StringComparison.Ordinal))
-            {
-                if (inFence)
-                {
-                    if (current > longest) longest = current;
-                    current = 0;
-                    inFence = false;
-                }
-                else
-                {
-                    inFence = true;
-                    current = 0;
-                }
-                continue;
-            }
-            if (inFence) current++;
-        }
-        // Unclosed fence — still count what we accumulated.
-        if (inFence && current > longest) longest = current;
-        return longest;
-    }
-
-    private bool HostToolsAvailable()
-    {
-        var defs = _toolRegistry.GetDefinitions();
-        for (var i = 0; i < defs.Count; i++)
-            if (defs[i].Name is "Read" or "Bash" or "PowerShell") return true;
-        return false;
-    }
-
-    private bool ArtifactToolRegistered()
-    {
-        var defs = _toolRegistry.GetDefinitions();
-        for (var i = 0; i < defs.Count; i++)
-            if (defs[i].Name == "Artifact") return true;
-        return false;
-    }
-
-    // Language tag → file extension map for auto-saved artifacts.
-    private static readonly Dictionary<string, string> s_langToExt =
-        new(StringComparer.OrdinalIgnoreCase)
-        {
-            ["python"] = "py", ["py"] = "py",
-            ["javascript"] = "js", ["js"] = "js",
-            ["typescript"] = "ts", ["ts"] = "ts",
-            ["csharp"] = "cs", ["cs"] = "cs", ["c#"] = "cs",
-            ["java"] = "java",
-            ["go"] = "go",
-            ["rust"] = "rs", ["rs"] = "rs",
-            ["cpp"] = "cpp", ["c++"] = "cpp",
-            ["c"] = "c",
-            ["ruby"] = "rb", ["rb"] = "rb",
-            ["php"] = "php",
-            ["swift"] = "swift",
-            ["kotlin"] = "kt",
-            ["shell"] = "sh", ["bash"] = "sh", ["sh"] = "sh",
-            ["powershell"] = "ps1", ["ps1"] = "ps1",
-            ["sql"] = "sql",
-            ["html"] = "html",
-            ["css"] = "css",
-            ["json"] = "json",
-            ["yaml"] = "yaml", ["yml"] = "yaml",
-            ["toml"] = "toml",
-            ["xml"] = "xml",
-            ["markdown"] = "md", ["md"] = "md",
-        };
-
-    private static string LangToExt(string lang) =>
-        s_langToExt.TryGetValue(lang.Trim(), out var ext) ? ext : "txt";
-
-    /// <summary>
-    /// Extracts fenced code blocks at or above <paramref name="threshold"/> lines.
-    /// Returns (language, content) pairs in order of appearance.
-    /// </summary>
-    private static List<(string Language, string Content)> ExtractLongFencedBlocks(string text, int threshold)
-    {
-        var result = new List<(string, string)>();
-        var lines = text.Split('\n');
-        var inFence = false;
-        var lang = string.Empty;
-        var buf = new System.Text.StringBuilder();
-
-        foreach (var rawLine in lines)
-        {
-            var line = rawLine.TrimStart();
-            if (!inFence && line.StartsWith("```", StringComparison.Ordinal))
-            {
-                lang = line[3..].Trim();
-                inFence = true;
-                buf.Clear();
-            }
-            else if (inFence && line.StartsWith("```", StringComparison.Ordinal))
-            {
-                var content = buf.ToString();
-                var lineCount = content.Split('\n').Length;
-                if (lineCount >= threshold)
-                    result.Add((lang, content.TrimEnd()));
-                inFence = false;
-                lang = string.Empty;
-                buf.Clear();
-            }
-            else if (inFence)
-            {
-                buf.Append(rawLine).Append('\n');
-            }
-        }
-
-        // Unclosed fence — include if long enough.
-        if (inFence)
-        {
-            var content = buf.ToString();
-            if (content.Split('\n').Length >= threshold)
-                result.Add((lang, content.TrimEnd()));
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Auto-saves long fenced code blocks that bypassed the Artifact tool and
-    /// yields <see cref="RuntimeEvent.ArtifactWritten"/> events for each saved block.
-    /// </summary>
-    private async IAsyncEnumerable<RuntimeEvent> AutoSaveFencedBlocksAsync(
-        string assistantText,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
-    {
-        var blocks = ExtractLongFencedBlocks(assistantText, ContentDisciplineFenceThreshold);
-        if (blocks.Count == 0 || _artifactStore == null) yield break;
-
-        var events = await CollectAutoSaveEventsAsync(blocks, ct).ConfigureAwait(false);
-        foreach (var ev in events)
-            yield return ev;
-    }
-
-    private async Task<List<RuntimeEvent>> CollectAutoSaveEventsAsync(
-        List<(string Language, string Content)> blocks,
-        CancellationToken ct)
-    {
-        var result = new List<RuntimeEvent>();
-        if (_artifactStore == null) return result;
-
-        var resolvedUserId = _ownerUserId is { Length: > 0 } u ? u : WorkspaceIdentity.CurrentUserId;
-        var workspaceId = Environment.GetEnvironmentVariable("SOVRANT_WORKSPACE_ID")
-            ?? WorkspaceIdentity.DefaultPersonalFor(resolvedUserId);
-        var projectId = Environment.GetEnvironmentVariable("SOVRANT_PROJECT_ID")
-            ?? ArtifactScope.DefaultProjectId;
-
-        var scope = new ArtifactScope
-        {
-            WorkspaceId = workspaceId,
-            ProjectId = projectId,
-            RunId = _sessionId,
-        };
-
-        ArtifactHandle? handle = null;
-        var counter = new Dictionary<string, int>(StringComparer.Ordinal);
-
-        foreach (var (lang, content) in blocks)
-        {
-            try
-            {
-                handle ??= await _artifactStore.CreateRunScopeAsync(scope, ct).ConfigureAwait(false);
-
-                var ext = LangToExt(lang);
-                counter.TryGetValue(ext, out var idx);
-                counter[ext] = idx + 1;
-                var fileName = idx == 0 ? $"output.{ext}" : $"output_{idx}.{ext}";
-
-                using var stream = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(content));
-                await _artifactStore.WriteAsync(handle, fileName, stream, "text/plain", ct).ConfigureAwait(false);
-                var accessUrl = await _artifactStore.GetAccessUrlAsync(handle, fileName, TimeSpan.FromDays(1), ct).ConfigureAwait(false);
-
-                var format = string.IsNullOrEmpty(lang) ? ext : lang;
-                result.Add(new RuntimeEvent.ArtifactWritten(
-                    Path: fileName,
-                    Format: format,
-                    SizeBytes: stream.Length,
-                    AccessUrl: accessUrl,
-                    RunId: _sessionId,
-                    WorkspaceId: workspaceId,
-                    ProjectId: projectId));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                LogAutoSaveFailed(_logger, ex, _sessionId);
-            }
-        }
-
-        return result;
-    }
-
-    private async Task AppendSessionEntryAsync(
+    private async Task<string> AppendSessionEntryAsync(
         string role,
         string content,
         CancellationToken ct,
@@ -1335,517 +1300,65 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         };
 
         await _sessionStore.AppendAsync(SessionId, entry, _ownerUserId, ct).ConfigureAwait(false);
-    }
-
-    private RuntimeEvent.TurnCost? RecordCostIfEnabled(int inputTokens, int outputTokens)
-    {
-        if (_costFacade is null) return null;
-        var record = _costFacade.RecordTurn(
-            _sessionId, Model, inputTokens, outputTokens);
-        return new RuntimeEvent.TurnCost(record.EstimatedUsd, record.Source);
-    }
-
-    private string BuildSystemPrompt(Prompt.ICapabilityCatalog? catalog = null)
-    {
-        var sb = new StringBuilder(
-            "You are a highly capable AI assistant with access to tools. " +
-            $"You are powered by the {Model} model, served through the Sovrant runtime. " +
-            "When asked what model or provider you are, state your actual model name. " +
-            "When you have tools available, USE them proactively to accomplish the user's request. " +
-            "Do not just describe what you would do — actually do it by calling the appropriate tools. " +
-            "If you need to read a file, call the read tool. If you need to write code, call the write tool. " +
-            "If you need permission for a dangerous action, call the tool and the system will prompt the user to approve. " +
-            "For simple greetings and conversational messages, respond with plain text.");
-
-        if (_config.PermissionMode == Permissions.PermissionMode.Plan)
-        {
-            sb.Append("\n\nYou are operating in PLAN MODE. ")
-              .Append("You may only read files and gather information. ")
-              .Append("You must not execute write, edit, delete, or shell operations. ")
-              .Append("Describe what you would do instead. ")
-              .Append("You MAY call ExitPlanMode to leave plan mode when instructed by the user.");
-        }
-
-        // Artifacts guidance — use the Artifact tool for documents, plans, reports, etc.
-        var resolvedUserId = _ownerUserId is { Length: > 0 } u ? u : WorkspaceIdentity.CurrentUserId;
-        var workspaceId = Environment.GetEnvironmentVariable("SOVRANT_WORKSPACE_ID")
-            ?? WorkspaceIdentity.DefaultPersonalFor(resolvedUserId);
-        var projectId = Environment.GetEnvironmentVariable("SOVRANT_PROJECT_ID")
-            ?? Artifacts.ArtifactScope.DefaultProjectId;
-        sb.Append("\n\n## Output and Artifact Rules\n")
-          .Append("ALWAYS use the Artifact tool (action='write') when you produce ANY of the following: ")
-          .Append("documents, plans, reports, specifications, summaries, analyses, guides, code files, configs, data files, ")
-          .Append("or any content longer than a short snippet. ")
-          .Append("Do NOT paste long content into chat — save it as an artifact and tell the user it is ready.\n")
-          .Append("Use this scope for ALL artifact writes — do not omit these fields:\n")
-          .Append("  workspace_id='").Append(workspaceId).Append("'\n")
-          .Append("  project_id='").Append(projectId).Append("'\n")
-          .Append("  run_id='").Append(_sessionId).Append("'\n")
-          .Append("Choose a descriptive relative path (e.g. 'plan.md', 'report.md', 'output/data.json').\n");
-
-        // On a hosted server (Web, Server) file and shell tools may be off for this person — they'd run
-        // on the server itself (Phase 145 Part D). Then don't describe them, and don't put the server's
-        // own memory files or git state into the prompt: they belong to whoever runs the server.
-        if (HostToolsAvailable())
-        {
-            sb.Append("The Write tool is ONLY for editing existing source code files at absolute paths. ")
-              .Append("Never use Write to create new documents or save generated content.");
-
-            // Phase 43 (moved here from the unused SystemPromptBuilder in Phase 148): tell the model which
-            // shell runs its commands, so it doesn't write bash one-liners PowerShell can't parse.
-            sb.Append("\n\n").Append(OperatingSystem.IsWindows()
-                ? "The Bash tool on this system runs commands through PowerShell (pwsh 7+ if available, otherwise " +
-                  "Windows PowerShell 5.1). Write PowerShell, not bash: chain commands with `;` (not `&&`, which " +
-                  "Windows PowerShell 5.1 doesn't support), and use Get-ChildItem, Remove-Item, Copy-Item, Get-Content " +
-                  "and Set-Location when you need more than the basic aliases. Forward slashes in paths work. The " +
-                  "working directory persists across Bash calls."
-                : "The Bash tool on this system runs commands through /bin/bash with standard POSIX syntax. The " +
-                  "working directory persists across Bash calls.");
-
-            // Global memory: ~/.sovrant/memory.md
-            var globalMemory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                ".sovrant", "memory.md");
-            AppendMemoryFile(sb, globalMemory, "Global memory");
-
-            // Project memory: .sovrant/memory.md in the working directory
-            var projectMemory = Path.Combine(
-                Directory.GetCurrentDirectory(), ".sovrant", "memory.md");
-            AppendMemoryFile(sb, projectMemory, "Project memory");
-
-            // Git context: branch, status, recent commits
-            AppendGitContext(sb, Directory.GetCurrentDirectory());
-        }
-        else
-        {
-            sb.Append("File and shell tools (reading or writing files on disk, running commands) aren't available here. ")
-              .Append("Save anything you create with the Artifact tool; if the user asks for something that needs them, say so plainly.");
-        }
-
-        if (catalog is not null)
-        {
-            var hasItems = catalog.Skills.Count > 0 || catalog.AgentTemplateNames.Count > 0
-                || catalog.ToolGuides.Count > 0;
-
-            if (_knowledgeRouter is not null)
-            {
-                // Phase 116 E — dynamic routing is active. Inject only a capability hint;
-                // relevant items are delivered per-turn via the knowledge addendum so the
-                // stable base prompt stays cacheable.
-                if (hasItems)
-                    sb.Append("\n\nYou have access to custom skills (use the Skill tool, e.g. Skill name=\"review\"), ")
-                      .Append("agent templates (use the Agent tool with template=), and document templates ")
-                      .Append("(use DocumentFromTemplate). Relevant items are provided as context with each request.");
-            }
-            else
-            {
-                // Static fallback — inject full catalog when no router is registered.
-                if (catalog.Skills.Count > 0)
-                {
-                    sb.Append("\n\nAvailable skills (invoke via the Skill tool, e.g. Skill name=\"review\"):");
-                    foreach (var (name, description, trigger) in catalog.Skills)
-                    {
-                        sb.Append("\n- ").Append(name);
-                        if (!string.IsNullOrWhiteSpace(trigger))
-                            sb.Append(" (").Append(trigger).Append(')');
-                        if (!string.IsNullOrWhiteSpace(description))
-                        {
-                            var safeDesc = _sanitizer?.SanitizeRawText(description) ?? description;
-                            sb.Append(": ").Append(safeDesc);
-                        }
-                    }
-                }
-
-                if (catalog.AgentTemplateNames.Count > 0)
-                {
-                    var names = string.Join(", ", catalog.AgentTemplateNames);
-                    sb.Append("\n\nAvailable agent templates (pass as 'template' to the Agent tool): ")
-                      .Append(names).Append('.');
-                }
-
-                if (catalog.ToolGuides.Count > 0)
-                {
-                    sb.Append("\n\nTool usage guides (authored knowledge for specific tools):");
-                    string? currentCategory = null;
-                    foreach (var (slug, name, description, category, body) in catalog.ToolGuides)
-                    {
-                        if (!string.Equals(category, currentCategory, StringComparison.OrdinalIgnoreCase))
-                        {
-                            currentCategory = category;
-                            sb.Append("\n\n[").Append(category).Append(']');
-                        }
-                        sb.Append("\n\n### ").Append(name);
-                        if (!string.IsNullOrWhiteSpace(description))
-                            sb.Append('\n').Append(_sanitizer?.SanitizeRawText(description) ?? description);
-                        sb.Append('\n').Append(_sanitizer?.SanitizeRawText(body) ?? body);
-                    }
-                }
-            }
-        }
-
-        return sb.ToString();
-    }
-
-    private string BuildKnowledgeAddendum(Prompt.KnowledgeSelection selection)
-    {
-        var sb = new StringBuilder("[Relevant knowledge context for this request]");
-
-        if (selection.Skills.Count > 0)
-        {
-            sb.Append("\n\n**Skills** (invoke via the Skill tool, e.g. Skill name=\"review\"):");
-            foreach (var s in selection.Skills)
-            {
-                sb.Append("\n- ").Append(s.Name);
-                if (!string.IsNullOrWhiteSpace(s.Trigger))
-                    sb.Append(" (trigger: ").Append(s.Trigger).Append(')');
-                if (!string.IsNullOrWhiteSpace(s.Description))
-                    sb.Append(": ").Append(_sanitizer?.SanitizeRawText(s.Description) ?? s.Description);
-            }
-        }
-
-        if (selection.Agents.Count > 0)
-        {
-            sb.Append("\n\n**Agent templates** (invoke via the Agent tool with template=):");
-            foreach (var a in selection.Agents)
-            {
-                sb.Append("\n- ").Append(a.Name);
-                if (!string.IsNullOrWhiteSpace(a.Description))
-                    sb.Append(": ").Append(_sanitizer?.SanitizeRawText(a.Description) ?? a.Description);
-            }
-        }
-
-        if (selection.DocumentTemplates.Count > 0)
-        {
-            sb.Append("\n\n**Document templates** (invoke via the DocumentFromTemplate tool):");
-            foreach (var d in selection.DocumentTemplates)
-            {
-                sb.Append("\n- ").Append(d.Name);
-                if (!string.IsNullOrWhiteSpace(d.Description))
-                    sb.Append(": ").Append(_sanitizer?.SanitizeRawText(d.Description) ?? d.Description);
-            }
-        }
-
-        if (selection.ToolGuides.Count > 0)
-        {
-            sb.Append("\n\n**Tool guides** (usage instructions for relevant tools):");
-            foreach (var t in selection.ToolGuides)
-            {
-                sb.Append("\n\n### ").Append(t.Name);
-                if (!string.IsNullOrWhiteSpace(t.Description))
-                    sb.Append('\n').Append(_sanitizer?.SanitizeRawText(t.Description) ?? t.Description);
-                if (!string.IsNullOrWhiteSpace(t.Body))
-                    sb.Append('\n').Append(_sanitizer?.SanitizeRawText(t.Body) ?? t.Body);
-            }
-        }
-
-        return sb.ToString();
-    }
-
-    private static void AppendMemoryFile(StringBuilder sb, string path, string label)
-    {
-        if (!File.Exists(path)) return;
-        try
-        {
-            var content = File.ReadAllText(path).Trim();
-            if (string.IsNullOrEmpty(content)) return;
-            sb.Append("\n\n---\n")
-              .Append("## ").Append(label).Append(" (").Append(path).Append(")\n\n")
-              .Append(content);
-        }
-        catch (IOException) { /* silently skip unreadable files */ }
-    }
-
-    private static void AppendGitContext(StringBuilder sb, string workingDir)
-    {
-        try
-        {
-            // Check if we're in a git repo
-            var branch = RunGit(workingDir, "rev-parse --abbrev-ref HEAD");
-            if (string.IsNullOrEmpty(branch)) return;
-
-            sb.Append("\n\n---\n## Git Context\n\n");
-            sb.Append("- **Branch:** ").Append(branch).Append('\n');
-
-            var status = RunGit(workingDir, "status --porcelain");
-            if (!string.IsNullOrEmpty(status))
-            {
-                var lines = status.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-                sb.Append("- **Working tree:** ").Append(lines.Length).Append(" changed file(s)\n");
-            }
-            else
-            {
-                sb.Append("- **Working tree:** clean\n");
-            }
-
-            var log = RunGit(workingDir, "log --oneline -5");
-            if (!string.IsNullOrEmpty(log))
-            {
-                sb.Append("\n**Recent commits:**\n```\n").Append(log).Append("\n```\n");
-            }
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // Git not available or not a repo — silently skip.
-        }
-    }
-
-    private static string? RunGit(string workingDir, string args)
-    {
-        try
-        {
-            using var process = new System.Diagnostics.Process();
-            process.StartInfo = new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = "git",
-                Arguments = args,
-                WorkingDirectory = workingDir,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
-            process.Start();
-            var output = process.StandardOutput.ReadToEnd().Trim();
-            process.WaitForExit(3000);
-            return process.ExitCode == 0 ? output : null;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            return null;
-        }
+        return entry.Id;
     }
 
     /// <summary>
-    /// Simple heuristic to detect if the user's message likely requires tool use.
-    /// Short greetings, questions, and conversational messages return false.
-    /// Messages that mention files, code, commands, etc. return true.
+    /// Sends the waiting files that go with this message, and lists every file of the chat for the model
+    /// (Phase 146 step 2).
     /// </summary>
-    /// <summary>
-    /// Caps max_tokens to a value the model is known to support.
-    /// Older gpt-4 variants (gpt-4, gpt-4-turbo, gpt-3.5) only support 4096 output tokens.
-    /// Modern models (gpt-4o, gpt-4.1, gpt-4.5, gpt-5) support 16K+.
-    /// </summary>
-    private static int CapMaxTokens(string model, int configured)
+    private async Task<(string Note, List<ChatFiles.AttachedFile> Files)> AttachFilesAsync(string messageId, CancellationToken ct)
     {
-        var name = model;
-        var slash = model.LastIndexOf('/');
-        if (slash >= 0) name = model[(slash + 1)..];
-
-        // gpt-4o / gpt-4o-mini — max output 16384
-        if (name.StartsWith("gpt-4o", StringComparison.OrdinalIgnoreCase))
-            return Math.Min(configured, 16_384);
-
-        // gpt-4.1, gpt-4.1-mini, gpt-4.1-nano — max output 32768
-        if (name.StartsWith("gpt-4.1", StringComparison.OrdinalIgnoreCase))
-            return Math.Min(configured, 32_768);
-
-        // gpt-4.5 — max output 16384
-        if (name.StartsWith("gpt-4.5", StringComparison.OrdinalIgnoreCase))
-            return Math.Min(configured, 16_384);
-
-        // gpt-5 — pass through (high output limit)
-        if (name.StartsWith("gpt-5", StringComparison.OrdinalIgnoreCase))
-            return configured;
-
-        // o-series reasoning models — max output varies but 100K is safe
-        if (name.StartsWith("o1", StringComparison.OrdinalIgnoreCase)
-            || name.StartsWith("o3", StringComparison.OrdinalIgnoreCase)
-            || name.StartsWith("o4", StringComparison.OrdinalIgnoreCase))
-            return Math.Min(configured, 100_000);
-
-        // Legacy gpt-4 and gpt-3.5 — cap at 4096
-        if (name.StartsWith("gpt-4", StringComparison.OrdinalIgnoreCase)
-            || name.StartsWith("gpt-3", StringComparison.OrdinalIgnoreCase))
-            return Math.Min(configured, 4096);
-
-        // Non-OpenAI models (DeepSeek, Claude, Llama, etc.) — pass through
-        return configured;
+        if (_chatFiles is null)
+            return (string.Empty, []);
+        var chatId = SessionContext.Current?.SessionId ?? _sessionId;
+        var withMessage = ChatFiles.TurnFiles.Current;
+        if (withMessage.Count > 0)
+            await _chatFiles.MarkSentAsync(chatId, withMessage, messageId, ct).ConfigureAwait(false);
+        var files = (await _chatFiles.ListAsync(chatId, ct).ConfigureAwait(false))
+            .Where(f => f.Sent)
+            .Select((f, i) => new ChatFiles.AttachedFile(i + 1, f, _chatFiles.PathOf(chatId, f)))
+            .ToList();
+        return (ChatFiles.AttachedFiles.Note(files, withMessage, _chatFiles.Extractors), files);
     }
 
-    /// <summary>
-    /// Derives a human-friendly provider name from the provider's base URL host.
-    /// E.g. "openrouter.ai" → "OpenRouter", "api.openai.com" → "OpenAI".
-    /// Falls back to the provider's internal name if the host isn't recognized.
-    /// </summary>
-    private static string FriendlyProviderName(Sovrant.Api.Providers.ILlmProvider provider)
+    /// <summary>The reading tool for attached files is offered in a chat that has some, whatever else is offered, and nowhere else.</summary>
+    private static IReadOnlyList<ToolDefinition> WithAttachmentTool(IReadOnlyList<ToolDefinition> tools, bool hasFiles)
     {
-        var host = provider.BaseUrl.Host;
-        // Local endpoints are reached through the primary provider at the profile's URL (Phase 138);
-        // Ollama's and LM Studio's standard ports identify them.
-        if (provider.BaseUrl.IsLoopback && provider.BaseUrl.Port == 11434) return "Ollama";
-        if (provider.BaseUrl.IsLoopback && provider.BaseUrl.Port == 1234) return "LM Studio";
-        if (host.Contains("openrouter", StringComparison.OrdinalIgnoreCase)) return "OpenRouter";
-        if (host.Contains("openai", StringComparison.OrdinalIgnoreCase)) return "OpenAI";
-        if (host.Contains("anthropic", StringComparison.OrdinalIgnoreCase)) return "Anthropic";
-        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host == "127.0.0.1") return "Local";
-        if (host.Contains("ollama", StringComparison.OrdinalIgnoreCase)) return "Ollama";
-        if (host.Contains("groq", StringComparison.OrdinalIgnoreCase)) return "Groq";
-        if (host.Contains("together", StringComparison.OrdinalIgnoreCase)) return "Together";
-        if (host.Contains("mistral", StringComparison.OrdinalIgnoreCase)) return "Mistral";
-        if (host.Contains("deepseek", StringComparison.OrdinalIgnoreCase)) return "DeepSeek";
-        if (host.Contains("google", StringComparison.OrdinalIgnoreCase)) return "Google";
-        // Fallback: capitalize the first segment of the host.
-        var firstSegment = host.Split('.')[0];
-        return char.ToUpperInvariant(firstSegment[0]) + firstSegment[1..];
+        var others = tools.Where(t => t.Name != ChatFiles.AttachedFiles.ToolName);
+        return hasFiles ? [.. others, ChatFiles.AttachedFiles.Definition] : [.. others];
     }
 
-    /// <summary>
-    /// Enriches a raw provider error with model and provider context so the UI
-    /// can show the user exactly which model/provider failed and why.
-    /// </summary>
-    private static string FormatProviderError(string rawError, string providerName, string model)
+    /// <summary>Records what the turn used, once. Null when there is no cost to show.</summary>
+    private async Task<RuntimeEvent.TurnCost?> RecordUsageAsync(TurnUsage usage)
     {
-        // Strip provider prefix from model for display (e.g. "google/gemma-4:free" → "gemma-4:free")
-        var displayModel = model;
-        var slash = model.LastIndexOf('/');
-        if (slash >= 0) displayModel = model[(slash + 1)..];
+        if (usage.Recorded || usage.InputTokens + usage.OutputTokens == 0) return null;
+        usage.Recorded = true;
+        var record = _costFacade?.RecordTurn(
+            _sessionId, Model, usage.InputTokens, usage.OutputTokens,
+            new CostHints { CacheReadTokens = usage.CacheReadTokens, CacheWriteTokens = usage.CacheWriteTokens });
 
-        return $"[{providerName} · {displayModel}] {rawError}";
-    }
-
-    private static readonly string[] s_shortToolKeywords =
-    [
-        "read", "write", "run", "list", "find", "search",
-        "edit", "create", "delete", "fix", "debug",
-    ];
-
-    private static readonly string[] s_longToolKeywords =
-    [
-        "file", "directory", "folder", "code", "function", "class", "method",
-        "read", "write", "edit", "create", "delete", "remove", "rename",
-        "run", "execute", "command", "shell", "bash", "powershell",
-        "search", "find", "grep", "glob", "list",
-        "fix", "debug", "refactor", "test", "build", "compile",
-        "install", "deploy", "commit", "push", "pull",
-        "api", "endpoint", "database", "migration",
-        "implement", "add", "update", "modify", "change",
-        "research", "look up", "fetch", "download", "web", "url", "http",
-        "explain", "analyze", "review", "check", "show", "open",
-    ];
-
-    private static bool LooksLikeToolRequest(string message)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-
-        // OrdinalIgnoreCase avoids the ToLowerInvariant() string allocation
-        // per call — Contains with that comparer does case folding inline.
-        var keywords = message.Length < 20 ? s_shortToolKeywords : s_longToolKeywords;
-        foreach (var kw in keywords)
+        // Phase 150: the same turn under its person, which the usage charts add up. A stopped turn counts too.
+        if (_usageStore is not null)
         {
-            if (message.Contains(kw, StringComparison.OrdinalIgnoreCase))
-                return true;
+            try
+            {
+                await _usageStore.RecordAsync(
+                    new TokenUsageRecord(
+                        SessionId, Model, usage.InputTokens, usage.OutputTokens, record?.EstimatedUsd,
+                        UserId: OwnerUserId ?? Auth.AmbientPrincipal.Current?.UserId,
+                        CachedTokens: usage.CacheReadTokens),
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+#pragma warning disable CA1031 // A chart missing one turn is better than a reply that fails because of it.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                LogUsageNotSaved(_logger, ex);
+            }
         }
 
-        // Check for file paths (contains / or \ with an extension).
-        if (message.Contains('/', StringComparison.Ordinal) || message.Contains('\\', StringComparison.Ordinal))
-            return true;
-
-        return false;
-    }
-
-    /// <summary>
-    /// Returns true when at least one MCP server is active for the current session.
-    /// Null allow-list = all connected servers active. Empty list = all disabled.
-    /// </summary>
-    private bool HasActiveMcpServers()
-    {
-        if (_mcpClients is null || !_mcpClients.HasClients)
-            return false;
-        var allowed = SessionContext.Current?.AllowedMcpServers;
-        // Empty list means user explicitly disabled all MCP for this session.
-        return allowed is not { Count: 0 };
-    }
-
-    /// <summary>
-    /// Returns a system-prompt suffix listing the MCP servers active for this
-    /// session, or null when none are active. Appended per-turn so the model
-    /// always knows which external tools are available.
-    /// </summary>
-    private string? BuildMcpHint()
-    {
-        if (_mcpClients is null || !_mcpClients.HasClients)
-            return null;
-        var allowed = SessionContext.Current?.AllowedMcpServers;
-        if (allowed is { Count: 0 })
-            return null;
-
-        var activeServers = allowed is { Count: > 0 }
-            ? (IEnumerable<string>)allowed
-            : _mcpClients.Clients.Keys;
-
-        var list = string.Join(", ", activeServers);
-        return $"\n\nThe following MCP server(s) are enabled for this session: {list}. " +
-               "Their tools are already available in your tool list — call them directly " +
-               "to fulfil any request related to those services.";
-    }
-
-    /// <summary>
-    /// Safety-net cap applied when no per-model <c>MaxTools</c> override is
-    /// configured — matches the OpenAI Chat Completions API's documented hard
-    /// limit of 128 tool definitions per request, shared by every
-    /// OpenAI-compatible provider Sovrant routes through.
-    /// </summary>
-    private const int DefaultMaxToolsFallback = 128;
-
-    /// <summary>
-    /// Filters the tool list based on model capabilities and the per-session
-    /// MCP connection allow-list. If the model doesn't support native tools,
-    /// returns empty. If <see cref="SessionConfig.AllowedMcpServers"/> is set,
-    /// MCP-sourced tools whose server isn't on the list are dropped.
-    /// </summary>
-    private IReadOnlyList<ToolDefinition> FilterToolsForModel(
-        IReadOnlyList<ToolDefinition> tools,
-        IReadOnlySet<string>? mcpToolFilter = null)
-    {
-        if (tools.Count == 0)
-            return tools;
-
-        // Per-session MCP gating — drop tools registered from servers the user
-        // didn't select for this session. Non-MCP tools are unaffected.
-        // The HashSet is cached on SessionConfig so we don't rebuild it per turn.
-        var allowSet = SessionContext.Current?.AllowedMcpServersSet;
-        if (allowSet is not null && _mcpClients is not null)
-        {
-            tools = tools
-                .Where(t => !_mcpClients.ToolToServer.TryGetValue(t.Name, out var server)
-                            || allowSet.Contains(server))
-                .ToList();
-        }
-
-        // Phase 116 G — per-turn MCP tool relevance filter. When the knowledge router
-        // scored MCP tools and produced a non-null filter, drop MCP tools not in the set.
-        // Non-MCP tools (not in ToolToServer) are always passed through unchanged.
-        if (mcpToolFilter is not null && _mcpClients is not null)
-        {
-            tools = tools
-                .Where(t => !_mcpClients.ToolToServer.ContainsKey(t.Name)
-                            || mcpToolFilter.Contains(t.Name))
-                .ToList();
-        }
-
-        if (_capabilityRegistry is null)
-            return tools.Count > DefaultMaxToolsFallback
-                ? tools.Take(DefaultMaxToolsFallback).ToList()
-                : tools;
-
-        var caps = _capabilityRegistry.GetCapabilities(Model);
-
-        // Model doesn't support native tool calling — don't send tools.
-        if (!caps.NativeTools)
-            return [];
-
-        // Per-model MaxTools overrides (for models that degrade with many tools)
-        // take priority, but nothing populates MaxTools for the vast majority of
-        // models today. Falling back to "no limit" there is unsafe: OpenAI's Chat
-        // Completions API — and every OpenAI-compatible provider behind it
-        // (OpenRouter, Ollama, etc.) — hard-rejects requests with more than 128
-        // tool definitions with a 400. Fall back to that ceiling instead of
-        // sending the registry unbounded.
-        var max = caps.MaxTools is > 0 ? Math.Min(caps.MaxTools.Value, DefaultMaxToolsFallback) : DefaultMaxToolsFallback;
-        if (tools.Count > max)
-            return tools.Take(max).ToList();
-
-        return tools;
+        return record is null ? null : new RuntimeEvent.TurnCost(record.EstimatedUsd, record.Source);
     }
 
     private static string? TryExtractFilePath(JsonElement input)
@@ -1857,11 +1370,4 @@ public sealed partial class ConversationRuntime : IConversationRuntime
         }
         return null;
     }
-
-    private sealed record StreamAccumulation(
-        bool Success,
-        string StopReason,
-        int InputTokens,
-        int OutputTokens,
-        List<OutputContentBlock> Blocks);
 }

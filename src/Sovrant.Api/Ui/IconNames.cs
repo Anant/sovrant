@@ -16,6 +16,7 @@ public static class IconNames
     public const string Agents = "agents";
     public const string Projects = "projects";
     public const string Admin = "admin";
+    public const string Help = "help";
     public const string Workflow = "workflow";
     public const string Orchestration = "orchestration";
     public const string Swarm = "swarm";
@@ -36,9 +37,11 @@ public static class IconNames
     public const string Close = "close";
     public const string More = "more";
     public const string Rename = "rename";
+    public const string Compose = "compose";
     public const string Delete = "delete";
     public const string Send = "send";
     public const string Attach = "attach";
+    public const string Mic = "mic";
     public const string Allow = "allow";
     public const string AllowAll = "allow-all";
     public const string Deny = "deny";
@@ -52,6 +55,8 @@ public static class IconNames
 
     // Objects
     public const string Folder = "folder";
+    /// <summary>A folder on the computer's disk, as opposed to a Sovrant <see cref="Folder"/>.</summary>
+    public const string Disk = "disk";
     public const string NewFolder = "folder-new";
     public const string Tool = "tool";
     public const string Package = "package";
@@ -85,10 +90,10 @@ public static class IconNames
     /// <summary>Every name, for the tests that prove both surfaces resolve all of them.</summary>
     public static IReadOnlyList<string> All { get; } =
     [
-        Dashboard, Chat, Knowledge, Agents, Projects, Admin, Workflow, Orchestration, Swarm, Team,
+        Dashboard, Chat, Knowledge, Agents, Projects, Admin, Help, Workflow, Orchestration, Swarm, Team,
         Sequential, Parallel, Integrations, Workspace, Model, Trust, Diagnostics, RailCollapse, RailExpand,
-        Search, Add, Close, More, Rename, Delete, Send, Attach, Allow, AllowAll, Deny, Expand, Refresh, Stop, Dropdown, Back, SortAscending, SortDescending,
-        Folder, NewFolder, Tool, Package, Image, Automation, Brand, File, FilePdf, FileWord, FileSheet,
+        Search, Add, Close, More, Rename, Compose, Delete, Send, Attach, Mic, Allow, AllowAll, Deny, Expand, Refresh, Stop, Dropdown, Back, SortAscending, SortDescending,
+        Folder, Disk, NewFolder, Tool, Package, Image, Automation, Brand, File, FilePdf, FileWord, FileSheet,
         FileSlides, FileMarkdown,
         Private, Public, Done, Failed, Warning,
         ProviderCloud, ProviderLocal, IntegrationAutomation, IntegrationPlatform, IntegrationDatabase,

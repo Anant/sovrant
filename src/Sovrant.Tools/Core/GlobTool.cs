@@ -2,18 +2,20 @@ using System.Text.Json;
 using Microsoft.Extensions.FileSystemGlobbing;
 using Microsoft.Extensions.FileSystemGlobbing.Abstractions;
 using Sovrant.Api.Types;
+using Sovrant.Runtime.Governance;
 
 namespace Sovrant.Tools.Core;
 
 /// <summary>Finds files matching a glob pattern, sorted by modification time.</summary>
-public sealed class GlobTool : ITool
+public sealed class GlobTool(IFolderAccess? folders = null) : ITool
 {
     private static readonly ToolDefinition s_definition = new("Glob", CreateSchema())
     {
         Description =
             "Finds files matching a glob pattern (e.g. \"**/*.cs\", \"src/**/*.ts\"). " +
             "Results are sorted by modification time, most recent first. " +
-            "Use the path parameter to restrict the search to a specific directory.",
+            "Use the path parameter to restrict the search to a specific directory. " +
+            "Version control, package and build output folders are skipped unless path or pattern names them.",
     };
 
     public ToolDefinition Definition => s_definition;
@@ -33,16 +35,22 @@ public sealed class GlobTool : ITool
         var matcher = new Matcher();
         matcher.AddInclude(pattern);
 
-        var dirInfo = new DirectoryInfoWrapper(new DirectoryInfo(searchPath));
+        var dirInfo = new SearchDirectory(searchPath);
         var result = matcher.Execute(dirInfo);
 
         if (!result.HasMatches)
             return Task.FromResult("No files found.");
 
+        var searched = SearchFolders.Filter(searchPath, pattern);
         const int MaxResults = 1000;
         var allPaths = result.Files
+            .Where(f => searched(f.Path))
             .Select(f => Path.Combine(searchPath, f.Path))
+            .Where(f => folders?.CanRead(f) != false)
             .ToList();
+
+        if (allPaths.Count == 0)
+            return Task.FromResult("No files found.");
 
         var totalCount = allPaths.Count;
 
@@ -66,7 +74,7 @@ public sealed class GlobTool : ITool
     }
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -75,5 +83,5 @@ public sealed class GlobTool : ITool
             },
             "required": ["pattern"]
         }
-        """).RootElement;
+        """);
 }

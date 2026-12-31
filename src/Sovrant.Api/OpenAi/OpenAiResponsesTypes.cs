@@ -93,7 +93,14 @@ internal sealed record OpenAiResponsesContentPart(
 /// <summary>Token usage counters in a Responses API response.</summary>
 internal sealed record OpenAiResponsesUsage(
     [property: JsonPropertyName("input_tokens")] int InputTokens,
-    [property: JsonPropertyName("output_tokens")] int OutputTokens);
+    [property: JsonPropertyName("output_tokens")] int OutputTokens)
+{
+    [JsonPropertyName("input_tokens_details")]
+    public OpenAiPromptTokensDetails? InputTokensDetails { get; init; }
+
+    public Types.Usage ToUsage() => Types.Usage.FromPrompt(
+        InputTokens, InputTokensDetails?.CachedTokens ?? 0, InputTokensDetails?.CacheWriteTokens ?? 0, OutputTokens);
+}
 
 // ── SSE chunk types ────────────────────────────────────────────────────────────
 

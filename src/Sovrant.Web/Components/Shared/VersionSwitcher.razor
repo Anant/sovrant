@@ -1,0 +1,14 @@
+@using Sovrant.Runtime.Session
+
+<span class="ver-switch" role="group" aria-label="@Label">
+    <button aria-label="Previous version" disabled="@(Disabled || Version.PreviousId is null)" @onclick="() => OnShow.InvokeAsync(Version.PreviousId)">‹</button>
+    <span aria-live="polite">@Version.Index of @Version.Count</span>
+    <button aria-label="Next version" disabled="@(Disabled || Version.NextId is null)" @onclick="() => OnShow.InvokeAsync(Version.NextId)">›</button>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public MessageVersion Version { get; set; } = default!;
+    [Parameter] public string Label { get; set; } = "Versions";
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<string> OnShow { get; set; }
+}

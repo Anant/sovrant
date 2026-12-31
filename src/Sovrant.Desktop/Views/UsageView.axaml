@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sovrant.Desktop.ViewModels"
+             xmlns:shared="using:Sovrant.Desktop.Views.Shared"
+             xmlns:chart="using:Sovrant.Rendering.Charts"
+             x:Class="Sovrant.Desktop.Views.UsageView"
+             x:DataType="vm:UsageViewModel">
+    <!-- Phase 150: the figures, then one card for each question, drawn by the same card as a reply's charts. -->
+    <UserControl.Styles>
+        <Style Selector="Button.period">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="CornerRadius" Value="13" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+        </Style>
+        <Style Selector="Button.period.on">
+            <Setter Property="BorderBrush" Value="{DynamicResource BrandPrimary}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+        </Style>
+    </UserControl.Styles>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="32,12,32,24">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                    <Button Classes="period" Classes.on="{Binding Is7}" Content="7 days" Command="{Binding ShowDaysCommand}" CommandParameter="7" />
+                    <Button Classes="period" Classes.on="{Binding Is30}" Content="30 days" Command="{Binding ShowDaysCommand}" CommandParameter="30" />
+                    <Button Classes="period" Classes.on="{Binding Is90}" Content="90 days" Command="{Binding ShowDaysCommand}" CommandParameter="90" />
+                </StackPanel>
+                <TextBlock Text="{Binding Scope}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" />
+            </DockPanel>
+            <TextBlock Text="Usage could not be loaded." Margin="0,24" IsVisible="{Binding HasProblem}" Foreground="{DynamicResource StatusFailText}" />
+            <StackPanel IsVisible="{Binding IsEmpty}" Margin="0,40" Spacing="8" HorizontalAlignment="Center">
+                <TextBlock Text="{x:Static chart:UsageCharts.Empty}" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                <TextBlock Text="{x:Static chart:UsageCharts.EmptyHint}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding !IsEmpty}">
+                <ContentControl Content="{Binding Figures}">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:ChartCardViewModel">
+                            <shared:ChartCardView />
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+                <ItemsControl ItemsSource="{Binding Charts}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="2" ColumnSpacing="12" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ChartCardViewModel">
+                            <shared:ChartCardView VerticalAlignment="Top" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ContentControl Content="{Binding Models}">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:ChartCardViewModel">
+                            <shared:ChartCardView />
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+                <TextBlock Text="{x:Static chart:UsageCharts.Footnote}" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

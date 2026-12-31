@@ -74,7 +74,8 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
     public string Name => "openai-responses";
 
     /// <inheritdoc/>
-    public Uri BaseUrl => _http.BaseAddress ?? new Uri("about:blank");
+    public Uri BaseUrl =>
+        (_auth is IBaseUrlOverride { BaseUrl: { } ov } ? ov : _http.BaseAddress) ?? new Uri("about:blank");
 
     /// <inheritdoc/>
     public async Task<Result<MessageResponse>> SendAsync(MessagesRequest req, CancellationToken ct = default)
@@ -82,7 +83,7 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
         ArgumentNullException.ThrowIfNull(req);
         try
         {
-            var responsesReq = ResponsesFormatConverter.ToResponses(req with { Stream = false }, ResolvePlan(req.Model));
+            var responsesReq = ResponsesFormatConverter.ToResponses(req with { Stream = false }, ResolvePlan(req));
             using var httpReq = await BuildRequestAsync(responsesReq, ct).ConfigureAwait(false);
             using var response = await _http.SendAsync(httpReq, ct).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
@@ -110,7 +111,7 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
     {
         ArgumentNullException.ThrowIfNull(req);
 
-        var responsesReq = ResponsesFormatConverter.ToResponses(req with { Stream = true }, ResolvePlan(req.Model));
+        var responsesReq = ResponsesFormatConverter.ToResponses(req with { Stream = true }, ResolvePlan(req));
         using var httpReq = await BuildRequestAsync(responsesReq, ct).ConfigureAwait(false);
         using var response = await _http.SendAsync(httpReq, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
@@ -201,6 +202,11 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
                         break;
                     }
 
+                    case "error" or "response.failed":
+                        throw new InvalidOperationException(ReadStreamFailure(item.Data));
+
+                    // Stopped early, usually at the output limit.
+                    case "response.incomplete":
                     case "response.completed":
                     {
                         OpenAiResponsesCompletedChunk? chunk = null;
@@ -210,10 +216,9 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
                         if (sentTextBlockStart)
                             yield return new StreamEvent.ContentBlockStop(textBlockIndex);
 
-                        var stopReason = toolBuilders.Count > 0 ? "tool_use" : "end_turn";
-                        var usage = new Usage(
-                            InputTokens: chunk?.Response?.Usage?.InputTokens ?? 0,
-                            OutputTokens: chunk?.Response?.Usage?.OutputTokens ?? 0);
+                        var stopReason = item.EventType == "response.incomplete" ? "max_tokens"
+                            : toolBuilders.Count > 0 ? "tool_use" : "end_turn";
+                        var usage = chunk?.Response?.Usage?.ToUsage() ?? new Usage(0);
                         yield return new StreamEvent.MessageDelta(new MessageDelta(stopReason, null), usage);
                         yield return new StreamEvent.MessageStop();
                         yield break;
@@ -221,16 +226,29 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
                 }
             }
 
-            // Stream ended without response.completed — emit final events as fallback
+            // Every finished reply ends with one of the events above, so the connection dropped.
             if (sentMessageStart)
-            {
-                if (sentTextBlockStart)
-                    yield return new StreamEvent.ContentBlockStop(textBlockIndex);
-                var stopReason = toolBuilders.Count > 0 ? "tool_use" : "end_turn";
-                yield return new StreamEvent.MessageDelta(new MessageDelta(stopReason, null), new Usage(0));
-                yield return new StreamEvent.MessageStop();
-            }
+                throw new IOException(OpenAiCompatProvider.StreamEndedEarly);
         }
+    }
+
+    /// <summary>The message of an "error" event, or of the error inside a "response.failed" event.</summary>
+    private static string ReadStreamFailure(string data)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(data);
+            var error = doc.RootElement;
+            if (error.TryGetProperty("response", out var response)) error = response;
+            if (error.TryGetProperty("error", out var inner) && inner.ValueKind == JsonValueKind.Object) error = inner;
+            if (error.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
+                return $"Provider returned error: {message.GetString()}";
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            // Not the documented shape: show it as it came.
+        }
+        return $"Provider returned error: {data}";
     }
 
     /// <summary>
@@ -239,17 +257,21 @@ public sealed class OpenAiResponsesProvider : ILlmProvider
     /// which lets <see cref="ResponsesFormatConverter"/> fall back to the
     /// legacy "always inject web_search_preview" behaviour.
     /// </summary>
-    private NativeWebSearchPlan? ResolvePlan(string model)
+    private NativeWebSearchPlan? ResolvePlan(MessagesRequest req)
     {
         if (_webSearch is null) return null;
-        return NativeWebSearchInjector.Plan(model, _webSearch, _capabilities, _hasBraveKey, _hasFirecrawlKey);
+        return NativeWebSearchInjector.Plan(req.Model, _webSearch, _capabilities, _hasBraveKey, _hasFirecrawlKey, req.WebSearch);
     }
 
     private async Task<HttpRequestMessage> BuildRequestAsync(OpenAiResponsesRequest req, CancellationToken ct)
     {
         var apiKey = await _auth.GetAuthHeaderAsync(ct).ConfigureAwait(false);
         var json = JsonSerializer.Serialize(req, SovrantJsonContext.Default.OpenAiResponsesRequest);
-        var httpReq = new HttpRequestMessage(HttpMethod.Post, "responses")
+        // The configured provider's address wins over the HttpClient's default, as for chat completions.
+        var requestUri = _auth is IBaseUrlOverride { BaseUrl: { } configured }
+            ? new Uri(new Uri(configured.ToString().TrimEnd('/') + "/"), "responses")
+            : new Uri("responses", UriKind.Relative);
+        var httpReq = new HttpRequestMessage(HttpMethod.Post, requestUri)
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         };

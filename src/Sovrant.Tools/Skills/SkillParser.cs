@@ -79,7 +79,7 @@ internal static class SkillParser
     internal static IReadOnlyList<string> ParseList(string value)
     {
         var v = value.Trim();
-        if (v.StartsWith('[') && v.EndsWith(']'))
+        if (v.StartsWith('[', StringComparison.Ordinal) && v.EndsWith(']', StringComparison.Ordinal))
             v = v[1..^1];
 
         return [.. v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];

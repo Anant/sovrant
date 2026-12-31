@@ -5,6 +5,7 @@ using Sovrant.Runtime.Artifacts;
 using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Workspaces;
 using Sovrant.Server.Auth;
+using Sovrant.Server.Middleware;
 
 namespace Sovrant.Server.Routes;
 
@@ -37,12 +38,18 @@ internal static class ArtifactRoutes
             CancellationToken ct) =>
         {
             var scope = await ScopeFromQueryAsync(ctx, wsSvc, projSvc, ct);
+            if (!IsValidScope(scope)) return Results.BadRequest(new { error = "Invalid artifact scope." });
             var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, scope.WorkspaceId, wsSvc, ct).ConfigureAwait(false);
+            if (deny is not null) return deny;
+            deny = await RequireProjectAccessAsync(ctx, scope.ProjectId, projSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
 
             var entries = new List<object>();
-            await foreach (var entry in store.ListAsync(scope, ctx.RequestAborted))
+            var seen = new HashSet<(string?, string)>();
+            foreach (var candidate in await FoldersAsync(store, scope, ctx.RequestAborted))
+            await foreach (var entry in store.ListAsync(candidate, ctx.RequestAborted))
             {
+                if (!seen.Add((entry.RunId, entry.RelativePath))) continue;
                 entries.Add(new
                 {
                     relative_path = entry.RelativePath,
@@ -71,28 +78,28 @@ internal static class ArtifactRoutes
                 return Results.BadRequest(new { error = "Invalid artifact path." });
 
             var scope = await ScopeFromQueryAsync(ctx, wsSvc, projSvc, ct, runId);
+            if (!IsValidScope(scope)) return Results.BadRequest(new { error = "Invalid artifact scope." });
             var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, scope.WorkspaceId, wsSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
-
-            ArtifactHandle handle;
-            try
-            {
-                handle = await store.CreateRunScopeAsync(scope, ct);
-            }
-            catch (ArgumentException ex)
-            {
-                return Results.BadRequest(new { error = ex.Message });
-            }
+            deny = await RequireProjectAccessAsync(ctx, scope.ProjectId, projSvc, ct).ConfigureAwait(false);
+            if (deny is not null) return deny;
 
             try
             {
-                var stream = await store.ReadAsync(handle, path, ct);
-                var contentType = MimeTypeFromExtension(path);
-                ApplyArtifactSecurityHeaders(ctx);
-                return Results.Stream(stream, contentType, Path.GetFileName(path));
-            }
-            catch (FileNotFoundException)
-            {
+                foreach (var candidate in await FoldersAsync(store, scope, ct))
+                {
+                    var handle = await store.CreateRunScopeAsync(candidate, ct);
+                    try
+                    {
+                        var stream = await store.ReadAsync(handle, path, ct);
+                        ApplyArtifactSecurityHeaders(ctx);
+                        return Results.Stream(stream, MimeTypeFromExtension(path), Path.GetFileName(path));
+                    }
+                    catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                    {
+                        // Saved under the other folder name, or not there at all.
+                    }
+                }
                 return Results.NotFound(new { error = $"Artifact not found: {path}" });
             }
             catch (ArgumentException ex)
@@ -112,40 +119,44 @@ internal static class ArtifactRoutes
             CancellationToken ct) =>
         {
             var scope = await ScopeFromQueryAsync(ctx, wsSvc, projSvc, ct, runId);
+            if (!IsValidScope(scope)) return Results.BadRequest(new { error = "Invalid artifact scope." });
             var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, scope.WorkspaceId, wsSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
+            deny = await RequireProjectAccessAsync(ctx, scope.ProjectId, projSvc, ct).ConfigureAwait(false);
+            if (deny is not null) return deny;
 
-            ArtifactHandle handle;
+            var ms = new MemoryStream();
+            var hasFiles = false;
             try
             {
-                handle = await store.CreateRunScopeAsync(scope, ct);
+                using var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true);
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var candidate in await FoldersAsync(store, scope, ct))
+                {
+                    var handle = await store.CreateRunScopeAsync(candidate, ct);
+                    await foreach (var entry in store.ListAsync(candidate, ct))
+                    {
+                        if (!seen.Add(entry.RelativePath)) continue;
+                        try
+                        {
+                            await using var fileStream = await store.ReadAsync(handle, entry.RelativePath, ct);
+                            var zipEntry = archive.CreateEntry(entry.RelativePath, CompressionLevel.Fastest);
+#pragma warning disable CA1849 // ZipArchiveEntry has no OpenAsync; archive is over MemoryStream
+                            await using var entryStream = zipEntry.Open();
+#pragma warning restore CA1849
+                            await fileStream.CopyToAsync(entryStream, ct).ConfigureAwait(false);
+                            hasFiles = true;
+                        }
+                        catch (Exception ex) when (ex is not OperationCanceledException)
+                        {
+                            // Skip unreadable entries — partial zip beats a 500
+                        }
+                    }
+                }
             }
             catch (ArgumentException ex)
             {
                 return Results.BadRequest(new { error = ex.Message });
-            }
-
-            var ms = new MemoryStream();
-            var hasFiles = false;
-            using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
-            {
-                await foreach (var entry in store.ListAsync(scope, ct))
-                {
-                    try
-                    {
-                        await using var fileStream = await store.ReadAsync(handle, entry.RelativePath, ct);
-                        var zipEntry = archive.CreateEntry(entry.RelativePath, CompressionLevel.Fastest);
-#pragma warning disable CA1849 // ZipArchiveEntry has no OpenAsync; archive is over MemoryStream
-                        await using var entryStream = zipEntry.Open();
-#pragma warning restore CA1849
-                        await fileStream.CopyToAsync(entryStream, ct).ConfigureAwait(false);
-                        hasFiles = true;
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        // Skip unreadable entries — partial zip beats a 500
-                    }
-                }
             }
 
             if (!hasFiles)
@@ -168,12 +179,16 @@ internal static class ArtifactRoutes
             CancellationToken ct) =>
         {
             var scope = await ScopeFromQueryAsync(ctx, wsSvc, projSvc, ct, runId);
+            if (!IsValidScope(scope)) return Results.BadRequest(new { error = "Invalid artifact scope." });
             var deny = await WorkspaceAuthGuards.RequireWorkspaceAccessAsync(ctx, scope.WorkspaceId, wsSvc, ct).ConfigureAwait(false);
+            if (deny is not null) return deny;
+            deny = await RequireProjectAccessAsync(ctx, scope.ProjectId, projSvc, ct).ConfigureAwait(false);
             if (deny is not null) return deny;
 
             try
             {
-                await store.DeleteAsync(scope, ct);
+                foreach (var candidate in await FoldersAsync(store, scope, ct))
+                    await store.DeleteAsync(candidate, ct);
                 return Results.Ok(new { deleted = true, run_id = runId });
             }
             catch (ArgumentException ex)
@@ -186,6 +201,23 @@ internal static class ArtifactRoutes
     // Workspace access guard lives in Sovrant.Server.Auth.WorkspaceAuthGuards.
 
     /// <summary>
+    /// Phase 149 — a Private project's artifacts are for the people who can open the project, not every workspace member.
+    /// Unknown or default project ids fall through (they have no visibility setting); server admins always pass.
+    /// </summary>
+    private static async Task<IResult?> RequireProjectAccessAsync(
+        HttpContext ctx, string projectId, IProjectService projSvc, CancellationToken ct)
+    {
+        if (ctx.IsAdmin() || string.IsNullOrEmpty(projectId) || projectId == ArtifactScope.DefaultProjectId)
+            return null;
+        var project = await projSvc.GetAsync(projectId, ct).ConfigureAwait(false);
+        if (project is null || project.Visibility == ProjectVisibility.Team)
+            return null;
+        return await projSvc.HasAccessAsync(projectId, ctx.GetUserId() ?? string.Empty, ct).ConfigureAwait(false)
+            ? null
+            : Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
+    }
+
+    /// <summary>
     /// Rejects paths containing traversal sequences or null bytes.
     /// The store's ResolveAndGuard is the enforcement layer; this is an
     /// explicit route-level gate so bad input is rejected before any disk I/O.
@@ -196,9 +228,45 @@ internal static class ArtifactRoutes
         && path.IndexOf('\0', StringComparison.Ordinal) < 0;
 
     /// <summary>
+    /// Rejects a scope whose workspace, project or run id contains path traversal or
+    /// filesystem-illegal characters, before any disk I/O. The store validates again as
+    /// defense in depth, but this returns a clean 400 instead of surfacing as a 500.
+    /// </summary>
+    private static bool IsValidScope(ArtifactScope scope) =>
+        LocalArtifactStore.IsValidScopeSegment(scope.WorkspaceId)
+        && LocalArtifactStore.IsValidScopeSegment(scope.ProjectId)
+        && (scope.RunId is null || LocalArtifactStore.IsValidScopeSegment(scope.RunId));
+
+    /// <summary>
     /// Builds an <see cref="ArtifactScope"/> from query-string parameters, resolving
     /// human-readable workspace and project names for composite directory naming.
     /// </summary>
+    /// <summary>
+    /// A workspace's or project's folder is named with its id alone or with its id and name, depending on
+    /// what saved the file. Returns the spellings that hold files, so reading never creates empty folders.
+    /// </summary>
+    private static async Task<List<ArtifactScope>> FoldersAsync(IArtifactStore store, ArtifactScope scope, CancellationToken ct)
+    {
+        var spellings = new[]
+        {
+            scope with { WorkspaceName = null, ProjectName = null },
+            scope with { ProjectName = null },
+            scope with { WorkspaceName = null },
+            scope,
+        };
+
+        var holding = new List<ArtifactScope>();
+        foreach (var candidate in spellings.Distinct())
+        {
+            await foreach (var _ in store.ListAsync(candidate, ct).ConfigureAwait(false))
+            {
+                holding.Add(candidate);
+                break;
+            }
+        }
+        return holding;
+    }
+
     private static async Task<ArtifactScope> ScopeFromQueryAsync(
         HttpContext ctx,
         IWorkspaceService wsSvc,
@@ -209,6 +277,7 @@ internal static class ArtifactRoutes
         var query = ctx.Request.Query;
         var workspaceId = query["workspace_id"].FirstOrDefault()
             ?? ctx.Request.Headers["X-Workspace-Id"].FirstOrDefault()
+            ?? ctx.GetWorkspaceId()
             ?? WorkspaceIdentity.DefaultPersonal();
         var projectId = query["project_id"].FirstOrDefault()
             ?? ctx.Request.Headers["X-Project-Id"].FirstOrDefault()

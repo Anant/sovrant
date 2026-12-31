@@ -28,6 +28,8 @@ dotnet run --project src/Sovrant.Cli -- mcp-server
 
 The process blocks on stdin, waiting for JSON-RPC messages from the connected IDE. It exits when stdin closes (IDE disconnects).
 
+**File changes stay in the start folder.** Nobody can be asked over stdio, so `Write` and `Edit` outside the folder the server was started in are refused, as are commands that name a path outside it. Start it in your project folder (the `cwd` setting in most IDEs). This is not a sandbox: a script or a variable can still write elsewhere.
+
 **No performance overhead:** When not using `mcp-server`, no MCP services are registered, no code paths execute, and no resources are consumed.
 
 ## HTTP/SSE transport

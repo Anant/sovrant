@@ -69,6 +69,10 @@ public sealed class RuntimeEventDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PlanId { get; init; }
 
+    [JsonPropertyName("steps")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<PlanStep>? Steps { get; init; }
+
     [JsonPropertyName("formatted_plan")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? FormattedPlan { get; init; }
@@ -76,6 +80,10 @@ public sealed class RuntimeEventDto
     [JsonPropertyName("requires_approval")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? RequiresApproval { get; init; }
+
+    [JsonPropertyName("engine")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Engine { get; init; }
 
     [JsonPropertyName("reason")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -114,10 +122,28 @@ public sealed class RuntimeEventDto
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "JSON serialization DTO")]
     public string? AuthorizationUrl { get; init; }
 
+    /// <summary>Phase 165: the folder of the checks or instructions.</summary>
+    [JsonPropertyName("folder")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Folder { get; init; }
+
+    [JsonPropertyName("checks")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Checks.CodeCheck>? CodeChecks { get; init; }
+
+    /// <summary>For <see cref="ApprovalRequested"/>: what the person is asked (Phase 161).</summary>
+    [JsonPropertyName("approval")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Permissions.ApprovalQuestion? Approval { get; init; }
+
+    /// <summary>The type of a question the client has to answer. It is not a <see cref="RuntimeEvent"/>.</summary>
+    public const string ApprovalRequested = "approval_requested";
+
     /// <summary>Maps a core <see cref="RuntimeEvent"/> to its DTO form.</summary>
     public static RuntimeEventDto FromEvent(RuntimeEvent ev) => ev switch
     {
-        RuntimeEvent.ModelSelected e => new() { Type = "model_selected", Model = e.Model, ProviderName = e.ProviderName },
+        RuntimeEvent.ModelSelected e => new() { Type = "model_selected", Model = e.Model, ProviderName = e.ProviderName, Engine = e.Engine },
+        RuntimeEvent.EngineUnavailable e => new() { Type = "engine_unavailable", Engine = e.Engine },
         RuntimeEvent.TextChunk e => new() { Type = "text_chunk", Text = e.Text },
         RuntimeEvent.ToolUseRequested e => new() { Type = "tool_use_requested", ToolUseId = e.ToolUseId, ToolName = e.ToolName, Input = e.Input },
         RuntimeEvent.ToolResult e => new() { Type = "tool_result", ToolUseId = e.ToolUseId, ToolName = e.ToolName, Content = e.Content, IsError = e.IsError },
@@ -132,14 +158,20 @@ public sealed class RuntimeEventDto
         RuntimeEvent.PlanApproved e => new() { Type = "plan_approved", PlanId = e.PlanId },
         RuntimeEvent.PlanRejected e => new() { Type = "plan_rejected", PlanId = e.PlanId, Reason = e.Reason },
         RuntimeEvent.StepProgress e => new() { Type = "step_progress", Current = e.Current, Total = e.Total, Intent = e.Intent, Status = e.Status },
+        RuntimeEvent.PlanUpdated e => new() { Type = "plan_updated", Steps = e.Steps },
         RuntimeEvent.HistoryCompacted e => new() { Type = "history_compacted", Total = e.SummarisedMessages },
+        RuntimeEvent.CodeChecks e => new() { Type = "code_checks", Folder = e.Folder, Status = e.State.ToString(), CodeChecks = e.Checks, Reason = e.Reason },
+        RuntimeEvent.InstructionsFollowed e => new() { Type = "instructions_followed", Folder = e.Folder, Source = e.FileName, Content = e.Text, IsError = e.Cut },
+        RuntimeEvent.ReplyLimitReached e => new() { Type = "reply_limit_reached", Reason = e.Limit },
+        RuntimeEvent.ToolGroupNeeded e => new() { Type = "tool_group_needed", ToolName = e.GroupId, Text = e.GroupName },
         _ => new() { Type = "unknown" },
     };
 
     /// <summary>Maps a DTO back to a core <see cref="RuntimeEvent"/>.</summary>
     public RuntimeEvent? ToEvent() => Type switch
     {
-        "model_selected" => new RuntimeEvent.ModelSelected(Model ?? string.Empty, ProviderName ?? string.Empty),
+        "model_selected" => new RuntimeEvent.ModelSelected(Model ?? string.Empty, ProviderName ?? string.Empty, Engine),
+        "engine_unavailable" => new RuntimeEvent.EngineUnavailable(Engine ?? string.Empty),
         "text_chunk" => new RuntimeEvent.TextChunk(Text ?? string.Empty),
         "tool_use_requested" => new RuntimeEvent.ToolUseRequested(ToolUseId ?? string.Empty, ToolName ?? string.Empty, Input ?? default),
         "tool_result" => new RuntimeEvent.ToolResult(ToolUseId ?? string.Empty, ToolName ?? string.Empty, Content ?? string.Empty, IsError ?? false),
@@ -154,7 +186,15 @@ public sealed class RuntimeEventDto
         "plan_approved" => new RuntimeEvent.PlanApproved(PlanId ?? string.Empty),
         "plan_rejected" => new RuntimeEvent.PlanRejected(PlanId ?? string.Empty, Reason),
         "step_progress" => new RuntimeEvent.StepProgress(Current ?? 0, Total ?? 0, Intent ?? string.Empty, Status ?? string.Empty),
+        "plan_updated" => new RuntimeEvent.PlanUpdated(Steps ?? []),
         "history_compacted" => new RuntimeEvent.HistoryCompacted(Total ?? 0),
+        "code_checks" => new RuntimeEvent.CodeChecks(
+            Folder ?? string.Empty,
+            Enum.TryParse<Checks.CodeChecksState>(Status, out var state) ? state : Checks.CodeChecksState.NotChecked,
+            CodeChecks ?? [], Reason),
+        "instructions_followed" => new RuntimeEvent.InstructionsFollowed(Folder ?? string.Empty, Source ?? string.Empty, Content ?? string.Empty, IsError ?? false),
+        "reply_limit_reached" => new RuntimeEvent.ReplyLimitReached(Reason ?? string.Empty),
+        "tool_group_needed" => new RuntimeEvent.ToolGroupNeeded(ToolName ?? string.Empty, Text ?? string.Empty),
         _ => null,
     };
 }

@@ -21,6 +21,7 @@ public static class GraduatedToolTiers
         // ── Safe (read-only, no side effects) ───────────────────────
         ["ReadFile"]            = ToolTier.Safe,
         ["Read"]                = ToolTier.Safe,
+        ["ReadAttachment"]      = ToolTier.Safe,
         ["Glob"]                = ToolTier.Safe,
         ["Grep"]                = ToolTier.Safe,
         ["LS"]                  = ToolTier.Safe,
@@ -48,6 +49,8 @@ public static class GraduatedToolTiers
         ["DocumentListTemplates"]   = ToolTier.Safe,
         ["DocumentSuggestTemplate"] = ToolTier.Safe,
         ["DocumentListPackages"]    = ToolTier.Safe,
+        ["LibrarySearch"]           = ToolTier.Safe,
+        ["LibraryRead"]             = ToolTier.Safe,
 
         // ── Moderate (writes/modifies state, but contained) ─────────
         ["WriteFile"]           = ToolTier.Moderate,
@@ -56,14 +59,12 @@ public static class GraduatedToolTiers
         ["Edit"]                = ToolTier.Moderate,
         ["NotebookEdit"]        = ToolTier.Moderate,
         ["TodoWrite"]           = ToolTier.Moderate,
-        ["TaskCreate"]          = ToolTier.Moderate,
         ["TaskUpdate"]          = ToolTier.Moderate,
         ["TaskStop"]            = ToolTier.Moderate,
         ["Skill"]               = ToolTier.Moderate,
         ["SkillCreate"]         = ToolTier.Moderate,
         ["EnterWorktree"]       = ToolTier.Moderate,
         ["ExitWorktree"]        = ToolTier.Moderate,
-        ["Verify"]              = ToolTier.Moderate,
         ["Artifact"]            = ToolTier.Moderate,
         ["MCPTool"]             = ToolTier.Moderate,
         ["McpProxy"]            = ToolTier.Moderate,
@@ -79,6 +80,9 @@ public static class GraduatedToolTiers
         ["Bash"]                = ToolTier.Dangerous,
         ["PowerShell"]          = ToolTier.Dangerous,
         ["REPL"]                = ToolTier.Dangerous,
+        ["TaskCreate"]          = ToolTier.Dangerous, // runs a shell command in the background
+        ["Verify"]              = ToolTier.Dangerous, // runs the project's build and test commands
+        ["SkillScript"]         = ToolTier.Dangerous, // runs a script an admin allowed
 
         // ── Escalation (delegation to other agents/systems) ─────────
         ["Agent"]               = ToolTier.Escalation,

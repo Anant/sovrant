@@ -1,0 +1,29 @@
+@using Sovrant.Runtime.Permissions
+
+@* Phase 161 - asks whether a shell command may run, and whether to remember the answer. *@
+
+<div class="fold-card" role="group" aria-label="Run this command?">
+    <div class="fold-card-h"><SovrantIcon Name="@IconNames.Warning" /> Run this command?</div>
+    <pre class="tool-input-preview">@Options.Command</pre>
+    <div class="tool-actions">
+        <button class="btn-approve" @onclick="() => Answer(ConfirmationDecision.AllowOnce)">Allow once</button>
+        @if (Options.CannotRemember is null)
+        {
+            <button class="btn-approve-turn" title="This command does not ask again in this chat" @onclick="() => Answer(ConfirmationDecision.AllowForChat)">Allow for this chat</button>
+            <button class="btn-approve-turn" title="This command does not ask again for an hour, in any of your chats" @onclick="() => Answer(ConfirmationDecision.AllowForHour)">Allow for 1 hour</button>
+            @if (Options.AlwaysPrefix is { } prefix)
+            {
+                <button class="btn-approve-turn" title="For everyone. You can remove it in Governance." @onclick="() => Answer(ConfirmationDecision.AlwaysAllow)">Always allow commands starting with “@prefix”</button>
+            }
+        }
+        <button class="btn-deny" @onclick="() => Answer(ConfirmationDecision.Deny)">Decline</button>
+    </div>
+    <p class="fold-fine">@(Options.CannotRemember ?? "You can undo any of these in Settings, under Remembered approvals.")</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CommandApprovalOptions Options { get; set; } = default!;
+    [Parameter] public EventCallback<ConfirmationDecision> OnAnswer { get; set; }
+
+    private Task Answer(ConfirmationDecision decision) => OnAnswer.InvokeAsync(decision);
+}

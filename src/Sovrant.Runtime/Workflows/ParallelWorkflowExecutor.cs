@@ -104,8 +104,7 @@ public sealed partial class ParallelWorkflowExecutor : IWorkflowExecutor
         // generated (and possibly human-edited) during a review step and
         // has never actually run, instead of silently re-planning over it.
         var priorEvents = await _store.GetEventsAsync(mission.Id, ct).ConfigureAwait(false);
-        var hasRunBefore = priorEvents.Any(e => e.EventType == WorkflowEventTypes.RunStarted);
-        var reviewedPlan = hasRunBefore ? null : WorkflowPlanJson.TryDeserialize(mission.PlanJson, mission.Goal);
+        var reviewedPlan = WorkflowPlanReview.PlanToRun(mission, priorEvents);
 
         RuntimePlan plan;
         if (reviewedPlan is not null)
@@ -122,7 +121,7 @@ public sealed partial class ParallelWorkflowExecutor : IWorkflowExecutor
             await _store.AppendEventAsync(
                 mission.Id,
                 WorkflowEventTypes.PlanRevised,
-                JsonSerializer.Serialize(new { plan_id = plan.Id, plan_version = plan.PlanVersion }),
+                WorkflowPlanReview.PlanRevisedPayload(plan),
                 mission.WorkspaceId, mission.ProjectId, ct).ConfigureAwait(false);
         }
 

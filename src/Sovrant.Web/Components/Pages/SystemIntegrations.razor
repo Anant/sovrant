@@ -4,18 +4,16 @@
 @using Sovrant.Runtime.Mcp
 @using Sovrant.Storage.Postgres
 @using Sovrant.Web.Services
+@using Sovrant.Web.Components.Shared
 
 @inject IHttpClientFactory Http
 @inject BootstrapConfig Bootstrap
 @inject WebSessionService Session
 @inject NavigationManager Nav
 
-<div class="settings-page">
-    <div class="diag-header">
-        <h1>System Integrations</h1>
-        <span class="page-subtitle">Platform-level integrations that control how Sovrant stores and manages data.</span>
-    </div>
+<PageHeader Title="System Integrations" Subtitle="Platform-level integrations that control how Sovrant stores and manages data." />
 
+<div class="spage-flow">
     <!-- Active backend pill -->
     <div class="sys-int-backend-pill">
         <div>
@@ -40,6 +38,8 @@
         </div>
     }
 
+    <!-- The two database backends sit side by side on a wide window (Phase 153). -->
+    <div class="sys-int-grid">
     <!-- PostgreSQL card -->
     <div class="sys-int-card">
         <div class="sys-int-card-header">
@@ -194,6 +194,7 @@
             }
         }
     </div>
+    </div>
 </div>
 
 @code {
@@ -319,7 +320,7 @@
         try
         {
             var home       = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            var sqlitePath = Bootstrap.DbPath ?? Path.Combine(home, ".sovrant", "data", "sovrant.db");
+            var sqlitePath = DisplayPath.Normalize(Bootstrap.DbPath ?? Path.Combine(home, ".sovrant", "data", "sovrant.db"));
 
             if (!File.Exists(sqlitePath))
             {
@@ -445,7 +446,7 @@
         try
         {
             var home       = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            var sqlitePath = Bootstrap.DbPath ?? Path.Combine(home, ".sovrant", "data", "sovrant.db");
+            var sqlitePath = DisplayPath.Normalize(Bootstrap.DbPath ?? Path.Combine(home, ".sovrant", "data", "sovrant.db"));
 
             if (!File.Exists(sqlitePath))
             {

@@ -35,7 +35,7 @@ public sealed class TaskUpdateTool : ITool
     }
 
 
-    private static JsonElement CreateSchema() => JsonDocument.Parse("""
+    private static JsonElement CreateSchema() => JsonElement.Parse("""
         {
             "type": "object",
             "properties": {
@@ -44,5 +44,5 @@ public sealed class TaskUpdateTool : ITool
             },
             "required": ["task_id", "description"]
         }
-        """).RootElement;
+        """);
 }

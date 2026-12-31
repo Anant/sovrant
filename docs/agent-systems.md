@@ -150,6 +150,6 @@ Group A  ──►  PM Agent A  ──►  GroupMailbox  ──►  PM Agent B  
 - [`README.md` § Agent System](../README.md#agent-system) — user-facing overview
 - [`README.md` § Team vs Swarm — When to Use Which](../README.md#team-vs-swarm--when-to-use-which) — short-form comparison
 - [`README.md` § Swarm Orchestrator](../README.md#swarm-orchestrator) — swarm execution details, locking, API
-- [`docs/roadmap.md` § Phase 37.5](roadmap.md#phase-375--swarm-sessions-into-the-database) — moving swarm state into the DB (prerequisite, shipped)
-- [`docs/roadmap.md` § Phase 52](roadmap.md#phase-52--unified-agent-orchestration-one-team-or-swarm-abstraction-in-the-database) — the unification phase itself
+- [`docs/roadmap-archive.md` § Phase 37.5](roadmap-archive.md#phase-375--swarm-sessions-into-the-database-) — moving swarm state into the DB (prerequisite, shipped)
+- [`docs/roadmap-archive.md` § Phase 52](roadmap-archive.md#phase-52---unified-agent-orchestration-one-team-or-swarm-abstraction-in-the-database) — the unification phase itself
 - [`docs/persistence.md`](persistence.md) — where agent state lives today and where it is going

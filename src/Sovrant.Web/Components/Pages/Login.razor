@@ -14,7 +14,7 @@
    first account created becomes the administrator; success uses the success style, not errors.
    Phase 145 — embedded mode signs in per browser: the form posts to /auth/login or /auth/register,
    which set an HttpOnly cookie (a Blazor circuit can't). Messages come back in the query string.
-   Remote mode keeps the in-page flow until Phase 145 Part C. *@
+   Connected to a server, the same forms post here and the server checks the password (Phase 146). *@
 <div class="login-card">
     <div class="login-title">Sovrant</div>
 
@@ -44,10 +44,14 @@
         <div class="login-error">@_errorMessage</div>
     }
 
-    @if (!Program.IsRemoteMode)
+    @if (_unreachable)
+    {
+        <a class="login-btn" style="text-decoration:none;text-align:center" href="/login">Try again</a>
+    }
+    else
     {
         <form class="login-form" method="post" action="@(_firstRun ? "/auth/register" : "/auth/login")"
-              onsubmit="this.classList.add('busy')">
+              data-busy-on-submit>
             <AntiforgeryToken />
             <div class="login-field">
                 <label class="login-label" for="login-email">Email</label>
@@ -93,42 +97,6 @@
             </div>
         </form>
     }
-    else
-    {
-        <div class="login-field">
-            <label class="login-label">Email</label>
-            <input class="login-input" type="email" @bind="_email" @bind:event="oninput" placeholder="you@example.com" disabled="@_busy" />
-        </div>
-        <div class="login-field">
-            <label class="login-label">Password</label>
-            <input class="login-input" type="password" @bind="_password" @bind:event="oninput"
-                   placeholder="@(_firstRun ? "Choose a password" : "Password")" disabled="@_busy" @onkeydown="OnKeyDown" />
-        </div>
-        @if (_firstRun)
-        {
-            <button class="login-btn" @onclick="RemoteRegisterAsync" disabled="@_busy">Create administrator account</button>
-        }
-        else
-        {
-            <button class="login-btn" @onclick="RemoteLoginAsync" disabled="@_busy">Sign in</button>
-            @if (_registrationOpen)
-            {
-                <div class="login-divider"></div>
-                <div class="login-sub">Don't have an account?</div>
-                <button class="login-btn login-btn-secondary" @onclick="RemoteRegisterAsync" disabled="@_busy">Create account</button>
-                @if (_approvalRequired)
-                {
-                    <div class="login-note">New accounts need administrator approval before first sign-in.</div>
-                }
-            }
-        }
-        @if (_busy)
-        {
-            <div class="login-status" role="status" aria-live="polite">
-                <span class="login-spinner" aria-hidden="true"></span>@_busyLabel
-            </div>
-        }
-    }
 </div>
 
 @code {
@@ -138,12 +106,10 @@
     [SupplyParameterFromQuery(Name = "email")] public string? EmailParam { get; set; }
 
     private string _email = string.Empty;
-    private string _password = string.Empty;
     private string? _errorMessage;
     private string? _infoMessage;
     private string? _warning;
-    private string _busyLabel = string.Empty;
-    private bool _busy;
+    private bool _unreachable;
     private bool _registrationOpen;
     private bool _firstRun;
     private bool _approvalRequired;
@@ -164,6 +130,7 @@
         _infoMessage = Info switch
         {
             "approval" => "Account created. An administrator must approve it before you can sign in.",
+            "passwordchanged" => "Your password is changed. Sign in with the new one.",
             "signedout" => "You're signed out.",
             _ => null,
         };
@@ -182,87 +149,20 @@
             };
         }
 
-        _firstRun = await IdentityService.IsFirstRunAsync().ConfigureAwait(false);
-        _registrationOpen = await IdentityService.IsRegistrationOpenAsync().ConfigureAwait(false);
-        _approvalRequired = !_firstRun && _registrationOpen
-            && await IdentityService.IsApprovalRequiredAsync().ConfigureAwait(false);
-    }
-
-    // ── Remote mode (until Phase 145 Part C): one process-wide sign-in, in-page ─────────────
-
-    private async Task OnKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key != "Enter") return;
-        if (_firstRun) await RemoteRegisterAsync();
-        else await RemoteLoginAsync();
-    }
-
-    private bool ValidateInput()
-    {
-        _errorMessage = null;
-        _infoMessage = null;
-        if (string.IsNullOrWhiteSpace(_email) || string.IsNullOrWhiteSpace(_password))
-        {
-            _errorMessage = "Email and password are required.";
-            return false;
-        }
-        return true;
-    }
-
-    private async Task RemoteLoginAsync()
-    {
-        if (!ValidateInput()) return;
-        _busy = true;
-        _busyLabel = "Signing you in…";
         try
         {
-            var result = await IdentityService.LoginAsync(_email, _password).ConfigureAwait(false);
-            if (!result.Success || result.Token is null)
-            {
-                _errorMessage = result.Error ?? "Login failed.";
-                return;
-            }
-            RemoteSignIn(result.Token, result.UserId!, result.Role);
+            _firstRun = await IdentityService.IsFirstRunAsync().ConfigureAwait(false);
+            _registrationOpen = await IdentityService.IsRegistrationOpenAsync().ConfigureAwait(false);
+            _approvalRequired = !_firstRun && _registrationOpen
+                && await IdentityService.IsApprovalRequiredAsync().ConfigureAwait(false);
         }
-        finally
+        catch (HttpRequestException) when (Services.GetService<ServerSignIns>() is { } server)
         {
-            _busy = false;
+            _unreachable = true;
+            _errorMessage = _infoMessage = null;
+            _warning = $"Can't reach the Sovrant server at {server.Server.Authority}. Check that it's running, then try again.";
         }
     }
 
-    private async Task RemoteRegisterAsync()
-    {
-        if (!ValidateInput()) return;
-        _busy = true;
-        _busyLabel = _firstRun ? "Creating your administrator account…" : "Creating your account…";
-        try
-        {
-            var result = await IdentityService.RegisterAsync(_email, _password).ConfigureAwait(false);
-            if (!result.Success)
-            {
-                _errorMessage = result.Error ?? "Registration failed.";
-                return;
-            }
-            if (result.IsPendingApproval)
-            {
-                _infoMessage = "Account created. An administrator must approve it before you can sign in.";
-                return;
-            }
-            RemoteSignIn(result.Token!, result.UserId!, result.Role);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
 
-    private void RemoteSignIn(string token, string userId, string? role)
-    {
-        // Not saved: a saved token used to be restored for every visitor after a restart.
-        if (Services.GetService<Sovrant.Client.Remote.SovrantRemoteOptions>() is { } remote)
-            remote.ApiToken = token;
-        Session.SignIn(userId, role ?? "user", _email.Trim());
-        // Phase 141: every sign-in lands on Home.
-        Nav.NavigateTo("/dashboard", forceLoad: true);
-    }
 }

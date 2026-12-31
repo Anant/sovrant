@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Users;
 using Sovrant.Runtime.Workflows;
@@ -49,6 +50,7 @@ public sealed class WorkflowPlanRoutesTests : IClassFixture<SovrantWebAppFactory
         var tokens = app.Services.GetRequiredService<ITokenService>();
         var planner = await users.CreateAsync(userId: $"wfp-planner-{Guid.NewGuid():N}", role: "user");
         var token = (await tokens.IssueAsync(planner.UserId, name: "test")).Plaintext;
+        await SovrantWebAppFactory.PickModelAsync(app.Services, planner.UserId);
 
         var req = new HttpRequestMessage(HttpMethod.Post, "/v1/workflows/plan")
         {
@@ -61,6 +63,84 @@ public sealed class WorkflowPlanRoutesTests : IClassFixture<SovrantWebAppFactory
         var wf = await resp.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("awaitingHuman", wf.GetProperty("status").GetString());
         Assert.Contains("write the release notes", wf.GetProperty("plan_json").GetString(), StringComparison.Ordinal);
+    }
+
+    private sealed class OfflinePlanner : IWorkflowPlanner
+    {
+        public Task<Sovrant.Runtime.Engine.RuntimePlan> PlanAsync(Workflow mission, CancellationToken ct = default) =>
+            throw new InvalidOperationException("model offline");
+    }
+
+    [Fact]
+    public async Task A_Failed_Plan_Is_422_And_Leaves_A_Failed_Workflow()
+    {
+        using var app = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.AddSingleton<IWorkflowPlanner, OfflinePlanner>()));
+        using var client = app.CreateClient();
+        var user = await app.Services.GetRequiredService<IUserService>()
+            .CreateAsync(userId: $"wfp-offline-{Guid.NewGuid():N}", role: "user");
+        var token = (await app.Services.GetRequiredService<ITokenService>().IssueAsync(user.UserId, name: "test")).Plaintext;
+        await SovrantWebAppFactory.PickModelAsync(app.Services, user.UserId);
+
+        var req = new HttpRequestMessage(HttpMethod.Post, "/v1/workflows/plan")
+        {
+            Content = JsonContent.Create(new { goal = "write the release notes" }),
+        };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var resp = await client.SendAsync(req);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, resp.StatusCode);
+        Assert.Contains("model offline", await resp.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var workflow = Assert.Single(await app.Services.GetRequiredService<IWorkflowStore>().ListAsync(user.UserId));
+        Assert.Equal(WorkflowStatus.Failed, workflow.Status);
+    }
+
+    [Fact]
+    public async Task Run_Refuses_A_Workflow_Still_Waiting_For_Its_Plan()
+    {
+        var workflow = await _factory.Services.GetRequiredService<IWorkflowStore>().CreateForReviewAsync("no plan yet");
+
+        var resp = await Send(HttpMethod.Post, $"/v1/workflows/{workflow.Id}/run", _factory.TestAdminToken);
+
+        Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Plan_Files_The_Run_Conversation_In_The_Callers_Folder()
+    {
+        using var app = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        {
+            s.AddSingleton<IWorkflowPlanner, SimpleWorkflowPlanner>();
+            // The factory's default session store doesn't keep kinds; use the real SQLite one (internal to Sovrant.Runtime).
+            s.RemoveAll<Sovrant.Runtime.Session.ISessionStore>();
+            s.AddSingleton<Sovrant.Runtime.Session.ISessionStore>(sp => (Sovrant.Runtime.Session.ISessionStore)Activator.CreateInstance(
+                typeof(Sovrant.Runtime.Session.ISessionStore).Assembly.GetType("Sovrant.Runtime.Storage.SqliteSessionStore", throwOnError: true)!,
+                sp.GetRequiredService<Sovrant.Runtime.Storage.SqliteStorageProvider>(), null)!);
+        }));
+        using var client = app.CreateClient();
+        var users = app.Services.GetRequiredService<IUserService>();
+        var tokens = app.Services.GetRequiredService<ITokenService>();
+        var planner = await users.CreateAsync(userId: $"wfp-folder-{Guid.NewGuid():N}", role: "user");
+        var token = (await tokens.IssueAsync(planner.UserId, name: "test")).Plaintext;
+        await SovrantWebAppFactory.PickModelAsync(app.Services, planner.UserId);
+        var folder = await app.Services.GetRequiredService<Sovrant.Runtime.Session.ISessionFolderStore>()
+            .CreateAsync(planner.UserId, "Proposals", null);
+
+        var req = new HttpRequestMessage(HttpMethod.Post, "/v1/workflows/plan")
+        {
+            Content = JsonContent.Create(new { goal = "plan in a folder" }),
+        };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        req.Headers.Add("X-Folder-Id", folder.FolderId);
+        var resp = await client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+        var wf = await resp.Content.ReadFromJsonAsync<JsonElement>();
+
+        var sessions = await app.Services.GetRequiredService<Sovrant.Runtime.Session.ISessionStore>()
+            .ListWithTitlesAsync(planner.UserId);
+        var row = Assert.Single(sessions, x => x.SessionId == wf.GetProperty("session_id").GetString());
+        Assert.Equal(Sovrant.Runtime.Session.SessionKind.Workflow, row.Kind);
+        Assert.Equal(folder.FolderId, row.FolderId);
     }
 
     [Fact]
@@ -146,6 +226,7 @@ public sealed class WorkflowPlanRoutesTests : IClassFixture<SovrantWebAppFactory
         var users = _factory.Services.GetRequiredService<IUserService>();
         var tokens = _factory.Services.GetRequiredService<ITokenService>();
         var user = await users.GetAsync(userId) ?? await users.CreateAsync(userId: userId, role: "user");
+        await SovrantWebAppFactory.PickModelAsync(_factory.Services, user.UserId);
         return (await tokens.IssueAsync(user.UserId, name: "test")).Plaintext;
     }
 

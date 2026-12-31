@@ -49,7 +49,7 @@ internal static class WorkflowRoutes
             var callerId = HttpContextAuthExtensions.GetUserId(ctx);
             var workflow = await store.CreateAsync(
                 req.Goal, req.SessionId, req.WorkspaceId, req.ProjectId, callerId, ct);
-            await sessionNotifier.NotifyCreatedAsync(workflow, ct);
+            await sessionNotifier.NotifyCreatedAsync(workflow, ctx.Request.Headers["X-Folder-Id"].FirstOrDefault(), ct);
             return Results.Json(workflow, s_jsonOptions, statusCode: 201);
         });
 
@@ -115,6 +115,10 @@ internal static class WorkflowRoutes
             {
                 return Results.NotFound(new { error = ex.Message });
             }
+            catch (WorkflowPlanNotReadyException ex)
+            {
+                return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status409Conflict);
+            }
         });
 
         app.MapGet("/v1/workflows/{id}/events", async (
@@ -171,7 +175,8 @@ internal static class WorkflowRoutes
             {
                 var workflow = await planner.GenerateAsync(
                     req.Goal, req.SessionId, req.WorkspaceId, req.ProjectId,
-                    HttpContextAuthExtensions.GetUserId(ctx), ct);
+                    HttpContextAuthExtensions.GetUserId(ctx),
+                    ctx.Request.Headers["X-Folder-Id"].FirstOrDefault(), ct);
                 return Results.Json(workflow, s_jsonOptions, statusCode: 201);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

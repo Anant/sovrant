@@ -1,0 +1,37 @@
+@using Sovrant.Runtime.Folders
+@inject WebSessionService Session
+
+@* Phase 167 - what people see of server folders outside Governance: names only, nothing to click. *@
+
+<div class="fold-list">
+    @if (Folders.All.Count == 0)
+    {
+        <div class="fold-state fold-warn" role="status">
+            <SovrantIcon Name="@IconNames.Warning" />
+            <div><b>No server folder here.</b> New documents and code are kept in this task's files.@(Session.IsAdmin ? " Assign a folder under Governance to work on existing source." : "")</div>
+        </div>
+    }
+    @foreach (var folder in Folders.All)
+    {
+        <div class="fold-row" @key="folder">
+            <SovrantIcon Name="@IconNames.Disk" />
+            <code>@FolderWording.ShortName(folder)</code>
+            @if (folder == Folders.SaveHere)
+            {
+                <span class="fold-badge" title="New files go here">New files</span>
+            }
+        </div>
+    }
+    @if (Session.IsAdmin)
+    {
+        <div><a class="btn-sm btn-secondary" href="governance">Change in Governance</a></div>
+    }
+    else if (Folders.All.Count > 0)
+    {
+        <span class="fold-src">Set by your admin.</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ChatFolders Folders { get; set; } = default!;
+}

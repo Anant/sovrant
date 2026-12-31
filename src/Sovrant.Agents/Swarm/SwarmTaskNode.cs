@@ -34,6 +34,9 @@ public sealed class SwarmTaskNode
     /// </remarks>
     public string? AgentTemplate { get; set; }
 
+    /// <summary>The team member who does this task, when one was picked. Wins over <see cref="AgentTemplate"/>.</summary>
+    public string? MemberId { get; set; }
+
     /// <summary>Optional tool whitelist for the agent.</summary>
     public IList<string>? AllowedTools { get; init; }
 

@@ -28,12 +28,12 @@ public sealed class SovrantAgentFactory
     }
 
     /// <summary>Creates a <see cref="SovrantAgent"/> from a team member definition.</summary>
-    public SovrantAgent Create(TeamMemberInfo member, IToolExecutor? executorOverride = null)
+    public SovrantAgent Create(TeamMemberInfo member, IToolExecutor? executorOverride = null, IToolRegistry? toolsOverride = null)
     {
         ArgumentNullException.ThrowIfNull(member);
 
         var systemPrompt = AgentPrompts.GetSystemPrompt(member.Role, member.SystemPrompt);
-        var runtime = CreateRuntime(systemPrompt, member.AllowedTools, member.Model, executorOverride);
+        var runtime = CreateRuntime(systemPrompt, member.AllowedTools, member.Model, executorOverride, toolsOverride);
         var logger = _loggerFactory.CreateLogger($"Sovrant.Agents.{member.Name}");
         return new SovrantAgent(member.Name, member.Role, runtime, logger);
     }
@@ -41,25 +41,24 @@ public sealed class SovrantAgentFactory
     /// <summary>Creates a <see cref="SovrantAgent"/> from an <see cref="AgentTemplate"/>.</summary>
     /// <param name="template">The template providing system prompt and tool restrictions.</param>
     /// <param name="customInstructions">Additional instructions appended to the template's prompt.</param>
-    /// <param name="modelOverride">Explicit model override. Resolved via ModelLevels if null.</param>
+    /// <param name="modelOverride">Explicit model override; the conversation's model when null.</param>
     /// <param name="executorOverride">Optional tool executor override (e.g. for swarm file-lock enforcement).</param>
+    /// <param name="toolsOverride">Optional set of tools to choose from, instead of every registered one.</param>
     public SovrantAgent Create(
         AgentTemplate template,
         string? customInstructions = null,
         string? modelOverride = null,
-        IToolExecutor? executorOverride = null)
+        IToolExecutor? executorOverride = null,
+        IToolRegistry? toolsOverride = null)
     {
         ArgumentNullException.ThrowIfNull(template);
-
-        var config = _services.GetRequiredService<Runtime.Config.SovrantConfig>();
-        var resolvedModel = ResolveModel(modelOverride, template.RecommendedLevel, config);
 
         var prompt = string.IsNullOrWhiteSpace(customInstructions)
             ? template.SystemPrompt
             : template.SystemPrompt + "\n\n" + customInstructions;
 
         var tools = template.AllowedTools.Count > 0 ? template.AllowedTools : null;
-        var runtime = CreateRuntime(prompt, tools, resolvedModel == config.Model ? null : resolvedModel, executorOverride);
+        var runtime = CreateRuntime(prompt, tools, string.IsNullOrWhiteSpace(modelOverride) ? null : modelOverride, executorOverride, toolsOverride);
         var logger = _loggerFactory.CreateLogger($"Sovrant.Agents.{template.Name}");
         return new SovrantAgent(template.Name, template.Role, runtime, logger);
     }
@@ -70,10 +69,11 @@ public sealed class SovrantAgentFactory
         AgentRole role,
         string? customInstructions = null,
         IReadOnlyList<string>? allowedTools = null,
-        IToolExecutor? executorOverride = null)
+        IToolExecutor? executorOverride = null,
+        IToolRegistry? toolsOverride = null)
     {
         var systemPrompt = AgentPrompts.GetSystemPrompt(role, customInstructions);
-        var runtime = CreateRuntime(systemPrompt, allowedTools, modelOverride: null, executorOverride);
+        var runtime = CreateRuntime(systemPrompt, allowedTools, modelOverride: null, executorOverride, toolsOverride);
         var logger = _loggerFactory.CreateLogger($"Sovrant.Agents.{name}");
         return new SovrantAgent(name, role, runtime, logger);
     }
@@ -82,44 +82,21 @@ public sealed class SovrantAgentFactory
     public IToolExecutor GetDefaultExecutor() =>
         _services.GetRequiredService<IToolExecutor>();
 
-    /// <summary>
-    /// Resolves the model to use for an agent.
-    /// Priority: explicit <paramref name="userOverride"/> → <c>ModelLevels[level]</c> → session default.
-    /// </summary>
-    internal static string ResolveModel(
-        string? userOverride,
-        RecommendedLevel level,
-        Runtime.Config.SovrantConfig config)
-    {
-        if (!string.IsNullOrWhiteSpace(userOverride)) return userOverride;
-        if (config.ModelLevels.TryGetValue(level.ToString(), out var levelModel)) return levelModel;
-        return config.Model;
-    }
-
     private ConversationRuntime CreateRuntime(
         string systemPrompt,
         IReadOnlyList<string>? allowedTools,
         string? modelOverride,
-        IToolExecutor? executorOverride = null)
+        IToolExecutor? executor,
+        IToolRegistry? tools)
     {
-        var router = _services.GetRequiredService<Api.Routing.ISmartRouter>();
-        var executor = executorOverride ?? _services.GetRequiredService<IToolExecutor>();
-        var sessionStore = _services.GetRequiredService<Runtime.Session.ISessionStore>();
-        var config = _services.GetRequiredService<Runtime.Config.SovrantConfig>();
-        var logger = _loggerFactory.CreateLogger<ConversationRuntime>();
-
-        // Apply model override if different from the default.
-        if (!string.IsNullOrWhiteSpace(modelOverride) && modelOverride != config.Model)
-            config = config.WithModel(modelOverride);
-
-        IToolRegistry registry = _services.GetRequiredService<IToolRegistry>();
-
-        // If tool restriction is requested, wrap the registry in a filter.
         if (allowedTools is { Count: > 0 })
-            registry = new FilteredToolRegistry(registry, new HashSet<string>(allowedTools, StringComparer.Ordinal));
+        {
+            tools = new FilteredToolRegistry(
+                tools ?? _services.GetRequiredService<IToolRegistry>(), new HashSet<string>(allowedTools, StringComparer.OrdinalIgnoreCase));
+        }
+        if (tools is not null)
+            executor = new RestrictedToolExecutor(executor ?? GetDefaultExecutor(), tools);
 
-        var hookRunner = _services.GetService<IHookRunner>();
-        var settings = _services.GetService<Runtime.Workspaces.IWorkspaceSettingsStore>();
-        return new ConversationRuntime(router, executor, registry, sessionStore, config, logger, hookRunner, memoryInjector: null, systemPromptOverride: systemPrompt, settings: settings);
+        return ConversationRuntimeFactory.CreateAgent(_services, systemPrompt, modelOverride, executor, tools);
     }
 }

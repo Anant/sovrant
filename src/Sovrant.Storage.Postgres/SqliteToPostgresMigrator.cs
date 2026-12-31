@@ -73,7 +73,7 @@ public sealed class SqliteToPostgresMigrator(IPostgresConnectionFactory postgres
     {
         using var readCmd = sqlite.CreateCommand();
         readCmd.CommandText = """
-            SELECT session_id, user_id, model, started_at, updated_at, title, mcp_servers, is_private
+            SELECT session_id, user_id, model, started_at, updated_at, title, mcp_servers, is_private, head_uid
             FROM sessions WHERE session_id = $sid
             """;
         readCmd.Parameters.AddWithValue("$sid", sessionId);
@@ -94,8 +94,8 @@ public sealed class SqliteToPostgresMigrator(IPostgresConnectionFactory postgres
         using var pg = postgres.CreateConnection();
         using var writeCmd = pg.CreateCommand();
         writeCmd.CommandText = """
-            INSERT INTO sessions (session_id, user_id, model, started_at, updated_at, title, mcp_servers, is_private)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+            INSERT INTO sessions (session_id, user_id, model, started_at, updated_at, title, mcp_servers, is_private, head_uid)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
             ON CONFLICT (session_id) DO NOTHING
             """;
         writeCmd.Parameters.AddWithValue(sid);
@@ -106,6 +106,7 @@ public sealed class SqliteToPostgresMigrator(IPostgresConnectionFactory postgres
         writeCmd.Parameters.AddWithValue(title);
         writeCmd.Parameters.AddWithValue(mcpServers);
         writeCmd.Parameters.AddWithValue(isPrivate);
+        writeCmd.Parameters.AddWithValue(await reader.IsDBNullAsync(8, ct).ConfigureAwait(false) ? (object)DBNull.Value : reader.GetString(8));
         var rows = await writeCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         return rows > 0;
     }
@@ -119,7 +120,7 @@ public sealed class SqliteToPostgresMigrator(IPostgresConnectionFactory postgres
         using var readCmd = sqlite.CreateCommand();
         readCmd.CommandText = """
             SELECT session_id, entry_uid, timestamp, role, content, model, provider,
-                   input_tokens, output_tokens, tool_name, tool_use_id, is_error
+                   input_tokens, output_tokens, tool_name, tool_use_id, is_error, parent_uid
             FROM session_entries ORDER BY entry_id
             """;
 
@@ -140,8 +141,8 @@ public sealed class SqliteToPostgresMigrator(IPostgresConnectionFactory postgres
             writeCmd.CommandText = """
                 INSERT INTO session_entries
                     (session_id, entry_uid, timestamp, role, content, model, provider,
-                     input_tokens, output_tokens, tool_name, tool_use_id, is_error)
-                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+                     input_tokens, output_tokens, tool_name, tool_use_id, is_error, parent_uid)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
                 ON CONFLICT DO NOTHING
                 """;
             writeCmd.Parameters.AddWithValue(reader.GetString(0));
@@ -156,6 +157,7 @@ public sealed class SqliteToPostgresMigrator(IPostgresConnectionFactory postgres
             writeCmd.Parameters.AddWithValue(toolName);
             writeCmd.Parameters.AddWithValue(toolUseId);
             writeCmd.Parameters.AddWithValue(reader.GetInt32(11));
+            writeCmd.Parameters.AddWithValue(await reader.IsDBNullAsync(12, ct).ConfigureAwait(false) ? (object)DBNull.Value : reader.GetString(12));
 
             var rows = await writeCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             if (rows > 0) copied++;

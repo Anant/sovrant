@@ -1,0 +1,8 @@
+@page "/workspaces"
+@inject NavigationManager Nav
+
+@* Phase 149 — the two workspace pages became one: Workspaces has a "Members & admin" tab. Old links land there. *@
+
+@code {
+    protected override void OnInitialized() => Nav.NavigateTo("/admin/workspaces?tab=members", replace: true);
+}

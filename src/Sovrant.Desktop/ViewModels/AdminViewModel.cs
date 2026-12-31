@@ -6,6 +6,7 @@ using Sovrant.Runtime.Mcp;
 using Sovrant.Runtime.Providers;
 using Sovrant.Runtime.Users;
 using Sovrant.Runtime.Workspaces;
+using Sovrant.Desktop.Adapters;
 
 namespace Sovrant.Desktop.ViewModels;
 
@@ -17,7 +18,7 @@ public partial class AdminViewModel : ViewModelBase
     private readonly IWorkspaceService _workspaces;
     private readonly ActiveContextViewModel _activeContext;
     private readonly IWorkspaceSettingsStore _wsSettings;
-    private readonly IProviderProfileStore _profileStore;
+    private readonly IProviderAdmin _providerAdmin;
     private readonly IMcpServerStore _mcpServerStore;
 
     /// <summary>Set by the View to show a simple confirmation before disabling a user.</summary>
@@ -39,7 +40,28 @@ public partial class AdminViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(IsUsersSection));
         OnPropertyChanged(nameof(IsWorkspacesSection));
+        OnPropertyChanged(nameof(ShowWorkspacesModels));
+        OnPropertyChanged(nameof(ShowWorkspacesMembers));
     }
+
+    // Phase 149 - one Workspaces page, two tabs: "Models & integrations" and "Members & admin".
+    [ObservableProperty] private string _workspacesTab = "models";
+    public bool ShowWorkspacesModels => IsWorkspacesSection && WorkspacesTab != "members";
+    public bool ShowWorkspacesMembers => IsWorkspacesSection && WorkspacesTab == "members";
+
+    partial void OnWorkspacesTabChanged(string value)
+    {
+        OnPropertyChanged(nameof(ShowWorkspacesModels));
+        OnPropertyChanged(nameof(ShowWorkspacesMembers));
+    }
+
+    [RelayCommand]
+    private void SelectWorkspacesTab(string tab) => WorkspacesTab = tab == "members" ? "members" : "models";
+
+    /// <summary>The members and admin tab: the same view model the Workspaces page uses.</summary>
+#pragma warning disable CA1822 // bound from XAML, so it must be an instance member
+    public WorkspacesViewModel? MembersPanel => App.Services?.GetService(typeof(WorkspacesViewModel)) as WorkspacesViewModel;
+#pragma warning restore CA1822
 
     // Sub-tab state within the Users section (0 = Users, 1 = Registration, 2 = Password Reset).
     [ObservableProperty] private int _selectedTab;
@@ -61,6 +83,52 @@ public partial class AdminViewModel : ViewModelBase
     [ObservableProperty] private string _userFilter = "all";
     public ObservableCollection<User> FilteredUsers { get; } = [];
     private List<User> _allUsers = [];
+
+    // Phase 153 - Users as a table: search, status chips with counts, and a drawer for the selected person.
+    [ObservableProperty] private string _userSearch = string.Empty;
+    [ObservableProperty] private User? _selectedUser;
+    [ObservableProperty] private bool _isUserDrawerOpen;
+
+    public ObservableCollection<GalleryChip> UserChips { get; } = [];
+
+    public bool SelectedUserIsPending => SelectedUser?.Status == "pending";
+    public bool SelectedUserIsActive => SelectedUser?.Status == "active";
+    public bool SelectedUserIsInactive => SelectedUser?.Status == "inactive";
+    public bool SelectedUserIsSelf => SelectedUser is not null && SelectedUser.UserId == _principal.UserId;
+    public string UserDrawerTitle => SelectedUser?.Email ?? SelectedUser?.UserId ?? string.Empty;
+    public string UserDrawerSubtitle => SelectedUser is null ? string.Empty : $"{SelectedUser.Role} - {SelectedUser.Status}";
+
+    partial void OnSelectedUserChanged(User? value)
+    {
+        OnPropertyChanged(nameof(SelectedUserIsPending));
+        OnPropertyChanged(nameof(SelectedUserIsActive));
+        OnPropertyChanged(nameof(SelectedUserIsInactive));
+        OnPropertyChanged(nameof(SelectedUserIsSelf));
+        OnPropertyChanged(nameof(UserDrawerTitle));
+        OnPropertyChanged(nameof(UserDrawerSubtitle));
+    }
+
+    partial void OnUserSearchChanged(string value) => ApplyFilter();
+
+    [RelayCommand]
+    private void SelectUser(User user)
+    {
+        SelectedUser = user;
+        IsUserDrawerOpen = user is not null;
+    }
+
+    [RelayCommand]
+    private void CloseUserDrawer()
+    {
+        IsUserDrawerOpen = false;
+        SelectedUser = null;
+    }
+
+    [RelayCommand]
+    private void SelectUserChip(GalleryChip chip)
+    {
+        if (chip is not null) UserFilter = chip.Key;
+    }
 
     // Registration tab
     [ObservableProperty] private bool _registrationOpen;
@@ -90,7 +158,6 @@ public partial class AdminViewModel : ViewModelBase
     // General settings for the config workspace
     [ObservableProperty] private int _wsMaxTokens = 32000;
     [ObservableProperty] private bool _wsStreaming = true;
-    [ObservableProperty] private bool _wsIntentRouting;
     [ObservableProperty] private string _wsWebSearchBackend = "Auto";
 
     // Member management
@@ -103,14 +170,70 @@ public partial class AdminViewModel : ViewModelBase
 
     public bool IsConfigPanelVisible => ConfigWorkspace is not null;
 
-    partial void OnConfigWorkspaceChanged(Workspace? value) => OnPropertyChanged(nameof(IsConfigPanelVisible));
+    partial void OnConfigWorkspaceChanged(Workspace? value)
+    {
+        OnPropertyChanged(nameof(IsConfigPanelVisible));
+        OnPropertyChanged(nameof(ConfigDrawerSubtitle));
+        OnPropertyChanged(nameof(IsConfigTeam));
+    }
+
+    // Phase 153: the workspace opens in a drawer with tabs; every change saves immediately.
+    [ObservableProperty] private string _configTab = "general";
+    [ObservableProperty] private bool _isCreateWorkspaceOpen;
+    private bool _configLoading;
+
+    public bool IsConfigGeneral => ConfigTab == "general";
+    public bool IsConfigMembers => ConfigTab == "members";
+    public bool IsConfigProviders => ConfigTab == "providers";
+    public bool IsConfigMcp => ConfigTab == "mcp";
+    public bool IsConfigTeam => ConfigWorkspace?.Type == WorkspaceType.Team;
+    public string ConfigDrawerSubtitle => ConfigWorkspace is null ? string.Empty
+        : $"{ConfigWorkspace.Type} workspace - changes save as you make them";
+
+    partial void OnConfigTabChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsConfigGeneral));
+        OnPropertyChanged(nameof(IsConfigMembers));
+        OnPropertyChanged(nameof(IsConfigProviders));
+        OnPropertyChanged(nameof(IsConfigMcp));
+    }
+
+    [RelayCommand]
+    private void SelectConfigTab(string tab) => ConfigTab = tab;
+
+    [RelayCommand]
+    private void CloseConfig() => ConfigWorkspace = null;
+
+    [RelayCommand]
+    private void OpenCreateWorkspace()
+    {
+        Status = string.Empty;
+        NewWorkspaceName = string.Empty;
+        IsCreateWorkspaceOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseCreateWorkspace() => IsCreateWorkspaceOpen = false;
+
+    partial void OnWsMaxTokensChanged(int value) => AutoSaveGeneral();
+    partial void OnWsStreamingChanged(bool value) => AutoSaveGeneral();
+    partial void OnWsWebSearchBackendChanged(string value) => AutoSaveGeneral();
+
+    private void AutoSaveGeneral()
+    {
+        if (_configLoading || ConfigWorkspace is null) return;
+        _ = SaveWorkspaceGeneralAsync();
+    }
 
     public IReadOnlyList<string> WebSearchBackends { get; } = ["Auto", "Brave", "Firecrawl", "Native", "Off"];
     public IReadOnlyList<string> MemberRoles { get; } = ["Member", "Admin"];
 
+    /// <summary>False when connected to a server: a workspace's general settings and integrations aren't managed from here yet.</summary>
+    public static bool IsThisAppInCharge => !App.IsConnectedToServer;
+
     public AdminViewModel(IIdentityService identity, IUserService users, IPrincipalAccessor principal,
         IWorkspaceService workspaces, ActiveContextViewModel activeContext,
-        IWorkspaceSettingsStore wsSettings, IProviderProfileStore profileStore,
+        IWorkspaceSettingsStore wsSettings, IProviderAdmin providerAdmin,
         IMcpServerStore mcpServerStore, IWebSignInService? webSignIns = null)
     {
         _webSignIns = webSignIns;
@@ -120,7 +243,7 @@ public partial class AdminViewModel : ViewModelBase
         _workspaces = workspaces;
         _activeContext = activeContext;
         _wsSettings = wsSettings;
-        _profileStore = profileStore;
+        _providerAdmin = providerAdmin;
         _mcpServerStore = mcpServerStore;
     }
 
@@ -133,12 +256,17 @@ public partial class AdminViewModel : ViewModelBase
         {
             _allUsers = (await _users.ListAsync().ConfigureAwait(true)).ToList();
             ApplyFilter();
+            if (SelectedUser is not null)
+            {
+                SelectedUser = _allUsers.FirstOrDefault(u => u.UserId == SelectedUser.UserId);
+                if (SelectedUser is null) IsUserDrawerOpen = false;
+            }
             ActiveUsers.Clear();
             foreach (var u in _allUsers.Where(u => u.Status == "active"))
                 ActiveUsers.Add(u);
             RegistrationOpen = await _identity.IsRegistrationOpenAsync().ConfigureAwait(true);
             ApprovalRequired = await _identity.IsApprovalRequiredAsync().ConfigureAwait(true);
-            await LoadWebSignInsAsync().ConfigureAwait(true);
+            if (IsThisAppInCharge) await LoadWebSignInsAsync().ConfigureAwait(true);
 
             // Phase 148: team workspaces are listed; personal ones are a grid by person (their models
             // come from the default set), not a list of identical "Personal" rows.
@@ -204,11 +332,20 @@ public partial class AdminViewModel : ViewModelBase
     private void ApplyFilter()
     {
         FilteredUsers.Clear();
-        var source = UserFilter == "all"
-            ? _allUsers
-            : _allUsers.Where(u => u.Status == UserFilter);
-        foreach (var u in source)
+        var q = UserSearch.Trim();
+        foreach (var u in _allUsers.Where(u =>
+                     (UserFilter == "all" || u.Status == UserFilter)
+                     && (q.Length == 0
+                         || (u.Email ?? string.Empty).Contains(q, StringComparison.OrdinalIgnoreCase)
+                         || u.UserId.Contains(q, StringComparison.OrdinalIgnoreCase))))
             FilteredUsers.Add(u);
+
+        UserChips.Clear();
+        UserChips.Add(new GalleryChip("all", "All", _allUsers.Count));
+        UserChips.Add(new GalleryChip("active", "Active", _allUsers.Count(u => u.Status == "active")));
+        UserChips.Add(new GalleryChip("pending", "Pending", _allUsers.Count(u => u.Status == "pending")));
+        UserChips.Add(new GalleryChip("inactive", "Disabled", _allUsers.Count(u => u.Status == "inactive")));
+        foreach (var c in UserChips) c.IsSelected = c.Key == UserFilter;
     }
 
     [RelayCommand]
@@ -374,6 +511,7 @@ public partial class AdminViewModel : ViewModelBase
 #pragma warning restore CA1308
             await _workspaces.CreateTeamWorkspaceAsync(name, slug, _principal.UserId!).ConfigureAwait(true);
             NewWorkspaceName = string.Empty;
+            IsCreateWorkspaceOpen = false;
             Status = $"Workspace '{name}' created.";
             await LoadAsync().ConfigureAwait(true);
             await _activeContext.RefreshCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -410,18 +548,23 @@ public partial class AdminViewModel : ViewModelBase
             return;
         }
         ConfigWorkspace = ws;
+        ConfigTab = IsThisAppInCharge ? "general" : "providers";
         Status = string.Empty;
+        _configLoading = true;
+        try
+        {
 
-        // Load general settings
-        var maxRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralMaxTokens);
-        WsMaxTokens = int.TryParse(maxRaw, System.Globalization.NumberStyles.Integer,
-            System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : 32000;
-        var streamRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralStreaming);
-        WsStreaming = !string.Equals(streamRaw, "false", StringComparison.OrdinalIgnoreCase);
-        var intentRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralIntentRouting);
-        WsIntentRouting = string.Equals(intentRaw, "true", StringComparison.OrdinalIgnoreCase);
-        var wsRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralWebSearchBackend);
-        WsWebSearchBackend = string.IsNullOrEmpty(wsRaw) ? "Auto" : wsRaw;
+        if (IsThisAppInCharge)
+        {
+            // Load general settings
+            var maxRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralMaxTokens);
+            WsMaxTokens = int.TryParse(maxRaw, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var t) ? t : 32000;
+            var streamRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralStreaming);
+            WsStreaming = !string.Equals(streamRaw, "false", StringComparison.OrdinalIgnoreCase);
+            var wsRaw = await _wsSettings.GetAsync(ws.WorkspaceId, WorkspaceSettingsKeys.GeneralWebSearchBackend);
+            WsWebSearchBackend = string.IsNullOrEmpty(wsRaw) ? "Auto" : wsRaw;
+        }
 
         // Load members
         await LoadConfigMembersAsync(ws.WorkspaceId);
@@ -430,7 +573,9 @@ public partial class AdminViewModel : ViewModelBase
         await LoadProviderTogglesAsync(ws.WorkspaceId);
 
         // Load MCP toggles
-        await LoadMcpTogglesAsync(ws.WorkspaceId);
+        if (IsThisAppInCharge) await LoadMcpTogglesAsync(ws.WorkspaceId);
+        }
+        finally { _configLoading = false; }
     }
 
     [RelayCommand]
@@ -442,8 +587,6 @@ public partial class AdminViewModel : ViewModelBase
             WsMaxTokens.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await _wsSettings.SetAsync(wsId, WorkspaceSettingsKeys.GeneralStreaming,
             WsStreaming ? "true" : "false");
-        await _wsSettings.SetAsync(wsId, WorkspaceSettingsKeys.GeneralIntentRouting,
-            WsIntentRouting ? "true" : "false");
         await _wsSettings.SetAsync(wsId, WorkspaceSettingsKeys.GeneralWebSearchBackend,
             WsWebSearchBackend);
         Status = "General settings saved.";
@@ -479,9 +622,8 @@ public partial class AdminViewModel : ViewModelBase
     private async Task SaveWorkspaceProvidersAsync()
     {
         if (ConfigWorkspace is null) return;
-        var enabled = string.Join(',', ProviderToggles.Where(t => t.IsEnabled).Select(t => t.ProfileId));
-        await _wsSettings.SetAsync(ConfigWorkspace.WorkspaceId, WorkspaceSettingsKeys.EnabledProviderProfileIds, enabled);
-        Status = "Provider availability saved.";
+        List<string> enabled = [.. ProviderToggles.Where(t => t.IsEnabled).Select(t => t.ProfileId)];
+        Status = await _providerAdmin.SetAllowedAsync(ConfigWorkspace.WorkspaceId, enabled) ?? "Provider availability saved.";
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
@@ -495,7 +637,7 @@ public partial class AdminViewModel : ViewModelBase
             var user = await _users.GetAsync(m.UserId);
             ConfigWorkspaceMembers.Add(new ConfigWorkspaceMemberRow(
                 UserId: m.UserId,
-                DisplayName: user?.Email ?? m.UserId,
+                DisplayName: await PersonNames.LabelAsync(m.UserId, user?.Email),
                 Email: user?.Email ?? string.Empty,
                 Role: m.Role));
         }
@@ -503,20 +645,18 @@ public partial class AdminViewModel : ViewModelBase
 
     private async Task LoadProviderTogglesAsync(string workspaceId)
     {
-        var allProfiles = await _profileStore.ListAsync(_principal.UserId!);
-        var enabledRaw = await _wsSettings.GetAsync(workspaceId, WorkspaceSettingsKeys.EnabledProviderProfileIds);
-        var enabledIds = string.IsNullOrEmpty(enabledRaw)
-            ? []
-            : new HashSet<string>(enabledRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        var allProfiles = await _providerAdmin.ListAsync();
+        var enabledIds = await _providerAdmin.GetAllowedAsync(workspaceId);
         ProviderToggles.Clear();
         foreach (var p in allProfiles)
             ProviderToggles.Add(new WorkspaceProviderToggleViewModel
             {
-                ProfileId = p.ProfileId,
+                ProfileId = p.Id,
                 Name = p.Name,
-                ProviderKind = p.ProviderKind,
-                IsEnabled = enabledIds.Contains(p.ProfileId),
+                ProviderKind = p.Kind,
+                IsEnabled = enabledIds.Contains(p.Id),
             });
+        foreach (var t in ProviderToggles) t.Toggled = () => _ = SaveWorkspaceProvidersAsync();
     }
 
     private async Task LoadMcpTogglesAsync(string workspaceId)
@@ -529,6 +669,7 @@ public partial class AdminViewModel : ViewModelBase
         McpToggles.Clear();
         foreach (var e in allEntries.OrderBy(x => x.Name, StringComparer.Ordinal))
             McpToggles.Add(new WorkspaceMcpToggleViewModel { ServerId = e.Id, Name = e.Name, IsEnabled = enabledIds.Contains(e.Id) });
+        foreach (var t in McpToggles) t.Toggled = () => _ = SaveWorkspaceMcpsAsync();
     }
 
     [RelayCommand]

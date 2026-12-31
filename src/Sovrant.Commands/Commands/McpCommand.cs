@@ -27,7 +27,7 @@ public sealed class McpCommand : ISlashCommand
         var clients = _mcp.Clients;
         if (clients.Count == 0)
             return Task.FromResult(
-                new SlashCommandResult("No MCP servers connected. Configure in sovrant.json."));
+                new SlashCommandResult("No MCP servers connected. Add them on the Integrations page in Desktop or Web."));
 
         var sb = new StringBuilder();
         sb.AppendLine(CultureInfo.InvariantCulture, $"# MCP Servers ({clients.Count})");

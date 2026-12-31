@@ -41,6 +41,27 @@ public sealed class RemoteSessionFolderStore : ISessionFolderStore
         return await ReadFolderAsync(response, ownerUserId, ct).ConfigureAwait(false);
     }
 
+    public async Task<SessionFolder> CreateInProjectAsync(string ownerUserId, string name, string? parentFolderId, string? projectId, CancellationToken ct = default)
+    {
+        using var response = await _http.PostAsJsonAsync(new Uri("/v1/session-folders", UriKind.Relative),
+            new { name, parent_folder_id = parentFolderId, project_id = projectId }, ct).ConfigureAwait(false);
+        return await ReadFolderAsync(response, ownerUserId, ct).ConfigureAwait(false);
+    }
+
+    public async Task<bool> MoveConversationAsync(string ownerUserId, string sessionId, string? projectId, string? folderId, CancellationToken ct = default)
+    {
+        // The unconfirmed form of the move: callers that need the "this widens access" confirmation use
+        // RemoteProjectConversationMover, which sends confirm_widening / make_private.
+        using var content = new StringContent(JsonSerializer.Serialize(new { project_id = projectId, folder_id = folderId, confirm_widening = true }), Encoding.UTF8, "application/json");
+        using var response = await _http.PutAsync(
+            new Uri($"/v1/sessions/{Uri.EscapeDataString(sessionId)}/project", UriKind.Relative), content, ct).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode)
+            return true;
+        if (await ReadErrorAsync(response, ct).ConfigureAwait(false) is { } error)
+            throw new SessionFolderException(error);
+        return false;
+    }
+
     public async Task<SessionFolder> RenameAsync(string ownerUserId, string folderId, string name, CancellationToken ct = default)
     {
         using var response = await PatchAsync(folderId, JsonSerializer.Serialize(new { name }), ct).ConfigureAwait(false);
@@ -105,6 +126,7 @@ public sealed class RemoteSessionFolderStore : ISessionFolderStore
                 "duplicate_name" => SessionFolderError.DuplicateName,
                 "too_deep" => SessionFolderError.TooDeep,
                 "cycle" => SessionFolderError.Cycle,
+                "wrong_project" => SessionFolderError.WrongProject,
                 _ => null,
             };
         }
@@ -121,7 +143,8 @@ public sealed class RemoteSessionFolderStore : ISessionFolderStore
         Name: f.GetProperty("name").GetString() ?? string.Empty,
         SortOrder: f.TryGetProperty("sort_order", out var o) ? o.GetInt32() : 0,
         CreatedAt: Date(f, "created_at"),
-        UpdatedAt: Date(f, "updated_at"));
+        UpdatedAt: Date(f, "updated_at"),
+        ProjectId: f.TryGetProperty("project_id", out var pr) && pr.ValueKind == JsonValueKind.String ? pr.GetString() : null);
 
     private static DateTimeOffset Date(JsonElement f, string name) =>
         f.TryGetProperty(name, out var d) && d.GetString() is { } s

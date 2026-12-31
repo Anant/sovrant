@@ -1,0 +1,137 @@
+@* Phase 102 — an integration's own screen. Sovrant draws the frame and asks first; the inside is the integration's,
+   runs in a closed box and can reach nothing of Sovrant's. *@
+@using Sovrant.Runtime.Mcp.Views
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (Offer.State is ViewState.Asking)
+{
+    <div class="view-card">
+        <div class="view-head"><span class="view-title">Show an interactive view from @Server?</span></div>
+        <p class="view-words">The @Server integration wants to show its own screen in this chat. It runs in a closed box: it can't see your chat, files or sign-in.</p>
+        <div class="view-acts">
+            <button type="button" class="btn-primary btn-sm" @onclick="() => OnShow.InvokeAsync((Offer, false))">Show once</button>
+            <button type="button" class="btn-outline btn-sm" @onclick="() => OnShow.InvokeAsync((Offer, true))">Always for @Server</button>
+            <button type="button" class="btn-link btn-sm" @onclick="() => Offer.State = ViewState.TextOnly">Text only</button>
+        </div>
+    </div>
+}
+else if (Offer.State is ViewState.Loading)
+{
+    <div class="view-card"><p class="view-words">Loading the view from @Server…</p></div>
+}
+else if (Offer.State is ViewState.Failed)
+{
+    <div class="view-card"><p class="view-words">The view from @Server could not be shown. The text answer is above.</p></div>
+}
+else if (Offer.State is ViewState.Shown)
+{
+    <div class="view-card @(_large ? "large" : "")">
+        <div class="view-head">
+            <span class="view-title">@Server</span>
+            <span class="view-sp"></span>
+            <button type="button" class="msg-meta-act" @onclick="() => _large = !_large">@(_large ? "Close large" : "Open large")</button>
+            <button type="button" class="msg-meta-act" @onclick="Hide">Hide</button>
+        </div>
+        <iframe @ref="_frame" src="@Offer.Address" sandbox="allow-scripts" referrerpolicy="no-referrer" title="View from @Server"></iframe>
+        <p class="view-foot">Shown by the @Server integration, not by Sovrant. It can't see your chat, files or sign-in.</p>
+        @if (_asked is { } asked)
+        {
+            @* Sovrant's own card, outside the frame, so a view can't imitate or press it. *@
+            <div class="view-ask tool-confirmation" role="alertdialog" aria-label="Approval">
+                <div><b>The @Server view wants to run <code>@asked.Tool</code></b></div>
+                <div class="tool-input-preview">@asked.Arguments</div>
+                <div class="tool-actions">
+                    <button type="button" class="btn-approve" @onclick="() => Decide(true)"><SovrantIcon Name="@IconNames.Allow" Size="13" Class="icon-inline icon-lead" />Allow once</button>
+                    <button type="button" class="btn-deny" @onclick="() => Decide(false)"><SovrantIcon Name="@IconNames.Deny" Size="13" Class="icon-inline icon-lead" />Deny</button>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public ViewOfferModel Offer { get; set; } = default!;
+
+    /// <summary>The person asked to see it; true also means "always for this integration".</summary>
+    [Parameter] public EventCallback<(ViewOfferModel Offer, bool Always)> OnShow { get; set; }
+
+    /// <summary>Runs what a view asked for, once the person allows it; null where views can't act.</summary>
+    [Parameter] public ViewCallHandler? OnCall { get; set; }
+
+    private sealed record Asked(string Tool, string Arguments, TaskCompletionSource<bool> Answer);
+
+    private Asked? _asked;
+    private bool _busy;
+    private DotNetObjectReference<ViewCard>? _self;
+    private ElementReference _frame;
+    private bool _large;
+    private bool _attached;
+
+    private string Server => Offer.View.Server;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Offer.State != ViewState.Shown)
+        {
+            _attached = false;
+            return;
+        }
+        if (_attached) return;
+        _attached = true;
+        _self ??= DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("sovrantViews.attach", _frame, Offer.View.InputJson, Offer.View.ResultJson, "web", null,
+            OnCall is null ? null : _self);
+    }
+
+    /// <summary>Called by the bridge when the view asks to run a tool.</summary>
+    [JSInvokable]
+    public async Task<string> CallTool(string toolName, string argumentsJson)
+    {
+        // One at a time, so a view can't stack up requests.
+        if (OnCall is null || _busy || Offer.State != ViewState.Shown)
+            return IntegrationViewActions.Refusal("Sovrant is still busy with this view's last request.");
+        _busy = true;
+        try
+        {
+            return await OnCall(Server, toolName, argumentsJson, async ct =>
+            {
+                var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                using var stopped = ct.Register(() => answer.TrySetResult(false));
+                _asked = new Asked(toolName, argumentsJson, answer);
+                StateHasChanged();
+                var allowed = await answer.Task;
+                _asked = null;
+                StateHasChanged();
+                return allowed;
+            });
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Decide(bool allowed) => _asked?.Answer.TrySetResult(allowed);
+
+    private void Hide()
+    {
+        Decide(false);
+        _large = false;
+        Offer.State = ViewState.TextOnly;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Decide(false);
+        _self?.Dispose();
+        if (!_attached) return;
+        try
+        {
+            await JS.InvokeVoidAsync("sovrantViews.detach", _frame);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

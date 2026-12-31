@@ -87,39 +87,54 @@ public sealed class PowerPointGenerator : DocumentGeneratorBase
 
         SlideContent? current = null;
 
-        if (!string.IsNullOrWhiteSpace(request.Title))
+        SlideContent Start(string title)
         {
-            current = new SlideContent { Title = request.Title };
+            current = new SlideContent { Title = title };
             slides.Add(current);
+            return current;
         }
+
+        // Text can't share a slide with a table, so it goes on to another with the same title.
+        SlideContent ForText() =>
+            current is { Table: null } ? current : Start(current?.Title ?? request.Title ?? "Slide");
+
+        if (!string.IsNullOrWhiteSpace(request.Title))
+            Start(request.Title);
 
         foreach (var block in blocks)
         {
             if (block.Kind == MarkdownBlockKind.Heading && block.Level <= 2)
             {
-                current = new SlideContent { Title = InlinesToString(block.Inlines) };
-                slides.Add(current);
+                Start(InlinesToString(block.Inlines));
                 continue;
             }
-
-            current ??= new SlideContent { Title = request.Title ?? "Slide" };
-            if (slides.Count == 0) slides.Add(current);
 
             switch (block.Kind)
             {
                 case MarkdownBlockKind.Paragraph:
-                    current.Bullets.Add(InlinesToString(block.Inlines));
+                case MarkdownBlockKind.Quote:
+                case MarkdownBlockKind.Heading:
+                    ForText().Bullets.Add(new SlideBullet(block.Inlines));
                     break;
                 case MarkdownBlockKind.List:
-                    if (block.ListItems is null) break;
-                    foreach (var item in block.ListItems)
-                        current.Bullets.Add(InlinesToString(item));
+                    foreach (var item in block.ListItems ?? [])
+                        ForText().Bullets.Add(new SlideBullet(item.Runs, item.Depth, item.Ordered));
                     break;
                 case MarkdownBlockKind.CodeBlock:
-                    current.Bullets.Add(block.RawText ?? string.Empty);
+                    ForText().Bullets.Add(new SlideBullet(
+                        [new MarkdownRun(block.RawText ?? string.Empty, false, false, Code: true)]));
                     break;
-                case MarkdownBlockKind.Heading:
-                    current.Bullets.Add(InlinesToString(block.Inlines));
+                case MarkdownBlockKind.Table:
+                    if (block.Rows is not { Count: > 0 } rows) break;
+                    // A long table carries on over several slides, each with the header row.
+                    var header = rows.Where(r => r.IsHeader).ToList();
+                    foreach (var chunk in rows.Where(r => !r.IsHeader).Chunk(TableRowsPerSlide).DefaultIfEmpty([]))
+                    {
+                        var slide = current is { Table: null, Bullets.Count: 0 }
+                            ? current
+                            : Start(current?.Title ?? request.Title ?? "Slide");
+                        slide.Table = [.. header, .. chunk];
+                    }
                     break;
             }
         }
@@ -129,6 +144,8 @@ public sealed class PowerPointGenerator : DocumentGeneratorBase
 
         return slides;
     }
+
+    private const int TableRowsPerSlide = 10;
 
     private static string InlinesToString(IReadOnlyList<MarkdownRun> runs) =>
         string.Concat(runs.Select(r => r.Text));
@@ -164,7 +181,9 @@ public sealed class PowerPointGenerator : DocumentGeneratorBase
                 new ListStyle(),
                 new Paragraph(new Run(new RunProperties { Language = "en-US" }, new A.Text(content.Title)))));
 
-        var bodyShape = BuildBodyShape(content.Bullets);
+        OpenXmlCompositeElement bodyShape = content.Table is { } rows
+            ? BuildTableFrame(slidePart, rows)
+            : BuildBodyShape(slidePart, content.Bullets);
 
         slidePart.Slide = new Slide(
             new CommonSlideData(
@@ -186,7 +205,7 @@ public sealed class PowerPointGenerator : DocumentGeneratorBase
         return slidePart;
     }
 
-    private static P.Shape BuildBodyShape(List<string> bullets)
+    private static P.Shape BuildBodyShape(SlidePart slidePart, List<SlideBullet> bullets)
     {
         var textBody = new P.TextBody(new BodyProperties(), new ListStyle());
         if (bullets.Count == 0)
@@ -197,9 +216,13 @@ public sealed class PowerPointGenerator : DocumentGeneratorBase
         {
             foreach (var bullet in bullets)
             {
+                var level = Math.Min(bullet.Depth, 8);
+                OpenXmlElement marker = bullet.Ordered
+                    ? new AutoNumberedBullet { Type = TextAutoNumberSchemeValues.ArabicPeriod }
+                    : new CharacterBullet { Char = "•" };
                 var paragraph = new Paragraph(
-                    new ParagraphProperties(new CharacterBullet { Char = "•" }) { Level = 0 },
-                    new Run(new RunProperties { Language = "en-US" }, new A.Text(bullet)));
+                    new ParagraphProperties(marker) { Level = level, LeftMargin = 342900 * (level + 1), Indent = -342900 });
+                AppendRuns(slidePart, paragraph, bullet.Runs);
                 textBody.AppendChild(paragraph);
             }
         }
@@ -215,6 +238,85 @@ public sealed class PowerPointGenerator : DocumentGeneratorBase
                     new A.Extents { Cx = BodyWidth, Cy = BodyHeight }),
                 new PresetGeometry(new AdjustValueList()) { Preset = ShapeTypeValues.Rectangle }),
             textBody);
+    }
+
+    private static void AppendRuns(SlidePart slidePart, Paragraph paragraph, IReadOnlyList<MarkdownRun> runs, bool bold = false)
+    {
+        foreach (var run in runs)
+        {
+            var lines = run.Text.Split('\n');
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (i > 0) paragraph.AppendChild(new Break());
+                if (lines[i].Length == 0) continue;
+
+                var properties = new RunProperties { Language = "en-US" };
+                if (run.Bold || bold) properties.Bold = true;
+                if (run.Italic) properties.Italic = true;
+                if (run.Code) properties.AppendChild(new LatinFont { Typeface = "Consolas" });
+                if (MarkdownModel.LinkTarget(run.Url) is { } target)
+                    properties.AppendChild(new HyperlinkOnClick { Id = slidePart.AddHyperlinkRelationship(target, true).Id });
+
+                paragraph.AppendChild(new Run(properties, new A.Text(lines[i])));
+            }
+        }
+    }
+
+    private static P.GraphicFrame BuildTableFrame(SlidePart slidePart, IReadOnlyList<MarkdownTableRow> rows)
+    {
+        const long RowHeight = 370840L;
+        var columns = Math.Max(1, rows.Max(r => r.Cells.Count));
+
+        var table = new A.Table(
+            new A.TableProperties { FirstRow = true },
+            new A.TableGrid(Enumerable.Range(0, columns).Select(_ => new A.GridColumn { Width = BodyWidth / columns })));
+
+        foreach (var row in rows)
+        {
+            var tableRow = new A.TableRow { Height = RowHeight };
+            for (var c = 0; c < columns; c++)
+            {
+                var paragraph = new Paragraph();
+                if (c < row.Cells.Count)
+                    AppendRuns(slidePart, paragraph, row.Cells[c], bold: row.IsHeader);
+
+                tableRow.AppendChild(new A.TableCell(
+                    new A.TextBody(new BodyProperties(), new ListStyle(), paragraph),
+                    BuildCellProperties(row.IsHeader)));
+            }
+            table.AppendChild(tableRow);
+        }
+
+        return new P.GraphicFrame(
+            new P.NonVisualGraphicFrameProperties(
+                new P.NonVisualDrawingProperties { Id = 3U, Name = "Table" },
+                new P.NonVisualGraphicFrameDrawingProperties(),
+                new ApplicationNonVisualDrawingProperties()),
+            new P.Transform(
+                new A.Offset { X = BodyOffsetX, Y = BodyOffsetY },
+                new A.Extents { Cx = BodyWidth, Cy = RowHeight * rows.Count }),
+            new A.Graphic(new A.GraphicData(table) { Uri = "http://schemas.openxmlformats.org/drawingml/2006/table" }));
+    }
+
+    // Borders and fill are set on each cell, so the table looks the same without a table style in the file.
+    private static A.TableCellProperties BuildCellProperties(bool header)
+    {
+        static T Line<T>() where T : OpenXmlCompositeElement, new()
+        {
+            var line = new T();
+            line.SetAttribute(new OpenXmlAttribute("w", string.Empty, "9525"));
+            line.AppendChild(new A.SolidFill(new A.RgbColorModelHex { Val = "808080" }));
+            return line;
+        }
+
+        var properties = new A.TableCellProperties(
+            Line<A.LeftBorderLineProperties>(),
+            Line<A.RightBorderLineProperties>(),
+            Line<A.TopBorderLineProperties>(),
+            Line<A.BottomBorderLineProperties>());
+        if (header)
+            properties.AppendChild(new A.SolidFill(new A.RgbColorModelHex { Val = "D9D9D9" }));
+        return properties;
     }
 
     private static SlideMasterPart CreateSlideMasterPart(PresentationPart presentationPart)
@@ -329,6 +431,9 @@ public sealed class PowerPointGenerator : DocumentGeneratorBase
     private sealed class SlideContent
     {
         public string Title { get; set; } = string.Empty;
-        public List<string> Bullets { get; } = [];
+        public List<SlideBullet> Bullets { get; } = [];
+        public IReadOnlyList<MarkdownTableRow>? Table { get; set; }
     }
+
+    private sealed record SlideBullet(IReadOnlyList<MarkdownRun> Runs, int Depth = 0, bool Ordered = false);
 }

@@ -37,6 +37,7 @@ public sealed class NodeMonorepoScaffold : IProjectTemplate
                     "dev": "pnpm --filter @{{kebab}}/app dev"
                   },
                   "devDependencies": {
+                    "@types/node": "^22.0.0",
                     "typescript": "^5.7.3",
                     "vitest": "^2.1.8"
                   },
@@ -131,7 +132,7 @@ public sealed class NodeMonorepoScaffold : IProjectTemplate
                   "scripts": {
                     "dev": "node --import tsx/esm src/main.ts",
                     "build": "tsc -p tsconfig.json",
-                    "test": "vitest run",
+                    "test": "vitest run --passWithNoTests",
                     "lint": "tsc --noEmit"
                   },
                   "dependencies": {

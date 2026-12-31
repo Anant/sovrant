@@ -4,7 +4,9 @@
              RequestedThemeVariant="Dark">
     <Application.Styles>
         <FluentTheme />
+        <StyleInclude Source="/Themes/SovrantPatterns.axaml" />
         <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+        <StyleInclude Source="avares://OxyPlot.Avalonia/Themes/Default.axaml" />
     </Application.Styles>
     <Application.Resources>
         <ResourceDictionary>

@@ -30,6 +30,9 @@ public interface IWorkspaceSettingsStore
 /// <summary>Well-known keys for <see cref="IWorkspaceSettingsStore"/>.</summary>
 public static class WorkspaceSettingsKeys
 {
+    /// <summary>Phase 102: views from integrations, one of "ask" (the default), "off" or "always".</summary>
+    public const string IntegrationViews = "integrations.views";
+
     /// <summary>Per-session USD budget cap (decimal, invariant culture).</summary>
     public const string SessionBudgetUsd = "budget.session_usd";
 
@@ -71,6 +74,28 @@ public static class WorkspaceSettingsKeys
 
     /// <summary>JSON-encoded array of blocked shell commands (e.g. <c>["rm -rf /", ":(){ :|:&amp; };:"]</c>).</summary>
     public const string GovernanceBlockedCommands = "governance.blocked_commands";
+
+    /// <summary>JSON-encoded array of the command rules an admin added (see <c>CommandRule</c>).</summary>
+    public const string GovernanceCommandRules = "governance.command_rules";
+
+    /// <summary>JSON-encoded array of the ids of built-in command rules that are switched off.</summary>
+    public const string GovernanceDisabledCommandRules = "governance.disabled_command_rules";
+
+    /// <summary>JSON-encoded array of how always-allowed commands start (e.g. <c>["npm test"]</c>).</summary>
+    public const string GovernanceAlwaysAllowedCommands = "governance.always_allowed_commands";
+
+    /// <summary>The only places on disk Sovrant's tools may use (JSON array of paths, <c>*</c> and <c>**</c> allowed). Empty means anywhere.</summary>
+    public const string GovernanceAllowedLocations = "governance.allowed_locations";
+
+    /// <summary>Places on disk Sovrant's tools may never use (JSON array of paths).</summary>
+    public const string GovernanceBlockedLocations = "governance.blocked_locations";
+
+    /// <summary>Whether the two location lists are switched off (they are kept).</summary>
+    public const string GovernanceFolderLimitOff = "governance.folder_limit_off";
+
+    /// <summary>System folders an admin allowed (JSON array of paths).</summary>
+    public const string GovernanceAllowedSystemFolders = "governance.allowed_system_folders";
+    public const string GovernanceCodeFolderUse = "governance.code_folder_use";
 
     /// <summary>JSON-encoded array of protected file globs (e.g. <c>[".env", "*.key"]</c>).</summary>
     public const string GovernanceProtectedFiles = "governance.protected_files";
@@ -158,9 +183,6 @@ public static class WorkspaceSettingsKeys
     /// <summary>Phase 145 A8.1 — the longest any run may take, in minutes (global; default 120).</summary>
     public const string RunMaxMinutes = "runs.max_minutes";
 
-    /// <summary>Phase 145 Part B (global row): the default profile for personal workspaces (its default model is used).</summary>
-    public const string PersonalDefaultProfileId = "provider.personal_default_profile_id";
-
     /// <summary>
     /// Comma-separated list of MCP server IDs (McpServerEntry.Id) enabled for this workspace.
     /// When empty or absent, no MCP servers are available to workspace members — admin must explicitly opt in.
@@ -181,11 +203,19 @@ public static class WorkspaceSettingsKeys
     /// <summary>Whether response streaming is enabled workspace-wide (bool: true/false).</summary>
     public const string GeneralStreaming = "general.streaming";
 
-    /// <summary>Whether semantic intent routing is enabled workspace-wide (bool: true/false).</summary>
-    public const string GeneralIntentRouting = "general.intent_routing";
-
     /// <summary>Web search backend workspace-wide (string: Auto/Brave/Firecrawl/Native/Off).</summary>
     public const string GeneralWebSearchBackend = "general.web_search_backend";
+
+    /// <summary>
+    /// The engine new chats run on, one of <see cref="Conversation.Engines.AgentEngines"/>; for the whole install. Default "sovrant".
+    /// </summary>
+    public const string AgentEngine = "agent.engine";
+
+    /// <summary>
+    /// Whether apps built on the open AG-UI standard can chat with Sovrant Server (Phase 163, "true"/"false"); for the
+    /// whole install. Default off.
+    /// </summary>
+    public const string AgUiEnabled = "agui.enabled";
 
     // ── Swarm orchestrator ────────────────────────────────────────────────
 
