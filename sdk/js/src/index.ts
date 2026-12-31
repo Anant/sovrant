@@ -136,6 +136,7 @@ export type {
   GenerateWorkflowPlanRequest,
   WorkflowPlanStep,
   WorkflowEvent,
+  WorkflowStepProgress,
   // Swarm
   SwarmRunRequest,
   SwarmResult,

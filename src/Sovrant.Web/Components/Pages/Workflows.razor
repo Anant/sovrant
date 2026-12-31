@@ -223,12 +223,7 @@
 </Gallery>
 
 @code {
-    [Inject] private IWorkflowStore WorkflowStore { get; set; } = default!;
-    [Inject] private IWorkflowExecutor Executor { get; set; } = default!;
-    [Inject] private IRuntimeTraceStore Traces { get; set; } = default!;
-    [Inject] private WorkflowPlanningService Planner { get; set; } = default!;
-    [Inject] private WorkflowSessionNotifier SessionNotifier { get; set; } = default!;
-    [Inject] private WorkflowExportService Exporter { get; set; } = default!;
+    [Inject] private IWorkflowWorkbench Workbench { get; set; } = default!;
     [Inject] private IArtifactStore ArtifactStore { get; set; } = default!;
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
     [Inject] private WebSessionService Session { get; set; } = default!;
@@ -294,7 +289,7 @@
     private async Task LoadAllAsync()
     {
         var ownerUserId = Session.IsAdmin ? null : Session.UserId;
-        var items = await WorkflowStore.ListAsync(ownerUserId, status: null, limit: 200);
+        var items = await Workbench.ListAsync(ownerUserId, limit: 200);
         _all = items.OrderByDescending(w => w.CreatedAt).ToList();
         if (_selected is not null)
             _selected = _all.FirstOrDefault(w => w.Id == _selected.Id);
@@ -346,8 +341,8 @@
         if (_selected is null) return;
 
         _selectedPlan = WorkflowPlanJson.TryDeserialize(_selected.PlanJson, _selected.Goal);
-        _selectedEvents = (await WorkflowStore.GetEventsAsync(_selected.Id)).ToList();
-        _stepProgress = await WorkflowStepProgress.LoadAsync(Traces, _selected.Status, _selectedEvents);
+        _selectedEvents = (await Workbench.EventsAsync(_selected.Id)).ToList();
+        _stepProgress = await Workbench.ProgressAsync(_selected.Id, _selected.Status, _selectedEvents);
         _stepsDiagram = null;
         _artifactCount = await CountArtifactsAsync(_selected);
 
@@ -395,12 +390,12 @@
         var goal = _createGoal.Trim();
         if (string.IsNullOrEmpty(goal)) return;
 
-        var workflow = await WorkflowStore.CreateAsync(
+        var workflow = await Workbench.CreateAsync(
             goal,
-            workspaceId: ActiveContext.WorkspaceId,
-            projectId: string.IsNullOrEmpty(ActiveContext.ProjectId) ? null : ActiveContext.ProjectId,
-            ownerUserId: Session.UserId);
-        await SessionNotifier.NotifyCreatedAsync(workflow, ActiveContext.FolderId);
+            ActiveContext.WorkspaceId,
+            string.IsNullOrEmpty(ActiveContext.ProjectId) ? null : ActiveContext.ProjectId,
+            Session.UserId,
+            ActiveContext.FolderId);
 
         _isCreating = false;
         _status = "Workflow created — the scheduler will pick it up on its next poll tick.";
@@ -420,12 +415,12 @@
         StateHasChanged();
         try
         {
-            var workflow = await Planner.GenerateAsync(
+            var workflow = await Workbench.PlanAsync(
                 goal,
-                workspaceId: ActiveContext.WorkspaceId,
-                projectId: string.IsNullOrEmpty(ActiveContext.ProjectId) ? null : ActiveContext.ProjectId,
-                ownerUserId: Session.UserId,
-                folderId: ActiveContext.FolderId);
+                ActiveContext.WorkspaceId,
+                string.IsNullOrEmpty(ActiveContext.ProjectId) ? null : ActiveContext.ProjectId,
+                Session.UserId,
+                ActiveContext.FolderId);
 
             _isCreating = false;
             _status = "Plan generated — review the steps below, then Save or Resume to run.";
@@ -473,7 +468,7 @@
         StateHasChanged();
         try
         {
-            await Planner.SavePlanAsync(_selected.Id, steps);
+            await Workbench.SavePlanAsync(_selected.Id, steps);
             _status = "Plan saved.";
             await LoadAllAsync();
         }
@@ -505,7 +500,7 @@
         StateHasChanged();
         try
         {
-            await Executor.RunAsync(_selected.Id);
+            await Workbench.RunAsync(_selected.Id);
             _status = "Workflow advanced.";
         }
         catch (Exception ex)
@@ -523,7 +518,7 @@
     {
         if (_selected is null || IsTerminal(_selected.Status)) return;
 
-        await WorkflowStore.CancelAsync(_selected);
+        await Workbench.CancelAsync(_selected.Id);
         _status = "Workflow cancelled.";
         await LoadAllAsync();
     }
@@ -533,7 +528,7 @@
         if (_selected is null) return;
         _showExport = !_showExport;
         if (_showExport)
-            _exportText = await Exporter.ExportMarkdownAsync(_selected.Id);
+            _exportText = await Workbench.ExportAsync(_selected.Id);
     }
 
     // The event_type values persisted in the journal (mission_created, etc.)

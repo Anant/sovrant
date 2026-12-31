@@ -71,6 +71,7 @@ import type {
   IssueTokenResponse,
   Workflow,
   WorkflowEvent,
+  WorkflowStepProgress,
   ModelsResponse,
   Project,
   ProjectMember,
@@ -1471,6 +1472,19 @@ export class SovrantClient {
       method: "POST",
     });
     return (await res.json()) as Workflow;
+  }
+
+  /** Start the next cycle and return without waiting for it. Watch getWorkflow or getWorkflowProgress. */
+  async startWorkflow(workflowId: string): Promise<void> {
+    await this.fetchWithRetry(`/v1/workflows/${encodeURIComponent(workflowId)}/run?wait=false`, {
+      method: "POST",
+    });
+  }
+
+  /** How far each step of the latest run has come, keyed by the step's index in the plan. */
+  async getWorkflowProgress(workflowId: string): Promise<{ steps: Record<string, WorkflowStepProgress> }> {
+    const res = await this.fetchWithRetry(`/v1/workflows/${encodeURIComponent(workflowId)}/progress`);
+    return (await res.json()) as { steps: Record<string, WorkflowStepProgress> };
   }
 
   /**

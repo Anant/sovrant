@@ -1,6 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Sovrant.Runtime.Projects;
+using Sovrant.Runtime.Storage;
 using Sovrant.Runtime.Workflows;
+using Sovrant.Runtime.Workspaces;
+using Sovrant.Server.Middleware;
 using Sovrant.Server.Auth;
 
 namespace Sovrant.Server.Routes;
@@ -41,14 +45,20 @@ internal static class WorkflowRoutes
             HttpContext ctx,
             IWorkflowStore store,
             WorkflowSessionNotifier sessionNotifier,
+            IProjectService projects,
+            IWorkspaceService workspaces,
             CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(req.Goal))
                 return Results.BadRequest(new { error = "goal is required." });
 
+            var (workspaceId, refused) = await PlaceAsync(ctx, req.WorkspaceId, req.ProjectId, projects, workspaces, ct);
+            if (refused is not null)
+                return refused;
+
             var callerId = HttpContextAuthExtensions.GetUserId(ctx);
             var workflow = await store.CreateAsync(
-                req.Goal, req.SessionId, req.WorkspaceId, req.ProjectId, callerId, ct);
+                req.Goal, req.SessionId, workspaceId, req.ProjectId, callerId, ct);
             await sessionNotifier.NotifyCreatedAsync(workflow, ctx.Request.Headers["X-Folder-Id"].FirstOrDefault(), ct);
             return Results.Json(workflow, s_jsonOptions, statusCode: 201);
         });
@@ -97,6 +107,9 @@ internal static class WorkflowRoutes
             HttpContext ctx,
             IWorkflowStore store,
             IWorkflowExecutor executor,
+            IHostApplicationLifetime host,
+            ILoggerFactory loggers,
+            bool? wait,
             CancellationToken ct) =>
         {
             var workflow = await store.GetAsync(id, ct);
@@ -108,8 +121,18 @@ internal static class WorkflowRoutes
 
             try
             {
-                var result = await executor.RunAsync(id, ct);
-                return Results.Json(result, s_jsonOptions);
+                if (wait != false)
+                    return Results.Json(await executor.RunAsync(id, ct), s_jsonOptions);
+
+                // The caller watches the journal instead: the run carries on after this request ends.
+                var run = Task.Run(() => executor.RunAsync(id, host.ApplicationStopping), CancellationToken.None);
+                _ = run.ContinueWith(
+                    failed => LogBackgroundRunFailed(loggers.CreateLogger(nameof(WorkflowRoutes)), id, failed.Exception),
+                    CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+                // Long enough to hear a refusal to start, such as a plan that is not ready.
+                if (await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(1), ct)) == run)
+                    await run;
+                return Results.Accepted($"/v1/workflows/{id}", new { id });
             }
             catch (InvalidOperationException ex) when (ex.Message.Contains("not found", StringComparison.Ordinal))
             {
@@ -135,6 +158,24 @@ internal static class WorkflowRoutes
                 return Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
             var events = await store.GetEventsAsync(id, ct);
             return Results.Json(new { events }, s_jsonOptions);
+        });
+
+        app.MapGet("/v1/workflows/{id}/progress", async (
+            string id,
+            HttpContext ctx,
+            IWorkflowStore store,
+            IRuntimeTraceStore traces,
+            CancellationToken ct) =>
+        {
+            var workflow = await store.GetAsync(id, ct);
+            if (workflow is null)
+                return Results.NotFound(new { error = $"workflow '{id}' not found" });
+            if (!HttpContextAuthExtensions.IsAdmin(ctx) &&
+                !string.Equals(workflow.OwnerUserId, HttpContextAuthExtensions.GetUserId(ctx), StringComparison.Ordinal))
+                return Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
+            var events = await store.GetEventsAsync(id, ct);
+            var steps = await WorkflowStepProgress.LoadAsync(traces, workflow.Status, [.. events], ct);
+            return Results.Json(new { steps }, s_jsonOptions);
         });
 
         app.MapGet("/v1/workflows/{id}/export", async (
@@ -167,14 +208,19 @@ internal static class WorkflowRoutes
             GeneratePlanRequest req,
             HttpContext ctx,
             WorkflowPlanningService planner,
+            IProjectService projects,
+            IWorkspaceService workspaces,
             CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(req.Goal))
                 return Results.BadRequest(new { error = "goal is required." });
+            var (workspaceId, refused) = await PlaceAsync(ctx, req.WorkspaceId, req.ProjectId, projects, workspaces, ct);
+            if (refused is not null)
+                return refused;
             try
             {
                 var workflow = await planner.GenerateAsync(
-                    req.Goal, req.SessionId, req.WorkspaceId, req.ProjectId,
+                    req.Goal, req.SessionId, workspaceId, req.ProjectId,
                     HttpContextAuthExtensions.GetUserId(ctx),
                     ctx.Request.Headers["X-Folder-Id"].FirstOrDefault(), ct);
                 return Results.Json(workflow, s_jsonOptions, statusCode: 201);
@@ -242,6 +288,34 @@ internal static class WorkflowRoutes
             return Results.Json(await store.GetAsync(id, ct), s_jsonOptions);
         });
     }
+
+    /// <summary>
+    /// Where a new workflow is filed. A project decides the workspace. Anyone but an admin has to be allowed there.
+    /// </summary>
+    private static async Task<(string? WorkspaceId, IResult? Refused)> PlaceAsync(
+        HttpContext ctx, string? workspaceId, string? projectId, IProjectService projects, IWorkspaceService workspaces, CancellationToken ct)
+    {
+        var callerId = HttpContextAuthExtensions.GetUserId(ctx) ?? string.Empty;
+        var isAdmin = HttpContextAuthExtensions.IsAdmin(ctx);
+        if (!string.IsNullOrEmpty(projectId))
+        {
+            var project = InputValidation.IsValidResourceId(projectId) ? await projects.GetAsync(projectId, ct) : null;
+            if (isAdmin)
+                return (project?.WorkspaceId ?? workspaceId, null);
+            return project is not null && await projects.HasAccessAsync(projectId, callerId, ct)
+                ? (project.WorkspaceId, null)
+                : (null, Results.NotFound(new { error = "There is no such project." }));
+        }
+
+        return string.IsNullOrEmpty(workspaceId) || isAdmin || await workspaces.IsMemberAsync(workspaceId, callerId, ct)
+            ? (workspaceId, null)
+            : (null, Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden));
+    }
+
+    private static readonly Action<ILogger, string, Exception?> s_backgroundRunFailed =
+        LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "WorkflowRunFailed"), "Workflow run {WorkflowId} failed");
+
+    private static void LogBackgroundRunFailed(ILogger logger, string id, Exception? ex) => s_backgroundRunFailed(logger, id, ex);
 
     private static Sovrant.Runtime.Engine.RuntimeModelTier ParseTier(string? tier) => tier?.ToLowerInvariant() switch
     {

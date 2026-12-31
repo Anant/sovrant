@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Sovrant.Runtime.Auth;
+using Sovrant.Runtime.Users;
 using Sovrant.Runtime.Workflows;
 
 namespace Sovrant.Server.Tests;
@@ -62,6 +64,35 @@ public sealed class WorkflowRoutesTests : IClassFixture<SovrantWebAppFactory>
         req.Content = JsonContent.Create(new { goal = "" });
         var resp = await _client.SendAsync(req);
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Create_InAProjectTheCallerCannotOpen_Returns404()
+    {
+        var users = _factory.Services.GetRequiredService<IUserService>();
+        var tokens = _factory.Services.GetRequiredService<ITokenService>();
+        var member = await users.CreateAsync(userId: $"wf-member-{Guid.NewGuid():N}", role: "user");
+        var token = (await tokens.IssueAsync(member.UserId, name: "test")).Plaintext;
+        await SovrantWebAppFactory.PickModelAsync(_factory.Services, member.UserId);
+        var req = new HttpRequestMessage(HttpMethod.Post, "/v1/workflows");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        req.Content = JsonContent.Create(new { goal = "anything", project_id = "proj-nope" });
+        var resp = await _client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.NotFound, resp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Progress_Of_AWorkflowThatHasNotRun_IsEmpty()
+    {
+        var create = Auth(HttpMethod.Post, "/v1/workflows");
+        create.Content = JsonContent.Create(new { goal = "not run yet" });
+        var created = await (await _client.SendAsync(create)).Content.ReadFromJsonAsync<JsonElement>();
+
+        var resp = await _client.SendAsync(Auth(HttpMethod.Get, $"/v1/workflows/{created.GetProperty("id").GetString()}/progress"));
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var doc = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Empty(doc.GetProperty("steps").EnumerateObject());
     }
 
     [Fact]
