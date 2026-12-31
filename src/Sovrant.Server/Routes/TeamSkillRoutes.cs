@@ -200,11 +200,22 @@ internal static class TeamSkillRoutes
             return Results.NoContent();
         }, ct);
 
-    private static async Task<IResult> SessionGet(string sessionId, HttpContext ctx, ISkillService skills, ISessionStore sessions, CancellationToken ct)
+    // What the chat carries, and the team skills it could: what a skill picker needs.
+    private static async Task<IResult> SessionGet(string sessionId, HttpContext ctx, ILibraryService library, ISkillService skills,
+        ISessionStore sessions, string? workspace_id, CancellationToken ct)
     {
         if (await OwnSessionAsync(ctx, sessionId, sessions, ct).ConfigureAwait(false) is not { } id)
             return Results.NotFound();
-        return Results.Ok(new { skills = await skills.SessionSkillsAsync(id, ct).ConfigureAwait(false) });
+        var me = ctx.GetUserId()!;
+        var workspace = workspace_id ?? ctx.GetWorkspaceId() ?? WorkspaceIdentity.DefaultPersonalFor(me);
+        IReadOnlyList<TeamSkillDto> available = [];
+        if (await library.ViewerAsync(me, workspace, ct).ConfigureAwait(false) is not null
+            && await library.ChatAsync(me, id, workspace, ct).ConfigureAwait(false) is { } chat
+            && await library.ViewerAsync(me, chat.WorkspaceId, ct).ConfigureAwait(false) is { } viewer)
+        {
+            available = (await skills.ForChatAsync(chat, ct).ConfigureAwait(false)).Select(s => TeamSkillDto.From(skills, viewer, s)).ToList();
+        }
+        return Results.Ok(new { skills = await skills.SessionSkillsAsync(id, ct).ConfigureAwait(false), available });
     }
 
     private static async Task<IResult> SessionPut(string sessionId, HttpContext ctx, SessionSkillsRequest req, ISkillService skills,
@@ -329,11 +340,17 @@ internal sealed record TeamSkillDto(
     [property: JsonPropertyName("scripts_allowed_by")] string? ScriptsAllowedBy,
     [property: JsonPropertyName("can_manage")] bool CanManage,
     [property: JsonPropertyName("added_at")] DateTimeOffset AddedAt,
-    [property: JsonPropertyName("updated_at")] DateTimeOffset UpdatedAt)
+    [property: JsonPropertyName("updated_at")] DateTimeOffset UpdatedAt,
+    [property: JsonPropertyName("workspace_id")] string WorkspaceId,
+    [property: JsonPropertyName("owner_user_id")] string OwnerUserId,
+    [property: JsonPropertyName("instructions")] string Instructions,
+    [property: JsonPropertyName("added_by_name")] string AddedByName,
+    [property: JsonPropertyName("source_path")] string? SourcePath)
 {
     public static TeamSkillDto From(ISkillService skills, LibraryViewer viewer, TeamSkill s) => new(
         s.SkillId, s.Name, s.Description, s.Command, s.Scope.ToString().ToLowerInvariant(), s.ProjectId,
         s.Use.ToString().ToLowerInvariant(), s.Origin.Kind.ToString().ToLowerInvariant(), s.Origin.Url, s.Origin.Commit,
-        s.UpdateCommit, s.Files, s.Scripts, s.ScriptsAllowedBy, skills.CanManage(viewer, s), s.AddedAt, s.UpdatedAt);
+        s.UpdateCommit, s.Files, s.Scripts, s.ScriptsAllowedBy, skills.CanManage(viewer, s), s.AddedAt, s.UpdatedAt,
+        s.WorkspaceId, s.OwnerUserId, s.Instructions, s.AddedByName, s.Origin.Path);
 }
 #pragma warning restore CA1308

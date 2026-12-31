@@ -18,6 +18,7 @@ internal static class LibraryRoutes
     public static void Map(WebApplication app)
     {
         app.MapGet("/v1/library", List);
+        app.MapGet("/v1/library/viewer", Viewer);
         app.MapGet("/v1/library/{id}/text", Text);
         app.MapPost("/v1/library/pages", AddPage);
         app.MapPost("/v1/library/documents", AddDocument);
@@ -32,6 +33,11 @@ internal static class LibraryRoutes
             var items = await library.ListAsync(viewer, ct).ConfigureAwait(false);
             return Results.Ok(new { items = items.Select(i => LibraryItemDto.From(viewer, i)).ToList() });
         }, ct);
+
+    // What the caller may add to, so a connected app can show only what will be allowed.
+    private static Task<IResult> Viewer(HttpContext ctx, ILibraryService library, string? workspace_id, CancellationToken ct) =>
+        AsViewer(ctx, library, workspace_id, viewer => Task.FromResult(Results.Ok(new LibraryViewerDto(
+            viewer.UserId, viewer.WorkspaceId, viewer.Role.ToString().ToLowerInvariant(), viewer.Projects, viewer.ServerAdmin))), ct);
 
     private static Task<IResult> Text(string id, HttpContext ctx, ILibraryService library, string? workspace_id, CancellationToken ct) =>
         AsViewer(ctx, library, workspace_id, async viewer =>
@@ -172,6 +178,13 @@ internal static class LibraryRoutes
     }
 }
 
+internal sealed record LibraryViewerDto(
+    [property: JsonPropertyName("user_id")] string UserId,
+    [property: JsonPropertyName("workspace_id")] string WorkspaceId,
+    [property: JsonPropertyName("role")] string Role,
+    [property: JsonPropertyName("projects")] IReadOnlyDictionary<string, bool> Projects,
+    [property: JsonPropertyName("server_admin")] bool? ServerAdmin);
+
 internal sealed record AddLibraryPageRequest(
     [property: JsonPropertyName("name")] string? Name,
     [property: JsonPropertyName("text")] string? Text,
@@ -199,11 +212,15 @@ internal sealed record LibraryItemDto(
     [property: JsonPropertyName("readable")] bool Readable,
     [property: JsonPropertyName("can_manage")] bool CanManage,
     [property: JsonPropertyName("added_at")] DateTimeOffset AddedAt,
-    [property: JsonPropertyName("updated_at")] DateTimeOffset UpdatedAt)
+    [property: JsonPropertyName("updated_at")] DateTimeOffset UpdatedAt,
+    [property: JsonPropertyName("workspace_id")] string WorkspaceId,
+    [property: JsonPropertyName("owner_user_id")] string OwnerUserId,
+    [property: JsonPropertyName("source")] string Source,
+    [property: JsonPropertyName("char_count")] int CharCount)
 {
     public static LibraryItemDto From(LibraryViewer viewer, LibraryItem i) => new(
         i.ItemId, i.Name, i.Kind.ToString().ToLowerInvariant(), i.Scope.ToString().ToLowerInvariant(), i.ProjectId,
         i.Use.ToString().ToLowerInvariant(), i.FileName, i.PageCount, i.Readable, LibraryAccess.CanManage(viewer, i),
-        i.AddedAt, i.UpdatedAt);
+        i.AddedAt, i.UpdatedAt, i.WorkspaceId, i.OwnerUserId, i.Source, i.CharCount);
 }
 #pragma warning restore CA1308

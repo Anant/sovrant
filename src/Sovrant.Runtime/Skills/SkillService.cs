@@ -13,27 +13,19 @@ internal sealed class SkillService(SqliteSkillStore store, IGitSkillSource git, 
     private static bool IsAdmin(LibraryViewer viewer) => viewer.Role.IsAtLeast(WorkspaceRole.Admin);
 
     // Who can use a skill follows the Library.
-    private static bool InAudience(LibraryViewer viewer, TeamSkill skill) =>
-        skill.WorkspaceId == viewer.WorkspaceId && skill.Scope switch
-        {
-            LibraryScope.Team => true,
-            LibraryScope.Project => skill.ProjectId is not null && viewer.Projects.ContainsKey(skill.ProjectId),
-            _ => skill.OwnerUserId == viewer.UserId,
-        };
-
     // On a shared host a script runs on the host, so only its admins decide. Everyone owns their personal workspace.
-    private static bool MayAllowScripts(LibraryViewer viewer) => viewer.ServerAdmin ?? IsAdmin(viewer);
+    private static bool MayAllowScripts(LibraryViewer viewer) => LibraryAccess.CanAllowScripts(viewer);
 
     // An admin has to be able to read a script before allowing it, whoever added it.
     private static bool CanSee(LibraryViewer viewer, TeamSkill skill) =>
-        InAudience(viewer, skill)
+        LibraryAccess.InAudience(viewer, skill)
         || (skill.HasScripts && MayAllowScripts(viewer) && (viewer.ServerAdmin == true || skill.WorkspaceId == viewer.WorkspaceId));
 
     public bool CanManage(LibraryViewer viewer, TeamSkill skill)
     {
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(skill);
-        return InAudience(viewer, skill) && LibraryAccess.CanAdd(viewer, skill.Scope, skill.ProjectId);
+        return LibraryAccess.CanManage(viewer, skill);
     }
 
     public bool CanAllowScripts(LibraryViewer viewer)
@@ -83,7 +75,7 @@ internal sealed class SkillService(SqliteSkillStore store, IGitSkillSource git, 
         if (builtIns?.All.Any(b => Same(b.Name, name) || Same(b.Command, command)) == true)
             throw new SkillException($"“{name}” is built into Sovrant. Give yours another name and command.");
         var taken = (await store.ListAsync(viewer.WorkspaceId, ct).ConfigureAwait(false))
-            .Any(s => s.SkillId != except && InAudience(viewer, s) && (Same(s.Name, name) || Same(s.Command, command)));
+            .Any(s => s.SkillId != except && LibraryAccess.InAudience(viewer, s) && (Same(s.Name, name) || Same(s.Command, command)));
         if (taken)
             throw new SkillException($"There is already a skill called {name}, or one with the command {command}.");
     }

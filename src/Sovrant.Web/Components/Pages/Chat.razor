@@ -197,10 +197,7 @@
        focus and Esc can stop the turn. *@
     <div class="chat-input-bar">
         <div class="composer-box @(_isSending ? "busy" : "")">
-            @if (!Program.IsRemoteMode)
-            {
-                <ChatSkills @ref="_skillsBar" SessionId="@_sessionId" />
-            }
+            <ChatSkills @ref="_skillsBar" SessionId="@_sessionId" />
             <ChatAttachments @ref="_attachments" SessionId="@_sessionId" OnChanged="StateHasChanged" />
             <textarea @ref="_inputRef"
                       @bind="_inputText"

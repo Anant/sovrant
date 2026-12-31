@@ -1,3 +1,4 @@
+using Sovrant.Runtime.Skills;
 using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Runtime.Library;
@@ -43,6 +44,29 @@ public static class LibraryAccess
     /// What a chat searches: team items, its own project's items, and the person's own only while the chat is Private,
     /// so a shared chat never carries something its readers couldn't open.
     /// </summary>
+    /// <summary>Whether a team skill is one of the viewer's: theirs, their project's or their team's.</summary>
+    public static bool InAudience(LibraryViewer viewer, TeamSkill skill)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        ArgumentNullException.ThrowIfNull(skill);
+        return skill.WorkspaceId == viewer.WorkspaceId && skill.Scope switch
+        {
+            LibraryScope.Team => true,
+            LibraryScope.Project => skill.ProjectId is not null && viewer.Projects.ContainsKey(skill.ProjectId),
+            _ => skill.OwnerUserId == viewer.UserId,
+        };
+    }
+
+    public static bool CanManage(LibraryViewer viewer, TeamSkill skill) =>
+        InAudience(viewer, skill) && CanAdd(viewer, skill.Scope, skill.ProjectId);
+
+    /// <summary>A script runs on the host, so on a shared one only its admins decide.</summary>
+    public static bool CanAllowScripts(LibraryViewer viewer)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        return viewer.ServerAdmin ?? viewer.Role.IsAtLeast(WorkspaceRole.Admin);
+    }
+
     public static LibraryFilter For(LibraryChat chat)
     {
         ArgumentNullException.ThrowIfNull(chat);

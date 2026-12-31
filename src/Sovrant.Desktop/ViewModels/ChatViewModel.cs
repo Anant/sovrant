@@ -124,14 +124,14 @@ public partial class ChatViewModel : ViewModelBase, IDisposable
         _activeContext.ShowToolGroups(NoToolChoices);
         Folders = FolderListViewModel.ForChat(() => SessionId);
         Messages.CollectionChanged += OnMessagesChanged;
-        if (skills is not null && library is not null && builtInSkills is not null && !App.IsConnectedToServer)
+        if (skills is not null && library is not null && builtInSkills is not null)
         {
             Skills = new ChatSkillsViewModel(skills, library, builtInSkills, () => SessionId, () => _activeContext.ActiveWorkspaceId);
             _ = Skills.ReloadAsync();
         }
     }
 
-    /// <summary>The skills this chat carries; null while connected to a server.</summary>
+    /// <summary>The skills this chat carries.</summary>
     public ChatSkillsViewModel? Skills { get; }
 
     /// <summary>The folders on disk Sovrant may use in this chat.</summary>
