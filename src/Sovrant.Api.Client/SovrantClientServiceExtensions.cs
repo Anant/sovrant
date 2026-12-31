@@ -84,6 +84,7 @@ public static class SovrantClientServiceExtensions
         AddSelf<RemoteToolRegistry>();
         services.Add(new ServiceDescriptor(typeof(IToolRegistry), sp => sp.GetRequiredService<RemoteToolRegistry>(), lifetime));
         Add<IArtifactStore, RemoteArtifactStore>();
+        Add<Sovrant.Agents.Shared.IAgentWorkbench, RemoteAgentWorkbench>();
         Add<Sovrant.Runtime.ChatFiles.IChatFiles, RemoteChatFiles>();
         Add<IProjectFiles, RemoteProjectFiles>();
         Add<ICodeFolderAdmin, RemoteCodeFolderAdmin>();

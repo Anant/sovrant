@@ -104,7 +104,11 @@ export interface ChunkChoice {
 
 /** Sovrant-specific extension event on a streaming chunk. */
 export interface SovrantEvent {
-  event: "tool_use" | "tool_result" | "ask";
+  event: "tool_use" | "tool_result" | "ask" | "run_started" | "run_finished";
+  /** For `run_started` and `run_finished`. */
+  run_id?: string;
+  /** Why a run failed. */
+  error?: string;
   /** For an `ask` event. */
   ask?: Ask;
   tool_name: string;
@@ -734,6 +738,43 @@ export interface TeamRunResponse {
   tokens_used: number;
 }
 
+/** An agent definition, from /v1/agents. */
+export interface AgentDefinition {
+  /** Lower-case letters, digits and hyphens. */
+  name: string;
+  description?: string;
+  role: string;
+  recommended_level: string;
+  /** Empty means every tool. */
+  allowed_tools: string[];
+  system_prompt: string;
+  is_built_in: boolean;
+}
+
+/** Body of POST /v1/agents and PUT /v1/agents/{name}. */
+export interface AgentDefinitionInput {
+  name: string;
+  system_prompt: string;
+  description?: string;
+  role?: string;
+  recommended_level?: string;
+  allowed_tools?: string[];
+}
+
+export interface RunAgentOptions {
+  project_id?: string;
+  folder_id?: string;
+  /** Called when the run needs an approval. Answer with `answerAsk(runId, ask.question_id, ...)`. Without it, what needs approval is refused. */
+  onAsk?: (ask: Ask, runId: string) => void | Promise<void>;
+}
+
+export interface AgentRunResult {
+  run_id: string;
+  success: boolean;
+  output: string;
+  error?: string;
+}
+
 /** Agent run record from GET /v1/runs/:id or GET /v1/runs. */
 export interface AgentRun {
   run_id: string;
@@ -755,6 +796,9 @@ export interface AgentRunFilter {
   workspace_id?: string;
   user_id?: string;
   team_id?: string;
+  project_id?: string;
+  /** The agent that ran. */
+  member_id?: string;
   kind?: string;
   status?: string;
   limit?: number;

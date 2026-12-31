@@ -44,6 +44,7 @@ public sealed class AdHocAgentRunner
         string? projectId,
         string userId,
         string? folderId = null,
+        string? runId = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(prompt);
@@ -52,7 +53,7 @@ public sealed class AdHocAgentRunner
             return new AdHocAgentRunResult(RunId: string.Empty, Success: false, Output: string.Empty,
                 Error: $"Unknown template '{templateName}'.");
 
-        var runId = $"run-{Guid.NewGuid():N}";
+        runId ??= $"run-{Guid.NewGuid():N}";
         var startedAt = DateTimeOffset.UtcNow;
 
         await _runStore.CreateAsync(new AgentRunRecord(

@@ -408,7 +408,7 @@ internal static class ChatRoutes
     }
 
     /// <summary>Where a chat request's asks wait. It names the caller, so nobody else can answer them.</summary>
-    private static string AskConnection(string userId, string sessionId) => $"rest\n{userId}\n{sessionId}";
+    internal static string AskConnection(string userId, string sessionId) => $"rest\n{userId}\n{sessionId}";
 
     /// <summary>Answers something a streaming chat request asked. Anything the caller was not asked is not found.</summary>
     private static IResult AnswerAsk(string id, string askId, ApprovalAnswer answer, HttpContext ctx, HubApprovals approvals) =>

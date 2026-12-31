@@ -78,6 +78,15 @@ public sealed class SovrantEvent
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsError { get; init; }
 
+    /// <summary>For an agent's <c>run_started</c> and <c>run_finished</c> events.</summary>
+    [JsonPropertyName("run_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RunId { get; init; }
+
+    [JsonPropertyName("error")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Error { get; init; }
+
     /// <summary>For an <c>ask</c> event: what the agent asks, answered on <c>/v1/sessions/{id}/asks/{askId}</c>.</summary>
     [JsonPropertyName("ask")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

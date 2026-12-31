@@ -10,11 +10,7 @@
 @inject Sovrant.Runtime.Preferences.IUserPreferenceStore Preferences
 @inject Sovrant.Runtime.Providers.IProviderProfileStore ProviderProfiles
 @inject Sovrant.Runtime.Workspaces.IWorkspaceSettingsStore WorkspaceSettings
-@inject AgentTemplateRegistry TemplateRegistry
-@inject AgentDefinitionWriter DefinitionWriter
-@inject AdHocAgentRunner Runner
-@inject IAgentRunStore RunStore
-@inject Sovrant.Runtime.Governance.IAuditStore AuditStore
+@inject IAgentWorkbench Workbench
 @inject ActiveContextService ActiveContext
 @inject NavigationManager Nav
 @inject WebSessionService Session
@@ -160,6 +156,29 @@
                         <span class="run-now-status @_lastRunStatusClass">@_lastRunStatus</span>
                     }
                 </div>
+                @foreach (var question in _runQuestions.Where(q => !q.IsAnswered))
+                {
+                    @if (question.Command is { } command)
+                    {
+                        <CommandRequestCard @key="question" Options="command" OnAnswer="question.Answer" />
+                    }
+                    else if (question.Folder is { } folder)
+                    {
+                        <FolderRequestCard @key="question" Request="folder" OnAnswer="question.AnswerFolder" />
+                    }
+                    else
+                    {
+                        <div @key="question" class="fold-card" role="group" aria-label="Allow this action?">
+                            <div class="fold-card-h"><SovrantIcon Name="@IconNames.Warning" /> Allow @question.ToolName?</div>
+                            <pre class="tool-input-preview">@Sovrant.Runtime.Permissions.ApprovalSummary.For(question.Input)</pre>
+                            <div class="tool-actions">
+                                <button class="btn-approve" @onclick="question.Approve">Allow once</button>
+                                <button class="btn-approve-turn" @onclick="question.ApproveForTurn">Allow for this run</button>
+                                <button class="btn-deny" @onclick="question.Deny">Decline</button>
+                            </div>
+                        </div>
+                    }
+                }
                 @if (!string.IsNullOrEmpty(_lastRunOutput))
                 {
                     <pre class="run-now-output">@_lastRunOutput</pre>
@@ -248,13 +267,14 @@
         "Coder" => "c-info", "Reviewer" => "c-warn", "Planner" => "c-ok", "Tester" => "c-ok", _ => string.Empty,
     };
 
-    private async Task RefreshAsync() { Reload(); await LoadRecentRunsAsync(); }
+    private async Task RefreshAsync() { await ReloadAsync(); await LoadRecentRunsAsync(); }
 
     private async Task CancelEditAsync() { CancelEdit(); await InvokeAsync(StateHasChanged); }
 
 
     /// <summary>The user signed in on this browser tab (Phase 145).</summary>
     private string Me => Session.UserId ?? string.Empty;
+    private readonly List<Sovrant.Web.Adapters.ConfirmationRequest> _runQuestions = [];
 
     private List<AgentItem> _all = [];
     private AgentItem? _selected;
@@ -295,7 +315,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        Reload();
+        await ReloadAsync();
         await LoadRecentRunsAsync();
     }
 
@@ -305,9 +325,9 @@
             NewAgent();
     }
 
-    private void Reload()
+    private async Task ReloadAsync()
     {
-        _all = TemplateRegistry.All
+        _all = (await Workbench.ListAsync())
             .OrderBy(t => t.IsBuiltIn ? 1 : 0)
             .ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
             .Select(AgentItem.From).ToList();
@@ -426,8 +446,8 @@
         StateHasChanged();
         try
         {
-            await DefinitionWriter.SaveAsync(template);
-            Reload();
+            await Workbench.SaveAsync(template);
+            await ReloadAsync();
             _selected = _all.FirstOrDefault(a => a.Name == name);
             _isEditing = false;
             _isNew = false;
@@ -447,14 +467,14 @@
 
     private void ConfirmDelete(AgentItem item) => _confirmDeleteName = item.Name;
 
-    private void DeleteConfirmedAsync()
+    private async Task DeleteConfirmedAsync()
     {
         if (_confirmDeleteName is null) return;
-        DefinitionWriter.Delete(_confirmDeleteName);
+        await Workbench.DeleteAsync(_confirmDeleteName);
         _confirmDeleteName = null;
         _selected = null;
         _gallery?.Close();
-        Reload();
+        await ReloadAsync();
     }
 
     // ── Run one-shot ──────────────────────────────────────────────────────
@@ -466,22 +486,35 @@
         _lastRunStatus = "Starting…";
         _lastRunStatusClass = "running";
         _lastRunOutput = string.Empty;
+        _runQuestions.Clear();
         StateHasChanged();
+
+        // What a server asks during this run is shown under it.
+        var asks = new Sovrant.Web.Adapters.BlazorConfirmationHandler();
+        using var shown = asks.Subscribe(Me, () => null, question => _ = InvokeAsync(() =>
+        {
+            _runQuestions.Add(question);
+            _lastRunStatus = "Waiting for you";
+            StateHasChanged();
+        }));
+        using var asMe = Sovrant.Runtime.Auth.AmbientPrincipal.Push(Me, Session.Role);
 
         try
         {
             // Run on the person's own provider and model, as their chats do.
-            var mine = await Sovrant.Runtime.Providers.BackgroundModel.ContextForAsync(
+            // A server picks it for itself.
+            var mine = Program.IsRemoteMode ? null : await Sovrant.Runtime.Providers.BackgroundModel.ContextForAsync(
                 Me, ActiveContext.WorkspaceId, sessionId: null, Preferences, ProviderProfiles, WorkspaceSettings);
             using var onMyModel = mine is null ? null : Sovrant.Runtime.Conversation.SessionContext.Push(mine);
 
-            var result = await Runner.RunAsync(
-                templateName: agent.Name,
+            var result = await Workbench.RunAsync(
+                name: agent.Name,
                 prompt: _runPrompt,
                 workspaceId: ActiveContext.WorkspaceId,
                 projectId: string.IsNullOrEmpty(ActiveContext.ProjectId) ? null : ActiveContext.ProjectId,
                 userId: Me,
-                folderId: ActiveContext.FolderId);
+                folderId: ActiveContext.FolderId,
+                asks: asks);
 
             if (result.Success)
             {
@@ -520,7 +553,7 @@
             var filter = string.IsNullOrEmpty(ActiveContext.WorkspaceId)
                 ? null
                 : new AgentRunFilter(WorkspaceId: ActiveContext.WorkspaceId);
-            _recentRuns = (await RunStore.ListAsync(filter, limit: 10)).ToList();
+            _recentRuns = (await Workbench.RunsAsync(filter, limit: 10)).ToList();
         }
         catch { _recentRuns = []; }
     }
@@ -532,7 +565,7 @@
             var filter = new AgentRunFilter(
                 WorkspaceId: ActiveContext.WorkspaceId,
                 MemberId: agentName);
-            _agentRuns = (await RunStore.ListAsync(filter, limit: 5)).ToList();
+            _agentRuns = (await Workbench.RunsAsync(filter, limit: 5)).ToList();
         }
         catch { _agentRuns = []; }
         StateHasChanged();
@@ -545,8 +578,7 @@
         var newValue = !run.IsPrivate;
         try
         {
-            await RunStore.UpdatePrivacyAsync(run.RunId, Me, newValue);
-            await AuditStore.LogPrivacyChangeAsync(Me, "agent_run", run.RunId, newValue);
+            await Workbench.SetRunPrivacyAsync(run.RunId, Me, newValue);
             await LoadRecentRunsAsync();
             if (_selected is not null) await LoadAgentRunsAsync(_selected.Name);
             StateHasChanged();

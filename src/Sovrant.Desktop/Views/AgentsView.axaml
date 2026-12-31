@@ -4,6 +4,7 @@
              xmlns:ui="using:Sovrant.Api.Ui"
              xmlns:vm="using:Sovrant.Desktop.ViewModels"
              xmlns:ctrl="using:Sovrant.Desktop.Controls"
+             xmlns:shared="using:Sovrant.Desktop.Views.Shared"
              x:Class="Sovrant.Desktop.Views.AgentsView"
              x:DataType="vm:AgentsViewModel"
              Background="{DynamicResource SurfaceBackground}">
@@ -103,6 +104,7 @@
                         <TextBlock Text="{Binding LastRunStatus}" VerticalAlignment="Center" FontSize="11"
                                    Foreground="{DynamicResource TextSecondary}" />
                     </StackPanel>
+                    <shared:ToolConfirmationsView DataContext="{Binding RunQuestions}" />
                     <Border IsVisible="{Binding LastRunOutput, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                             Padding="10" CornerRadius="6" MaxHeight="320"
                             Background="{DynamicResource SurfaceBackground}" BorderBrush="{DynamicResource SurfaceBorder}" BorderThickness="1">

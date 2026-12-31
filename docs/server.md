@@ -1164,7 +1164,31 @@ Agent runs are recorded for teams, swarms, and workflows.
 
 ### List Runs — `GET /v1/runs`
 
-Query params: `workspaceId`, `userId`, `teamId`, `kind`, `status`, `limit`.
+Query params: `workspaceId`, `projectId`, `memberId` (the agent that ran), `userId`, `teamId`, `kind`, `status`, `limit`.
+
+---
+
+## Agents
+
+SDK: `listAgents`, `getAgent`, `createAgent`, `updateAgent`, `deleteAgent`, `runAgent`.
+
+### List, read and change — `/v1/agents`
+
+`GET /v1/agents` returns `{ "agents": [...] }` and `GET /v1/agents/{name}` one definition. Admins add with `POST /v1/agents`, change with `PUT /v1/agents/{name}` and remove with `DELETE /v1/agents/{name}`:
+
+```json
+{ "name": "release-notes", "system_prompt": "You write release notes.", "description": "", "role": "General", "recommended_level": "Standard", "allowed_tools": [] }
+```
+
+A name is up to 80 lower-case letters, digits and hyphens. An empty `allowed_tools` means every tool. Deleting a built-in agent you changed puts the original back; a built-in you haven't changed can't be deleted.
+
+### Run one — `POST /v1/agents/{name}/runs`
+
+```json
+{ "prompt": "Summarise this week", "project_id": null, "folder_id": null, "ask": true }
+```
+
+The answer is a stream, like a chat. The first event is `run_started` with the `run_id` and the last is `run_finished`, with the output and, if it failed, `error`. The run uses your model and the Server's Governance. With `"ask": true` the stream also sends what needs approval; answer it on `POST /v1/sessions/{run_id}/asks/{askId}`. Without it, those actions are refused.
 
 ---
 

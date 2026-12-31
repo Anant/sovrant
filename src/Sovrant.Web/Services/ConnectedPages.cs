@@ -6,7 +6,7 @@ namespace Sovrant.Web.Services;
 /// </summary>
 internal static class ConnectedPages
 {
-    private static readonly string[] s_pages = ["/", "/chat", "/projects", "/settings", "/help", "/admin", "/admin/providers", "/admin/workspaces", "/workspaces", "/governance", "/artifacts"];
+    private static readonly string[] s_pages = ["/", "/chat", "/projects", "/settings", "/help", "/admin", "/admin/providers", "/admin/workspaces", "/workspaces", "/governance", "/artifacts", "/agents"];
 
     /// <summary>Whether <paramref name="path"/> (with or without a query) can be shown.</summary>
     internal static bool Works(string path)

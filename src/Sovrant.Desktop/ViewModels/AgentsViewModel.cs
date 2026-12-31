@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using Sovrant.Agents.Models;
 using Sovrant.Agents.Shared;
 using Sovrant.Agents.Templates;
+using Sovrant.Desktop.Adapters;
 using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Governance;
 using Sovrant.Runtime.Storage;
@@ -15,11 +16,7 @@ namespace Sovrant.Desktop.ViewModels;
 
 public partial class AgentsViewModel : ViewModelBase
 {
-    private readonly AgentTemplateRegistry _registry;
-    private readonly AgentDefinitionWriter _writer;
-    private readonly AdHocAgentRunner _runner;
-    private readonly IAgentRunStore _runStore;
-    private readonly IAuditStore _auditStore;
+    private readonly IAgentWorkbench _workbench;
     private readonly ActiveContextViewModel _activeContext;
 
     /// <summary>Phase 154: where a run started here is filed (the project and folder you are working in).</summary>
@@ -36,6 +33,8 @@ public partial class AgentsViewModel : ViewModelBase
     [ObservableProperty] private string _detailMarkdown = string.Empty;
     [ObservableProperty] private string _runPrompt = string.Empty;
     [ObservableProperty] private bool _isRunning;
+    /// <summary>What the server is asking during the run on screen.</summary>
+    [ObservableProperty] private MessageViewModel? _runQuestions;
     [ObservableProperty] private string _lastRunStatus = string.Empty;
     [ObservableProperty] private string _lastRunOutput = string.Empty;
 
@@ -121,26 +120,18 @@ public partial class AgentsViewModel : ViewModelBase
     public IReadOnlyList<string> LevelNames { get; } = Enum.GetNames<RecommendedLevel>();
 
     public AgentsViewModel(
-        AgentTemplateRegistry registry,
-        AgentDefinitionWriter writer,
-        AdHocAgentRunner runner,
-        IAgentRunStore runStore,
-        IAuditStore auditStore,
+        IAgentWorkbench workbench,
         ActiveContextViewModel activeContext,
         IPrincipalAccessor principal,
         Action<string, string?>? launchChat = null)
     {
-        _registry = registry;
-        _writer = writer;
-        _runner = runner;
-        _runStore = runStore;
-        _auditStore = auditStore;
+        _workbench = workbench;
         _activeContext = activeContext;
         _activeContext.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ActiveContextViewModel.FilingText)) OnPropertyChanged(nameof(FilingText)); };
         _principal = principal;
         _launchChat = launchChat;
         Paging.Changed += (_, _) => ApplyFilter(resetPage: false);
-        LoadTemplates();
+        _ = LoadTemplatesAsync();
         _ = LoadRecentRunsAsync();
     }
 
@@ -155,7 +146,7 @@ public partial class AgentsViewModel : ViewModelBase
     [RelayCommand]
     private void Refresh()
     {
-        LoadTemplates();
+        _ = LoadTemplatesAsync();
         _ = LoadRecentRunsAsync();
     }
 
@@ -250,10 +241,11 @@ public partial class AgentsViewModel : ViewModelBase
         IsSaving = true;
         try
         {
-            await _writer.SaveAsync(template).ConfigureAwait(false);
+            await _workbench.SaveAsync(template).ConfigureAwait(false);
+            var agents = await _workbench.ListAsync().ConfigureAwait(false);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                LoadTemplates();
+                ShowTemplates(agents);
                 SelectedTemplate = FilteredTemplates.FirstOrDefault(t => t.Name == name);
                 // Dismiss editor only after list is confirmed updated.
                 IsEditing = false;
@@ -271,13 +263,22 @@ public partial class AgentsViewModel : ViewModelBase
     }
 
     [RelayCommand(CanExecute = nameof(CanDeleteAgent))]
-    private void DeleteAgent()
+    private async Task DeleteAgentAsync()
     {
         if (SelectedTemplate is null || SelectedTemplate.IsBuiltIn || !_principal.IsAdmin) return;
-        _writer.Delete(SelectedTemplate.Name);
+        try
+        {
+            await _workbench.DeleteAsync(SelectedTemplate.Name);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Net.Http.HttpRequestException)
+        {
+            EditError = ex.Message;
+            return;
+        }
+
         SelectedTemplate = null;
         IsDrawerOpen = false;
-        LoadTemplates();
+        await LoadTemplatesAsync();
     }
 
     private bool CanDeleteAgent() => SelectedTemplate is { IsBuiltIn: false } && _principal.IsAdmin;
@@ -300,15 +301,25 @@ public partial class AgentsViewModel : ViewModelBase
         LastRunStatus = "Starting…";
         LastRunOutput = string.Empty;
 
+        var questions = new MessageViewModel { Role = "assistant" };
+        RunQuestions = questions;
+        var asks = new DesktopConfirmationHandler();
+        asks.ConfirmationRequested += request => Dispatcher.UIThread.Post(() =>
+        {
+            LastRunStatus = "Waiting for you";
+            questions.AddConfirmation(request);
+        });
+
         try
         {
-            var result = await _runner.RunAsync(
-                templateName: SelectedTemplate.Name,
+            var result = await _workbench.RunAsync(
+                name: SelectedTemplate.Name,
                 prompt: RunPrompt,
                 workspaceId: _activeContext.ActiveWorkspaceId,
                 projectId: string.IsNullOrEmpty(_activeContext.ActiveProjectId) ? null : _activeContext.ActiveProjectId,
                 userId: App.SovrantUserId,
-                folderId: _activeContext.ActiveFolderId).ConfigureAwait(false);
+                folderId: _activeContext.ActiveFolderId,
+                asks: asks).ConfigureAwait(false);
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -326,6 +337,8 @@ public partial class AgentsViewModel : ViewModelBase
         }
         finally
         {
+            // A card left open answers nothing once the run is over.
+            await Dispatcher.UIThread.InvokeAsync(() => RunQuestions = null);
             IsRunning = false;
             await LoadRecentRunsAsync().ConfigureAwait(false);
         }
@@ -339,8 +352,7 @@ public partial class AgentsViewModel : ViewModelBase
         run.IsPrivate = newValue;
         try
         {
-            await _runStore.UpdatePrivacyAsync(run.RunId, App.SovrantUserId, newValue).ConfigureAwait(false);
-            await _auditStore.LogPrivacyChangeAsync(App.SovrantUserId, "agent_run", run.RunId, newValue).ConfigureAwait(false);
+            await _workbench.SetRunPrivacyAsync(run.RunId, App.SovrantUserId, newValue).ConfigureAwait(false);
         }
         catch
         {
@@ -359,7 +371,7 @@ public partial class AgentsViewModel : ViewModelBase
             var filter = string.IsNullOrEmpty(workspaceId)
                 ? null
                 : new AgentRunFilter(WorkspaceId: workspaceId);
-            var runs = await _runStore.ListAsync(filter, limit: 10).ConfigureAwait(false);
+            var runs = await _workbench.RunsAsync(filter, limit: 10).ConfigureAwait(false);
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -387,10 +399,21 @@ public partial class AgentsViewModel : ViewModelBase
 #pragma warning restore CA1031
     }
 
-    private void LoadTemplates()
+    private async Task LoadTemplatesAsync()
+    {
+        try
+        {
+            ShowTemplates(await _workbench.ListAsync());
+        }
+#pragma warning disable CA1031 // The list stays as it was; a failed refresh must not take the app down.
+        catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Couldn't load agents: {0}", ex); }
+#pragma warning restore CA1031
+    }
+
+    private void ShowTemplates(IReadOnlyList<AgentTemplate> agents)
     {
         _allTemplates.Clear();
-        foreach (var t in _registry.All
+        foreach (var t in agents
             .OrderBy(t => t.IsBuiltIn ? 1 : 0)
             .ThenBy(t => t.Name))
         {

@@ -312,6 +312,7 @@ ToolRegistryRoutes.Map(app);
 SkillRegistryRoutes.Map(app);
 KnowledgeAuthoringRoutes.Map(app);
 AgentTemplateRoutes.Map(app);
+AgentRoutes.Map(app);
 WorkspaceRoutes.Map(app);
 ProjectRoutes.Map(app);
 LibraryRoutes.Map(app);

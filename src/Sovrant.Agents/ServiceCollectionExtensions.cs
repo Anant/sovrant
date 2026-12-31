@@ -84,6 +84,8 @@ public static class ServiceCollectionExtensions
             new SqliteTeamRegistry(sp.GetRequiredService<Sovrant.Runtime.Storage.ISqliteConnectionFactory>()));
         services.AddSingleton<SovrantAgentFactory>();
         services.AddSingleton<AdHocAgentRunner>();
+        // Replaced by the server one when connected.
+        services.AddSingleton<Sovrant.Agents.Shared.IAgentWorkbench, Sovrant.Agents.Shared.LocalAgentWorkbench>();
 
         // Swarm orchestrator infrastructure
         services.AddSingleton<ISwarmConfigStore, WorkspaceSwarmConfigStore>();

@@ -284,6 +284,8 @@ internal static class TeamRoutes
             string? teamId,
             string? kind,
             string? status,
+            string? memberId,
+            string? projectId,
             int? limit,
             HttpContext ctx,
             IAgentRunStore store,
@@ -298,7 +300,9 @@ internal static class TeamRoutes
                 UserId: userId,
                 TeamId: teamId,
                 Kind: kind,
-                Status: status);
+                Status: status,
+                MemberId: memberId,
+                ProjectId: projectId);
             var runs = await store.ListAsync(filter, limit ?? 50, ct);
             return Results.Json(new { runs }, s_jsonOptions);
         });
