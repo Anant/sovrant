@@ -49,6 +49,8 @@ jobs:
               find "$out/runtimes" -mindepth 1 -maxdepth 1 -type d \
                 ! -regex '.*/\(win\|win-x64\|win-x86\|win-arm64\|linux-x64\|linux-arm64\|linux-musl-x64\|linux-musl-arm64\|unix\|osx\|osx-x64\|osx-arm64\|macos-x64\|macos-arm64\)' \
                 -exec rm -rf {} +
+              # Some packages ship debug symbols beside their native libraries; nothing loads them.
+              find "$out/runtimes" -type f -name '*.pdb' -delete
             fi
             cp LICENSE LICENSING.md THIRD-PARTY-NOTICES.md "$out/"
             printf 'Sovrant %s %s\n\nInstall .NET 11 (https://dotnet.microsoft.com/download/dotnet/11.0), then in this folder run:\n\n    dotnet %s\n' \
