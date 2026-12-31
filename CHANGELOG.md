@@ -12,6 +12,7 @@ Versions correspond to tags on the `main` branch.
 ### Added
 
 - **Answer what an agent asks, from your own program.** Send `"ask": true` with a streamed `POST /v1/chat/completions` and Server sends approvals, folders, plans and the agent's questions, answered on `POST /v1/sessions/{id}/asks/{askId}`. AG-UI now carries the questions too. The SDK has `ask`, `onAsk` and `answerAsk`.
+- **Agents through a Server.** The Agents page now works in Web and Desktop connected to a Server: list, create, edit, delete and run agents, with approval cards during a run. Server has `/v1/agents` and `POST /v1/agents/{name}/runs`, and the SDK `listAgents`, `createAgent`, `updateAgent`, `deleteAgent` and `runAgent`.
 
 ---
 

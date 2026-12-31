@@ -124,6 +124,10 @@ export type {
   TeamRunResponse,
   UpdateTeamProfileRequest,
   AgentRun,
+  AgentDefinition,
+  AgentDefinitionInput,
+  AgentRunResult,
+  RunAgentOptions,
   AgentRunFilter,
   // Workflows
   Workflow,

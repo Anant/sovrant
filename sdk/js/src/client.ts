@@ -6,6 +6,10 @@ import type {
   AddTeamMemberRequest,
   AddTeamMemberResponse,
   AddWorkspaceMemberRequest,
+  AgentDefinition,
+  AgentDefinitionInput,
+  AgentRunResult,
+  RunAgentOptions,
   AgentRun,
   AgentRunFilter,
   AgentTemplateDetail,
@@ -1419,6 +1423,8 @@ export class SovrantClient {
     if (filter?.workspace_id) params.set("workspaceId", filter.workspace_id);
     if (filter?.user_id) params.set("userId", filter.user_id);
     if (filter?.team_id) params.set("teamId", filter.team_id);
+    if (filter?.project_id) params.set("projectId", filter.project_id);
+    if (filter?.member_id) params.set("memberId", filter.member_id);
     if (filter?.kind) params.set("kind", filter.kind);
     if (filter?.status) params.set("status", filter.status);
     if (filter?.limit !== undefined) params.set("limit", String(filter.limit));
@@ -1732,6 +1738,70 @@ export class SovrantClient {
   }
 
   // ── Agent Templates ───────────────────────────────────────────────────
+
+  /** List the agents, with their definitions. */
+  async listAgents(): Promise<{ agents: AgentDefinition[] }> {
+    const res = await this.fetchWithRetry("/v1/agents");
+    return (await res.json()) as { agents: AgentDefinition[] };
+  }
+
+  async getAgent(name: string): Promise<AgentDefinition> {
+    const res = await this.fetchWithRetry(`/v1/agents/${encodeURIComponent(name)}`);
+    return (await res.json()) as AgentDefinition;
+  }
+
+  /** Add an agent. Admins only. */
+  async createAgent(agent: AgentDefinitionInput): Promise<AgentDefinition> {
+    const res = await this.fetchWithRetry("/v1/agents", { method: "POST", body: JSON.stringify(agent) });
+    return (await res.json()) as AgentDefinition;
+  }
+
+  /** Change an agent. Admins only. */
+  async updateAgent(name: string, agent: AgentDefinitionInput): Promise<AgentDefinition> {
+    const res = await this.fetchWithRetry(`/v1/agents/${encodeURIComponent(name)}`, {
+      method: "PUT",
+      body: JSON.stringify(agent),
+    });
+    return (await res.json()) as AgentDefinition;
+  }
+
+  /** Remove an agent, or the changes made to a built-in one. Admins only. */
+  async deleteAgent(name: string): Promise<void> {
+    await this.fetchWithRetry(`/v1/agents/${encodeURIComponent(name)}`, { method: "DELETE" });
+  }
+
+  /** Run one agent on one prompt and wait for its answer. */
+  async runAgent(name: string, prompt: string, options?: RunAgentOptions): Promise<AgentRunResult> {
+    const res = await this.fetchWithRetry(`/v1/agents/${encodeURIComponent(name)}/runs`, {
+      method: "POST",
+      body: JSON.stringify({
+        prompt,
+        project_id: options?.project_id,
+        folder_id: options?.folder_id,
+        ask: options?.onAsk !== undefined,
+      }),
+    });
+
+    let runId = "";
+    for await (const chunk of parseSSEStream(res)) {
+      const happened = chunk.sovrant;
+      if (happened?.event === "run_started") {
+        runId = happened.run_id ?? "";
+      } else if (happened?.event === "ask" && happened.ask) {
+        // Not awaited: the stream carries on while the person decides.
+        Promise.resolve(options?.onAsk?.(happened.ask, runId)).catch(() => { /* callback error — non-fatal */ });
+      } else if (happened?.event === "run_finished") {
+        return {
+          run_id: runId,
+          success: happened.error === undefined || happened.error === null,
+          output: chunk.choices?.[0]?.delta?.content ?? "",
+          error: happened.error ?? undefined,
+        };
+      }
+    }
+
+    return { run_id: runId, success: false, output: "", error: "The server stopped answering before the run ended." };
+  }
 
   /** List all agent templates. */
   async listAgentTemplates(): Promise<{ templates: AgentTemplateSummary[]; count: number }> {

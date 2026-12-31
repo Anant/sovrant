@@ -160,24 +160,7 @@ public sealed class RemoteConversationRuntime : IConversationRuntime
     {
         try
         {
-            ApprovalAnswer answer;
-            if (question.Folder is { } folder)
-            {
-                var chosen = await _person.RequestFolderAsync(folder, ct);
-                answer = new(chosen.Choice == FolderChoice.Decline ? ConfirmationDecision.Deny : ConfirmationDecision.AllowOnce, chosen);
-            }
-            else if (question.Plan is { } plan)
-            {
-                var chosen = await _person.RequestPlanAsync(plan, ct) ?? PlanAnswer.Declined;
-                answer = new(chosen.Approved ? ConfirmationDecision.AllowOnce : ConfirmationDecision.Deny, Plan: chosen);
-            }
-            else
-            {
-                var input = question.Input ?? default;
-                answer = new(question.Command is { } command
-                    ? await _person.RequestCommandAsync(question.ToolName, input, command, ct)
-                    : await _person.RequestConfirmationAsync(question.ToolName, input, ct));
-            }
+            var answer = await _person.AnswerAsync(question, ct);
 
             await _signalR.AnswerAsync(question.QuestionId, answer, ct);
             return answer.Folder is { Choice: not FolderChoice.Decline };

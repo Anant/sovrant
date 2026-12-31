@@ -76,6 +76,16 @@ internal static class SseWriter
             },
         };
 
+    /// <summary>Builds the chunk that opens or closes an agent's run.</summary>
+    public static ChatCompletionChunk RunChunk(string runId, string model, string what, string? text = null, string? error = null) =>
+        new()
+        {
+            Id = runId,
+            Model = model,
+            Choices = [new ChunkChoice { Delta = new DeltaContent { Content = text ?? string.Empty }, FinishReason = what == "run_finished" ? "stop" : null }],
+            Sovrant = new SovrantEvent { Event = what, RunId = runId, IsError = error is not null, Error = error },
+        };
+
     /// <summary>Builds an ask extension chunk: the turn waits until it is answered.</summary>
     public static ChatCompletionChunk AskChunk(string id, string model, ApprovalQuestion asked) =>
         new()
