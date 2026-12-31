@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using Sovrant.Api.Routing;
 using Sovrant.Runtime.ChatFiles;
@@ -7,10 +9,13 @@ using Sovrant.Runtime.Config;
 using Sovrant.Runtime.Conversation;
 using Sovrant.Runtime.Hooks;
 using Sovrant.Runtime.Mcp;
+using Sovrant.Runtime.Permissions;
 using Sovrant.Runtime.Session;
 using Sovrant.Runtime.Tools;
 using Sovrant.Runtime.Workspaces;
+using Sovrant.Server.AgUi;
 using Sovrant.Server.Auth;
+using Sovrant.Server.Hubs;
 using Sovrant.Server.Middleware;
 using Sovrant.Server.OpenAi;
 using Sovrant.Server.Permissions;
@@ -27,6 +32,7 @@ internal static class ChatRoutes
     {
         app.MapPost("/v1/chat/completions", HandleAsync)
             .RequireRateLimiting("per-session");
+        app.MapPost("/v1/sessions/{id}/asks/{askId}", AnswerAsk);
     }
 
     private static async Task HandleAsync(
@@ -200,6 +206,13 @@ internal static class ChatRoutes
         SessionAwarePermissionModeAdapter.SetCurrent(turnConfig);
         using var attached = TurnFiles.Begin(req.Files);
 
+        // Phase 146 step 4: a caller that can answer is asked. The asks are bound to the caller, so only they can.
+        var askOn = req.Ask && req.Stream && sessionConfig is not null && ownerUserId is not null
+            ? AskConnection(ownerUserId, req.SessionId!)
+            : null;
+        var mode = turnConfig.PermissionMode;
+        var forceAsking = askOn is not null && (mode ?? serverConfig.PermissionMode) != PermissionMode.Plan;
+
         try
         {
             if (await turnModel.ApplyAsync(ctx, turnConfig, req.SessionId, req.Model, fromApp: false, ct).ConfigureAwait(false) is { } problem)
@@ -209,10 +222,14 @@ internal static class ChatRoutes
                 return;
             }
 
+            // As for AG-UI: a caller that can answer is asked before anything changes.
+            if (forceAsking)
+                turnConfig.PermissionMode = PermissionMode.Default;
+
             var model = turnConfig.Model ?? serverConfig.Model;
             if (req.Stream)
             {
-                await StreamResponseAsync(ctx, runtime, completionId, model, userMessage, sessionConfig, ct).ConfigureAwait(false);
+                await StreamResponseAsync(ctx, runtime, completionId, model, userMessage, sessionConfig, askOn, ct).ConfigureAwait(false);
             }
             else
             {
@@ -241,6 +258,9 @@ internal static class ChatRoutes
         }
         finally
         {
+            // Plan mode, which a turn may have switched on itself, stays.
+            if (forceAsking && turnConfig.PermissionMode == PermissionMode.Default)
+                turnConfig.PermissionMode = mode;
             SessionAwarePermissionModeAdapter.SetCurrent(null);
             sessionLock?.Release();
         }
@@ -253,6 +273,7 @@ internal static class ChatRoutes
         string model,
         string userMessage,
         SessionConfig? sessionConfig,
+        string? askOn,
         CancellationToken ct)
     {
         SseWriter.SetSseHeaders(ctx.Response);
@@ -265,9 +286,16 @@ internal static class ChatRoutes
             Choices = [new ChunkChoice { Delta = new DeltaContent { Role = "assistant" } }],
         }, ct).ConfigureAwait(false);
 
-        await foreach (var ev in runtime.RunTurnAsync(userMessage, ct).ConfigureAwait(false))
+        await foreach (var signal in TurnAsync(runtime, userMessage, askOn, ct).ConfigureAwait(false))
         {
-            switch (ev)
+            if (signal.Question is { } asked)
+            {
+                await SseWriter.WriteChunkAsync(ctx.Response,
+                    SseWriter.AskChunk(completionId, model, asked), ct).ConfigureAwait(false);
+                continue;
+            }
+
+            switch (signal.Event)
             {
                 case RuntimeEvent.TextChunk { Text: var text }:
                     await SseWriter.WriteChunkAsync(ctx.Response,
@@ -329,6 +357,64 @@ internal static class ChatRoutes
 
         await SseWriter.WriteDoneAsync(ctx.Response, ct).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// A turn's events, and its asks when <paramref name="askOn"/> is set. The turn then runs on its own, so that
+    /// an ask can be sent while the runtime waits for the answer. Only the caller of this writes the response.
+    /// </summary>
+    private static async IAsyncEnumerable<AgUiSignal> TurnAsync(
+        IConversationRuntime runtime, string userMessage, string? askOn, [EnumeratorCancellation] CancellationToken ct)
+    {
+        if (askOn is null)
+        {
+            await foreach (var ev in runtime.RunTurnAsync(userMessage, ct).ConfigureAwait(false))
+                yield return new(ev, null);
+            yield break;
+        }
+
+        var signals = Channel.CreateUnbounded<AgUiSignal>(new() { SingleReader = true });
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var turn = PumpAsync(runtime, userMessage, askOn, signals.Writer, stop.Token);
+        try
+        {
+            await foreach (var signal in signals.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+                yield return signal;
+        }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            await turn.ConfigureAwait(false);
+        }
+    }
+
+    private static async Task PumpAsync(
+        IConversationRuntime runtime, string userMessage, string askOn, ChannelWriter<AgUiSignal> signals, CancellationToken ct)
+    {
+        Exception? failure = null;
+        try
+        {
+            using var asks = HubApprovals.BeginTurn(askOn, q => signals.TryWrite(new(null, q)), ct, answersQuestions: true);
+            await foreach (var ev in runtime.RunTurnAsync(userMessage, ct).ConfigureAwait(false))
+                signals.TryWrite(new(ev, null));
+        }
+#pragma warning disable CA1031 // Handed to the reader, which rethrows it.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            failure = ex;
+        }
+
+        signals.TryComplete(failure);
+    }
+
+    /// <summary>Where a chat request's asks wait. It names the caller, so nobody else can answer them.</summary>
+    private static string AskConnection(string userId, string sessionId) => $"rest\n{userId}\n{sessionId}";
+
+    /// <summary>Answers something a streaming chat request asked. Anything the caller was not asked is not found.</summary>
+    private static IResult AnswerAsk(string id, string askId, ApprovalAnswer answer, HttpContext ctx, HubApprovals approvals) =>
+        ctx.GetUserId() is not { } userId ? Results.Unauthorized()
+        : approvals.Answer(AskConnection(userId, id), askId, answer) ? Results.NoContent()
+        : Results.NotFound(new { error = "Nothing is waiting for that answer." });
 
     private static async Task BufferedResponseAsync(
         HttpContext ctx,

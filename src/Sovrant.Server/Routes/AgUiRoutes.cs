@@ -176,7 +176,7 @@ internal static class AgUiRoutes
                     using var session = SessionContext.Push(pooled.Config);
                     using var attached = TurnFiles.Begin(files);
                     using var questions = HubApprovals.BeginTurn(
-                        turn.ConnectionId, q => turn.Signals.Writer.TryWrite(new(null, q)), ct);
+                        turn.ConnectionId, q => turn.Signals.Writer.TryWrite(new(null, q)), ct, answersQuestions: true);
                     await foreach (var ev in pooled.Runtime.RunTurnAsync(message, ct).ConfigureAwait(false))
                     {
                         if (ev is RuntimeEvent.TurnComplete done) pooled.Config.AddTokens(done.InputTokens, done.OutputTokens);
@@ -258,18 +258,27 @@ internal static class AgUiRoutes
     private static AGUIInterrupt Interrupt(ApprovalQuestion question) => new()
     {
         Id = question.QuestionId,
-        Reason = question.Plan is not null ? "sovrant:plan" : question.Folder is not null ? "sovrant:folder" : "sovrant:tool_approval",
-        Message = question.Plan is { } plan ? "Approve this plan?\n" + string.Join('\n', plan.Steps.Select((s, i) => $"{i + 1}. {s}"))
+        Reason = question.Prompt is not null ? "sovrant:question" : question.Plan is not null ? "sovrant:plan" : question.Folder is not null ? "sovrant:folder" : "sovrant:tool_approval",
+        Message = question.Prompt ?? (question.Plan is { } plan ? "Approve this plan?\n" + string.Join('\n', plan.Steps.Select((s, i) => $"{i + 1}. {s}"))
             : question.Folder is { } folder ? $"Allow the folder {folder.Folder} in this conversation?"
             : question.Command is { } command ? $"Run this command? {command.Command}"
-            : $"Allow {question.ToolName}? {question.Input?.GetRawText()}",
-        ResponseSchema = Schema("""{"type":"object","properties":{"approved":{"type":"boolean"}},"required":["approved"]}"""),
+            : $"Allow {question.ToolName}? {question.Input?.GetRawText()}"),
+        ResponseSchema = question.Prompt is not null
+            ? Schema("""{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"]}""")
+            : Schema("""{"type":"object","properties":{"approved":{"type":"boolean"}},"required":["approved"]}"""),
         ExpiresAt = (DateTimeOffset.UtcNow + AgUiRuns.Wait).ToString("O"),
     };
 
     /// <summary>What the person said. Anything but a clear yes is a no, and a yes is for this once.</summary>
     internal static ApprovalAnswer AnswerTo(ApprovalQuestion question, AGUIResume resume)
     {
+        if (question.Prompt is not null)
+        {
+            return string.Equals(resume.Status, ResumeStatus.Resolved, StringComparison.Ordinal) && TextOf(resume.Payload, "answer") is { } text
+                ? new(ConfirmationDecision.AllowOnce, Text: text)
+                : ApprovalAnswer.Denied;
+        }
+
         var approved = string.Equals(resume.Status, ResumeStatus.Resolved, StringComparison.Ordinal)
             && resume.Payload is { ValueKind: JsonValueKind.Object } payload
             && payload.TryGetProperty("approved", out var yes) && yes.ValueKind == JsonValueKind.True;

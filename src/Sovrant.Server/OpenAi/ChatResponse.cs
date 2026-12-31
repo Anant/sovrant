@@ -78,6 +78,11 @@ public sealed class SovrantEvent
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsError { get; init; }
 
+    /// <summary>For an <c>ask</c> event: what the agent asks, answered on <c>/v1/sessions/{id}/asks/{askId}</c>.</summary>
+    [JsonPropertyName("ask")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Sovrant.Runtime.Permissions.ApprovalQuestion? Ask { get; init; }
+
     // ── Phase 59 fields ─────────────────────────────────────────────
 
     [JsonPropertyName("clarification")]

@@ -1,3 +1,4 @@
+using Sovrant.Runtime.Permissions;
 using System.Text;
 using System.Text.Json;
 using Sovrant.Server.OpenAi;
@@ -73,6 +74,16 @@ internal static class SseWriter
                 ToolUseId = toolUseId,
                 IsError = isError,
             },
+        };
+
+    /// <summary>Builds an ask extension chunk: the turn waits until it is answered.</summary>
+    public static ChatCompletionChunk AskChunk(string id, string model, ApprovalQuestion asked) =>
+        new()
+        {
+            Id = id,
+            Model = model,
+            Choices = [new ChunkChoice { Delta = new DeltaContent { Content = string.Empty } }],
+            Sovrant = new SovrantEvent { Event = "ask", ToolName = asked.ToolName, Ask = asked },
         };
 
     /// <summary>Builds a clarification-needed extension chunk.</summary>

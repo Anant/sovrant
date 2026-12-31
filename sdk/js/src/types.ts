@@ -41,6 +41,28 @@ export interface ChatCompletionRequest {
   max_tokens?: number;
   session_id?: string;
   files?: string[];
+  ask?: boolean;
+}
+
+/** What an agent asks during a streamed turn. Exactly one of command, folder, plan or prompt says what kind, else it is a tool approval. */
+export interface Ask {
+  question_id: string;
+  tool_name: string;
+  input?: unknown;
+  command?: Record<string, unknown>;
+  folder?: Record<string, unknown>;
+  plan?: { steps: string[] } & Record<string, unknown>;
+  /** The agent's own question, answered in words. */
+  prompt?: string;
+}
+
+/** The answer to an {@link Ask}. Anything left out is a no. */
+export interface AskAnswer {
+  decision: "Deny" | "AllowOnce" | "AllowForTurn" | "AllowForChat" | "AllowForHour" | "AlwaysAllow";
+  folder?: { choice: string; folder?: string };
+  plan?: { approved: boolean; steps: string[] };
+  /** The words that answer the agent's own question. */
+  answer?: string;
 }
 
 /** Non-streaming response from POST /v1/chat/completions. */
@@ -82,7 +104,9 @@ export interface ChunkChoice {
 
 /** Sovrant-specific extension event on a streaming chunk. */
 export interface SovrantEvent {
-  event: "tool_use" | "tool_result";
+  event: "tool_use" | "tool_result" | "ask";
+  /** For an `ask` event. */
+  ask?: Ask;
   tool_name: string;
   tool_use_id: string;
   is_error?: boolean;
@@ -156,6 +180,8 @@ export interface ChatCallOptions {
   llmBaseUrl?: string;
   /** Ids of files added to the chat that go with this message. Needs a session id. */
   files?: string[];
+  /** Streaming only, with a session id: you can answer what the agent asks, so ask. See `onAsk` and `answerAsk`. */
+  ask?: boolean;
 }
 
 /** Response from GET /v1/models. */
@@ -295,6 +321,8 @@ export interface StreamCallbacks {
   onToolUse?: (event: SovrantEvent) => void | Promise<void>;
   /** Called when a tool invocation completes. */
   onToolResult?: (event: SovrantEvent) => void | Promise<void>;
+  /** Called when the agent asks something and waits. Answer with `answerAsk`. Needs the `ask` option. */
+  onAsk?: (ask: Ask) => void | Promise<void>;
   /** Called when the turn is complete. */
   onComplete?: (response: { text: string; usage?: UsageInfo }) => void | Promise<void>;
   /** Called on errors. */

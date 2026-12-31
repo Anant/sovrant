@@ -104,8 +104,8 @@ if (mcpHttpEnabled)
         .AddSovrantMcpHandlers();
 }
 
-// AskUserQuestion cannot pause an HTTP stream — return a fixed message instead.
-builder.Services.AddSingleton<IUserInputProvider, HttpUserInputProvider>();
+// The agent's own questions go to whoever can answer the turn; otherwise it is told nobody can.
+builder.Services.AddSingleton<IUserInputProvider>(sp => sp.GetRequiredService<Sovrant.Server.Hubs.HubApprovals>());
 
 // Named HttpClient for per-request scoped providers (Phase 9).
 builder.Services.AddHttpClient("ScopedProvider");
@@ -342,14 +342,3 @@ await app.RunAsync().ConfigureAwait(false);
 public partial class Program { }
 
 // ── Inline types (top-level-statement scope) ──────────────────────────────────
-
-/// <summary>
-/// Returns a fixed message when the engine asks for user input mid-turn over HTTP.
-/// The AskUserQuestion tool cannot pause an SSE stream waiting for a response.
-/// </summary>
-internal sealed class HttpUserInputProvider : IUserInputProvider
-{
-    public Task<string> AskAsync(string question, CancellationToken ct = default) =>
-        Task.FromResult(
-            "[User input is not available in server mode. Please proceed without it.]");
-}
