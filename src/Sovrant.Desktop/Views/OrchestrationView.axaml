@@ -442,7 +442,7 @@
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
-                    <TextBlock Text="Defaults saved to .sovrant/swarm.json" FontSize="11" TextWrapping="Wrap"
+                    <TextBlock Text="Defaults persisted to the database." FontSize="11" TextWrapping="Wrap"
                                Foreground="{DynamicResource TextMuted}" />
                 </StackPanel>
             </Panel>

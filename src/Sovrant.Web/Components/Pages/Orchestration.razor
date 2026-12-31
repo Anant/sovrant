@@ -18,7 +18,7 @@
          SearchText="@(t => $"{t.Name} {t.Description}")"
          SortKey="@(t => t.Name)"
          CategoryOf="@(t => t.RunMode.ToString())"
-         OnRefresh="@(() => { LoadAll(); return Task.CompletedTask; })"
+         OnRefresh="LoadAllAsync"
          OnSelected="OnCardSelected"
          EmptyMessage="No teams yet. Use New team to create one."
          DrawerRich="true"
@@ -102,9 +102,6 @@
 
             <button class="btn-primary" style="max-width:200px;margin-top:12px;"
                     @onclick="SaveSwarmConfig">Save Defaults</button>
-            <p class="text-muted text-sm">Defaults persisted to the database.</p>
-
-            <button class="btn-primary" @onclick="SaveSwarmConfig">Save defaults</button>
             <p class="text-muted text-sm">Defaults persisted to the database.</p>
         }
         else
@@ -333,10 +330,8 @@
     /// <summary>The user signed in on this browser tab (Phase 145).</summary>
     private string Me => Session.UserId ?? string.Empty;
 
-    [Inject] private ITeamRegistry TeamRegistry { get; set; } = default!;
-    [Inject] private ISwarmConfigStore SwarmConfigStore { get; set; } = default!;
-    [Inject] private IAgentOrchestrator Orchestrator { get; set; } = default!;
-    [Inject] private AgentTemplateRegistry TemplateRegistry { get; set; } = default!;
+    [Inject] private ITeamWorkbench Workbench { get; set; } = default!;
+    [Inject] private Sovrant.Agents.Shared.IAgentWorkbench Agents { get; set; } = default!;
     [Inject] private ActiveContextService ActiveContext { get; set; } = default!;
 
     private Gallery<TeamItem>? _gallery;
@@ -379,9 +374,9 @@
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadSwarmConfigAsync().ConfigureAwait(false);
-        _agentTemplates = TemplateRegistry.All.ToList();
-        LoadAll();
+        await LoadSwarmConfigAsync();
+        _agentTemplates = [.. await Agents.ListAsync()];
+        await LoadAllAsync();
     }
 
     // ── Create team ───────────────────────────────────────────────────────
@@ -400,7 +395,7 @@
 
     private void CancelCreate() => _isCreating = false;
 
-    private void ConfirmCreate()
+    private async Task ConfirmCreate()
     {
         var name = _createName.Trim();
         if (string.IsNullOrEmpty(name)) return;
@@ -418,10 +413,10 @@
             RunMode = _createRunMode,
         };
 
-        TeamRegistry.CreateTeam(team);
+        if (!await TryAsync(async () => team = await Workbench.CreateAsync(team))) return;
         _isCreating = false;
         _status = $"Created team '{name}'.";
-        LoadAll();
+        await LoadAllAsync();
         _selected = _all.FirstOrDefault(t => t.TeamId == team.Id);
     }
 
@@ -440,17 +435,17 @@
     private void OnTemplateSelected()
     {
         if (string.IsNullOrEmpty(_addMemberTemplate)) return;
-        var t = TemplateRegistry.TryGet(_addMemberTemplate);
+        var t = _agentTemplates.FirstOrDefault(a => a.Name == _addMemberTemplate);
         if (t is null) return;
         _addMemberName = t.Name;
         _addMemberRole = t.Role.ToString();
     }
 
-    private void ConfirmAddMember()
+    private async Task ConfirmAddMember()
     {
         if (_selected is null || string.IsNullOrWhiteSpace(_addMemberName)) return;
 
-        var template = string.IsNullOrEmpty(_addMemberTemplate) ? null : TemplateRegistry.TryGet(_addMemberTemplate);
+        var template = _agentTemplates.FirstOrDefault(a => a.Name == _addMemberTemplate);
 
         if (!Enum.TryParse<AgentRole>(_addMemberRole, out var role)) role = AgentRole.General;
 
@@ -467,10 +462,10 @@
             CreatedBy = Me,
         };
 
-        TeamRegistry.RegisterMember(member);
+        if (!await TryAsync(() => Workbench.AddMemberAsync(member))) return;
         _isAddingMember = false;
         _status = $"Added '{member.Name}' to team.";
-        LoadAll();
+        await LoadAllAsync();
     }
 
     // ── Run ───────────────────────────────────────────────────────────────
@@ -498,17 +493,14 @@
                 Permissions = "ask",
             };
 
-            // Run on the person's own provider and model, as their chats do.
-            var mine = await Sovrant.Runtime.Providers.BackgroundModel.ContextForAsync(
+            // Run on the person's own provider and model, as their chats do. A server picks it for itself.
+            var mine = Program.IsRemoteMode ? null : await Sovrant.Runtime.Providers.BackgroundModel.ContextForAsync(
                 Me, ActiveContext.WorkspaceId, sessionId: null, Preferences, ProviderProfiles, WorkspaceSettings);
             using var onMyModel = mine is null ? null : Sovrant.Runtime.Conversation.SessionContext.Push(mine);
 
-            var result = await Orchestrator.RunAsync(request).ConfigureAwait(false);
-            var sr = result.SwarmResult;
-            _runStatus = sr.Status.ToString();
-            _runOutput = string.IsNullOrEmpty(sr.CombinedOutput)
-                ? "(no output)"
-                : sr.CombinedOutput;
+            var result = await Workbench.RunAsync(request);
+            _runStatus = result.Status;
+            _runOutput = string.IsNullOrEmpty(result.Output) ? "(no output)" : result.Output;
         }
         catch (Exception ex)
         {
@@ -518,19 +510,36 @@
         finally
         {
             _isRunning = false;
-            await InvokeAsync(StateHasChanged).ConfigureAwait(false);
+            await InvokeAsync(StateHasChanged);
         }
     }
 
     // ── Existing helpers ──────────────────────────────────────────────────
 
-    private void LoadAll()
+    /// <summary>Does something the server may refuse, and says why when it does.</summary>
+    private async Task<bool> TryAsync(Func<Task> action)
     {
-        var items = new List<TeamItem>();
-
-        foreach (var t in TeamRegistry.ListTeams())
+        try
         {
-            var members = TeamRegistry.GetTeamMembers(t.Id).Select(ToView).ToList();
+            await action();
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
+        {
+            _status = ex.Message;
+            return false;
+        }
+    }
+
+    private async Task LoadAllAsync()
+    {
+        IReadOnlyList<TeamWithMembers> teams = [];
+        if (!await TryAsync(async () => teams = await Workbench.ListAsync())) return;
+
+        var items = new List<TeamItem>();
+        foreach (var (t, found) in teams)
+        {
+            var members = found.Select(ToView).ToList();
             items.Add(new TeamItem
             {
                 TeamId = t.Id,
@@ -579,32 +588,34 @@
         _isCreating = false;
     }
 
-    private void RemoveTeam(string id)
+    private async Task RemoveTeam(string id)
     {
-        TeamRegistry.RemoveTeam(id);
+        if (!await TryAsync(() => Workbench.RemoveTeamAsync(id))) return;
         _status = "Team removed.";
         _selected = null;
         _gallery?.Close();
-        LoadAll();
+        await LoadAllAsync();
     }
 
-    private void RemoveMember(string id)
+    private async Task RemoveMember(string id)
     {
-        TeamRegistry.RemoveMember(id);
+        if (_selected is null || !await TryAsync(() => Workbench.RemoveMemberAsync(_selected.TeamId, id))) return;
         _status = "Member removed.";
-        LoadAll();
+        await LoadAllAsync();
     }
 
-    private void SaveTeamProfile(TeamItem team)
+    private async Task SaveTeamProfile(TeamItem team)
     {
         var profile = new TeamRunProfile(
             team.RunMode, team.MaxConcurrent, team.FileLocksEnabled,
             team.QualityGateEnabled, team.QualityGateThreshold, team.DecompositionMode);
 
-        if (TeamRegistry.UpdateTeamRunProfile(team.TeamId, profile))
+        var saved = false;
+        if (!await TryAsync(async () => saved = await Workbench.SaveProfileAsync(team.TeamId, profile))) return;
+        if (saved)
         {
             _status = $"Saved run profile for '{team.Name}'.";
-            LoadAll();
+            await LoadAllAsync();
         }
         else
         {
@@ -614,7 +625,7 @@
 
     private async Task LoadSwarmConfigAsync()
     {
-        var config = await SwarmConfigStore.GetAsync().ConfigureAwait(false);
+        var config = await Workbench.GetDefaultsAsync();
         _swarmEnabled = config.Enabled;
         _swarmQualityGate = config.QualityGateEnabled;
         _swarmMaxConcurrent = config.MaxConcurrent;
@@ -636,9 +647,9 @@
                 TaskTimeoutSeconds = _swarmTimeout,
                 Permissions        = _swarmPermissions,
             };
-            await SwarmConfigStore.SetAsync(string.Empty, config).ConfigureAwait(false);
+            await Workbench.SaveDefaultsAsync(config);
             _status = "Swarm defaults saved.";
-            LoadAll();
+            await LoadAllAsync();
         }
         catch (Exception ex) { _status = $"Save failed: {ex.Message}"; }
     }

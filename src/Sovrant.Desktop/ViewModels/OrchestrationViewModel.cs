@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sovrant.Agents.Models;
 using Sovrant.Agents.Orchestration;
+using Sovrant.Agents.Shared;
 using Sovrant.Agents.Swarm;
 using Sovrant.Agents.Teams;
 using Sovrant.Agents.Templates;
@@ -12,10 +13,9 @@ namespace Sovrant.Desktop.ViewModels;
 
 public partial class OrchestrationViewModel : ViewModelBase
 {
-    private readonly ITeamRegistry _teamRegistry;
-    private readonly ISwarmConfigStore _swarmConfigStore;
-    private readonly IAgentOrchestrator _orchestrator;
-    private readonly AgentTemplateRegistry _templateRegistry;
+    private readonly ITeamWorkbench _workbench;
+    private readonly IAgentWorkbench _agents;
+    private IReadOnlyList<AgentTemplate> _templates = [];
     private readonly ActiveContextViewModel _activeContext;
 
     /// <summary>Phase 154: where a run started here is filed (the project and folder you are working in).</summary>
@@ -156,32 +156,48 @@ public partial class OrchestrationViewModel : ViewModelBase
     [ObservableProperty] private int _taskTimeoutSeconds = 300;
 
     public OrchestrationViewModel(
-        ITeamRegistry teamRegistry,
-        ISwarmConfigStore swarmConfigStore,
-        IAgentOrchestrator orchestrator,
-        AgentTemplateRegistry templateRegistry,
+        ITeamWorkbench workbench,
+        IAgentWorkbench agents,
         ActiveContextViewModel activeContext)
     {
-        _teamRegistry = teamRegistry;
-        _swarmConfigStore = swarmConfigStore;
-        _orchestrator = orchestrator;
-        _templateRegistry = templateRegistry;
+        _workbench = workbench;
+        _agents = agents;
         _activeContext = activeContext;
         _activeContext.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ActiveContextViewModel.FilingText)) OnPropertyChanged(nameof(FilingText)); };
         Paging.Changed += (_, _) => ApplyFilter(resetPage: false);
-        LoadSwarmConfig();
-        LoadTemplateOptions();
-        LoadAll();
+        _ = ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        await TryAsync(async () =>
+        {
+            _templates = await _agents.ListAsync().ConfigureAwait(true);
+            LoadTemplateOptions();
+            await LoadSwarmConfigAsync().ConfigureAwait(true);
+        }).ConfigureAwait(true);
+        await LoadAllAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>Does something the server may refuse, and says why when it does.</summary>
+    private async Task<bool> TryAsync(Func<Task> action)
+    {
+        try
+        {
+            await action().ConfigureAwait(true);
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException)
+        {
+            StatusMessage = ex.Message;
+            return false;
+        }
     }
 
     // ── Commands ───────────────────────────────────────────────────────────
 
     [RelayCommand]
-    private void Refresh()
-    {
-        LoadSwarmConfig();
-        LoadAll();
-    }
+    private Task Refresh() => ReloadAsync();
 
     [RelayCommand]
     private void SelectTeam(TeamItemViewModel team)
@@ -228,7 +244,7 @@ public partial class OrchestrationViewModel : ViewModelBase
     private void CancelCreate() => CloseDrawer();
 
     [RelayCommand]
-    private void ConfirmCreate()
+    private async Task ConfirmCreateAsync()
     {
         var name = CreateName.Trim();
         if (string.IsNullOrEmpty(name)) return;
@@ -248,10 +264,10 @@ public partial class OrchestrationViewModel : ViewModelBase
             RunMode = runMode,
         };
 
-        _teamRegistry.CreateTeam(team);
+        if (!await TryAsync(async () => team = await _workbench.CreateAsync(team).ConfigureAwait(true)).ConfigureAwait(true)) return;
         IsCreating = false;
         StatusMessage = $"Created team '{name}'.";
-        LoadAll();
+        await LoadAllAsync().ConfigureAwait(true);
         SelectedTeam = Teams.FirstOrDefault(t => t.TeamId == team.Id);
         DrawerTab = 1; // straight to Members: a new team is empty
         IsDrawerOpen = SelectedTeam is not null;
@@ -275,18 +291,18 @@ public partial class OrchestrationViewModel : ViewModelBase
     private void SelectMemberTemplate(string templateName)
     {
         AddMemberTemplate = templateName;
-        var t = _templateRegistry.TryGet(templateName);
+        var t = _templates.FirstOrDefault(a => a.Name == templateName);
         if (t is null) return;
         AddMemberName = t.Name;
         AddMemberRole = t.Role.ToString();
     }
 
     [RelayCommand]
-    private void ConfirmAddMember()
+    private async Task ConfirmAddMemberAsync()
     {
         if (SelectedTeam is null || string.IsNullOrWhiteSpace(AddMemberName)) return;
 
-        var template = string.IsNullOrEmpty(AddMemberTemplate) ? null : _templateRegistry.TryGet(AddMemberTemplate);
+        var template = _templates.FirstOrDefault(a => a.Name == AddMemberTemplate);
         if (!Enum.TryParse<AgentRole>(AddMemberRole, out var role)) role = AgentRole.General;
 
         var member = new TeamMemberInfo
@@ -302,10 +318,10 @@ public partial class OrchestrationViewModel : ViewModelBase
             CreatedBy = App.SovrantUserId,
         };
 
-        _teamRegistry.RegisterMember(member);
+        if (!await TryAsync(() => _workbench.AddMemberAsync(member)).ConfigureAwait(true)) return;
         IsAddingMember = false;
         StatusMessage = $"Added '{member.Name}' to team.";
-        LoadAll();
+        await LoadAllAsync().ConfigureAwait(true);
     }
 
     // ── Run ────────────────────────────────────────────────────────────────
@@ -332,13 +348,12 @@ public partial class OrchestrationViewModel : ViewModelBase
                 FolderId = _activeContext.ActiveFolderId,
             };
 
-            var result = await _orchestrator.RunAsync(request).ConfigureAwait(false);
-            var sr = result.SwarmResult;
+            var result = await _workbench.RunAsync(request).ConfigureAwait(false);
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                RunStatus = sr.Status.ToString();
-                RunOutput = string.IsNullOrEmpty(sr.CombinedOutput) ? "(no output)" : sr.CombinedOutput;
+                RunStatus = result.Status;
+                RunOutput = string.IsNullOrEmpty(result.Output) ? "(no output)" : result.Output;
             });
         }
         catch (Exception ex)
@@ -360,25 +375,25 @@ public partial class OrchestrationViewModel : ViewModelBase
     // ── Team profile / swarm / other ───────────────────────────────────────
 
     [RelayCommand]
-    private void RemoveTeam(TeamItemViewModel team)
+    private async Task RemoveTeamAsync(TeamItemViewModel team)
     {
-        _teamRegistry.RemoveTeam(team.TeamId);
+        if (!await TryAsync(() => _workbench.RemoveTeamAsync(team.TeamId)).ConfigureAwait(true)) return;
         StatusMessage = $"Removed team '{team.Name}'.";
         SelectedTeam = null;
         IsDrawerOpen = false;
-        LoadAll();
+        await LoadAllAsync().ConfigureAwait(true);
     }
 
     [RelayCommand]
-    private void RemoveMember(TeamMemberItemViewModel member)
+    private async Task RemoveMemberAsync(TeamMemberItemViewModel member)
     {
-        _teamRegistry.RemoveMember(member.Id);
+        if (SelectedTeam is null || !await TryAsync(() => _workbench.RemoveMemberAsync(SelectedTeam.TeamId, member.Id)).ConfigureAwait(true)) return;
         StatusMessage = $"Removed member '{member.Name}'.";
-        LoadAll();
+        await LoadAllAsync().ConfigureAwait(true);
     }
 
     [RelayCommand]
-    private void SaveTeamProfile(TeamItemViewModel team)
+    private async Task SaveTeamProfileAsync(TeamItemViewModel team)
     {
         if (!Enum.TryParse<TeamRunMode>(team.RunModeName, ignoreCase: true, out var runMode))
         {
@@ -396,10 +411,12 @@ public partial class OrchestrationViewModel : ViewModelBase
             runMode, team.MaxConcurrent, team.FileLocksEnabled,
             team.QualityGateEnabled, team.QualityGateThreshold, decompositionMode);
 
-        if (_teamRegistry.UpdateTeamRunProfile(team.TeamId, profile))
+        var saved = false;
+        if (!await TryAsync(async () => saved = await _workbench.SaveProfileAsync(team.TeamId, profile).ConfigureAwait(true)).ConfigureAwait(true)) return;
+        if (saved)
         {
             StatusMessage = $"Saved run profile for '{team.Name}'.";
-            LoadAll();
+            await LoadAllAsync().ConfigureAwait(true);
         }
         else
         {
@@ -431,14 +448,16 @@ public partial class OrchestrationViewModel : ViewModelBase
 
     partial void OnRunGoalChanged(string value) => RunTeamCommand.NotifyCanExecuteChanged();
 
-    private void LoadAll()
+    private async Task LoadAllAsync()
     {
+        IReadOnlyList<TeamWithMembers> found = [];
+        if (!await TryAsync(async () => found = await _workbench.ListAsync().ConfigureAwait(true)).ConfigureAwait(true)) return;
+
         var previousTeamId = SelectedTeam?.TeamId;
         Teams.Clear();
 
-        foreach (var t in _teamRegistry.ListTeams())
+        foreach (var (t, members) in found)
         {
-            var members = _teamRegistry.GetTeamMembers(t.Id).ToList();
             var item = new TeamItemViewModel
             {
                 TeamId = t.Id,
@@ -474,7 +493,7 @@ public partial class OrchestrationViewModel : ViewModelBase
     {
         TemplateOptions.Clear();
         TemplateOptions.Add(new AgentTemplateOptionViewModel { Name = string.Empty, Label = "— custom —" });
-        foreach (var t in _templateRegistry.All)
+        foreach (var t in _templates)
             TemplateOptions.Add(new AgentTemplateOptionViewModel { Name = t.Name, Label = t.Name });
     }
 
@@ -499,7 +518,7 @@ public partial class OrchestrationViewModel : ViewModelBase
     {
         SwarmEnabled = !SwarmEnabled;
         await SaveSwarmConfigAsync().ConfigureAwait(true);
-        LoadAll();
+        await LoadAllAsync().ConfigureAwait(true);
     }
 
     [RelayCommand]
@@ -514,12 +533,12 @@ public partial class OrchestrationViewModel : ViewModelBase
     {
         await SaveSwarmConfigAsync().ConfigureAwait(true);
         StatusMessage = "Swarm defaults saved.";
-        LoadAll();
+        await LoadAllAsync().ConfigureAwait(true);
     }
 
-    private void LoadSwarmConfig()
+    private async Task LoadSwarmConfigAsync()
     {
-        var config = _swarmConfigStore.GetAsync().GetAwaiter().GetResult();
+        var config = await _workbench.GetDefaultsAsync().ConfigureAwait(true);
         SwarmEnabled = config.Enabled;
         MaxConcurrent = config.MaxConcurrent;
         MaxTokenBudget = config.MaxTokenBudget;
@@ -547,7 +566,7 @@ public partial class OrchestrationViewModel : ViewModelBase
                 WorkerLevel          = WorkerLevel,
                 TaskTimeoutSeconds   = TaskTimeoutSeconds,
             };
-            await _swarmConfigStore.SetAsync(string.Empty, config).ConfigureAwait(true);
+            await _workbench.SaveDefaultsAsync(config).ConfigureAwait(true);
         }
         catch (Exception ex)
         {

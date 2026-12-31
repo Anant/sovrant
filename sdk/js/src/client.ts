@@ -97,6 +97,7 @@ import type {
   StatusResponse,
   StreamCallbacks,
   SwarmEvent,
+  SwarmConfig,
   SwarmResult,
   SwarmRunRequest,
   SwarmSseEvent,
@@ -1347,9 +1348,10 @@ export class SovrantClient {
 
   /** Create a team. */
   async createTeam(request: CreateTeamRequest): Promise<Team> {
+    const { workspace_id, project_id, created_by, ...rest } = request;
     const res = await this.fetchWithRetry("/v1/teams", {
       method: "POST",
-      body: JSON.stringify(request),
+      body: JSON.stringify({ ...rest, workspaceId: workspace_id, projectId: project_id, createdBy: created_by }),
     });
     return (await res.json()) as Team;
   }
@@ -1376,9 +1378,10 @@ export class SovrantClient {
 
   /** Add a member to a team. */
   async addTeamMember(teamId: string, request: AddTeamMemberRequest): Promise<AddTeamMemberResponse> {
+    const { system_prompt, created_by, ...rest } = request;
     const res = await this.fetchWithRetry(`/v1/teams/${encodeURIComponent(teamId)}/members`, {
       method: "POST",
-      body: JSON.stringify(request),
+      body: JSON.stringify({ ...rest, systemPrompt: system_prompt, createdBy: created_by }),
     });
     return (await res.json()) as AddTeamMemberResponse;
   }
@@ -1389,11 +1392,28 @@ export class SovrantClient {
     return (await res.json()) as { members: TeamMember[] };
   }
 
+  /** Remove one member from a team. */
+  async removeTeamMember(teamId: string, memberId: string): Promise<void> {
+    await this.fetchWithRetry(
+      `/v1/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(memberId)}`,
+      { method: "DELETE" }
+    );
+  }
+
   /** Start a team run. */
   async runTeam(teamId: string, request: TeamRunRequest): Promise<TeamRunResponse> {
+    const { user_id, lock_files, quality_gate, max_parallel, project_id, folder_id, ...rest } = request;
     const res = await this.fetchWithRetry(`/v1/teams/${encodeURIComponent(teamId)}/runs`, {
       method: "POST",
-      body: JSON.stringify(request),
+      body: JSON.stringify({
+        ...rest,
+        userId: user_id,
+        lockFiles: lock_files,
+        qualityGate: quality_gate,
+        maxParallel: max_parallel,
+        projectId: project_id,
+        folderId: folder_id,
+      }),
     });
     return (await res.json()) as TeamRunResponse;
   }
@@ -1583,6 +1603,21 @@ export class SovrantClient {
         err instanceof Error ? err : new Error(String(err))
       );
     }
+  }
+
+  /** The defaults a swarm runs with. */
+  async getSwarmConfig(): Promise<SwarmConfig> {
+    const res = await this.fetchWithRetry("/v1/swarm/config");
+    return (await res.json()) as SwarmConfig;
+  }
+
+  /** Save the swarm defaults (admin only). Fields left out go back to the built-in defaults. */
+  async updateSwarmConfig(config: Partial<SwarmConfig>): Promise<SwarmConfig> {
+    const res = await this.fetchWithRetry("/v1/swarm/config", {
+      method: "PUT",
+      body: JSON.stringify(config),
+    });
+    return (await res.json()) as SwarmConfig;
   }
 
   /** Get swarm result by ID. */

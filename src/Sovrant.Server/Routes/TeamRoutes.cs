@@ -3,9 +3,12 @@ using System.Text.Json.Serialization;
 using Sovrant.Agents.Models;
 using Sovrant.Agents.Orchestration;
 using Sovrant.Agents.Teams;
+using Sovrant.Agents.Templates;
+using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Storage;
 using Sovrant.Runtime.Workspaces;
 using Sovrant.Server.Auth;
+using Sovrant.Server.Middleware;
 
 namespace Sovrant.Server.Routes;
 
@@ -19,6 +22,7 @@ namespace Sovrant.Server.Routes;
 ///   <item><c>PUT /v1/teams/{id}/profile</c> — update run profile (RunMode, MaxConcurrent, locks, quality gate, decomposition)</item>
 ///   <item><c>POST /v1/teams/{id}/members</c> — add a member</item>
 ///   <item><c>GET /v1/teams/{id}/members</c> — list members</item>
+///   <item><c>DELETE /v1/teams/{id}/members/{memberId}</c> — remove a member</item>
 ///   <item><c>POST /v1/teams/{id}/runs</c> — start a run against a team</item>
 ///   <item><c>GET /v1/runs/{id}</c> — get any run by ID</item>
 ///   <item><c>GET /v1/runs</c> — list runs with filters</item>
@@ -45,6 +49,15 @@ internal static class TeamRoutes
         return null;
     }
 
+    private static async Task<bool> CanUseProjectAsync(HttpContext ctx, string projectId, string workspaceId, CancellationToken ct)
+    {
+        var projects = ctx.RequestServices.GetRequiredService<IProjectService>();
+        var project = InputValidation.IsValidResourceId(projectId) ? await projects.GetAsync(projectId, ct).ConfigureAwait(false) : null;
+        return project is not null
+            && string.Equals(project.WorkspaceId, workspaceId, StringComparison.Ordinal)
+            && await projects.HasAccessAsync(projectId, ctx.GetUserId() ?? string.Empty, ct).ConfigureAwait(false);
+    }
+
     public static void Map(WebApplication app)
     {
         // ── Team CRUD ───────────────────────────────────────────────────
@@ -65,6 +78,9 @@ internal static class TeamRoutes
                 if (string.IsNullOrEmpty(workspaceId) ||
                     !await wsSvc.IsMemberAsync(workspaceId, callerId, ct).ConfigureAwait(false))
                     return Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
+                if (!string.IsNullOrEmpty(req.ProjectId)
+                    && !await CanUseProjectAsync(ctx, req.ProjectId, workspaceId, ct).ConfigureAwait(false))
+                    return Results.NotFound(new { error = "There is no such project." });
             }
 
             var team = new TeamInfo(
@@ -172,7 +188,7 @@ internal static class TeamRoutes
 
         // ── Team members ────────────────────────────────────────────────
 
-        app.MapPost("/v1/teams/{id}/members", async (string id, AddMemberRequest req, HttpContext ctx, ITeamRegistry registry, IWorkspaceService wsSvc, CancellationToken ct) =>
+        app.MapPost("/v1/teams/{id}/members", async (string id, AddMemberRequest req, HttpContext ctx, ITeamRegistry registry, IWorkspaceService wsSvc, AgentTemplateRegistry templates, CancellationToken ct) =>
         {
             var team = registry.GetTeam(id);
             if (team is null) return Results.NotFound(new { error = $"team '{id}' not found" });
@@ -182,6 +198,7 @@ internal static class TeamRoutes
             if (string.IsNullOrWhiteSpace(req.Name))
                 return Results.BadRequest(new { error = "name is required." });
 
+            var template = req.Template is { Length: > 0 } made ? templates.TryGet(made) : null;
             var member = new TeamMemberInfo
             {
                 Id = $"member-{Guid.NewGuid():N}",
@@ -191,8 +208,9 @@ internal static class TeamRoutes
                 Name = req.Name,
                 Role = Enum.TryParse<AgentRole>(req.Role, ignoreCase: true, out var role) ? role : AgentRole.General,
                 Template = req.Template,
-                SystemPrompt = req.SystemPrompt ?? "You are a helpful agent.",
-                CreatedBy = req.CreatedBy ?? "system",
+                SystemPrompt = req.SystemPrompt ?? template?.SystemPrompt ?? "You are a helpful agent.",
+                AllowedTools = template?.AllowedTools is { Count: > 0 } tools ? tools : null,
+                CreatedBy = req.CreatedBy ?? ctx.GetUserId() ?? "system",
             };
 
             registry.RegisterMember(member);
@@ -207,6 +225,17 @@ internal static class TeamRoutes
             if (deny is not null) return deny;
             var members = registry.GetTeamMembers(id);
             return Results.Json(new { members }, s_jsonOptions);
+        });
+
+        app.MapDelete("/v1/teams/{id}/members/{memberId}", async (string id, string memberId, HttpContext ctx, ITeamRegistry registry, IWorkspaceService wsSvc, CancellationToken ct) =>
+        {
+            var team = registry.GetTeam(id);
+            if (team is null) return Results.NotFound(new { error = $"team '{id}' not found" });
+            var deny = await RequireTeamAccess(ctx, team, wsSvc, ct).ConfigureAwait(false);
+            if (deny is not null) return deny;
+            return registry.GetTeamMembers(id).Any(m => m.Id == memberId) && registry.RemoveMember(memberId)
+                ? Results.Ok(new { deleted = true })
+                : Results.NotFound(new { error = $"there is no member '{memberId}' in this team" });
         });
 
         // ── Team runs ───────────────────────────────────────────────────
@@ -233,12 +262,18 @@ internal static class TeamRoutes
                 ? (req.UserId ?? team.CreatedBy)
                 : (HttpContextAuthExtensions.GetUserId(ctx) ?? team.CreatedBy);
 
+            var projectId = string.IsNullOrEmpty(req.ProjectId) ? team.ProjectId : req.ProjectId;
+            if (!string.IsNullOrEmpty(req.ProjectId) && !HttpContextAuthExtensions.IsAdmin(ctx)
+                && !await CanUseProjectAsync(ctx, req.ProjectId, team.WorkspaceId, ct).ConfigureAwait(false))
+                return Results.NotFound(new { error = "There is no such project." });
+
             var request = new EnsembleRunRequest
             {
                 Goal = req.Goal,
+                FolderId = req.FolderId,
                 TeamId = id,
                 WorkspaceId = team.WorkspaceId,
-                ProjectId = team.ProjectId,
+                ProjectId = projectId,
                 UserId = runUserId,
                 Decompose = req.Decompose,
                 LockFiles = req.LockFiles,
@@ -331,7 +366,9 @@ internal static class TeamRoutes
         bool? Decompose = null,
         bool? LockFiles = null,
         bool? QualityGate = null,
-        int? MaxParallel = null);
+        int? MaxParallel = null,
+        string? ProjectId = null,
+        string? FolderId = null);
 
     /// <summary>
     /// Phase 78 Path 2 commit 9 — partial update for a team's run profile.

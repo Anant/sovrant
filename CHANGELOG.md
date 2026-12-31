@@ -14,6 +14,12 @@ Versions correspond to tags on the `main` branch.
 - **Answer what an agent asks, from your own program.** Send `"ask": true` with a streamed `POST /v1/chat/completions` and Server sends approvals, folders, plans and the agent's questions, answered on `POST /v1/sessions/{id}/asks/{askId}`. AG-UI now carries the questions too. The SDK has `ask`, `onAsk` and `answerAsk`.
 - **Agents through a Server.** The Agents page now works in Web and Desktop connected to a Server: list, create, edit, delete and run agents, with approval cards during a run. Server has `/v1/agents` and `POST /v1/agents/{name}/runs`, and the SDK `listAgents`, `createAgent`, `updateAgent`, `deleteAgent` and `runAgent`.
 - **Workflows through a Server.** The Workflows page now works in Web and Desktop connected to a Server: create, plan, review, run, cancel and export. Server has `GET /v1/workflows/{id}/progress` and `POST /v1/workflows/{id}/run?wait=false`, and the SDK `getWorkflowProgress` and `startWorkflow`. Creating a workflow now checks that the caller can use the project or workspace.
+- **Orchestration through a Server.** The Orchestration page now works in Web and Desktop connected to a Server: teams, members, run profiles, team runs and swarm defaults. Server has `GET` and `PUT /v1/swarm/config` and `DELETE /v1/teams/{id}/members/{memberId}`, and the SDK `getSwarmConfig`, `updateSwarmConfig` and `removeTeamMember`. Creating or running a team now checks that the caller can use the project.
+
+### Fixed
+
+- The SDK's `createTeam`, `addTeamMember` and `runTeam` now send the field names Server reads, so the workspace, project, system prompt and run options are no longer dropped.
+- The Swarm defaults panel showed its Save button twice in Web, and named the wrong place it saves to in Desktop.
 
 ---
 

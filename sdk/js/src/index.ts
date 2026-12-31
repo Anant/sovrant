@@ -121,6 +121,7 @@ export type {
   AddTeamMemberRequest,
   AddTeamMemberResponse,
   TeamRunRequest,
+  SwarmConfig,
   TeamRunResponse,
   UpdateTeamProfileRequest,
   AgentRun,

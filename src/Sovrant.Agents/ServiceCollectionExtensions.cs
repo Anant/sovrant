@@ -89,6 +89,7 @@ public static class ServiceCollectionExtensions
 
         // Swarm orchestrator infrastructure
         services.AddSingleton<ISwarmConfigStore, WorkspaceSwarmConfigStore>();
+        services.AddSingleton<ITeamWorkbench, LocalTeamWorkbench>();
         services.AddSingleton<SwarmConfig>(sp =>
             sp.GetRequiredService<ISwarmConfigStore>().GetAsync().GetAwaiter().GetResult());
         services.AddSingleton<Sovrant.Agents.Shared.FileLockManager>();
