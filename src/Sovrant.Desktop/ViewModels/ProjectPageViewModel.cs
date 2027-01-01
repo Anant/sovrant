@@ -218,7 +218,7 @@ public sealed partial class ProjectPageViewModel : ViewModelBase
                     s.RunStatus is { Length: > 0 } rs ? SessionKindDisplay.StatusLabel(rs) : string.Empty));
             }
             var files = await ProjectArtifacts.ListAsync(_artifacts, project, _workspaces).ConfigureAwait(false);
-            var memory = (await _projects.GetMemoryAsync(_projectId).ConfigureAwait(false)).Where(m => m.ProjectId == _projectId).ToList();
+            var memory = (await _projects.GetMemoryAsync(_projectId, viewerUserId: App.SovrantUserId).ConfigureAwait(false)).Where(m => m.ProjectId == _projectId).ToList();
             var pinned = (await SessionSidebarService.From(App.Services).LoadPinnedAsync(Me).ConfigureAwait(false)).Contains(_projectId);
 
             await UiAsync(() =>

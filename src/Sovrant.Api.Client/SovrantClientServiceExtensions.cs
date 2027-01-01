@@ -84,6 +84,8 @@ public static class SovrantClientServiceExtensions
         AddSelf<RemoteToolRegistry>();
         services.Add(new ServiceDescriptor(typeof(IToolRegistry), sp => sp.GetRequiredService<RemoteToolRegistry>(), lifetime));
         Add<IArtifactStore, RemoteArtifactStore>();
+        services.RemoveAll<Sovrant.Runtime.Memory.IMemoryStore>();
+        Add<Sovrant.Runtime.Memory.IMemoryStore, RemoteMemoryStore>();
         services.RemoveAll<Sovrant.Runtime.Library.ILibraryService>();
         Add<Sovrant.Runtime.Library.ILibraryService, RemoteLibraryService>();
         services.RemoveAll<Sovrant.Runtime.Skills.ISkillService>();

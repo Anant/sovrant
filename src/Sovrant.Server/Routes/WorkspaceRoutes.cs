@@ -253,9 +253,16 @@ internal static class WorkspaceRoutes
         if (string.IsNullOrWhiteSpace(req.Content))
             return Results.BadRequest(new { error = "Content is required." });
 
+        // A change keeps the entry's owner, and only its owner says whether it is private.
+        var me = ctx.GetUserId() ?? string.Empty;
+        var existing = req.MemoryId is null ? null
+            : (await svc.ListMemoryAsync(id, viewerUserId: me, ct: ct).ConfigureAwait(false)).FirstOrDefault(m => m.MemoryId == req.MemoryId);
+        var owner = string.IsNullOrEmpty(existing?.OwnerUserId) ? me : existing.OwnerUserId;
         var entry = new WorkspaceMemoryEntry
         {
             MemoryId = req.MemoryId ?? $"mem-{Guid.NewGuid():N}",
+            OwnerUserId = owner,
+            IsPrivate = owner == me ? req.IsPrivate ?? existing?.IsPrivate ?? false : existing!.IsPrivate,
             WorkspaceId = id,
             Layer = req.Layer,
             Content = req.Content,
@@ -350,4 +357,7 @@ internal sealed class SaveWorkspaceMemoryRequest
 
     [JsonPropertyName("project_id")]
     public string? ProjectId { get; init; }
+
+    [JsonPropertyName("is_private")]
+    public bool? IsPrivate { get; init; }
 }

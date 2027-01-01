@@ -551,12 +551,33 @@ export interface WorkspaceMemoryEntry {
   content: string;
   confidence?: number;
   project_id?: string;
+  owner_user_id?: string;
+  is_private?: boolean;
   created_at: string;
   updated_at: string;
 }
 
+/** Which part of your own memory to read or remove from. */
+export type MyMemoryKind = "notes" | "patterns" | "instincts" | "summaries";
+
+/** Options for GET /v1/users/me/memory. */
+export interface MyMemoryQuery {
+  kind?: MyMemoryKind;
+  q?: string;
+  offset?: number;
+  limit?: number;
+}
+
+/** Request body for POST /v1/projects/:id/memory. */
+export interface AddProjectMemoryRequest {
+  content: string;
+  layer?: string;
+  is_private?: boolean;
+}
+
 /** Request body for POST /v1/workspaces/:id/memory. */
 export interface SaveMemoryRequest {
+  is_private?: boolean;
   memory_id?: string;
   layer: string;
   content: string;

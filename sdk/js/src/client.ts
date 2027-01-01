@@ -78,6 +78,9 @@ import type {
   ProjectUsage,
   RuntimeTraceEntry,
   SaveMemoryRequest,
+  MyMemoryKind,
+  MyMemoryQuery,
+  AddProjectMemoryRequest,
   ServerConfig,
   SessionConfig,
   SessionConfigUpdate,
@@ -1208,6 +1211,36 @@ export class SovrantClient {
     );
   }
 
+  // ── Your own memory ───────────────────────────────────────────────────
+
+  /**
+   * Your notes, or the patterns, instincts or session summaries learned from your chats.
+   * Notes are {@link WorkspaceMemoryEntry}; the other kinds are returned as Server stores them.
+   */
+  async listMyMemory<T = WorkspaceMemoryEntry>(query: MyMemoryQuery = {}): Promise<{ items: T[]; total: number }> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const qs = params.size ? `?${params.toString()}` : "";
+    const res = await this.fetchWithRetry(`/v1/users/me/memory${qs}`);
+    return (await res.json()) as { items: T[]; total: number };
+  }
+
+  /** Add a private note that is used in your chats. */
+  async addMyNote(content: string): Promise<WorkspaceMemoryEntry> {
+    const res = await this.fetchWithRetry("/v1/users/me/memory", {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    });
+    return (await res.json()) as WorkspaceMemoryEntry;
+  }
+
+  /** Delete one of your notes, patterns or instincts. */
+  async deleteMyMemory(id: string, kind: Exclude<MyMemoryKind, "summaries"> = "notes"): Promise<void> {
+    await this.fetchWithRetry(`/v1/users/me/memory/${encodeURIComponent(id)}?kind=${kind}`, { method: "DELETE" });
+  }
+
   // ── Projects ──────────────────────────────────────────────────────────
 
   /** List projects in a workspace. */
@@ -1365,6 +1398,23 @@ export class SovrantClient {
     const qs = layer ? `?layer=${encodeURIComponent(layer)}` : "";
     const res = await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/memory${qs}`);
     return (await res.json()) as { memory: WorkspaceMemoryEntry[] };
+  }
+
+  /** Add a project memory entry. It is shared with the project unless `is_private` is set. */
+  async addProjectMemory(projectId: string, request: AddProjectMemoryRequest): Promise<WorkspaceMemoryEntry> {
+    const res = await this.fetchWithRetry(`/v1/projects/${encodeURIComponent(projectId)}/memory`, {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+    return (await res.json()) as WorkspaceMemoryEntry;
+  }
+
+  /** Delete a project memory entry. */
+  async deleteProjectMemory(projectId: string, memoryId: string): Promise<void> {
+    await this.fetchWithRetry(
+      `/v1/projects/${encodeURIComponent(projectId)}/memory/${encodeURIComponent(memoryId)}`,
+      { method: "DELETE" }
+    );
   }
 
   // ── Teams ─────────────────────────────────────────────────────────────

@@ -308,7 +308,7 @@
             _wsMembers = await LoadWorkspaceMembersAsync(project);
             await LoadConversationsAsync(project);
             _files = await ProjectArtifacts.ListAsync(Artifacts, project, Workspaces);
-            _memory = (await Projects.GetMemoryAsync(ProjectId)).Where(m => m.ProjectId == ProjectId).ToList();
+            _memory = (await Projects.GetMemoryAsync(ProjectId, viewerUserId: Session.UserId)).Where(m => m.ProjectId == ProjectId).ToList();
             _pinned = (await SessionSidebarService.From(Services).LoadPinnedAsync(Me)).Contains(ProjectId);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -1,16 +1,21 @@
+using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Sovrant.Client.Remote;
 using Sovrant.Runtime.Auth;
 using Sovrant.Runtime.Library;
+using Sovrant.Runtime.Memory;
+using Sovrant.Runtime.Projects;
 using Sovrant.Runtime.Skills;
 using Sovrant.Runtime.Users;
 using Sovrant.Runtime.Workspaces;
 
 namespace Sovrant.Server.Tests;
 
-/// <summary>Phase 146 step 4: the Library and Skills pages of a connected app, against the server's routes.</summary>
+/// <summary>Phase 146 step 4: the Library, Skills and Memory pages of a connected app, against the server's routes.</summary>
 public sealed class RemoteKnowledgeTests(SovrantWebAppFactory factory) : IClassFixture<SovrantWebAppFactory>
 {
     [Fact]
@@ -64,6 +69,65 @@ public sealed class RemoteKnowledgeTests(SovrantWebAppFactory factory) : IClassF
         await skills.RemoveAsync(viewer, added.SkillId);
         Assert.Empty(await skills.ListAsync(viewer));
     }
+
+    [Fact]
+    public async Task Memory_Is_Each_Persons_Own_Through_The_Server()
+    {
+        var (me, http) = await SignInAsync();
+        var (_, other) = await SignInAsync();
+        var store = factory.Services.GetRequiredService<IMemoryStore>();
+        var pattern = new LearnedPattern
+        {
+            Id = $"p-{Guid.NewGuid():N}",
+            Pattern = "Run the tests first.",
+            Project = Directory.GetCurrentDirectory(),
+            SourceSession = "s1",
+            Confidence = 0.8,
+            CreatedAt = DateTimeOffset.UtcNow,
+            LastUsed = DateTimeOffset.UtcNow,
+            OwnerUserId = me,
+        };
+        await store.SavePatternAsync(pattern);
+
+        using var added = await http.PostAsJsonAsync(Route("/v1/users/me/memory"), new { content = "I like short answers." });
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        var notes = await http.GetFromJsonAsync<JsonElement>(Route("/v1/users/me/memory"));
+        Assert.Equal(1, notes.GetProperty("total").GetInt32());
+        var patterns = await http.GetFromJsonAsync<JsonElement>(Route("/v1/users/me/memory?kind=patterns&q=tests"));
+        Assert.Equal(1, patterns.GetProperty("total").GetInt32());
+
+        // Someone else neither sees nor removes it.
+        var theirs = await other.GetFromJsonAsync<JsonElement>(Route("/v1/users/me/memory?kind=patterns"));
+        Assert.Equal(0, theirs.GetProperty("total").GetInt32());
+        using var refused = await other.DeleteAsync(Route($"/v1/users/me/memory/{pattern.Id}?kind=patterns"));
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        using var removed = await http.DeleteAsync(Route($"/v1/users/me/memory/{pattern.Id}?kind=patterns"));
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_Private_Note_Stays_Private_In_A_Shared_Project()
+    {
+        var (me, http) = await SignInAsync();
+        var (them, other) = await SignInAsync();
+        var workspaces = factory.Services.GetRequiredService<IWorkspaceService>();
+        var team = await workspaces.CreateTeamWorkspaceAsync("Notes team", $"notes-{Guid.NewGuid():N}", me);
+        await workspaces.AddMemberAsync(team.WorkspaceId, them, WorkspaceRole.Member);
+        var project = await factory.Services.GetRequiredService<IProjectService>()
+            .CreateAsync(team.WorkspaceId, "Shared", $"shared-{Guid.NewGuid():N}", creatorUserId: me);
+
+        using var shared = await http.PostAsJsonAsync(Route($"/v1/projects/{project.ProjectId}/memory"), new { content = "Ship on Friday." });
+        using var secret = await http.PostAsJsonAsync(Route($"/v1/workspaces/{team.WorkspaceId}/memory"),
+            new { layer = "note", content = "Only mine.", is_private = true });
+        Assert.Equal(HttpStatusCode.Created, secret.StatusCode);
+
+        var seen = await other.GetStringAsync(Route($"/v1/projects/{project.ProjectId}/memory"));
+        Assert.Contains("Ship on Friday.", seen, StringComparison.Ordinal);
+        Assert.DoesNotContain("Only mine.", seen, StringComparison.Ordinal);
+        Assert.Contains("Only mine.", await http.GetStringAsync(Route($"/v1/projects/{project.ProjectId}/memory")), StringComparison.Ordinal);
+    }
+
+    private static Uri Route(string path) => new(path, UriKind.Relative);
 
     private async Task<(string User, HttpClient Client)> SignInAsync()
     {

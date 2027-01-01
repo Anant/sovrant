@@ -967,15 +967,39 @@ Returns aggregated token usage for the workspace.
 
 ### List Memory — `GET /v1/workspaces/{id}/memory`
 
-Query param: `layer` (optional filter by memory layer).
+Query param: `layer` (optional filter by memory layer). A private entry is returned only to its owner.
 
 ### Save Memory — `POST /v1/workspaces/{id}/memory`
 
 ```json
-{ "layer": "project", "content": "Remember this", "confidence": 0.9 }
+{ "layer": "project", "content": "Remember this", "confidence": 0.9, "is_private": false }
 ```
 
 ### Delete Memory — `DELETE /v1/workspaces/{id}/memory/{memoryId}`
+
+---
+
+## Your Own Memory
+
+What the Memory page shows. Every call acts as the signed-in person.
+
+### List — `GET /v1/users/me/memory`
+
+Query params: `kind` (`notes`, the default, `patterns`, `instincts` or `summaries`), `q`, `offset`, `limit`. Returns `{ "items": [...], "total": 12 }`.
+
+### Add a Note — `POST /v1/users/me/memory`
+
+```json
+{ "content": "I like short answers." }
+```
+
+The note is private and is used in your chats.
+
+### Delete — `DELETE /v1/users/me/memory/{id}`
+
+Query param: `kind` (`notes`, the default, `patterns` or `instincts`). Patterns and instincts that belong to nobody can only be removed by an admin.
+
+The SDK has `listMyMemory`, `addMyNote` and `deleteMyMemory`.
 
 ---
 
@@ -1086,7 +1110,19 @@ Two keys hold the project's folders on disk (Phase 161). Only the project's Lead
 
 ### Get Memory — `GET /v1/projects/{id}/memory`
 
-Query param: `layer` (optional filter by memory layer).
+Query param: `layer` (optional filter by memory layer). A private entry is returned only to its owner.
+
+### Add Memory — `POST /v1/projects/{id}/memory`
+
+```json
+{ "content": "Use British spelling.", "layer": "note", "is_private": false }
+```
+
+Needs write access to the project.
+
+### Delete Memory — `DELETE /v1/projects/{id}/memory/{memoryId}`
+
+The SDK has `getProjectMemory`, `addProjectMemory` and `deleteProjectMemory`.
 
 ---
 
