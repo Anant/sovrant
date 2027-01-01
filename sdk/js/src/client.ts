@@ -98,6 +98,15 @@ import type {
   StreamCallbacks,
   SwarmEvent,
   SwarmConfig,
+  LibraryItem,
+  LibraryViewer,
+  LibraryPageInput,
+  LibraryPlaceInput,
+  TeamSkill,
+  TeamSkillDetail,
+  TeamSkillInput,
+  GitSkillFind,
+  TeamSkillUpdate,
   SwarmResult,
   SwarmRunRequest,
   SwarmSseEvent,
@@ -146,6 +155,20 @@ function projectFilesUrl(projectId: string, route: string, folder?: string, path
   if (path) query.set("path", path);
   const text = query.toString();
   return `/v1/projects/${encodeURIComponent(projectId)}/files${route}${text ? `?${text}` : ""}`;
+}
+
+function withQuery(path: string, query: Record<string, string | undefined>): string {
+  const pairs = Object.entries(query).filter((p): p is [string, string] => p[1] !== undefined);
+  return pairs.length === 0 ? path : `${path}?${new URLSearchParams(pairs)}`;
+}
+
+function inWorkspace(path: string, workspaceId?: string): string {
+  return withQuery(path, { workspace_id: workspaceId });
+}
+
+/** A file sent as the request body. */
+function fileUpload(method: string, content: Blob | ArrayBuffer | Uint8Array): RequestInit {
+  return { method, body: content as BodyInit, headers: { "Content-Type": "application/octet-stream" } };
 }
 
 /**
@@ -1784,6 +1807,222 @@ export class SovrantClient {
   async getSkill(name: string): Promise<SkillDetail> {
     const res = await this.fetchWithRetry(`/v1/skills/${encodeURIComponent(name)}`);
     return (await res.json()) as SkillDetail;
+  }
+
+  // ── Library ───────────────────────────────────────────────────────────
+  // Every call acts in the workspace given, or your own when none is.
+
+  /** What you can see in the Library. */
+  async listLibrary(workspaceId?: string): Promise<{ items: LibraryItem[] }> {
+    const res = await this.fetchWithRetry(inWorkspace("/v1/library", workspaceId));
+    return (await res.json()) as { items: LibraryItem[] };
+  }
+
+  /** Your role in the workspace, and the projects you can see (true where you can add). */
+  async getLibraryViewer(workspaceId?: string): Promise<LibraryViewer> {
+    const res = await this.fetchWithRetry(inWorkspace("/v1/library/viewer", workspaceId));
+    return (await res.json()) as LibraryViewer;
+  }
+
+  /** The text agents read from an item. */
+  async getLibraryText(itemId: string, workspaceId?: string): Promise<{ text: string }> {
+    const res = await this.fetchWithRetry(inWorkspace(`/v1/library/${encodeURIComponent(itemId)}/text`, workspaceId));
+    return (await res.json()) as { text: string };
+  }
+
+  /** Write a page. */
+  async addLibraryPage(page: LibraryPageInput, workspaceId?: string): Promise<LibraryItem> {
+    const res = await this.fetchWithRetry(inWorkspace("/v1/library/pages", workspaceId), {
+      method: "POST",
+      body: JSON.stringify(page),
+    });
+    return (await res.json()) as LibraryItem;
+  }
+
+  /** Add a document (up to 25 MB). */
+  async addLibraryDocument(
+    fileName: string,
+    content: Blob | ArrayBuffer | Uint8Array,
+    options: LibraryPlaceInput = {},
+    workspaceId?: string
+  ): Promise<LibraryItem> {
+    const path = withQuery("/v1/library/documents", {
+      file_name: fileName,
+      scope: options.scope,
+      project_id: options.project_id,
+      workspace_id: workspaceId,
+    });
+    const res = await this.fetchWithRetry(path, fileUpload("POST", content));
+    return (await res.json()) as LibraryItem;
+  }
+
+  /** Put a new file in place of a document. */
+  async replaceLibraryDocument(
+    itemId: string,
+    fileName: string,
+    content: Blob | ArrayBuffer | Uint8Array,
+    workspaceId?: string
+  ): Promise<LibraryItem> {
+    const path = withQuery(`/v1/library/${encodeURIComponent(itemId)}/content`, {
+      file_name: fileName,
+      workspace_id: workspaceId,
+    });
+    const res = await this.fetchWithRetry(path, fileUpload("PUT", content));
+    return (await res.json()) as LibraryItem;
+  }
+
+  /** Rename an item, or change its text, who can use it or when agents use it. */
+  async updateLibraryItem(itemId: string, change: Partial<LibraryPageInput>, workspaceId?: string): Promise<LibraryItem> {
+    const res = await this.fetchWithRetry(inWorkspace(`/v1/library/${encodeURIComponent(itemId)}`, workspaceId), {
+      method: "PATCH",
+      body: JSON.stringify(change),
+    });
+    return (await res.json()) as LibraryItem;
+  }
+
+  async removeLibraryItem(itemId: string, workspaceId?: string): Promise<void> {
+    await this.fetchWithRetry(inWorkspace(`/v1/library/${encodeURIComponent(itemId)}`, workspaceId), { method: "DELETE" });
+  }
+
+  // ── Team skills ───────────────────────────────────────────────────────
+
+  async listTeamSkills(workspaceId?: string): Promise<{ skills: TeamSkill[]; git_admins_only: boolean }> {
+    const res = await this.fetchWithRetry(inWorkspace("/v1/team-skills", workspaceId));
+    return (await res.json()) as { skills: TeamSkill[]; git_admins_only: boolean };
+  }
+
+  async getTeamSkill(skillId: string, workspaceId?: string): Promise<TeamSkillDetail> {
+    const res = await this.fetchWithRetry(inWorkspace(`/v1/team-skills/${encodeURIComponent(skillId)}`, workspaceId));
+    return (await res.json()) as TeamSkillDetail;
+  }
+
+  /** The skill's files as a zip. */
+  async exportTeamSkill(skillId: string, workspaceId?: string): Promise<ArrayBuffer> {
+    const res = await this.fetchWithRetry(
+      inWorkspace(`/v1/team-skills/${encodeURIComponent(skillId)}/export`, workspaceId)
+    );
+    return res.arrayBuffer();
+  }
+
+  /** Add a skill written here (name, description, instructions) or as a whole SKILL.md. */
+  async addTeamSkill(skill: TeamSkillInput, workspaceId?: string): Promise<TeamSkill> {
+    const res = await this.fetchWithRetry(inWorkspace("/v1/team-skills", workspaceId), {
+      method: "POST",
+      body: JSON.stringify(skill),
+    });
+    return (await res.json()) as TeamSkill;
+  }
+
+  /** Add a skill folder as a zip (up to 5 MB). */
+  async uploadTeamSkill(
+    zip: Blob | ArrayBuffer | Uint8Array,
+    options: LibraryPlaceInput = {},
+    workspaceId?: string
+  ): Promise<TeamSkill> {
+    const path = withQuery("/v1/team-skills/zip", {
+      scope: options.scope,
+      project_id: options.project_id,
+      workspace_id: workspaceId,
+    });
+    const res = await this.fetchWithRetry(path, fileUpload("POST", zip));
+    return (await res.json()) as TeamSkill;
+  }
+
+  /** Look at the skills in a Git repository before importing. */
+  async findGitSkills(address: string, workspaceId?: string): Promise<GitSkillFind> {
+    const res = await this.fetchWithRetry(inWorkspace("/v1/team-skills/git/find", workspaceId), {
+      method: "POST",
+      body: JSON.stringify({ address }),
+    });
+    return (await res.json()) as GitSkillFind;
+  }
+
+  /** Import the chosen paths at the commit you looked at. */
+  async importGitSkills(
+    request: LibraryPlaceInput & { address: string; commit: string; paths: string[] },
+    workspaceId?: string
+  ): Promise<{ skills: TeamSkill[] }> {
+    const res = await this.fetchWithRetry(inWorkspace("/v1/team-skills/git/import", workspaceId), {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+    return (await res.json()) as { skills: TeamSkill[] };
+  }
+
+  /** Make your own copy of a skill. */
+  async copyTeamSkill(skillId: string, workspaceId?: string): Promise<TeamSkill> {
+    const res = await this.fetchWithRetry(
+      inWorkspace(`/v1/team-skills/${encodeURIComponent(skillId)}/copy`, workspaceId),
+      { method: "POST" }
+    );
+    return (await res.json()) as TeamSkill;
+  }
+
+  async updateTeamSkill(
+    skillId: string,
+    change: LibraryPlaceInput & { skill_md?: string; use?: "added" | "fits" },
+    workspaceId?: string
+  ): Promise<TeamSkill> {
+    const res = await this.fetchWithRetry(inWorkspace(`/v1/team-skills/${encodeURIComponent(skillId)}`, workspaceId), {
+      method: "PATCH",
+      body: JSON.stringify(change),
+    });
+    return (await res.json()) as TeamSkill;
+  }
+
+  /** Allow or stop a skill's scripts (admin only). */
+  async setTeamSkillScripts(skillId: string, allowed: boolean, workspaceId?: string): Promise<TeamSkill> {
+    const res = await this.fetchWithRetry(
+      inWorkspace(`/v1/team-skills/${encodeURIComponent(skillId)}/scripts`, workspaceId),
+      { method: "PUT", body: JSON.stringify({ allowed }) }
+    );
+    return (await res.json()) as TeamSkill;
+  }
+
+  /** What an update from Git would change, or null when there is none. */
+  async checkTeamSkillUpdate(skillId: string, workspaceId?: string): Promise<TeamSkillUpdate | null> {
+    const res = await this.fetchWithRetry(
+      inWorkspace(`/v1/team-skills/${encodeURIComponent(skillId)}/update`, workspaceId)
+    );
+    return res.status === 204 ? null : ((await res.json()) as TeamSkillUpdate);
+  }
+
+  async applyTeamSkillUpdate(skillId: string, commit: string, workspaceId?: string): Promise<TeamSkill> {
+    const res = await this.fetchWithRetry(
+      inWorkspace(`/v1/team-skills/${encodeURIComponent(skillId)}/update`, workspaceId),
+      { method: "POST", body: JSON.stringify({ commit }) }
+    );
+    return (await res.json()) as TeamSkill;
+  }
+
+  async removeTeamSkill(skillId: string, workspaceId?: string): Promise<void> {
+    await this.fetchWithRetry(inWorkspace(`/v1/team-skills/${encodeURIComponent(skillId)}`, workspaceId), {
+      method: "DELETE",
+    });
+  }
+
+  /** Whether only admins can import from Git. */
+  async setTeamSkillSettings(gitAdminsOnly: boolean, workspaceId?: string): Promise<void> {
+    await this.fetchWithRetry(inWorkspace("/v1/team-skills-settings", workspaceId), {
+      method: "PUT",
+      body: JSON.stringify({ git_admins_only: gitAdminsOnly }),
+    });
+  }
+
+  /** The skills a chat carries, and the team skills it could. */
+  async getSessionSkills(sessionId: string, workspaceId?: string): Promise<{ skills: string[]; available: TeamSkill[] }> {
+    const res = await this.fetchWithRetry(
+      inWorkspace(`/v1/sessions/${encodeURIComponent(sessionId)}/skills`, workspaceId)
+    );
+    return (await res.json()) as { skills: string[]; available: TeamSkill[] };
+  }
+
+  /** Set a chat's skills: team skill ids, or `builtin:name`. */
+  async setSessionSkills(sessionId: string, skills: string[]): Promise<void> {
+    await this.fetchWithRetry(`/v1/sessions/${encodeURIComponent(sessionId)}/skills`, {
+      method: "PUT",
+      body: JSON.stringify({ skills }),
+    });
   }
 
   // ── Agent Templates ───────────────────────────────────────────────────

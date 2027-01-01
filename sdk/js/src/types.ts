@@ -740,6 +740,110 @@ export interface TeamRunResponse {
   tokens_used: number;
 }
 
+export type LibraryScope = "me" | "project" | "team";
+
+/** Who can use a Library item or a skill. `project_id` goes with scope "project". */
+export interface LibraryPlaceInput {
+  scope?: LibraryScope;
+  project_id?: string;
+}
+
+export interface LibraryItem {
+  item_id: string;
+  name: string;
+  kind: "document" | "page";
+  scope: LibraryScope;
+  project_id: string | null;
+  use: "relevant" | "always" | "off";
+  file_name: string | null;
+  page_count: number | null;
+  readable: boolean;
+  can_manage: boolean;
+  added_at: string;
+  updated_at: string;
+  workspace_id: string;
+  owner_user_id: string;
+  source: string;
+  char_count: number;
+}
+
+export interface LibraryPageInput extends LibraryPlaceInput {
+  name: string;
+  text: string;
+  use?: "relevant" | "always" | "off";
+}
+
+export interface LibraryViewer {
+  user_id: string;
+  workspace_id: string;
+  role: string;
+  /** Projects you can see; true where you can add. */
+  projects: Record<string, boolean>;
+  server_admin: boolean | null;
+}
+
+export interface TeamSkill {
+  skill_id: string;
+  name: string;
+  description: string;
+  command: string;
+  scope: LibraryScope;
+  project_id: string | null;
+  use: "added" | "fits";
+  source: "written" | "pasted" | "upload" | "git";
+  source_url: string | null;
+  source_path: string | null;
+  commit: string | null;
+  update_commit: string | null;
+  files: string[];
+  scripts: string[];
+  scripts_allowed_by: string | null;
+  can_manage: boolean;
+  added_at: string;
+  updated_at: string;
+  workspace_id: string;
+  owner_user_id: string;
+  instructions: string;
+  added_by_name: string;
+}
+
+export interface TeamSkillDetail {
+  skill: TeamSkill;
+  instructions: string;
+  files: { path: string; script: boolean; size: number; text: string | null }[];
+}
+
+export interface TeamSkillInput extends LibraryPlaceInput {
+  skill_md?: string;
+  name?: string;
+  description?: string;
+  command?: string;
+  instructions?: string;
+}
+
+export interface GitSkillFind {
+  url: string;
+  commit: string;
+  skills: {
+    path: string;
+    name: string | null;
+    description: string | null;
+    instructions: string | null;
+    files: { path: string; script: boolean; text: string | null }[] | null;
+    warnings: string[] | null;
+    refused: string | null;
+  }[];
+}
+
+export interface TeamSkillUpdate {
+  from: string;
+  to: string;
+  changed_files: string[];
+  changed_scripts: string[];
+  diff: string[];
+  warnings: string[];
+}
+
 /** Swarm defaults, from /v1/swarm/config. */
 export interface SwarmConfig {
   enabled: boolean;

@@ -1355,6 +1355,43 @@ Returns `{ "skills": [...], "count": N }`.
 
 Returns the skill definition including body (markdown content).
 
+### Library — `/v1/library`
+
+What people give agents to read. Every call takes `workspace_id` (your own workspace when left out) and acts as you.
+
+| Call | Does |
+|---|---|
+| `GET /v1/library` | Lists what you can see |
+| `GET /v1/library/viewer` | Your role, and the projects you can see (`true` where you can add) |
+| `GET /v1/library/{id}/text` | The text agents read |
+| `POST /v1/library/pages` | Writes a page: `name`, `text`, `scope` (`me`, `project`, `team`), `project_id`, `use` (`relevant`, `always`, `off`) |
+| `POST /v1/library/documents?file_name=` | Adds a document, the file as the body (up to 25 MB) |
+| `PUT /v1/library/{id}/content?file_name=` | Replaces a document's file |
+| `PATCH /v1/library/{id}` | Changes `name`, `text`, `scope` or `use` |
+| `DELETE /v1/library/{id}` | Removes it |
+
+### Team Skills — `/v1/team-skills`
+
+The skills a team adds. The same `workspace_id` rule applies.
+
+| Call | Does |
+|---|---|
+| `GET /v1/team-skills`, `GET /v1/team-skills/{id}` | Lists them; reads one with its files |
+| `GET /v1/team-skills/{id}/export` | The files as a zip |
+| `POST /v1/team-skills` | Adds one: `skill_md`, or `name`, `description`, `command`, `instructions`; with `scope` and `project_id` |
+| `POST /v1/team-skills/zip` | Adds a skill folder sent as a zip (up to 5 MB) |
+| `POST /v1/team-skills/git/find`, `.../git/import` | Looks at a repository, then imports chosen `paths` at that `commit` |
+| `POST /v1/team-skills/{id}/copy` | Makes your own copy |
+| `PATCH /v1/team-skills/{id}` | Changes `skill_md`, `scope` or `use` (`added`, `fits`) |
+| `PUT /v1/team-skills/{id}/scripts` | `allowed`: whether its scripts can run (admin only) |
+| `GET`, `POST /v1/team-skills/{id}/update` | Reads, then applies, an update from Git |
+| `DELETE /v1/team-skills/{id}` | Removes it |
+| `PUT /v1/team-skills-settings` | `git_admins_only` |
+
+### A Chat's Skills — `GET`, `PUT /v1/sessions/{id}/skills`
+
+`GET` returns `skills` (what the chat carries) and `available` (the team skills it could). `PUT` takes `skills`: team skill ids or `builtin:name`.
+
 ### List Agent Templates — `GET /v1/agents/templates`
 
 Returns `{ "templates": [...], "count": N }`.
