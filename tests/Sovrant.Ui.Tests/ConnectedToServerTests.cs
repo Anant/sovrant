@@ -48,7 +48,7 @@ public sealed class ConnectedToServerTests
     [InlineData("Settings", "/settings", true)]
     [InlineData("Help", "/help", true)]
     [InlineData("Dashboard", "/dashboard", false)]
-    [InlineData("Memory", "/memory", false)]
+    [InlineData("Memory", "/memory", true)]
     [InlineData("AdminProviders", "/admin/providers", true)]
     [InlineData("AdminWorkspaces", "/admin/workspaces", true)]
     [InlineData("Workspaces", "/workspaces", true)]

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Json;
 using Sovrant.Runtime.Workspaces;
 
@@ -7,6 +8,9 @@ namespace Sovrant.Client.Remote;
 internal sealed class RemoteWorkspaceService(ServerApi api) : IWorkspaceService
 {
     private static string Workspace(string id) => ServerApi.Path($"/v1/workspaces/{id}");
+
+    // Deleting needs the workspace an entry is in, which the callers don't carry, so listing remembers it.
+    private readonly ConcurrentDictionary<string, string> _memoryWorkspaces = new(StringComparer.Ordinal);
 
     // The server makes the personal workspace with the account.
     public async Task<Workspace> CreatePersonalWorkspaceAsync(string userId, CancellationToken ct = default) =>
@@ -69,20 +73,29 @@ internal sealed class RemoteWorkspaceService(ServerApi api) : IWorkspaceService
     public async Task<WorkspaceUsage> GetUsageAsync(string workspaceId, CancellationToken ct = default) =>
         await api.GetAsync<WorkspaceUsage>(Workspace(workspaceId) + "/usage", ct: ct) ?? new();
 
-    public async Task<IReadOnlyList<WorkspaceMemoryEntry>> ListMemoryAsync(string workspaceId, string? layer = null, string? viewerUserId = null, CancellationToken ct = default) =>
-        await api.GetAsync<List<WorkspaceMemoryEntry>>(
+    public async Task<IReadOnlyList<WorkspaceMemoryEntry>> ListMemoryAsync(string workspaceId, string? layer = null, string? viewerUserId = null, CancellationToken ct = default)
+    {
+        var entries = await api.GetAsync<List<WorkspaceMemoryEntry>>(
             Workspace(workspaceId) + (layer is null ? "/memory" : ServerApi.Path($"/memory?layer={layer}")), "memory", ct) ?? [];
+        foreach (var entry in entries)
+            _memoryWorkspaces[entry.MemoryId] = entry.WorkspaceId;
+        return entries;
+    }
 
     public async Task SaveMemoryAsync(WorkspaceMemoryEntry entry, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(entry);
         using var response = await api.SendAsync(HttpMethod.Post, Workspace(entry.WorkspaceId) + "/memory",
-            new { memory_id = entry.MemoryId, layer = entry.Layer, content = entry.Content, confidence = entry.Confidence, project_id = entry.ProjectId }, ct);
+            new { memory_id = entry.MemoryId, layer = entry.Layer, content = entry.Content, confidence = entry.Confidence, project_id = entry.ProjectId, is_private = entry.IsPrivate }, ct);
         response.EnsureSuccessStatusCode();
     }
 
-    // The server needs the workspace too, which these calls don't carry. Only its own admin screens use them.
-    public Task<bool> DeleteMemoryAsync(string memoryId, CancellationToken ct = default) => throw ServerApi.OnServerOnly();
+    public Task<bool> DeleteMemoryAsync(string memoryId, CancellationToken ct = default) =>
+        _memoryWorkspaces.TryGetValue(memoryId, out var workspaceId)
+            ? api.TryAsync(HttpMethod.Delete, Workspace(workspaceId) + ServerApi.Path($"/memory/{memoryId}"), ct: ct)
+            : Task.FromResult(false);
+
+    // These need more than the calls carry. Only the server's own admin screens use them.
     public Task<WorkspaceInvite> CreateInviteAsync(string workspaceId, string email, WorkspaceRole role, CancellationToken ct = default) => throw ServerApi.OnServerOnly();
     public Task<bool> AcceptInviteAsync(string token, string userId, CancellationToken ct = default) => throw ServerApi.OnServerOnly();
     public Task<bool> DeleteInviteAsync(string inviteId, CancellationToken ct = default) => throw ServerApi.OnServerOnly();

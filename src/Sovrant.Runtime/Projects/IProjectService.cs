@@ -101,6 +101,9 @@ public interface IProjectService
 
     // ── Memory ─────────────────────────────────────────────────────────────
 
-    /// <summary>Lists project-scoped memory + inherited workspace memory.</summary>
-    Task<IReadOnlyList<WorkspaceMemoryEntry>> GetMemoryAsync(string projectId, string? layer = null, CancellationToken ct = default);
+    /// <summary>
+    /// Lists project-scoped memory + inherited workspace memory: what is shared, and the private entries of
+    /// <paramref name="viewerUserId"/>.
+    /// </summary>
+    Task<IReadOnlyList<WorkspaceMemoryEntry>> GetMemoryAsync(string projectId, string? layer = null, string? viewerUserId = null, CancellationToken ct = default);
 }

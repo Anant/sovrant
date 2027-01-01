@@ -46,6 +46,8 @@ internal static class ProjectRoutes
         app.MapGet("/v1/projects/{id}/sessions", ListSessions);
         app.MapGet("/v1/projects/{id}/usage", GetUsage);
         app.MapGet("/v1/projects/{id}/memory", GetMemory);
+        app.MapPost("/v1/projects/{id}/memory", AddMemory);
+        app.MapDelete("/v1/projects/{id}/memory/{memoryId}", RemoveMemory);
     }
 
     // ── Workspace-scoped ───────────────────────────────────────────────────
@@ -435,12 +437,56 @@ internal static class ProjectRoutes
         var deny = await RequireProjectAccess(ctx, id, svc, ct).ConfigureAwait(false);
         if (deny is not null) return deny;
 
-        var memory = await svc.GetMemoryAsync(id, layer, ct).ConfigureAwait(false);
+        var memory = await svc.GetMemoryAsync(id, layer, ctx.GetUserId(), ct).ConfigureAwait(false);
         return Results.Ok(new { memory });
+    }
+
+    private static async Task<IResult> AddMemory(HttpContext ctx, string id, AddProjectMemoryRequest req, IProjectService svc,
+        IWorkspaceService workspaces, CancellationToken ct)
+    {
+        var deny = await RequireProjectWrite(ctx, id, svc, ct).ConfigureAwait(false);
+        if (deny is not null) return deny;
+        if (string.IsNullOrWhiteSpace(req.Content))
+            return Results.BadRequest(new { error = "'content' is required." });
+        if (await svc.GetAsync(id, ct).ConfigureAwait(false) is not { } project)
+            return Results.NotFound();
+        var now = DateTimeOffset.UtcNow;
+        var entry = new WorkspaceMemoryEntry
+        {
+            MemoryId = $"mem-{Guid.NewGuid():N}",
+            WorkspaceId = project.WorkspaceId,
+            ProjectId = id,
+            Layer = string.IsNullOrWhiteSpace(req.Layer) ? "note" : req.Layer,
+            Content = req.Content.Trim(),
+            OwnerUserId = ctx.GetUserId() ?? string.Empty,
+            IsPrivate = req.IsPrivate ?? false,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        await workspaces.SaveMemoryAsync(entry, ct).ConfigureAwait(false);
+        return Results.Json(entry, statusCode: StatusCodes.Status201Created);
+    }
+
+    private static async Task<IResult> RemoveMemory(HttpContext ctx, string id, string memoryId, IProjectService svc,
+        IWorkspaceService workspaces, CancellationToken ct)
+    {
+        var deny = await RequireProjectWrite(ctx, id, svc, ct).ConfigureAwait(false);
+        if (deny is not null) return deny;
+        // Only an entry of this project that the caller can see.
+        var visible = await svc.GetMemoryAsync(id, viewerUserId: ctx.GetUserId(), ct: ct).ConfigureAwait(false);
+        return visible.Any(m => m.MemoryId == memoryId && m.ProjectId == id)
+            && await workspaces.DeleteMemoryAsync(memoryId, ct).ConfigureAwait(false)
+                ? Results.NoContent()
+                : Results.NotFound();
     }
 }
 
 // ── Request DTOs ───────────────────────────────────────────────────────────
+
+internal sealed record AddProjectMemoryRequest(
+    [property: JsonPropertyName("content")] string? Content,
+    [property: JsonPropertyName("layer")] string? Layer,
+    [property: JsonPropertyName("is_private")] bool? IsPrivate);
 
 internal sealed class CreateProjectRequest
 {

@@ -527,7 +527,7 @@ internal sealed class SqliteProjectStore : IProjectService
 
     // ── Memory ─────────────────────────────────────────────────────────────
 
-    public async Task<IReadOnlyList<WorkspaceMemoryEntry>> GetMemoryAsync(string projectId, string? layer = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<WorkspaceMemoryEntry>> GetMemoryAsync(string projectId, string? layer = null, string? viewerUserId = null, CancellationToken ct = default)
     {
         var project = await GetAsync(projectId, ct).ConfigureAwait(false);
         if (project is null)
@@ -537,9 +537,10 @@ internal sealed class SqliteProjectStore : IProjectService
         using var connection = _connectionFactory.CreateConnection();
         using var cmd = connection.CreateCommand();
         var sql = """
-            SELECT memory_id, workspace_id, layer, content, confidence, project_id, created_at, updated_at
+            SELECT memory_id, workspace_id, layer, content, confidence, project_id, created_at, updated_at, owner_user_id, is_private
             FROM workspace_memory
             WHERE workspace_id = $wid AND (project_id = $pid OR project_id IS NULL)
+              AND (is_private = 0 OR owner_user_id = $uid)
             """;
         if (layer is not null)
             sql += " AND layer = $layer";
@@ -547,6 +548,8 @@ internal sealed class SqliteProjectStore : IProjectService
         cmd.CommandText = sql;
         cmd.Parameters.AddWithValue("$wid", project.WorkspaceId);
         cmd.Parameters.AddWithValue("$pid", projectId);
+        // With no viewer this is NULL, which matches no owner, so no private entry is listed.
+        cmd.Parameters.AddWithValue("$uid", (object?)viewerUserId ?? DBNull.Value);
         if (layer is not null)
             cmd.Parameters.AddWithValue("$layer", layer);
 
@@ -564,6 +567,8 @@ internal sealed class SqliteProjectStore : IProjectService
                 ProjectId = await reader.IsDBNullAsync(5, ct).ConfigureAwait(false) ? null : reader.GetString(5),
                 CreatedAt = ParseTs(reader.GetString(6)),
                 UpdatedAt = ParseTs(reader.GetString(7)),
+                OwnerUserId = reader.GetString(8),
+                IsPrivate = reader.GetInt64(9) != 0,
             });
         }
         return results;

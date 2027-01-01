@@ -304,6 +304,7 @@ McpServerRoutes.Map(app);
 McpTrustRoutes.Map(app);
 EvalRoutes.Map(app);
 SwarmRoutes.Map(app);
+MemoryRoutes.Map(app);
 EngineRoutes.Map(app);
 WorkflowRoutes.Map(app);
 TeamRoutes.Map(app);

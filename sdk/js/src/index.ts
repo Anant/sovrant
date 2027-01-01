@@ -107,6 +107,9 @@ export type {
   CreateInviteRequest,
   WorkspaceMemoryEntry,
   SaveMemoryRequest,
+  MyMemoryKind,
+  MyMemoryQuery,
+  AddProjectMemoryRequest,
   // Projects
   Project,
   CreateProjectRequest,

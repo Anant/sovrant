@@ -101,6 +101,6 @@ internal sealed class RemoteProjectService(ServerApi api) : IProjectService
     public async Task<ProjectUsage> GetUsageAsync(string projectId, CancellationToken ct = default) =>
         await api.GetAsync<ProjectUsage>(Project(projectId) + "/usage", ct: ct) ?? new();
 
-    public async Task<IReadOnlyList<WorkspaceMemoryEntry>> GetMemoryAsync(string projectId, string? layer = null, CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<WorkspaceMemoryEntry>> GetMemoryAsync(string projectId, string? layer = null, string? viewerUserId = null, CancellationToken ct = default) =>
         await api.GetAsync<List<WorkspaceMemoryEntry>>(Project(projectId) + (layer is null ? "/memory" : ServerApi.Path($"/memory?layer={layer}")), "memory", ct) ?? [];
 }
